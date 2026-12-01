@@ -3,6 +3,7 @@
  * 业务状态由 HomeScreen 持有；本组件只负责展示与交互回调。
  */
 
+import { HEALTH_HOME_LIGHT } from '@/constants/health-home-theme';
 import type { IntakeAssistantSuggestKind, IntakeAssistantUiTab } from '@/lib/home/intake-assistant-selection';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
@@ -171,6 +172,12 @@ export function IntakeAssistantSheet({
           ? nutrients.carbohydrate
           : nutrients.calories;
 
+  /**
+   * 夜间 `hh.pine` 是浅薄荷强调色（适合文字/小按钮），不能铺大面。
+   * 今日最佳卡 / 选中 Tab 需要始终深绿底，奶油叠字才可读。
+   */
+  const pinePanel = isDark ? HEALTH_HOME_LIGHT.pine : hh.pine;
+
   /** 无 AI 目标缓存时走本地公式展示（含请求失败） */
   const useLocalFallback = !hasAiTargets && !dailyAiLoading;
   const bestBadge = hasAiTargets ? 'AI 目标' : '本地公式';
@@ -215,7 +222,9 @@ export function IntakeAssistantSheet({
           />
         </Pressable>
 
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ backgroundColor: 'transparent' }}>
           <Animated.View
             style={[styles.sheet, { backgroundColor: hh.paper, transform: [{ translateY }] }]}
           >
@@ -245,7 +254,7 @@ export function IntakeAssistantSheet({
             </View>
 
             <ScrollView
-              style={styles.contentScroll}
+              style={[styles.contentScroll, { backgroundColor: hh.paper }]}
               contentContainerStyle={styles.content}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
@@ -267,7 +276,7 @@ export function IntakeAssistantSheet({
                       onPress={() => onTabChange(item.key)}
                       style={[
                         styles.tabBtn,
-                        active && { backgroundColor: hh.pine },
+                        active && { backgroundColor: pinePanel },
                       ]}
                     >
                       <MaterialIcons name={item.icon} size={14} color={active ? hh.onPine : accent} />
@@ -284,12 +293,12 @@ export function IntakeAssistantSheet({
                 </View>
               ) : null}
 
-              <View style={[styles.bestCard, { backgroundColor: hh.pine }]}>
+              <View style={[styles.bestCard, { backgroundColor: pinePanel }]}>
                 <View style={styles.bestTopRow}>
                   <View style={styles.bestBadges}>
                     <Text style={[styles.bestEyebrow, { color: 'rgba(247,245,236,0.72)' }]}>TODAY BEST</Text>
                     <View style={[styles.bestBadge, { backgroundColor: hh.amber }]}>
-                      <Text style={[styles.bestBadgeText, { color: hh.pine }]}>{bestBadge}</Text>
+                      <Text style={[styles.bestBadgeText, { color: pinePanel }]}>{bestBadge}</Text>
                     </View>
                   </View>
                   <Text style={[styles.bestCorner, { color: 'rgba(247,245,236,0.55)' }]}>
@@ -391,7 +400,10 @@ export function IntakeAssistantSheet({
                       autoCapitalize="none"
                       placeholder="0"
                       placeholderTextColor={hh.faint}
-                      style={[styles.manualInput, { color: hh.ink, fontFamily: fonts.mono }]}
+                      style={[
+                        styles.manualInput,
+                        { color: hh.ink, fontFamily: fonts.mono, backgroundColor: 'transparent' },
+                      ]}
                     />
                     <Text style={[styles.manualUnit, { color: tabAccent }]}>{unit}</Text>
                   </View>

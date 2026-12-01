@@ -2,7 +2,6 @@ import type { TasksScreenModel } from '@/hooks/tasks/use-tasks-screen';
 import { HomeSkeletonShell } from '@/components/ui/home-skeleton-shell';
 import { glassTabBarContentInset } from '@/components/recipe/recipe-glass-tab-bar';
 import {
-  TasksHeatmapSkeleton,
   TasksHabitSectionSkeleton,
   TasksProjectsSectionSkeleton,
   TasksStandaloneSectionSkeleton,
@@ -190,7 +189,6 @@ export function TasksScreenView({
     handleScheduleHabitUndo,
     habitDoneTodayById,
     lockedProjectIds,
-    onHeatmapLoadState,
     onScheduleChanged,
     onScheduleToggleDone,
     onScheduleViewYmdChange,
@@ -199,7 +197,6 @@ export function TasksScreenView({
     scheduleJumpYmd,
     scheduleSubjects,
     sectionCardStyle,
-    showHeatmapSectionSkeleton,
     toggleFrogDone,
     unabandonFrogDay,
     unabandonHabitToday,
@@ -270,7 +267,6 @@ export function TasksScreenView({
       standaloneTodoOpenCount={standaloneTodoOpenCount}
       habitItemCount={habitSections.reduce((n, s) => n + s.items.length, 0)}
       sectionCardStyle={sectionCardStyle}
-      stackedSectionStyle={stackedSectionStyle}
       lockedProjectIds={lockedProjectIds}
       subjects={scheduleSubjects}
       habitDoneTodayById={habitDoneTodayById}
@@ -303,16 +299,6 @@ export function TasksScreenView({
       }}
       onHabitCheckIn={handleScheduleHabitCheckIn}
       onHabitUndo={handleScheduleHabitUndo}
-      showHeatmapSectionSkeleton={showHeatmapSectionSkeleton}
-      colors={colors}
-      cardBg={card}
-      outline={outline}
-      primary={primary}
-      secondary={secondary}
-      isDark={isDark}
-      heatmapProjects={projects.map((pr) => ({ id: pr.id, name: pr.name }))}
-      onOpenHeatmapDetail={() => router.push('/completion-heatmap')}
-      onHeatmapLoadState={onHeatmapLoadState}
     />
   );
 
@@ -697,7 +683,6 @@ export function TasksScreenView({
               backgroundColor={bg}
               style={{ gap: Spacing['4xl'] }}
             >
-              <TasksHeatmapSkeleton colors={colors} cardBg={card} />
               <TasksStandaloneSectionSkeleton colors={colors} cardBg={card} />
               <TasksHabitSectionSkeleton colors={colors} cardBg={card} habitItemWidth={habitGridItemWidth} />
               <TasksProjectsSectionSkeleton colors={colors} cardBg={card} />

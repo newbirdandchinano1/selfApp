@@ -52,11 +52,7 @@ import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import { notifyFrogScheduleChanged } from '@/lib/tasks/schedule-events';
 import { consumePendingSchedulePlace } from '@/lib/tasks/schedule-place-bridge';
 import type { TasksPostMutationSyncPending } from '@/hooks/tasks/tasks-list-reload';
-import {
-  isTasksModuleLoadingEnabled,
-  shouldShowTasksSectionSkeleton,
-  type TasksLoadState,
-} from '@/lib/tasks/tasks-page-module-loading';
+import { type TasksLoadState } from '@/lib/tasks/tasks-page-module-loading';
 import {
   alertProjectTaskLocked,
   collectAssignableFrogTasksFromTree,
@@ -78,8 +74,6 @@ export type UseTasksScheduleParams = {
   projectLockMap: Map<string, ProjectLockInfo>;
   lockedProjectIds: Set<string>;
   habitSections: HabitSection[];
-  completionHeatmapReloadToken: number;
-  tasksLoadStateHeatmap: TasksLoadState['heatmap'];
   setTasksLoadState: React.Dispatch<React.SetStateAction<TasksLoadState>>;
   mainScrollRef: React.RefObject<{ scrollToOffset?: (opts: { offset: number; animated?: boolean }) => void } | null>;
   findVisibleTask: (taskId: string) => TaskRow | undefined;
@@ -128,8 +122,6 @@ export function useTasksSchedule(params: UseTasksScheduleParams) {
     projectLockMap,
     lockedProjectIds,
     habitSections,
-    completionHeatmapReloadToken,
-    tasksLoadStateHeatmap,
     setTasksLoadState,
     mainScrollRef,
     findVisibleTask,
@@ -153,7 +145,10 @@ export function useTasksSchedule(params: UseTasksScheduleParams) {
   const [pendingSchedulePlace, setPendingSchedulePlace] =
     React.useState<SchedulePendingPlace | null>(null);
 
-  const heatmapEverReadyRef = React.useRef(false);
+  /** 完成热力已迁至任务日历页：本页不再等 heatmap 组件回报。 */
+  React.useEffect(() => {
+    setTasksLoadState((prev) => (prev.heatmap === 'ready' ? prev : { ...prev, heatmap: 'ready' }));
+  }, [setTasksLoadState]);
 
   const resolveFrogRow = React.useCallback(
     (taskId: string): { current: TaskRow; isProjectFrog: boolean; project: ProjectRow | undefined } | null => {
@@ -656,23 +651,6 @@ export function useTasksSchedule(params: UseTasksScheduleParams) {
     [logicalTodayYmd],
   );
 
-  const onHeatmapLoadState = React.useCallback(
-    (state: 'loading' | 'ready' | 'error') => {
-      if (!isTasksModuleLoadingEnabled()) return;
-      if (state === 'ready') heatmapEverReadyRef.current = true;
-      setTasksLoadState((prev) => ({
-        ...prev,
-        heatmap: state,
-      }));
-    },
-    [setTasksLoadState],
-  );
-
-  const showHeatmapSectionSkeleton =
-    isTasksModuleLoadingEnabled() &&
-    shouldShowTasksSectionSkeleton(tasksLoadStateHeatmap, heatmapEverReadyRef.current) &&
-    completionHeatmapReloadToken > 0;
-
   const habitDoneTodayById = React.useMemo(() => {
     const map = new Map<string, boolean>();
     for (const section of habitSections) {
@@ -707,7 +685,6 @@ export function useTasksSchedule(params: UseTasksScheduleParams) {
     handleProjectLongPressForSchedule,
     habitDoneTodayById,
     matrixGroups,
-    onHeatmapLoadState,
     onScheduleChanged,
     onScheduleToggleDone,
     onScheduleViewYmdChange,
@@ -715,7 +692,6 @@ export function useTasksSchedule(params: UseTasksScheduleParams) {
     pendingSchedulePlace,
     scheduleJumpYmd,
     scheduleSubjects,
-    showHeatmapSectionSkeleton,
     toggleFrogDone,
     unabandonFrogDay,
     weekStripSelectedYmd,

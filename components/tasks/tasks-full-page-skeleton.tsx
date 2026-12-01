@@ -1,7 +1,6 @@
 import { HomeSkeletonShell } from '@/components/ui/home-skeleton-shell';
 import {
   TasksHabitSectionSkeleton,
-  TasksHeatmapSkeleton,
   TasksProjectsSectionSkeleton,
   TasksStandaloneSectionSkeleton,
 } from '@/components/skeletons/tasks';
@@ -40,7 +39,6 @@ export function TasksFullPageSkeleton({
       opacity={opacity}
       backgroundColor={backgroundColor}
       style={{ gap: Spacing['4xl'] }}>
-      <TasksHeatmapSkeleton colors={colors} cardBg={cardBg} />
       <TasksStandaloneSectionSkeleton colors={colors} cardBg={cardBg} />
       <TasksHabitSectionSkeleton
         colors={colors}

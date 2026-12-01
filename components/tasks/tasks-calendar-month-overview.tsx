@@ -1,15 +1,10 @@
 /**
- * 任务日历 · 本月概览（迷你统计 + 节奏条）
+ * 任务日历 · 本月概览（迷你统计；节奏条已并入月历热力底色）
  */
 import { FoldCountUpText } from '@/hooks/fold-motion';
 import { tasksCalendarStyles as styles } from '@/components/tasks/tasks-calendar.styles';
 import React from 'react';
 import { Text, View } from 'react-native';
-
-export type TasksCalendarMonthBar = {
-  heightPct: number;
-  kind: 'hot' | 'normal' | 'dim';
-};
 
 export type TasksCalendarMonthOverviewProps = {
   monthLabel: string;
@@ -17,16 +12,14 @@ export type TasksCalendarMonthOverviewProps = {
   frogDone: number;
   todoDays: number;
   habitRate: number;
-  bars: TasksCalendarMonthBar[];
-  barKeyPrefix: string;
   pageEnterAnimate: boolean;
   fullMotion: boolean;
   pond: string;
   faint: string;
   ink2: string;
-  sun: string;
-  lily: string;
   monoFont?: string;
+  /** 嵌在月历卡内时去掉外层卡片边框 */
+  embedded?: boolean;
   cardStyle?: object;
 };
 
@@ -36,20 +29,17 @@ export function TasksCalendarMonthOverview({
   frogDone,
   todoDays,
   habitRate,
-  bars,
-  barKeyPrefix,
   pageEnterAnimate,
   fullMotion,
   pond,
   faint,
   ink2,
-  sun,
-  lily,
   monoFont,
+  embedded = false,
   cardStyle,
 }: TasksCalendarMonthOverviewProps) {
-  return (
-    <View style={[styles.card, styles.overviewCard, cardStyle]}>
+  const body = (
+    <>
       <View style={styles.overviewHead}>
         <Text style={[styles.overviewTitle, { color: ink2 }]}>本月概览</Text>
         <Text style={[styles.overviewSub, { color: faint }]}>
@@ -80,20 +70,16 @@ export function TasksCalendarMonthOverview({
           <Text style={[styles.miniStatLbl, { color: faint }]}>习惯达成</Text>
         </View>
       </View>
-      <View style={styles.tinybars}>
-        {bars.map((bar, i) => (
-          <View
-            key={`${barKeyPrefix}-${i}`}
-            style={[
-              styles.tinybar,
-              {
-                height: Math.max(3, Math.round((28 * bar.heightPct) / 100)),
-                backgroundColor: bar.kind === 'hot' ? sun : bar.kind === 'dim' ? '#E6E1D4' : lily,
-              },
-            ]}
-          />
-        ))}
-      </View>
+    </>
+  );
+
+  if (embedded) {
+    return <View style={[styles.overviewEmbedded, cardStyle]}>{body}</View>;
+  }
+
+  return (
+    <View style={[styles.card, styles.overviewCard, cardStyle]}>
+      {body}
     </View>
   );
 }

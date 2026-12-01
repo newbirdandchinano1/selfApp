@@ -32,7 +32,7 @@ import type { FrogCompletionDayItem } from '@/lib/repositories/tasks/frog-comple
 import type { TaskExecutionEventWithTitle } from '@/lib/repositories/tasks/task-execution-events';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, Animated, ScrollView } from 'react-native';
+import { ActivityIndicator, Animated, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 

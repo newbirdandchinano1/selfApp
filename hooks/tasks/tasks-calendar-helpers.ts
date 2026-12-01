@@ -33,6 +33,18 @@ export function formatPriority(p: number) {
   return '';
 }
 
+/** 日明细紧凑优先级标 */
+export function formatPriorityShort(p: number) {
+  if (p >= 4) return '急·重';
+  if (p === 3) return '急';
+  if (p === 2) return '重';
+  if (p === 1) return '闲';
+  return '';
+}
+
+/** 与任务 Tab 优先级色一致（经 Domain 再导出，避免 UI 直连 Data） */
+export { getTasksCalendarPriorityColor as calendarPriorityColor } from '@/lib/tasks/tasks-calendar-data';
+
 export function formatFrogDayStatus(status: FrogCalendarDayStatus | undefined) {
   if (status === 'completed' || status === 'partial') return '已完成';
   if (status === 'incomplete') return '未完成';

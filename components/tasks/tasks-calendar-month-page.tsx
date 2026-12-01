@@ -24,6 +24,8 @@ export type TasksCalendarMonthPageProps = {
   onSelectDate: (d: Date) => void;
   grid: Map<string, TasksCalendarGridDay> | undefined;
   loading: boolean;
+  /** ymd → 0–4 完成热力色阶 */
+  heatLevelByYmd?: Map<string, number>;
 };
 
 export const TasksCalendarMonthPage = React.memo(function TasksCalendarMonthPage({
@@ -35,8 +37,9 @@ export const TasksCalendarMonthPage = React.memo(function TasksCalendarMonthPage
   onSelectDate,
   grid,
   loading,
+  heatLevelByYmd,
 }: TasksCalendarMonthPageProps) {
-  const { tf, fonts } = useTaskFoldTheme();
+  const { tf, fonts, isDark } = useTaskFoldTheme();
   const monthDate = React.useMemo(() => addMonths(todayMonthStart, offset), [offset, todayMonthStart]);
   const gridCells = React.useMemo(() => buildGridCellsForMonth(monthDate), [monthDate]);
   const gridWeeks = React.useMemo(() => chunkWeeks(gridCells), [gridCells]);
@@ -57,7 +60,16 @@ export const TasksCalendarMonthPage = React.memo(function TasksCalendarMonthPage
             key={w}
             style={[
               styles.weeklabelText,
-              { color: i === 5 || i === 6 ? '#BD8F78' : '#9CA69D' },
+              {
+                color:
+                  i === 5 || i === 6
+                    ? isDark
+                      ? '#C4A088'
+                      : '#BD8F78'
+                    : isDark
+                      ? tf.faint
+                      : '#9CA69D',
+              },
             ]}>
             {w}
           </Text>
@@ -66,7 +78,10 @@ export const TasksCalendarMonthPage = React.memo(function TasksCalendarMonthPage
       <View
         style={[
           styles.monthgrid,
-          { borderColor: 'rgba(216,205,187,0.72)', backgroundColor: 'rgba(255,252,245,0.55)' },
+          {
+            borderColor: isDark ? tf.line2 : 'rgba(216,205,187,0.72)',
+            backgroundColor: isDark ? tf.paper2 : 'rgba(255,252,245,0.55)',
+          },
         ]}>
         {gridWeeks.map((week, wi) => (
           <View key={`week-${offset}-${wi}`} style={styles.weekRow}>
@@ -77,9 +92,11 @@ export const TasksCalendarMonthPage = React.memo(function TasksCalendarMonthPage
                   cellGrid={grid?.get(cell.ymd)}
                   selected={cell.ymd === selectedYmd}
                   isToday={cell.ymd === logicalTodayYmd}
+                  heatLevel={heatLevelByYmd?.get(cell.ymd) ?? 0}
                   onSelect={onSelectDate}
                   fonts={fonts}
                   tf={tf}
+                  isDark={isDark}
                 />
               </View>
             ))}

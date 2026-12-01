@@ -7,20 +7,19 @@
  * 1.G.5：UI 下沉 components/tasks/tasks-calendar-*；isHabitDayGoalMet 经门面
  */
 import { addMonths, formatWeekday, monthStart } from '@/hooks/tasks/tasks-calendar-helpers';
-import { TASKS_CALENDAR_DOT, tasksCalendarStyles as calStyles } from '@/hooks/tasks/tasks-calendar.styles';
 import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
+import { useFoldMotionGate } from '@/hooks/fold-motion';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { usePageApiSync } from '@/hooks/use-page-api-sync';
+import { useTasksCalendarHeat } from '@/hooks/tasks/use-tasks-calendar-heat';
 import { useTasksCalendarSummaries } from '@/hooks/use-tasks-calendar-summaries';
 import { formatYmd } from '@/lib/date';
 import { emptyCalendarDay } from '@/lib/tasks/tasks-calendar-data';
 import { refreshYmdFocusAfterLogicalDayChange } from '@/lib/tasks/tasks-logical-day';
-import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, Animated, FlatList, PixelRatio, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Animated, FlatList, PixelRatio } from 'react-native';
 import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 const MONTH_PAGE_SPAN = 121;
@@ -102,6 +101,14 @@ const {
   boundary,
   wrapLoad
 });
+const { heatLevelByYmd, heatEpoch } = useTasksCalendarHeat({
+  boundary,
+  logicalTodayYmd: logicalTodayYmd || formatYmd(today),
+  todayMonthStart,
+  monthOffset,
+  visibleMonthOffset,
+  reloadToken: cacheVersion,
+});
 const pagerRef = React.useRef<FlatList<number>>(null);
 const pagerCurrentIndexRef = React.useRef(MONTH_PAGE_CENTER_INDEX);
 /** 测量完成且已滚到当月中心后，才允许滚动回调改 monthOffset */
@@ -116,7 +123,10 @@ const pagerData = React.useMemo(() => Array.from({
 /** 先测容器宽，再挂 FlatList，避免 initialScrollIndex 用错宽度滚到别的月 */
 const [calendarWidth, setCalendarWidth] = React.useState(0);
 const [pagerMountKey, setPagerMountKey] = React.useState(0);
-const pagerExtraData = React.useMemo(() => `${calendarWidth}:${cacheVersion}:${selectedYmd}:${monthOffset}`, [calendarWidth, cacheVersion, selectedYmd, monthOffset]);
+const pagerExtraData = React.useMemo(
+  () => `${calendarWidth}:${cacheVersion}:${selectedYmd}:${monthOffset}:h${heatEpoch}`,
+  [calendarWidth, cacheVersion, heatEpoch, selectedYmd, monthOffset],
+);
 React.useEffect(() => {
   calendarWidthRef.current = calendarWidth;
 }, [calendarWidth]);
@@ -237,14 +247,9 @@ const monthStats = React.useMemo(() => {
   const y = visibleMonth.getFullYear();
   const m = visibleMonth.getMonth();
   const daysInMonth = new Date(y, m + 1, 0).getDate();
-  const dayScores: number[] = [];
-  let peakScore = 0;
   for (let day = 1; day <= daysInMonth; day += 1) {
     const ymd = formatYmd(new Date(y, m, day));
     const cell = monthGrid.get(ymd);
-    const score = cell ? cell.frogs + cell.openTodos + cell.habits + cell.projectsDue + (cell.frogDone ? 1 : 0) : 0;
-    dayScores.push(score);
-    if (score > peakScore) peakScore = score;
     if (!cell) continue;
     if (cell.frogDone) frogDone += 1;
     if (cell.openTodos > 0 || cell.dueCount > 0) todoDays += 1;
@@ -254,23 +259,11 @@ const monthStats = React.useMemo(() => {
     }
   }
   const habitRate = habitDue > 0 ? Math.round(habitDone / habitDue * 100) : 0;
-  const bars = dayScores.map(score => {
-    if (score <= 0) return {
-      heightPct: 12,
-      kind: 'dim' as const
-    };
-    const pct = peakScore > 0 ? Math.max(18, Math.round(score / peakScore * 100)) : 18;
-    return {
-      heightPct: pct,
-      kind: (score === peakScore && peakScore > 0 ? 'hot' : 'normal') as 'hot' | 'normal' | 'dim'
-    };
-  });
   return {
     frogDone,
     todoDays,
     habitRate,
     daysInMonth,
-    bars
   };
 }, [visibleMonth, monthGrid]);
 
@@ -323,6 +316,7 @@ const headerSub = `按逻辑日归档 · ${today.getMonth() + 1}月${today.getDa
     goToday,
     headerMonth,
     headerSub,
+    heatLevelByYmd,
     isDark,
     lastHeaderKey,
     logicalTodayDate,

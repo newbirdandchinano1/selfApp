@@ -1,18 +1,15 @@
-import { TasksHeatmapSkeleton } from '@/components/skeletons/tasks';
-import { TaskCompletionHeatmap } from '@/components/tasks/TaskCompletionHeatmap';
 import { TasksWeekStrip } from '@/components/tasks/TasksWeekStrip';
 import {
   WeeklyFrogSchedule,
   type ScheduleChangedDetail,
   type SchedulePendingPlace,
 } from '@/components/tasks/WeeklyFrogSchedule';
-import type { AppPalette } from '@/constants/design-tokens';
 import { isFrogAssignedOn } from '@/lib/tasks/frog-assignment';
 import type { ProjectRow } from '@/lib/repositories/projects/project.types';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import type { TasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 import React from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View } from 'react-native';
 
 type ScheduleSubjects = {
   tasks: TaskRow[];
@@ -28,8 +25,7 @@ export type TasksSchedulePaneProps = {
   reloadToken: number;
   standaloneTodoOpenCount: number;
   habitItemCount: number;
-  sectionCardStyle: StyleProp<ViewStyle>;
-  stackedSectionStyle: StyleProp<ViewStyle>;
+  sectionCardStyle: object | object[];
   lockedProjectIds: Set<string>;
   subjects: ScheduleSubjects;
   habitDoneTodayById: ReadonlyMap<string, boolean>;
@@ -48,16 +44,6 @@ export type TasksSchedulePaneProps = {
   onHabitUnabandonToday: (habitId: string, assignYmd: string) => void;
   onHabitCheckIn: (habitId: string) => void;
   onHabitUndo: (habitId: string) => void;
-  showHeatmapSectionSkeleton: boolean;
-  colors: AppPalette;
-  cardBg: string;
-  outline: string;
-  primary: string;
-  secondary: string;
-  isDark: boolean;
-  heatmapProjects: Array<{ id: string; name: string }>;
-  onOpenHeatmapDetail: () => void;
-  onHeatmapLoadState: (state: 'loading' | 'ready' | 'error') => void;
 };
 
 function countTodayFrogs(subjects: ScheduleSubjects, logicalTodayYmd: string): number {
@@ -71,7 +57,7 @@ function countTodayFrogs(subjects: ScheduleSubjects, logicalTodayYmd: string): n
   return n;
 }
 
-/** 任务页周条 + 青蛙日程 + 完成热力（纯展示组装；业务回调由页接线）。 */
+/** 任务页周条 + 青蛙日程（完成热力已迁至任务日历页）。 */
 export function TasksSchedulePane({
   logicalTodayYmd,
   dayBoundary,
@@ -81,7 +67,6 @@ export function TasksSchedulePane({
   standaloneTodoOpenCount,
   habitItemCount,
   sectionCardStyle,
-  stackedSectionStyle,
   lockedProjectIds,
   subjects,
   habitDoneTodayById,
@@ -100,16 +85,6 @@ export function TasksSchedulePane({
   onHabitUnabandonToday,
   onHabitCheckIn,
   onHabitUndo,
-  showHeatmapSectionSkeleton,
-  colors,
-  cardBg,
-  outline,
-  primary,
-  secondary,
-  isDark,
-  heatmapProjects,
-  onOpenHeatmapDetail,
-  onHeatmapLoadState,
 }: TasksSchedulePaneProps) {
   const todayFrogCount = countTodayFrogs(subjects, logicalTodayYmd);
 
@@ -150,42 +125,6 @@ export function TasksSchedulePane({
         onHabitCheckIn={onHabitCheckIn}
         onHabitUndo={onHabitUndo}
       />
-
-      <View style={stackedSectionStyle}>
-        {showHeatmapSectionSkeleton ? (
-          <TasksHeatmapSkeleton colors={colors} cardBg={cardBg} />
-        ) : null}
-        <View
-          style={
-            showHeatmapSectionSkeleton
-              ? styles.heatmapHiddenWhileSkeleton
-              : undefined
-          }>
-          <TaskCompletionHeatmap
-            logicalTodayYmd={logicalTodayYmd}
-            dayBoundary={dayBoundary}
-            textMain={colors.text}
-            textMuted={outline}
-            accentColor={primary}
-            todoAccentColor={secondary}
-            innerCardBg={isDark ? colors.surfaceMuted : colors.surface}
-            innerBorderColor={colors.outlineStrong}
-            isDark={isDark}
-            reloadToken={reloadToken}
-            projects={heatmapProjects}
-            onOpenDetail={onOpenHeatmapDetail}
-            onLoadState={onHeatmapLoadState}
-          />
-        </View>
-      </View>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  heatmapHiddenWhileSkeleton: {
-    opacity: 0,
-    height: 0,
-    overflow: 'hidden',
-  },
-});
