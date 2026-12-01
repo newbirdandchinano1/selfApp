@@ -8,7 +8,7 @@ import {
   isMountedToWeekGoal,
   resolveCurrentMonthWeekSlot,
   selectCurrentMonthWeekTasks,
-} from '../lib/life-road/road-week-tasks';
+} from '../lib/life-road/road-week-tasks-mounted';
 import type { TaskRow } from '../lib/repositories/tasks/task.types';
 
 function task(partial: Partial<TaskRow> & { id: string; title: string }): TaskRow {
@@ -61,9 +61,9 @@ assert.equal(formatWeekRangeSlash('2026-11-24', '2026-11-30'), '11/24–11/30');
   assert.equal(r.emptyReason, 'no_projects');
 }
 
-// 2026-11-25 周三 → 本月周栏 weekKey = 2026-11-24（周一）
+// 2026-11-25 周三 → 本月周栏 Nov 23–29（weekKey=2026-11-23）
 {
-  const weekKey = '2026-11-24';
+  const weekKey = '2026-11-23';
   const projects = [
     {
       id: 'p1',
@@ -118,17 +118,17 @@ assert.equal(formatWeekRangeSlash('2026-11-24', '2026-11-30'), '11/24–11/30');
   assert.ok(!ids.includes('solo'));
   assert.ok(!ids.includes('other-week'));
   assert.equal(r.emptyReason, null);
-  assert.equal(r.weekStart, '2026-11-24');
-  assert.equal(r.weekEnd, '2026-11-30');
+  assert.equal(r.weekStart, '2026-11-23');
+  assert.equal(r.weekEnd, '2026-11-29');
 }
 
-// Dec 2026: Dec 1 = Tuesday → first week Dec 1–7, weekKey=2026-12-01
+// Dec 2026: Dec 1 = Tuesday → 第一周 Dec 1–6（残段到周日）, weekKey=2026-12-01
 {
   const slot = resolveCurrentMonthWeekSlot(new Date(2026, 11, 2));
   assert.ok(slot);
   assert.equal(slot!.weekKey, '2026-12-01');
   assert.equal(slot!.startYmd, '2026-12-01');
-  assert.equal(slot!.endYmd, '2026-12-07');
+  assert.equal(slot!.endYmd, '2026-12-06');
 }
 
 assert.equal(
