@@ -1,8 +1,8 @@
 /**
  * 写后读卡：可执行自证（不依赖真机 UI）。
  * 1) 源码不变量：写后保留冷却、forceApi≠forceRefresh、任务写不 awaitSync
- * 2) 冷却逻辑模拟：脏标后 8s 内应跳过 focus 强制打网
- * 3) 打真实后端：量化「全量 vs 增量」耗时差
+ * 2) 冷却逻辑模拟：脏标后须重读本地
+ * 3) 可选打真实后端：量化「全量 vs 增量」耗时差（RUN_LIVE_API=1）
  *
  * 用法：node scripts/test-write-then-read-lag.mjs
  */
@@ -28,48 +28,51 @@ function testSourceInvariants() {
     'clearPageLoadedInSession 仍接受 preserveFocusCooldown（兼容写后清会话）',
   );
 
-  const tasksScreen = read('screens/tasks/TasksScreen.tsx');
+  // TasksScreen 薄壳；清库 forceFull 契约在 load Hook
+  const tasksLoad = read('hooks/tasks/use-tasks-screen-load.ts');
   assert(
-    /forceRefresh:\s*forceFullRefresh/.test(tasksScreen),
-    'TasksScreen 应只在清库后 forceFullRefresh，而不是 forceApi',
+    /consumeForceFullApiRefreshAfterLocalClear/.test(tasksLoad),
+    'use-tasks-screen-load 应消费清库后的 forceFullApiRefresh',
   );
   assert(
-    !/forceRefresh:\s*forceApiRefresh/.test(tasksScreen),
-    'TasksScreen 不应再把 forceApi 映射成 forceRefresh',
-  );
-
-  const taskRepo = read('lib/repositories/tasks/task.ts');
-  const createPush = taskRepo.match(/export async function createTask[\s\S]*?^export async function getTaskById/m)?.[0] ?? '';
-  const updatePush = taskRepo.match(/export async function updateTask[\s\S]*?^\/\*\* 将根任务/m)?.[0] ?? '';
-  assert(
-    /void pushLocalChangesToApi\(\)/.test(createPush),
-    'createTask 应为后台 push，不能 awaitSync',
+    /forceFullRefresh\s*=\s*consumeForceFullApiRefreshAfterLocalClear\(\)/.test(tasksLoad),
+    'Tasks 重载应只在清库后 forceFullRefresh，而不是把 forceApi 当全量',
   );
   assert(
-    !/awaitSync:\s*true/.test(createPush),
-    'createTask 不得 awaitSync: true',
-  );
-  assert(
-    /void pushLocalChangesToApi\(\)/.test(updatePush),
-    'updateTask 应为后台 push，不能 awaitSync',
-  );
-  assert(
-    !/awaitSync:\s*true/.test(updatePush),
-    'updateTask 不得 awaitSync: true',
+    /forceNet\s*=\s*forceRefresh\s*\|\|\s*forceFullRefresh/.test(tasksLoad),
+    'Tasks 打网须由 forceRefresh|forceFullRefresh 显式驱动',
   );
 
-  const addTask = read('app/(tasks)/add-task.tsx');
+  const taskWrites = read('lib/repositories/tasks/task-writes.ts');
+  const createPush =
+    taskWrites.match(/export async function createTask[\s\S]*?^export async function updateTask/m)?.[0] ??
+    '';
+  assert(
+    /void requestPush\(\)/.test(createPush),
+    'createTask 应为后台 requestPush，不能 awaitSync',
+  );
+  assert(!/awaitSync:\s*true/.test(createPush), 'createTask 不得 awaitSync: true');
+
+  const updateFn =
+    taskWrites.match(/export async function updateTask[\s\S]*?^export async function assignProjectIdToTaskSubtree/m)?.[0] ??
+    '';
+  assert(!/awaitSync:\s*true/.test(updateFn), 'updateTask 不得 awaitSync: true');
+  // update 依赖 SQL 脏标 → markApiTableDirty → requestPush；勿再阻塞 UI
+  assert(
+    !/await requestPush\(/.test(updateFn),
+    'updateTask 不得 await requestPush 阻塞写路径',
+  );
+
+  const addTask = read('hooks/tasks/use-add-task-screen.ts');
   const awaitSyncCount = (addTask.match(/awaitSync:\s*true/g) || []).length;
   assert(
     awaitSyncCount === 0,
-    `add-task 不应再 awaitSync 阻塞返回（仍有 ${awaitSyncCount} 处）`,
+    `use-add-task-screen 不应再 awaitSync 阻塞返回（仍有 ${awaitSyncCount} 处）`,
   );
+  assert(/void pushAddTaskSync\(\)/.test(addTask), 'add-task 保存后应后台 push');
 
   const focusReload = read('hooks/use-page-focus-reload.ts');
-  assert(
-    !/pullAndApplySyncChanges/.test(focusReload),
-    'usePageFocusReload 不得 pull',
-  );
+  assert(!/pullAndApplySyncChanges/.test(focusReload), 'usePageFocusReload 不得 pull');
   assert(
     !/shouldForceApiOnFocusRefresh/.test(focusReload),
     'usePageFocusReload 不得调用 shouldForceApiOnFocusRefresh',
@@ -154,7 +157,7 @@ async function testLiveApiCost() {
     timed('pages/projects', `${base}/api/app/pages/projects?page=1&limit=200`),
     timed('habits-grid', `${base}/api/app/pages/tasks/habits-grid`),
   ]);
-  const parallelWorst = Math.max(...bundle.map(b => b.ms));
+  const parallelWorst = Math.max(...bundle.map((b) => b.ms));
   const parallelSum = bundle.reduce((s, b) => s + b.ms, 0);
 
   console.log('[api] tasks total rows =', total);
@@ -181,11 +184,15 @@ async function main() {
   console.log('=== write-then-read lag selftest ===');
   testSourceInvariants();
   testCooldownLogic();
-  await testLiveApiCost();
+  if (process.env.RUN_LIVE_API === '1') {
+    await testLiveApiCost();
+  } else {
+    console.log('[skip] live API cost（设置 RUN_LIVE_API=1 启用）');
+  }
   console.log('=== ALL PASSED ===');
 }
 
-main().catch(e => {
+main().catch((e) => {
   console.error(e);
   process.exit(1);
 });

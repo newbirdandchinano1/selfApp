@@ -2,7 +2,7 @@
  * 节点「一句话更新」：自然语言 → patch 预览 → 确认写入编辑态；
  * arrived / dropped 需二次确认。
  */
-import { useLifeRoadTheme } from '@/constants/life-road-theme';
+
 import type { LifeRoadNodeUpdatePatchJson } from '@/lib/ai-api-client';
 import { Alert, toast, toUserMessage } from '@/lib/app-feedback';
 import {
@@ -13,7 +13,7 @@ import {
   LIFE_ROAD_NODE_STATUS_LABELS,
   type LifeRoadNodeStatus,
 } from '@/lib/life-road/life-road-node-model';
-import { parseLifeRoadNodeUpdate } from '@/lib/zhipu-image-parse';
+import { parseLifeRoadNodeUpdate } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -26,6 +26,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLifeRoadTheme } from '@/hooks/use-life-road-theme';
 
 export type AiLifeRoadNodeUpdateApply = {
   title?: string;

@@ -15,7 +15,7 @@ import {
   DEFAULT_TASKS_DAY_BOUNDARY,
   getDayBoundarySync,
   type TasksDayBoundary,
-} from '@/lib/tasks-logical-day';
+} from '@/lib/tasks/tasks-logical-day';
 
 export type HabitExecutionTime =
   | { allDay: true }

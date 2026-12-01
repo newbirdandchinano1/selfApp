@@ -1,7 +1,7 @@
 import {
   resolveRecipeCategoryIcon,
   type RecipeCategoryIconOption,
-} from '@/lib/recipe-category-icons';
+} from '@/lib/home/recipe-category-icons';
 import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 

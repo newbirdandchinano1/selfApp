@@ -28,7 +28,7 @@ import {
   isWishTypeSelectFieldKey,
   WISH_TYPE_SELECT_OPTIONS,
 } from '@/lib/assistant/confirm-card-fields';
-import { formatSyncStatusLabel } from '@/lib/assistant/commit-result';
+import { formatSyncStatusLabel } from '@/hooks/bridges/assistant/commit-result';
 import {
   deriveDraftFields,
   isCommitConfirmAction,
@@ -234,7 +234,7 @@ export function ActionConfirmCard({
           return;
         }
         if (isMemoTagSelectFieldKey(fieldKey, confirmAction)) {
-          const { getMemoTags } = await import('@/lib/repositories/tags/tag');
+          const { getMemoTags } = await import('@/hooks/bridges/repositories/tags/tag');
           const tags = await getMemoTags();
           if (!tags.length) {
             toast.info('还没有备忘标签，请先在「标签管理」里新建');
@@ -255,7 +255,7 @@ export function ActionConfirmCard({
           });
           return;
         }
-        const { listRecipeCategories } = await import('@/lib/recipes');
+        const { listRecipeCategories } = await import('@/hooks/bridges/recipes');
         const cats = await listRecipeCategories();
         if (!cats.length) {
           toast.info('还没有菜谱分类，请先在「我的菜谱」里新建');

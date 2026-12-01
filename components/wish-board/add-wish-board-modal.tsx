@@ -6,18 +6,18 @@ import {
 import type { WishBoxPalette, WishBoxShadowSet } from '@/constants/wish-box-ui';
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { getHabits } from '@/lib/repositories/habits/habit';
-import type { HabitRow } from '@/lib/repositories/habits/habit.types';
-import { getProjects } from '@/lib/repositories/projects/project';
-import type { ProjectRow } from '@/lib/repositories/projects/project.types';
-import { getTasks } from '@/lib/repositories/tasks/task';
-import type { TaskRow } from '@/lib/repositories/tasks/task.types';
-import { createWishBoardItem } from '@/lib/repositories/wish-board/wish-board';
 import {
+  createWishBoardItem,
+  getPointsBalance,
   loadWishBoardCurrentNetWorth,
-} from '@/lib/repositories/wish-board/wish-board-redeem-conditions';
-import { getPointsBalance } from '@/lib/repositories/points/points';
-import { forgetUnusedWishUploads } from '@/lib/wish-images';
+  loadWishBoardHabits,
+  loadWishBoardProjects,
+  loadWishBoardTasks,
+} from '@/hooks/wish-board/wish-board-entity-writes';
+import type { HabitRow } from '@/lib/repositories/habits/habit.types';
+import type { ProjectRow } from '@/lib/repositories/projects/project.types';
+import type { TaskRow } from '@/lib/repositories/tasks/task.types';
+import { forgetUnusedWishUploads } from '@/hooks/bridges/wish-images';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native';
 
@@ -64,9 +64,9 @@ export function AddWishBoardModal({ visible, onClose, onCreated, initial = null 
       try {
         const [nextBalance, nextProjects, nextTasks, nextHabits, nextNetWorth] = await Promise.all([
           getPointsBalance(),
-          getProjects(),
-          getTasks(),
-          getHabits(),
+          loadWishBoardProjects(),
+          loadWishBoardTasks(),
+          loadWishBoardHabits(),
           loadWishBoardCurrentNetWorth(),
         ]);
         if (cancelled) return;

@@ -3,51 +3,34 @@ import {
   isApiErrorRetryable,
   isDuplicateRecordApiError,
 } from '@/lib/api-client';
+import {
+  beginAppLoading,
+  clearAppLoadingError,
+  endAppLoading,
+  forceResetAppLoading,
+  getAppLoadingError,
+  getAppLoadingPendingCount,
+  invokeFocusedAppLoadingRetryTarget,
+  isAppLoadingActive,
+  registerAppLoadingRetryTarget,
+  setAppLoadingError,
+  subscribeAppLoading,
+  type AppLoadingErrorState,
+} from '@/lib/app-feedback/loading-shell';
 import { isServerBusyError } from '@/lib/app-feedback/to-user-message';
 import { isPageApiAbortError, shouldReportPageApiError } from '@/lib/page-api-error-kind';
 
-type ApiLoadingListener = () => void;
+export type ApiLoadingErrorState = AppLoadingErrorState;
 
-export type ApiLoadingErrorState = {
-  message: string;
-  retryable: boolean;
-};
-
-let pendingCount = 0;
-let loadingError: ApiLoadingErrorState | null = null;
-const listeners = new Set<ApiLoadingListener>();
-let focusedRetryTarget: (() => void) | null = null;
-
-export function getApiLoadingPendingCount(): number {
-  return pendingCount;
-}
-
-export function isApiLoadingActive(): boolean {
-  return pendingCount > 0;
-}
-
-export function getApiLoadingError(): ApiLoadingErrorState | null {
-  return loadingError;
-}
-
-export function subscribeApiLoading(listener: ApiLoadingListener): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function notifyApiLoadingListeners(): void {
-  for (const listener of listeners) {
-    listener();
-  }
-}
-
-export function clearApiLoadingError(): void {
-  if (!loadingError) return;
-  loadingError = null;
-  notifyApiLoadingListeners();
-}
+export const getApiLoadingPendingCount = getAppLoadingPendingCount;
+export const isApiLoadingActive = isAppLoadingActive;
+export const getApiLoadingError = getAppLoadingError;
+export const subscribeApiLoading = subscribeAppLoading;
+export const clearApiLoadingError = clearAppLoadingError;
+export const beginApiLoading = beginAppLoading;
+export const endApiLoading = endAppLoading;
+export const forceResetApiLoading = forceResetAppLoading;
+export const registerApiLoadingRetryTarget = registerAppLoadingRetryTarget;
 
 export function reportApiLoadingError(err: unknown): void {
   // 阶段 D3：Abort 不报错；429/503 已在 fetch 层短退避，勿当业务失败刷屏
@@ -57,21 +40,10 @@ export function reportApiLoadingError(err: unknown): void {
     }
     return;
   }
-  loadingError = {
+  setAppLoadingError({
     message: formatApiErrorMessage(err),
     retryable: isApiErrorRetryable(err),
-  };
-  notifyApiLoadingListeners();
-}
-
-export function beginApiLoading(): void {
-  pendingCount += 1;
-  notifyApiLoadingListeners();
-}
-
-export function endApiLoading(): void {
-  pendingCount = Math.max(0, pendingCount - 1);
-  notifyApiLoadingListeners();
+  });
 }
 
 export async function withApiLoading<T>(fn: () => Promise<T>): Promise<T> {
@@ -116,29 +88,6 @@ export async function withSuppressedApiWriteOverlay<T>(fn: () => Promise<T>): Pr
   }
 }
 
-/** 加载超时或用户重试时强制清零，避免计数与 UI 卡住 */
-export function forceResetApiLoading(): void {
-  if (pendingCount === 0 && !loadingError) return;
-  pendingCount = 0;
-  notifyApiLoadingListeners();
-}
-
-export function registerApiLoadingRetryTarget(target: () => void): () => void {
-  focusedRetryTarget = target;
-  return () => {
-    if (focusedRetryTarget === target) focusedRetryTarget = null;
-  };
-}
-
-function invokeFocusedApiLoadingRetryTarget(): void {
-  if (!focusedRetryTarget) return;
-  try {
-    focusedRetryTarget();
-  } catch (e) {
-    if (__DEV__) console.warn('[api-loading] focused retry target failed', e);
-  }
-}
-
 /** 加载失败或超时后重试：重置计数、作废进行中的 REST 读、清空页面同步标记并触发当前聚焦页 reload */
 export async function retryStuckApiLoading(): Promise<void> {
   clearApiLoadingError();
@@ -148,5 +97,5 @@ export async function retryStuckApiLoading(): Promise<void> {
   const { resetPageApiSession, clearPageLoadedInSession } = await import('@/lib/page-api-session');
   clearPageLoadedInSession();
   resetPageApiSession(undefined, { force: true });
-  invokeFocusedApiLoadingRetryTarget();
+  invokeFocusedAppLoadingRetryTarget();
 }

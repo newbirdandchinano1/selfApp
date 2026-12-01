@@ -1,10 +1,10 @@
 /**
  * 编辑资料「AI 写画像 / 润色」：预填画像输入框，确认后由用户自行保存。
  */
-import { foldFonts, useFoldTheme } from '@/constants/review-fold-theme';
+import { foldFonts } from '@/constants/review-fold-theme';
 import type { ProfilePersonaDraftJson, ProfilePersonaDraftMode } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { draftProfilePersona } from '@/lib/zhipu-image-parse';
+import { draftProfilePersona } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,6 +17,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 const MODES: { key: ProfilePersonaDraftMode; label: string }[] = [
   { key: 'write', label: '写新画像' },

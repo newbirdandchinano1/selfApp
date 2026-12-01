@@ -7,23 +7,23 @@ import {
   FOLD_MOTION_SPRING,
   FoldCountUpText,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
+} from '@/hooks/fold-motion';
 import { HeatBloomCell } from '@/components/tasks/heat-bloom-cell';
-import { TaskFoldMotion, useTaskFoldTheme } from '@/constants/task-fold-theme';
+import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { getTaskUiColors } from '@/constants/design-tokens';
 import { addDays, formatYmd, formatYmdCN } from '@/lib/date';
-import { openFrogHeatmapItem } from '@/lib/open-frog-heatmap-item';
+import { openFrogHeatmapItem } from '@/hooks/bridges/open-frog-heatmap-item';
 import type { FrogCompletionDayItem } from '@/lib/repositories/tasks/frog-completion-events';
 import type { TaskExecutionEventWithTitle } from '@/lib/repositories/tasks/task-execution-events';
 import {
   fetchCompletionHeatmap,
   fetchCompletionHeatmapDayDetail,
-} from '@/lib/tasks-completion-heatmap-api';
+} from '@/hooks/bridges/tasks-completion-heatmap-api';
 import {
   computeMonthlyAverageMap,
   heatmapLevelFromMonthlyAverage,
-} from '@/lib/tasks-global-heatmap';
-import type { TasksDayBoundary } from '@/lib/tasks-logical-day';
+} from '@/lib/tasks/tasks-global-heatmap';
+import type { TasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
@@ -35,6 +35,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 const COMPLETION_HEATMAP_WEEKS = 12;
 /** 设计稿基准格；实际按可用宽度放大铺满左侧区域 */

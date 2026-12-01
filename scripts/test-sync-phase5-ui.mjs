@@ -1,5 +1,6 @@
 /**
  * Phase 5：页面同步状态机拆除的源码不变量。
+ * 主 Tab 已拆成薄壳 + Hook；契约落在 load Hook，而非壳文件。
  * 用法：node scripts/test-sync-phase5-ui.mjs
  */
 import fs from 'node:fs';
@@ -56,17 +57,43 @@ const layout = read('app/_layout.tsx');
 assert(/SyncManager\.start/.test(layout), '_layout 应 SyncManager.start');
 assert(!/startSyncPullPolling\(/.test(layout), '_layout 不得直接 startSyncPullPolling');
 
-const tabs = [
-  'screens/home/HomeScreen.tsx',
-  'screens/tasks/TasksScreen.tsx',
-  'screens/finance/FinanceScreen.tsx',
-  'screens/profile/ProfileScreen.tsx',
-  'components/review/review-hub-screen.tsx',
+/** 薄壳只组装；真实 useLocalQuery / observeLocal:false 在 load Hook */
+const tabLoads = [
+  {
+    shell: 'screens/home/HomeScreen.tsx',
+    load: 'hooks/home/use-home-health-reload.ts',
+    hookImport: 'useHomeScreen',
+  },
+  {
+    shell: 'screens/tasks/TasksScreen.tsx',
+    load: 'hooks/tasks/use-tasks-screen-load.ts',
+    hookImport: 'useTasksScreen',
+  },
+  {
+    shell: 'screens/finance/FinanceScreen.tsx',
+    load: 'hooks/finance/use-finance-screen-load.ts',
+    hookImport: 'useFinanceScreen',
+  },
+  {
+    shell: 'screens/profile/ProfileScreen.tsx',
+    load: 'hooks/profile/use-profile-screen-load.ts',
+    hookImport: 'useProfileScreen',
+  },
+  {
+    shell: 'components/review/review-hub-screen.tsx',
+    load: 'hooks/review/use-review-hub-screen.ts',
+    hookImport: 'useReviewHubScreen',
+  },
 ];
-for (const rel of tabs) {
-  const src = read(rel);
-  assert(/useLocalQuery/.test(src), `${rel} 应使用 useLocalQuery`);
-  assert(/observeLocal:\s*false/.test(src), `${rel} 的 usePageFocusReload 应交由 useLocalQuery 观察本地表`);
+
+for (const { shell, load, hookImport } of tabLoads) {
+  const shellSrc = read(shell);
+  if (hookImport) {
+    assert(new RegExp(hookImport).test(shellSrc), `${shell} 应为薄壳并走 ${hookImport}`);
+  }
+  const src = read(load);
+  assert(/useLocalQuery/.test(src), `${load} 应使用 useLocalQuery`);
+  assert(/observeLocal:\s*false/.test(src), `${load} 的 usePageFocusReload 应交由 useLocalQuery 观察本地表`);
 }
 
 console.log('[pass] phase5 ui invariants');

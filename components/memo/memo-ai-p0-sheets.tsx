@@ -11,7 +11,7 @@ import type {
   MemoDraftFromTextJson,
   MemoDraftStyle,
   MemoSuggestTagsJson,
-} from '@/lib/ai-types';
+} from '@/lib/assistant/ai-types';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useState } from 'react';
 import {

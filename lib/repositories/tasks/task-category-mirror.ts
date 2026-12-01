@@ -1,5 +1,6 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { ensureLocalRowPresent, readLocalRowForWrite } from '@/lib/api-local-row';
-import { getDatabase } from '@/lib/database';
+import { getDatabase } from '@/lib/database/connection';
 
 /**
  * 任务 category_id 外键指向 task_categories；项目分类存于 project_categories 并需镜像到 task_categories。
@@ -49,4 +50,66 @@ export async function ensureTaskCategoryMirrorLocally(categoryId: string): Promi
   );
 
   return (await readLocalRowForWrite('task_categories', cid)) != null;
+}
+
+/**
+ * 项目分类镜像到 task_categories（tasks.category_id 外键）。
+ * 触发器内禁止 INSERT OR REPLACE / ON CONFLICT UPSERT：Expo SQLite 在嵌套语句里仍会报
+ * UNIQUE constraint failed: task_categories.id。改为先 UPDATE，没有行再 INSERT。
+ */
+export async function ensureProjectToTaskCategoryMirrorTriggers(
+  db: SQLiteDatabase,
+): Promise<void> {
+  await db.execAsync(`
+    DROP TRIGGER IF EXISTS trg_project_categories_ai_to_task;
+    DROP TRIGGER IF EXISTS trg_project_categories_au_to_task;
+
+    CREATE TRIGGER trg_project_categories_ai_to_task
+    AFTER INSERT ON project_categories
+    BEGIN
+      UPDATE task_categories
+        SET name = NEW.name,
+            sort_order = NEW.sort_order,
+            created_at = NEW.created_at,
+            updated_at = NEW.updated_at,
+            sync_status = NEW.sync_status,
+            extra_data = NEW.extra_data
+        WHERE id = NEW.id;
+      INSERT INTO task_categories (
+        id, name, sort_order, created_at, updated_at, sync_status, extra_data
+      )
+      SELECT NEW.id, NEW.name, NEW.sort_order, NEW.created_at, NEW.updated_at, NEW.sync_status, NEW.extra_data
+      WHERE NOT EXISTS (SELECT 1 FROM task_categories WHERE id = NEW.id);
+    END;
+
+    CREATE TRIGGER trg_project_categories_au_to_task
+    AFTER UPDATE ON project_categories
+    BEGIN
+      UPDATE task_categories
+        SET name = NEW.name,
+            sort_order = NEW.sort_order,
+            created_at = NEW.created_at,
+            updated_at = NEW.updated_at,
+            sync_status = NEW.sync_status,
+            extra_data = NEW.extra_data
+        WHERE id = NEW.id;
+      UPDATE task_categories
+        SET id = NEW.id,
+            name = NEW.name,
+            sort_order = NEW.sort_order,
+            created_at = NEW.created_at,
+            updated_at = NEW.updated_at,
+            sync_status = NEW.sync_status,
+            extra_data = NEW.extra_data
+        WHERE id = OLD.id
+          AND OLD.id != NEW.id
+          AND NOT EXISTS (SELECT 1 FROM task_categories WHERE id = NEW.id);
+      DELETE FROM task_categories WHERE id = OLD.id AND OLD.id != NEW.id;
+      INSERT INTO task_categories (
+        id, name, sort_order, created_at, updated_at, sync_status, extra_data
+      )
+      SELECT NEW.id, NEW.name, NEW.sort_order, NEW.created_at, NEW.updated_at, NEW.sync_status, NEW.extra_data
+      WHERE NOT EXISTS (SELECT 1 FROM task_categories WHERE id = NEW.id);
+    END;
+  `);
 }

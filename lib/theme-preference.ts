@@ -1,3 +1,4 @@
+/** 主题偏好 R/W（设置层，非 4.B.4 公共纯工具） */
 import { Appearance } from 'react-native';
 
 import { AppSettingKey, getAppSettingRaw, setAppSetting } from '@/lib/app-settings-store';

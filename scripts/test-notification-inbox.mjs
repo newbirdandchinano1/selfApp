@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 阶段 C：通知收件箱映射 / 清理纯逻辑自测（不连 SQLite）。
  * 用法：node --experimental-strip-types scripts/test-notification-inbox.mjs
  */
@@ -8,20 +8,20 @@ import {
   formatInboxBadgeCount,
   formatInboxBadgeDot,
   INBOX_TAB_BADGE_DOT,
-} from '../lib/notification-inbox-badge.ts';
-import { shouldSkipInboxIngestByGate } from '../lib/notification-inbox-ingest-rules.ts';
-import { moduleTabForNotificationCategory } from '../lib/notification-inbox-mapping.ts';
+} from '../lib/notifications/notification-inbox-badge.ts';
+import { shouldSkipInboxIngestByGate } from '../lib/notifications/notification-inbox-ingest-rules.ts';
+import { moduleTabForNotificationCategory } from '../lib/notifications/notification-inbox-mapping.ts';
 import {
   NOTIFICATION_INBOX_MAX_ROWS,
   pickInboxIdsToPrune,
-} from '../lib/notification-inbox-prune.ts';
+} from '../lib/notifications/notification-inbox-prune.ts';
 import {
   aggregateUnreadSourceSnapshot,
   extractInboxSourceEntity,
   inboxRowMatchesAcknowledge,
   sourceAnchorForCategory,
-} from '../lib/notification-inbox-source.ts';
-import { stripReminderAccessorySuffix } from '../lib/notification-strong-reminder.ts';
+} from '../lib/notifications/notification-inbox-source.ts';
+import { stripReminderAccessorySuffix } from '../lib/notifications/notification-strong-reminder.ts';
 
 let passed = 0;
 function test(name, fn) {

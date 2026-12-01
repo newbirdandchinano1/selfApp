@@ -3,21 +3,22 @@
  * 周一～日 · 今日松墨绿高亮 · 圆点：青蛙 / 习惯 / 待办
  * 左右横滑翻周（三页：上周 / 本周 / 下周），点日切日程
  */
-import { FoldRiseIn, useFoldMotionGate } from '@/components/review/fold-motion';
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
-import { fetchTasksCalendarMonth } from '@/lib/tasks-calendar-api';
-import type { TasksCalendarGridDay } from '@/lib/tasks-calendar-data';
+import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
+
+import { fetchTasksCalendarMonth } from '@/hooks/bridges/tasks-calendar-api';
+import type { TasksCalendarGridDay } from '@/lib/tasks/tasks-calendar-data';
 import {
   addWeeksToWeekStart,
   getWeekStartMondayYmd,
   WEEKDAY_SHORT_LABELS,
   weekdayFromYmd,
-} from '@/lib/schedule/week';
+} from '@/hooks/bridges/schedule/week';
 import {
   addDaysToLogicalYmd,
   logicalYmdToLocalDate,
   type TasksDayBoundary,
-} from '@/lib/tasks-logical-day';
+} from '@/hooks/bridges/tasks-logical-day';
 import React from 'react';
 import {
   Pressable,

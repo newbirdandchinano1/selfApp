@@ -10,10 +10,10 @@ import 'react-native-reanimated';
 import { AppSplashScreen } from '@/components/app-splash-screen';
 import { useAppFonts } from '@/hooks/use-app-fonts';
 import { PendingFlushBlockOverlay } from '@/components/pending-flush-block-overlay';
-import { ApiLoadingShell } from '@/components/api-loading-shell';
+import { ApiLoadingShell } from '@/components/ui/api-loading-shell';
 import { AppErrorBoundary } from '@/components/app-error-boundary';
-import { AutoLedgerCoordinator } from '@/components/auto-ledger-coordinator';
-import { ScheduledExpenseCoordinator } from '@/components/scheduled-expense-coordinator';
+import { AutoLedgerCoordinator } from '@/components/finance/auto-ledger-coordinator';
+import { ScheduledExpenseCoordinator } from '@/components/finance/scheduled-expense-coordinator';
 import { CompletionCelebrationHost } from '@/components/completion-celebration-host';
 import { AppDialogHost } from '@/components/app-dialog-host';
 import { AppToastHost } from '@/components/app-toast-host';
@@ -23,57 +23,58 @@ import { AssistantDeepLinkListener } from '@/components/assistant/assistant-deep
 import { GlobalAssistantHost } from '@/components/assistant/global-assistant-host';
 import { GlobalFoodIntakeSheet } from '@/components/assistant/global-food-intake-sheet';
 import { ScreenshotDeepLinkListener } from '@/components/screenshot-deeplink-listener';
-import { NotificationRouter } from '@/components/notification-router';
+import { NotificationRouter } from '@/components/notifications/notification-router';
 import {
   shouldSuppressDailyReviewReminderNotification,
-} from '@/lib/daily-review-reminder-notifications';
+} from '@/hooks/bridges/daily-review-reminder-notifications';
 import {
   shouldSuppressWeeklyReviewReminderNotification,
-} from '@/lib/weekly-review-reminder-notifications';
+} from '@/hooks/bridges/weekly-review-reminder-notifications';
 import {
   shouldSuppressHabitReminderNotification,
-} from '@/lib/habit-reminder-notifications';
-import { shouldSuppressHealthIntakeReminderNotification } from '@/lib/health-intake-reminder-notifications';
-import { shouldSuppressTaskDeadlineReminderNotification } from '@/lib/task-deadline-reminder-notifications';
-import { shouldSuppressProjectProgressReminderNotification } from '@/lib/project-progress-reminder-notifications';
-import { resyncAppNotificationsAfterPreferenceChange } from '@/lib/notification-center';
+} from '@/hooks/bridges/habit-reminder-notifications';
+import { shouldSuppressHealthIntakeReminderNotification } from '@/hooks/bridges/health-intake-reminder-notifications';
+import { shouldSuppressTaskDeadlineReminderNotification } from '@/hooks/bridges/task-deadline-reminder-notifications';
+import { shouldSuppressProjectProgressReminderNotification } from '@/hooks/bridges/project-progress-reminder-notifications';
+import { resyncAppNotificationsAfterPreferenceChange } from '@/hooks/bridges/notification-center';
 import { DayBoundaryProvider } from '@/contexts/day-boundary-context';
 import { ThemePreferenceProvider } from '@/contexts/theme-preference-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { initDatabase } from '@/lib/database';
-import { loadCloudBackupTokenCache } from '@/lib/cloud-backup-config';
-import { hydrateCloudDirtyFromStorage } from '@/lib/cloud-sql-dirty-track';
-import { hydrateApiDirtyFromStorage, markAllPendingTablesDirty } from '@/lib/api-incremental-sync';
+import { useDayBoundarySessionRefresh } from '@/hooks/use-day-boundary-session-refresh';
+import { initDatabase } from '@/hooks/bridges/database';
+import { loadCloudBackupTokenCache } from '@/hooks/bridges/cloud-backup-config';
+import { hydrateCloudDirtyFromStorage } from '@/hooks/bridges/cloud-sql-dirty-track';
+import { hydrateApiDirtyFromStorage, markAllPendingTablesDirty } from '@/hooks/bridges/api-incremental-sync';
 import {
   clearPendingFlushBlock,
   formatPendingFlushError,
   runStartupPendingFlush,
   subscribePendingFlushBlock,
-} from '@/lib/pending-flush-gate';
-import { startCloudPeriodicAlignScheduler } from '@/lib/cloud-sync-scheduler';
-import { loadPersistedIntakeTargets } from '@/lib/global-intake-targets';
-import { loadPersistedIntakeAssistantSelections } from '@/lib/intake-assistant-selection';
-import { loadThemePreference } from '@/lib/theme-preference';
-import { runInitialRestSyncIfNeeded, type InitialSyncProgress } from '@/lib/api-initial-sync';
-import { hydratePageApiSession } from '@/lib/page-api-session';
+} from '@/hooks/bridges/pending-flush-gate';
+import { startCloudPeriodicAlignScheduler } from '@/hooks/bridges/cloud-sync-scheduler';
+import { loadPersistedIntakeTargets } from '@/hooks/bridges/global-intake-targets';
+import { loadPersistedIntakeAssistantSelections } from '@/hooks/bridges/intake-assistant-selection';
+import { loadThemePreference } from '@/hooks/bridges/theme-preference';
+import { runInitialRestSyncIfNeeded, type InitialSyncProgress } from '@/hooks/bridges/api-initial-sync';
+import { hydratePageApiSession } from '@/hooks/bridges/page-api-session';
 import {
   clearExpoSandboxNotifications,
   isExpoSandboxNotificationDisabled,
-} from '@/lib/notification-policy';
+} from '@/hooks/bridges/notification-policy';
 import {
   getNotificationCenterSettings,
   isNotificationCategoryAllowed,
-} from '@/lib/notification-center-settings';
-import { recordNotificationSystemDelivered } from '@/lib/notification-daily-budget';
+} from '@/hooks/bridges/notification-center-settings';
+import { recordNotificationSystemDelivered } from '@/hooks/bridges/notification-daily-budget';
 import {
   resolveNotificationCategoryFromData,
-} from '@/lib/notification-catalog';
-import { resyncReminderAfterAcknowledge } from '@/lib/notification-navigate';
+} from '@/hooks/bridges/notification-catalog';
+import { resyncReminderAfterAcknowledge } from '@/hooks/bridges/notification-navigate';
 import {
   acknowledgeStrongReminder,
   stripReminderAccessorySuffix,
-} from '@/lib/notification-strong-reminder';
-import { isSoftForegroundDeliveryPreferred } from '@/lib/notification-foreground-delivery';
+} from '@/hooks/bridges/notification-strong-reminder';
+import { isSoftForegroundDeliveryPreferred } from '@/hooks/bridges/notification-foreground-delivery';
 import { hideNativeSplashWithRetry } from '@/lib/splash-hide';
 
 /** 本地初始化超过此时长则强制进入主界面，避免启动页无限等待 */
@@ -195,10 +196,14 @@ export const unstable_settings = {
 };
 
 function RootLayoutInner() {
+  useDayBoundarySessionRefresh();
   const colorScheme = useColorScheme();
   const { ready: fontsReady } = useAppFonts();
   const [isDbReady, setIsDbReady] = useState(false);
+  /** 主界面已挂载（可在开屏之下预挂载，避免淡出后空窗） */
   const [showMainApp, setShowMainApp] = useState(false);
+  /** 开屏淡出结束；与 showMainApp 分离，避免互斥导致黑/白屏 */
+  const [splashDone, setSplashDone] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
   const [syncProgress, setSyncProgress] = useState<InitialSyncProgress | null>(null);
   const [flushStatus, setFlushStatus] = useState<string | null>(null);
@@ -225,24 +230,24 @@ function RootLayoutInner() {
           await loadCloudBackupTokenCache();
           if (Platform.OS !== 'web') {
             startCloudPeriodicAlignScheduler();
-            void import('@/lib/sync-manager').then((m) => m.SyncManager.start());
+            void import('@/hooks/bridges/sync-manager').then((m) => m.SyncManager.start());
             if (isExpoSandboxNotificationDisabled()) {
               await clearExpoSandboxNotifications();
             } else {
               // 先清旧版本地 DATE 预约，再重登记到服务端（避免本地+推送双弹）
-              await import('@/lib/notification-scheduler')
+              await import('@/hooks/bridges/notification-scheduler')
                 .then(m => m.clearAllLegacyLocalScheduledNotifications())
                 .catch(() => undefined);
               void resyncAppNotificationsAfterPreferenceChange();
-              void import('@/lib/reminder-push-token').then(m =>
+              void import('@/hooks/bridges/reminder-push-token').then(m =>
                 m.registerReminderPushToken(),
               );
-              void import('@/lib/api/reminder-inbox-sync').then(m =>
+              void import('@/hooks/bridges/api/reminder-inbox-sync').then(m =>
                 m.syncReminderInboxFromServer(),
               );
             }
           } else {
-            void import('@/lib/sync-manager').then((m) => m.SyncManager.start());
+            void import('@/hooks/bridges/sync-manager').then((m) => m.SyncManager.start());
           }
         } catch (e) {
           console.warn('后台初始化失败', e);
@@ -454,8 +459,8 @@ function RootLayoutInner() {
       // 通知与桌面组件解耦：Expo Go 沙盒可跳过通知，但仍应刷新小组件（真机 development 包）
       if (!isExpoSandboxNotificationDisabled()) {
         void resyncAppNotificationsAfterPreferenceChange();
-        void import('@/lib/reminder-push-token').then(m => m.registerReminderPushToken());
-        void import('@/lib/api/reminder-inbox-sync').then(m =>
+        void import('@/hooks/bridges/reminder-push-token').then(m => m.registerReminderPushToken());
+        void import('@/hooks/bridges/api/reminder-inbox-sync').then(m =>
           m.syncReminderInboxFromServer(),
         );
       }
@@ -475,10 +480,18 @@ function RootLayoutInner() {
     return () => clearTimeout(timer);
   }, []);
 
+  const splashExitReady =
+    fontsReady && isDbReady && flushReady && !dbError && !flushError;
+
+  // 开屏仍可退出前先挂主界面，让首页骨架/首屏请求在遮罩下跑完，淡出时不再露空底
+  useEffect(() => {
+    if (splashExitReady) setShowMainApp(true);
+  }, [splashExitReady]);
+
   return (
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         {showMainApp && isDbReady ? (
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, backgroundColor: colorScheme === 'dark' ? '#0b1220' : '#ffffff' }}>
             <ScreenshotDeepLinkListener />
             <AssistantDeepLinkListener />
             <AutoLedgerCoordinator dbReady={isDbReady} />
@@ -542,6 +555,7 @@ function RootLayoutInner() {
             <Stack.Screen name="life-road" />
             <Stack.Screen name="edit-life-direction" />
             <Stack.Screen name="edit-life-road-node/[id]" />
+            <Stack.Screen name="edit-life-road-acceptance" />
             <Stack.Screen name="add-life-bet" />
             <Stack.Screen name="edit-life-bet/[id]" />
             <Stack.Screen name="memo-list" />
@@ -599,10 +613,11 @@ function RootLayoutInner() {
             ) : null}
           </View>
         ) : null}
-        {!showMainApp ? (
+        {!splashDone ? (
           <AppSplashScreen
-            exitReady={fontsReady && isDbReady && flushReady && !dbError && !flushError}
-            onFinish={() => setShowMainApp(true)}
+            // 等主界面已挂上再开始淡出，避免「开屏卸掉 ↔ 主树首帧」之间的空窗
+            exitReady={splashExitReady && showMainApp}
+            onFinish={() => setSplashDone(true)}
             dbError={dbError ?? flushError}
             syncProgress={syncProgress}
             statusText={flushStatus}
@@ -638,7 +653,7 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#ffffff' }}>
       <AppErrorBoundary>
         <ThemePreferenceProvider>
           <DayBoundaryProvider>

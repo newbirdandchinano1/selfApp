@@ -1,13 +1,12 @@
 import { Colors } from '@/constants/theme';
 import { makeTimestampEntityId } from '@/lib/entity-id';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { FINANCE_ACCOUNT_ICON_OPTIONS } from '@/lib/constants/finance-account-icons';
-import { resolveFinanceAccountForAutoLedgerWithDefaults } from '@/lib/finance-account-match';
+import { resolveFinanceAccountForAutoLedgerWithDefaults } from '@/lib/finance/finance-account-match';
 import {
   getCachedFinanceLastUsedAccountId,
   loadFinanceLastUsedAccountId,
   sanitizeFinanceLastUsedAccountId,
-} from '@/lib/finance-last-used-account';
+} from '@/lib/finance/finance-last-used-account';
 import {
   describeFinanceTransferPair,
   parseFinanceSentenceLocal,
@@ -143,6 +142,8 @@ export type FinanceTransactionSheetControllerOptions = {
   launchIntent?: FinanceSheetLaunchIntent | null;
   onClose: () => void;
   onSaved?: () => void;
+  /** 由 UI 注入（主题偏好）；Data 不反向调 Domain hook */
+  colorScheme?: 'light' | 'dark' | null;
 };
 
 export function useFinanceTransactionSheetController({
@@ -150,10 +151,10 @@ export function useFinanceTransactionSheetController({
   launchIntent,
   onClose,
   onSaved,
+  colorScheme,
 }: FinanceTransactionSheetControllerOptions) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const colorScheme = useColorScheme();
   const themeKey = colorScheme === 'dark' ? 'dark' : 'light';
   const baseTheme = Colors[themeKey];
   const isDark = themeKey === 'dark';

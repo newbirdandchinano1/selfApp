@@ -69,10 +69,6 @@ export async function commitWish(
     return fail('forbidden', '心愿兑换不能由助手执行，请打开心愿板手动操作');
   }
 
-  const { createWishBoardItem, updateWishBoardItem, getWishBoardItemById } = await import(
-    '@/lib/repositories/wish-board/wish-board'
-  );
-
   let existingId =
     draftString(draft, 'wish_id') ||
     draftString(draft, 'id') ||
@@ -82,18 +78,6 @@ export async function commitWish(
     draftString(draft, 'original_title') ||
     draftString(draft, 'title') ||
     draftString(draft, 'name');
-
-  if (!existingId && locateTitle) {
-    const ref = await resolveWishRef({
-      ...draft,
-      title: locateTitle,
-      wish_id: undefined,
-      id: undefined,
-      item_id: undefined,
-    });
-    if (!('error' in ref)) existingId = ref.id;
-  }
-
   const title = draftString(draft, 'title') || draftString(draft, 'name');
   const hasDescription = hasOwn(draft, 'description', 'description_text', 'note');
   const description = hasDescription
@@ -134,6 +118,26 @@ export async function commitWish(
           available_from?: string | null;
         })
       : undefined;
+
+  // 空草稿：先 incomplete，再动态 import（避免 Node 测拉到 RN）
+  if (!existingId && !locateTitle && !title) {
+    return fail('incomplete_draft', '缺少心愿标题');
+  }
+
+  const { createWishBoardItem, updateWishBoardItem, getWishBoardItemById } = await import(
+    '@/lib/repositories/wish-board/wish-board'
+  );
+
+  if (!existingId && locateTitle) {
+    const ref = await resolveWishRef({
+      ...draft,
+      title: locateTitle,
+      wish_id: undefined,
+      id: undefined,
+      item_id: undefined,
+    });
+    if (!('error' in ref)) existingId = ref.id;
+  }
 
   if (existingId) {
     const current = await getWishBoardItemById(existingId);

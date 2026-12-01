@@ -8,7 +8,7 @@ import {
   type ExecuteConfirmResult,
 } from '@/lib/assistant/confirm';
 import { openFoodIntakeSheet } from '@/lib/assistant/food-intake-sheet';
-import type { FoodTextIntakeJson } from '@/lib/ai-types';
+import type { FoodTextIntakeJson } from '@/lib/assistant/ai-types';
 import {
   openFinanceSheet,
   type FinanceAiDraftPayload,

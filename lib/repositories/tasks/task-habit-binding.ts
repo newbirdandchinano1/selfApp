@@ -11,7 +11,7 @@ import {
 } from '@/lib/repositories/habits/habit-goal';
 import { parseHabitKind } from '@/lib/repositories/habits/habit-kind';
 import { formatTaskAuditDatetimeLocal } from '@/lib/api-mysql-datetime';
-import { getLogicalLocalYmd, loadTasksDayBoundary } from '@/lib/tasks-logical-day';
+import { getLogicalLocalYmd, loadTasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 import { insertTaskExecutionEvent } from '@/lib/repositories/tasks/task-execution-events';
 import {
   cascadeParentTaskStatusAfterChildChange,

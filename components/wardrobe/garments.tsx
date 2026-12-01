@@ -1,5 +1,5 @@
 import type { WardrobeArt, WardrobeItem } from '@/components/wardrobe/data';
-import { StoredImage } from '@/components/stored-image';
+import { StoredImage } from '@/components/ui/stored-image';
 import React, { memo } from 'react';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 

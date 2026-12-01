@@ -8,8 +8,8 @@ import {
 import { WardrobeGarment, wardrobeItemPhotoSurface } from '@/components/wardrobe/garments';
 import { IconArrow } from '@/components/wardrobe/icons';
 import { PageTitleItal } from '@/components/wardrobe/page-title-ital';
-import { FoldRiseIn, FOLD_MOTION_SPRING, useFoldMotionGate } from '@/components/review/fold-motion';
-import { useWardrobeTheme, wardrobeEm, wardrobeFonts, wardrobeType, type WardrobePalette } from '@/constants/wardrobe-theme';
+import { FoldRiseIn, FOLD_MOTION_SPRING, useFoldMotionGate } from '@/hooks/fold-motion';
+import { wardrobeEm, wardrobeFonts, wardrobeType, type WardrobePalette } from '@/constants/wardrobe-theme';
 import React, { memo, useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
@@ -21,6 +21,7 @@ import {
   type RefreshControlProps,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
 
 export type OutfitsViewProps = {
   outfits: WardrobeOutfit[];

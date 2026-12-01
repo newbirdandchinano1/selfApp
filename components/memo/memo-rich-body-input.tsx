@@ -2,13 +2,13 @@ import {
   buildMemoEditorDocument,
   memoModelToEditorHtml,
   stylesKey,
-} from '@/lib/memo-visual-html';
-import { getApiBaseUrl } from '@/lib/api-config';
+} from '@/hooks/bridges/memo-visual-html';
+import { getApiBaseUrl } from '@/hooks/bridges/api-config';
 import {
   applyMemoFormatToModel,
   type MemoEditModel,
   type MemoFormatAction,
-} from '@/lib/memo-format';
+} from '@/lib/memo/memo-format';
 import React, {
   forwardRef,
   useCallback,

@@ -9,7 +9,7 @@ import {
 import {
   loadAgentPetPosition,
   saveAgentPetPosition,
-} from '@/lib/assistant/agent-pet-prefs';
+} from '@/hooks/bridges/assistant/agent-pet-prefs';
 import React from 'react';
 import { Dimensions, type LayoutRectangle } from 'react-native';
 import {

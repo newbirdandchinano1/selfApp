@@ -11,15 +11,12 @@ import {
 import {
   formatProjectRoadCaption,
   type ProjectRoadLinkSelection,
-} from '@/lib/life-road/project-road-link';
+} from '@/hooks/bridges/life-road/project-road-link';
 import { listWeeksInMonth } from '@/lib/life-road/life-road-weeks';
 import { currentCalendarYear } from '@/lib/life-road/life-road-limits';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
-import {
-  lifeRoadType,
-  useLifeRoadTheme,
-} from '@/constants/life-road-theme';
-import { useWardrobeFonts } from '@/components/wardrobe/use-wardrobe-fonts';
+import { lifeRoadType } from '@/constants/life-road-theme';
+import { useWardrobeFonts } from '@/hooks/wardrobe/use-wardrobe-fonts';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -32,6 +29,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { useLifeRoadTheme } from '@/hooks/use-life-road-theme';
 
 export type MonthGoalPickerFieldProps = {
   selectedMonthGoalId: string | null;

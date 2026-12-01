@@ -1,4 +1,4 @@
-import { loadTasksPreferReduceMotion } from '@/lib/tasks-ui-settings';
+import { loadTasksPreferReduceMotion } from '@/lib/tasks/tasks-ui-settings';
 import React from 'react';
 import { AccessibilityInfo, AppState } from 'react-native';
 

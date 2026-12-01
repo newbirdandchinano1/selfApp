@@ -1,13 +1,14 @@
 /**
  * 阶段 F：时间线单条事件卡（右侧浅底圆角卡 + 左侧粗色条 + 图标 + 标题 + 类型）
  */
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { assignDisplayKindLabel } from '@/lib/schedule/assign-kind-sort';
+import { assignDisplayKindLabel } from '@/hooks/bridges/schedule/assign-kind-sort';
 import type { TimelineEvent } from '@/lib/schedule/timeline/types';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 import { resolveTimelineTone } from '@/components/tasks/timeline/timeline-tone';
 

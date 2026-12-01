@@ -1,10 +1,10 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { addRecipeCookLog } from '@/lib/recipe-cook-log';
-import { getRecipePalette } from '@/lib/recipe-theme';
-import { recordRecipeCooked, type RecipeItem } from '@/lib/recipes';
-import { generateRecipeCookComment } from '@/lib/zhipu-image-parse';
+import { addRecipeCookLog } from '@/hooks/bridges/recipe-cook-log';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
+import { recordRecipeCooked, type RecipeItem } from '@/hooks/bridges/recipes';
+import { generateRecipeCookComment } from '@/hooks/bridges/zhipu-image-parse';
 import { PaletteDark, PaletteLight } from '@/constants/design-tokens';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';

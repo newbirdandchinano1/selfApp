@@ -1,7 +1,7 @@
 /**
  * Agent 端用户偏好 CRUD（Agent 文件为真相源）。
  */
-import { getAgentApiKey, getAgentBaseUrl } from '@/lib/agent-config';
+import { getAgentApiKey, getAgentBaseUrl } from '@/lib/assistant/agent-config';
 import { ApiRequestError } from '@/lib/api/http';
 
 /** 单用户 App 与 Agent 约定的默认 user_id */

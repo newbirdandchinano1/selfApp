@@ -1,5 +1,12 @@
+/**
+ * 页面级加载 React 门面（3.A.2）。
+ *
+ * 契约：cacheOnly / dirty / wrapLoad 语义见 `@/lib/PAGE_API_CONTRACT.md`。
+ * 业务 Hook 只应使用本文件的 wrapLoad / usePagePullRefresh，禁止私自复制 guard+body+finalize。
+ */
+
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from "expo-router/react-navigation";
+import { useFocusEffect } from 'expo-router/react-navigation';
 
 import { useRegisterApiLoadingRetry } from '@/hooks/use-register-api-loading-retry';
 import { usePullToRefresh, type UsePullToRefreshResult } from '@/hooks/use-pull-to-refresh';
@@ -21,16 +28,17 @@ import { runGuardedPageApiLoad } from '@/lib/page-api-load-guard';
 export type PageWrapLoadResult = {
   ok: boolean;
   restFailed: boolean;
+  /** 契约上恒为 false；保留字段兼容旧调用方解构 */
   cacheOnly: boolean;
   fnResult: boolean | void | Record<string, unknown>;
 };
 
 /**
  * 页面数据加载：默认只读 SQLite。
- * 是否与服务器对齐由 cursor + bootstrap_done + 行字段决定，不由本 hook。
+ * 是否与服务器对齐由 cursor + bootstrap_done + 行字段 / SyncManager 决定，不由本 hook 的 cacheOnly。
  */
 export function usePageApiSync(pageKey: string) {
-  const [synced, setSynced] = useState(() => hasPageLoadedFromServer(pageKey));
+  const [, setSynced] = useState(() => hasPageLoadedFromServer(pageKey));
 
   useFocusEffect(
     useCallback(() => {
@@ -45,14 +53,16 @@ export function usePageApiSync(pageKey: string) {
   );
 
   const wrapLoad = useCallback(
-    async (fn: () => Promise<boolean | void | Record<string, unknown>>, forceRefresh = false): Promise<PageWrapLoadResult> => {
+    async (
+      fn: () => Promise<boolean | void | Record<string, unknown>>,
+      forceRefresh = false,
+    ): Promise<PageWrapLoadResult> => {
       const readOpts = resolvePageApiReadOpts(pageKey, forceRefresh);
-      const needsRest = true || forceRefresh || !readOpts.cacheOnly;
 
       const execute = async (): Promise<PageWrapLoadResult> => {
         const { ok, restFailed } = await runPageLoadBody(pageKey, fn, readOpts, forceRefresh);
         finalizePageLoadSession(pageKey, readOpts, ok, restFailed);
-        if (ok !== false && !restFailed && (true || !readOpts.cacheOnly)) {
+        if (ok !== false && !restFailed) {
           setSynced(true);
         }
         return {
@@ -63,13 +73,11 @@ export function usePageApiSync(pageKey: string) {
         };
       };
 
-      if (needsRest) {
-        return runGuardedPageApiLoad(pageKey, execute, {
-          debounce: !forceRefresh && hasPageLoadedInSession(pageKey),
-          force: forceRefresh,
-        }) as Promise<PageWrapLoadResult>;
-      }
-      return execute();
+      // 一律经 guard：会话内 focus 防抖；forceRefresh 去重跳过
+      return runGuardedPageApiLoad(pageKey, execute, {
+        debounce: !forceRefresh && hasPageLoadedInSession(pageKey),
+        force: forceRefresh,
+      });
     },
     [pageKey],
   );
@@ -92,9 +100,8 @@ export function usePageApiSync(pageKey: string) {
     wrapLoad,
     markSynced,
     resetSync,
-    /** 手动通知祖先页面：server-authoritative 下重读本地库，否则从服务端全量重拉 */
-    notifyAncestorsDataChanged: () =>
-      true ? notifyPageDataChanged(pageKey) : notifyPageDataChanged(pageKey),
+    /** 子页写入后通知祖先：清会话标记，下次聚焦重读本地 SQLite */
+    notifyAncestorsDataChanged: () => notifyPageDataChanged(pageKey),
   };
 }
 

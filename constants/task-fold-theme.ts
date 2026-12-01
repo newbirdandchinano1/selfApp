@@ -3,7 +3,15 @@
  * Paper warm · Pond green · Lily lime · Sun amber；仅任务相关页消费。
  */
 import { appFonts } from '@/constants/app-fonts';
-import { useAppTheme } from '@/hooks/use-app-theme';
+import {
+  BRAND_AMBER_DARK,
+  BRAND_INK2_DARK,
+  BRAND_INK_DARK,
+  BRAND_MUTED_DARK,
+  BRAND_PINE_DARK,
+  BRAND_SAGE,
+  BRAND_WHITE,
+} from '@/constants/brand-shared';
 
 export const TASK_FOLD_LIGHT = {
   paper: '#F4F0E8',
@@ -23,7 +31,7 @@ export const TASK_FOLD_LIGHT = {
   lily2: '#E8EFD9',
   mist: '#E6ECE0',
   water: '#93B4A3',
-  sage: '#7FA695',
+  sage: BRAND_SAGE,
   sage2: '#DDE8E0',
   sun: '#D6974B',
   sun2: '#F5E6CB',
@@ -38,7 +46,7 @@ export const TASK_FOLD_LIGHT = {
   faint: '#98A197',
   line: '#E6DDCE',
   line2: '#D8CDBB',
-  white: '#FFFDF8',
+  white: BRAND_WHITE,
   track: '#ECE6D8',
   heat0: '#ECE7DA',
   heat1: '#DEE8CE',
@@ -64,9 +72,9 @@ export const TASK_FOLD_DARK: TaskFoldPalette = {
   card: 'rgba(255,252,245,0.06)',
   cardSoft: 'rgba(255,252,245,0.08)',
   cream: '#1F2A24',
-  ink: '#F2EEE4',
-  ink2: '#C6D0C9',
-  pond: '#A9C7B9',
+  ink: BRAND_INK_DARK,
+  ink2: BRAND_INK2_DARK,
+  pond: BRAND_PINE_DARK,
   pond2: '#8DB5A3',
   onPond: '#F7F4E9',
   frog: '#7FA06F',
@@ -75,22 +83,22 @@ export const TASK_FOLD_DARK: TaskFoldPalette = {
   lily2: 'rgba(201,217,163,0.18)',
   mist: 'rgba(230,236,224,0.12)',
   water: '#93B4A3',
-  sage: '#7FA695',
+  sage: BRAND_SAGE,
   sage2: 'rgba(127,166,149,0.22)',
-  sun: '#E0B072',
+  sun: BRAND_AMBER_DARK,
   sun2: 'rgba(214,151,75,0.18)',
-  amber: '#E0B072',
+  amber: BRAND_AMBER_DARK,
   amber2: 'rgba(224,176,114,0.18)',
   amberInk: '#EFC894',
   rose: '#E08B6D',
   rose2: 'rgba(196,112,85,0.2)',
   clay: '#E08B6D',
   clay2: 'rgba(224,139,109,0.2)',
-  muted: '#8A968F',
+  muted: BRAND_MUTED_DARK,
   faint: '#7A8A82',
   line: 'rgba(230,221,206,0.14)',
   line2: 'rgba(230,221,206,0.24)',
-  white: '#FFFDF8',
+  white: BRAND_WHITE,
   track: 'rgba(236,230,216,0.14)',
   heat0: '#26312B',
   heat1: '#33473D',
@@ -190,16 +198,3 @@ export const TaskFoldMotion = {
   /** 新建习惯：名称光标闪烁半周期 */
   habitCaretBlink: 700,
 } as const;
-
-export function useTaskFoldTheme(): {
-  tf: TaskFoldPalette;
-  isDark: boolean;
-  fonts: typeof taskFoldFonts;
-} {
-  const { isDark } = useAppTheme();
-  return {
-    tf: isDark ? TASK_FOLD_DARK : TASK_FOLD_LIGHT,
-    isDark,
-    fonts: taskFoldFonts,
-  };
-}

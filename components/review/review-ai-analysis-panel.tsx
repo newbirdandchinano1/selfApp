@@ -1,12 +1,13 @@
 import { FoldCard } from '@/components/review/fold-ui';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getMinTouchTarget, Radius, Spacing, Typography } from '@/constants/design-tokens';
-import { useFoldTheme } from '@/constants/review-fold-theme';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
+
 import {
   formatReviewAiPayloadForCopy,
   parseReviewAiPayload,
   reviewAiPreviewTitle,
-} from '@/lib/review-ai-sections';
+} from '@/hooks/bridges/review-ai-sections';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';

@@ -1,8 +1,12 @@
-/** 页面首次 REST 全量加载：防抖 + 去重，避免快速切换 Tab 重复请求 */
+/**
+ * 页面 load 防抖 + inflight 去重（3.A.2）。
+ * 只做调度，不决定是否 REST / cacheOnly；编排见 page-api-session + use-page-api-sync。
+ * 契约：PAGE_API_CONTRACT.md —— 业务禁止私自复制本文件逻辑。
+ */
 
 const PAGE_FOCUS_DEBOUNCE_MS = 350;
 
-const inflightPageLoads = new Map<string, Promise<boolean | void>>();
+const inflightPageLoads = new Map<string, Promise<unknown>>();
 const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export type GuardedPageLoadOpts = {
@@ -23,11 +27,11 @@ function clearDebounceTimer(pageKey: string): void {
 /**
  * 同一 pageKey 进行中的加载复用同一 Promise；focus 场景默认 350ms 防抖。
  */
-export function runGuardedPageApiLoad(
+export function runGuardedPageApiLoad<T>(
   pageKey: string,
-  fn: () => Promise<boolean | void>,
+  fn: () => Promise<T>,
   opts?: GuardedPageLoadOpts,
-): Promise<boolean | void> {
+): Promise<T> {
   const key = pageKey.trim();
   if (!key) return fn();
 
@@ -35,7 +39,7 @@ export function runGuardedPageApiLoad(
   const force = opts?.force ?? false;
 
   if (debounce && !force) {
-    return new Promise((resolve, reject) => {
+    return new Promise<T>((resolve, reject) => {
       clearDebounceTimer(key);
       const timer = setTimeout(() => {
         debounceTimers.delete(key);
@@ -49,7 +53,7 @@ export function runGuardedPageApiLoad(
 
   if (!force) {
     const existing = inflightPageLoads.get(key);
-    if (existing) return existing;
+    if (existing) return existing as Promise<T>;
   } else {
     clearDebounceTimer(key);
   }

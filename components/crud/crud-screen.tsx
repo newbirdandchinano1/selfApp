@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ScreenLoadingShell } from '@/components/screen-loading-shell';
+import { ScreenLoadingShell } from '@/components/ui/screen-loading-shell';
 import { ScreenHeader, type ScreenHeaderProps } from '@/components/ui/screen-header';
 import { useAppTheme } from '@/hooks/use-app-theme';
 

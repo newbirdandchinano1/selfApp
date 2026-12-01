@@ -1,6 +1,7 @@
 /**
- * 页面 API 范围与脏标记映射的唯一来源。
+ * 页面 API 范围与脏标记映射的唯一来源（3.A.2）。
  * page-api-session / ancestry / page-sync 均从此处引用，勿再各维护一份。
+ * 契约总览：PAGE_API_CONTRACT.md（dirty 映射只改本文件）。
  */
 
 /** 底部 Tab 主页面 pageKey，与 app/(tabs) 中 PAGE_API_KEY 一致 */

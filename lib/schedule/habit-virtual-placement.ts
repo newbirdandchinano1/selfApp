@@ -4,7 +4,7 @@
  * - 执行时间段（extra_data.executionTime）：默认全天不入格；仅指定起止时间段才入格
  * - 提醒（reminder）仅驱动通知，不决定是否入格
  */
-import { isHabitScheduledOnLogicalYmd, type HabitCycleTab } from '@/lib/habit-schedule';
+import { isHabitScheduledOnLogicalYmd, type HabitCycleTab } from '@/lib/tasks/habit-schedule';
 import { isBuildHabitSucceeded } from '@/lib/repositories/habits/habit-build-success';
 import { isBuildNDaysPeriodHiddenOnViewDay } from '@/lib/repositories/habits/habit-build-n-days-period';
 import {
@@ -38,8 +38,8 @@ import {
   scheduleEndMinutesFromDayBoundary,
   type AxisLike,
 } from '@/lib/schedule/axis';
-import { isHabitVisibleOnCalendarDay } from '@/lib/tasks-calendar-data';
-import type { TasksDayBoundary } from '@/lib/tasks-logical-day';
+import { isHabitVisibleOnCalendarDay } from '@/lib/tasks/tasks-calendar-data';
+import type { TasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 
 /** 养成：允许按循环入格的模式（提示文案用；入格日以 isHabitScheduledOnLogicalYmd 为准） */
 export const HABIT_SCHEDULE_PLACEABLE_TABS: readonly HabitCycleTab[] = [

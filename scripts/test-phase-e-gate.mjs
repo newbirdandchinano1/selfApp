@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 阶段 E：前端门禁 — 双 sync 去重、Abort 不重复写库、timeout 契约、错误分类、模块开关。
  *
  *   npx --yes tsx scripts/test-phase-e-gate.mjs
@@ -14,11 +14,11 @@ import {
   shouldReportPageApiError,
 } from '../lib/page-api-error-kind.ts';
 import { PAGE_API_TIMEOUTS_MS } from '../lib/page-api-timeouts.ts';
-import { createInflightMerger, mergeAbortSignals } from '../lib/tasks-page-load-scheduler.ts';
+import { createInflightMerger, mergeAbortSignals } from '../lib/tasks/tasks-page-load-scheduler.ts';
 import {
   TASKS_PAGE_MAX_CONCURRENCY,
   isTasksModuleLoadingEnabled,
-} from '../lib/tasks-page-module-loading.ts';
+} from '../lib/tasks/tasks-page-module-loading.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
@@ -79,14 +79,15 @@ check('模块加载灰度默认开', () => {
 });
 
 check('首屏不再阻塞 await syncTasksTableFromApi（源码门禁）', () => {
-  const coreSrc = readFileSync(join(root, 'lib/tasks-page-api.ts'), 'utf8');
-  const projectsSrc = readFileSync(join(root, 'lib/projects-list-api.ts'), 'utf8');
-  const screenSrc = readFileSync(join(root, 'screens/tasks/TasksScreen.tsx'), 'utf8');
+  const coreSrc = readFileSync(join(root, 'lib/tasks/tasks-page-api.ts'), 'utf8');
+  const projectsSrc = readFileSync(join(root, 'lib/tasks/projects-list-api.ts'), 'utf8');
+  // 1.A 后 TasksScreen 已是薄壳；首屏加载契约看 Hook
+  const loadSrc = readFileSync(join(root, 'hooks/tasks/use-tasks-screen-load.ts'), 'utf8');
   // core / projects-list：仅 forceRefresh 路径可前置 sync；默认 skip
   assert.match(projectsSrc, /skipTasksTableSync/);
   assert.match(coreSrc, /全表 sync 不阻塞 core/);
-  assert.match(screenSrc, /fetchTasksBootstrapV2Bundle/);
-  assert.match(screenSrc, /后台 tasks sync/);
+  assert.match(loadSrc, /fetchTasksBootstrapV2Bundle/);
+  assert.match(loadSrc, /后台 tasks sync|syncTasksTableFromApi/);
 });
 
 check('错误分类：timeout vs abort / 429 / 503', () => {
@@ -198,6 +199,17 @@ check('对照：禁止只收紧后端（文档常量存在即视为前端已同�
     throw new Error('拒绝上线：仅后端限流未收前端 timeout');
   }
   assert.ok(PAGE_API_TIMEOUTS_MS.core < 30_000);
+});
+
+check('完成/inbox 纯函数已外提（源码门禁）', () => {
+  const inbox = readFileSync(join(root, 'lib/tasks/project-inbox-progress.ts'), 'utf8');
+  assert.match(inbox, /export function isProjectInboxProgressComplete/);
+  assert.match(inbox, /export function shouldReactivateInboxCompletedProject/);
+  assert.match(inbox, /export function getProjectInboxAutoArchiveDueYmd/);
+  const helpers = readFileSync(join(root, 'hooks/tasks/tasks-screen-helpers.ts'), 'utf8');
+  assert.match(helpers, /from '@\/lib\/tasks\/project-inbox-progress'/);
+  const mutations = readFileSync(join(root, 'hooks/tasks/tasks-project-mutations.ts'), 'utf8');
+  assert.match(mutations, /shouldReactivateInboxCompletedProject/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

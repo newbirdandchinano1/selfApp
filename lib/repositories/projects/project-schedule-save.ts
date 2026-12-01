@@ -1,4 +1,4 @@
-import type { ScheduleMetaLike } from '@/lib/schedule-inherit';
+import type { ScheduleMetaLike } from '@/lib/tasks/schedule-inherit';
 
 /** 保存项目前：从截止日期文案补全 schedule.range（防止选择器回传未写入 state） */
 export function ensureProjectScheduleMetaForSave(

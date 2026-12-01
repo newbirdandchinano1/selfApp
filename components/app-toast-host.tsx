@@ -11,7 +11,7 @@ import {
   FeedbackToastGlyph,
   type FeedbackTone,
 } from '@/components/feedback/feedback-icons';
-import { FOLD_MOTION_EASE } from '@/components/review/fold-motion';
+import { FOLD_MOTION_EASE } from '@/hooks/fold-motion';
 import {
   subscribeAppToast,
   type AppToastKind,

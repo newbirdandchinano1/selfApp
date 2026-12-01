@@ -12,7 +12,7 @@ import {
   markAgentPetBubbleShown,
   setAgentPetVisible,
   subscribeAgentPetVisible,
-} from '@/lib/assistant/agent-pet-prefs';
+} from '@/hooks/bridges/assistant/agent-pet-prefs';
 import {
   createThinkingState,
   type AgentThinkingState,

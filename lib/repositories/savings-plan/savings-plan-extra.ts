@@ -1,12 +1,17 @@
-import type { TaskPriorityKey } from '@/components/composer/task-priority-matrix';
+/** 与 composer 艾森豪威尔矩阵同形；类型留在数据层，避免 repository → components */
+export type SavingsPlanPriorityKey =
+  | 'urgent-important'
+  | 'urgent-not-important'
+  | 'not-urgent-important'
+  | 'not-urgent-not-important';
 
 export type SavingsPlanExtraPayload = {
-  priority?: TaskPriorityKey;
+  priority?: SavingsPlanPriorityKey;
   /** 历史关联字段：心愿单已下线，仅兼容旧 extra_data */
   wish_item_id?: string;
 };
 
-const VALID_PRIORITIES: TaskPriorityKey[] = [
+const VALID_PRIORITIES: SavingsPlanPriorityKey[] = [
   'urgent-important',
   'urgent-not-important',
   'not-urgent-important',
@@ -21,8 +26,8 @@ export function parseSavingsPlanExtra(raw: string | null | undefined): SavingsPl
     const o = parsed as Record<string, unknown>;
     const extra: SavingsPlanExtraPayload = {};
     const priority = o.priority;
-    if (typeof priority === 'string' && VALID_PRIORITIES.includes(priority as TaskPriorityKey)) {
-      extra.priority = priority as TaskPriorityKey;
+    if (typeof priority === 'string' && VALID_PRIORITIES.includes(priority as SavingsPlanPriorityKey)) {
+      extra.priority = priority as SavingsPlanPriorityKey;
     }
     const wish_item_id =
       typeof o.wish_item_id === 'string' && o.wish_item_id.trim() ? o.wish_item_id.trim() : undefined;
@@ -67,7 +72,7 @@ export function setSavingsWishItemIdInExtra(raw: string | null | undefined, wish
   return mergeSavingsPlanExtra(raw, { wish_item_id: wishId ?? '' });
 }
 
-export function priorityLabel(key: TaskPriorityKey): string {
+export function priorityLabel(key: SavingsPlanPriorityKey): string {
   switch (key) {
     case 'urgent-important':
       return '紧急重要';

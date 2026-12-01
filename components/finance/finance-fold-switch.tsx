@@ -1,8 +1,9 @@
 /**
  * 折页 · 财务开关：对齐设计稿「定时支出开关」260ms 弹簧拇指。
  */
-import { FOLD_MOTION_SPRING } from '@/components/review/fold-motion';
-import { useFinanceFoldTheme } from '@/constants/finance-fold-theme';
+import { FOLD_MOTION_SPRING } from '@/hooks/fold-motion';
+import { useFinanceFoldTheme } from '@/hooks/use-finance-fold-theme';
+
 import React from 'react';
 import { Animated, Pressable, StyleSheet } from 'react-native';
 

@@ -1,4 +1,4 @@
-import { useHealthHomeTheme } from '@/constants/health-home-theme';
+
 import {
   clampHealthThresholdPercent,
   healthMetricThresholdAbsolute,
@@ -7,14 +7,14 @@ import {
   saveHealthMetricPointsSettings,
   type HealthMetricKey,
   type HealthMetricPointsSettings,
-} from '@/lib/health-metric-points-settings';
+} from '@/hooks/bridges/health-metric-points-settings';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import { formatPoints, normalizeRewardPoints } from '@/lib/reward-points';
 import {
   formatHealthMetricLedgerRefTitle,
   formatPointsLedgerReasonLabel,
 } from '@/lib/points-ledger-reason-label';
-import { listLocalPointsLedger } from '@/lib/repositories/points/points';
+import { listLocalPointsLedger } from '@/hooks/bridges/repositories/points/points';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -34,6 +34,7 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHealthHomeTheme } from '@/hooks/use-health-home-theme';
 
 export type HealthMetricDaySnapshot = {
   current: number;

@@ -4,15 +4,15 @@ import {
   type WishBoxShadowSet,
 } from '@/constants/wish-box-ui';
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
-import { formatSignedMoneyTrunc2 } from '@/lib/finance-net-worth';
+import { formatSignedMoneyTrunc2 } from '@/hooks/bridges/finance-net-worth';
 import {
   formatAvailableFromLabel,
   formatWishHabitConditionMeta,
   type WishBoardRedeemConditionCheck,
   type WishBoardRedeemConditionKind,
   type WishBoardRedeemEligibility,
-} from '@/lib/repositories/wish-board/wish-board-redeem-conditions';
-import { buildWishBoardGapCoachTemplate } from '@/lib/wish-board-gap-coach-template';
+} from '@/hooks/wish-board/wish-board-entity-writes';
+import { buildWishBoardGapCoachTemplate } from '@/hooks/bridges/wish-board-gap-coach-template';
 import React, { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

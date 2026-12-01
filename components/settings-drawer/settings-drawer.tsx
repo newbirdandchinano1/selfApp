@@ -1,5 +1,6 @@
-import { useFoldMotionGate } from '@/components/review/fold-motion';
-import { useFoldTheme } from '@/constants/review-fold-theme';
+import { useFoldMotionGate } from '@/hooks/fold-motion';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
+
 import { MaterialIcons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import React, { useCallback, useEffect, useMemo } from 'react';

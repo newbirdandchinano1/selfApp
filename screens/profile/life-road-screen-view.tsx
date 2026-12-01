@@ -1,0 +1,288 @@
+/**
+ * 道路主页纯展示（1.D.4）：工作台 / 全景两态，数据与回调来自 useLifeRoadScreen。
+ */
+import { LifeRoadHubPane } from '@/components/life-road/life-road-hub-pane';
+import { LifeRoadPanoramaPane } from '@/components/life-road/life-road-panorama-pane';
+import { AppIcon } from '@/components/ui/app-icon';
+import { Spacing } from '@/constants/design-tokens';
+import { lifeRoadType } from '@/constants/life-road-theme';
+import type { LifeRoadScreenModel } from '@/hooks/life-road/use-life-road-screen';
+import { lifeRoadScreenStyles as styles } from '@/screens/profile/life-road-screen.styles';
+import { Stack } from 'expo-router';
+import React from 'react';
+import {
+  ActivityIndicator,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+export type LifeRoadScreenViewProps = LifeRoadScreenModel;
+
+export function LifeRoadScreenView({
+  lr,
+  motionOn,
+  insetsTop,
+  insetsBottom,
+  viewMode,
+  loading,
+  syncing,
+  syncStamp,
+  model,
+  yearNow,
+  monthNow,
+  quarterNow,
+  refreshControl,
+  scrollRef,
+  scrollOffsetYRef,
+  monthNode,
+  monthTitle,
+  monthNote,
+  monthProjects,
+  hubContextDrawerOpen,
+  qPreviewTitle,
+  qPreviewShort,
+  currentQuarterTitle,
+  currentYearTitle,
+  directionBody,
+  weekRangeLabel,
+  weekTasks,
+  weekEmptyReason,
+  weekLoading,
+  unplannedCount,
+  keywords,
+  selectedQuarterTab,
+  revealEmptySeason,
+  focusPulseId,
+  unplannedProjects,
+  unplannedCategories,
+  unplannedTreeMap,
+  reload,
+  setManualMode,
+  setHubContextDrawerOpen,
+  setSelectedQuarterTab,
+  setRevealEmptySeason,
+  openDirection,
+  openNode,
+  openCreateCurrentMonth,
+  openCreateProject,
+  openTaskOrProject,
+  openProject,
+  onBack,
+  onStationRef,
+  currentQuarterSlot,
+  currentYearBranch,
+}: LifeRoadScreenViewProps) {
+  return (
+    <SafeAreaView style={[styles.root, { backgroundColor: lr.paper }]} edges={['left', 'right']}>
+      <Stack.Screen options={{ headerShown: false }} />
+
+      <View
+        style={[
+          styles.appBar,
+          {
+            paddingTop: insetsTop + 6,
+            borderBottomColor: viewMode === 'panorama' ? lr.line : 'transparent',
+            backgroundColor: lr.paper,
+          },
+        ]}>
+        <Pressable
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel={viewMode === 'panorama' ? '返回工作台' : '返回我的'}
+          hitSlop={10}
+          style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1, minWidth: 56 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <AppIcon name="chevron-left" size={16} color={lr.sage} />
+            <Text style={{ fontSize: 12, fontWeight: '500', color: lr.sage }}>
+              {viewMode === 'panorama' ? '工作台' : '我的'}
+            </Text>
+          </View>
+        </Pressable>
+
+        <View style={styles.appBarTitleWrap}>
+          <Text style={[lifeRoadType.appTitle, { color: lr.ink, fontSize: 14 }]}>
+            {viewMode === 'panorama' ? '道路全景' : '我的道路'}
+          </Text>
+          {viewMode === 'hub' ? (
+            <Pressable
+              onPress={() => void reload(true)}
+              hitSlop={6}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
+              {syncing ? (
+                <>
+                  <View style={[styles.sdot, { backgroundColor: lr.amber }]} />
+                  <Text style={{ fontSize: 10, color: lr.sage }}>正在同步…</Text>
+                </>
+              ) : (
+                <>
+                  <View style={[styles.sdot, { backgroundColor: '#5F8A6E' }]} />
+                  <Text style={{ fontSize: 10, color: lr.muted }}>
+                    工作台 · {monthNow}月 · {syncStamp}
+                  </Text>
+                </>
+              )}
+            </Pressable>
+          ) : null}
+        </View>
+
+        {viewMode === 'hub' ? (
+          <Pressable
+            onPress={() => setManualMode('panorama')}
+            accessibilityLabel="全景"
+            style={({ pressed }) => [
+              styles.pillBtn,
+              { backgroundColor: lr.ink, opacity: pressed ? 0.9 : 1 },
+            ]}>
+            <Text style={{ color: lr.onRoad, fontSize: 11, fontWeight: '600' }}>全景</Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={() => openNode({ mode: 'create', kind: 'year', calendar_year: yearNow + 1 })}
+            accessibilityLabel={`新建 ${yearNow + 1} 年`}
+            hitSlop={8}
+            style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: lr.amber }}>
+              + {yearNow + 1}年
+            </Text>
+          </Pressable>
+        )}
+      </View>
+
+      <ScrollView
+        ref={(node) => {
+          scrollRef.current = node as unknown as typeof scrollRef.current;
+        }}
+        refreshControl={refreshControl}
+        onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          scrollOffsetYRef.current = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          paddingBottom: insetsBottom + Spacing['6xl'],
+        }}
+        showsVerticalScrollIndicator={false}>
+        {loading && !model ? (
+          <ActivityIndicator style={{ marginTop: 40 }} color={lr.pine} />
+        ) : viewMode === 'hub' ? (
+          <LifeRoadHubPane
+            lr={lr}
+            motionOn={motionOn}
+            monthNow={monthNow}
+            yearNow={yearNow}
+            quarterNow={quarterNow}
+            monthNode={monthNode}
+            monthTitle={monthTitle}
+            monthNote={monthNote}
+            monthProjects={monthProjects}
+            hubContextDrawerOpen={hubContextDrawerOpen}
+            onToggleHubContextDrawer={() => setHubContextDrawerOpen((v) => !v)}
+            qPreviewTitle={qPreviewTitle}
+            qPreviewShort={qPreviewShort}
+            currentQuarterTitle={currentQuarterTitle}
+            currentYearTitle={currentYearTitle}
+            directionBody={directionBody}
+            onPressQuarter={() => {
+              if (currentQuarterSlot?.node) {
+                openNode({ mode: 'edit', node: currentQuarterSlot.node });
+              } else {
+                openNode({
+                  mode: 'create',
+                  kind: 'quarter',
+                  calendar_year: yearNow,
+                  quarter: quarterNow,
+                  parent_id: currentYearBranch?.node?.id ?? null,
+                });
+              }
+            }}
+            onPressYear={() => {
+              if (currentYearBranch?.node) {
+                openNode({ mode: 'edit', node: currentYearBranch.node });
+              } else {
+                openNode({ mode: 'create', kind: 'year', calendar_year: yearNow });
+              }
+            }}
+            onPressDirection={openDirection}
+            onEditMonth={() => {
+              if (monthNode) openNode({ mode: 'edit', node: monthNode });
+            }}
+            onCreateMonth={openCreateCurrentMonth}
+            weekRangeLabel={weekRangeLabel}
+            weekTasks={weekTasks}
+            weekEmptyReason={weekEmptyReason}
+            weekLoading={weekLoading}
+            onPressWeekTask={openTaskOrProject}
+            onPressWeekViewAll={() => {
+              const pid = weekTasks[0]?.projectId;
+              if (pid) openProject(pid);
+            }}
+            onCreateProject={openCreateProject}
+            onPressWeekSchedule={() => {
+              if (monthNode) openNode({ mode: 'edit', node: monthNode });
+            }}
+            onPressProject={openProject}
+            unplannedCount={unplannedCount}
+            onPressUnplanned={() => setManualMode('panorama')}
+          />
+        ) : (
+          <LifeRoadPanoramaPane
+            lr={lr}
+            motionOn={motionOn}
+            model={model}
+            directionBody={directionBody}
+            keywords={keywords}
+            selectedQuarterTab={selectedQuarterTab}
+            quarterNow={quarterNow}
+            monthNow={monthNow}
+            revealEmptySeason={revealEmptySeason}
+            focusPulseId={focusPulseId}
+            unplannedProjects={unplannedProjects}
+            unplannedCategories={unplannedCategories}
+            unplannedTreeMap={unplannedTreeMap}
+            onPressDirection={openDirection}
+            onCreateFarther={() => openNode({ mode: 'create', kind: 'farther' })}
+            onCreateMulti={() => openNode({ mode: 'create', kind: 'multi' })}
+            onPressAboveNode={(node) => openNode({ mode: 'edit', node })}
+            onSelectQuarterTab={setSelectedQuarterTab}
+            onToggleRevealEmptySeason={() => setRevealEmptySeason((v) => !v)}
+            onPressYear={(yearBranch) => {
+              if (yearBranch.node) openNode({ mode: 'edit', node: yearBranch.node });
+              else openNode({ mode: 'create', kind: 'year', calendar_year: yearBranch.year });
+            }}
+            onPressQuarter={({ year, quarter, yearNodeId, quarterNode }) => {
+              if (quarterNode) openNode({ mode: 'edit', node: quarterNode });
+              else
+                openNode({
+                  mode: 'create',
+                  kind: 'quarter',
+                  calendar_year: year,
+                  quarter,
+                  parent_id: yearNodeId,
+                });
+            }}
+            onPressMonth={({ year, quarter, month, quarterNodeId, monthNode: node }) => {
+              if (node) openNode({ mode: 'edit', node });
+              else
+                openNode({
+                  mode: 'create',
+                  kind: 'month',
+                  calendar_year: year,
+                  quarter,
+                  month,
+                  parent_id: quarterNodeId,
+                });
+            }}
+            onPressProject={openProject}
+            onStationRef={onStationRef}
+          />
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

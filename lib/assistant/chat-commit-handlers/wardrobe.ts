@@ -151,6 +151,16 @@ export async function commitWardrobeMeta(
     return fail('unsupported_action', '助手不支持新建/切换/删除衣橱，请在衣橱页操作');
   }
 
+  // 空草稿：先 incomplete，再动态 import（避免 Node 测拉到 RN）
+  if (action === 'rename') {
+    if (!newName) return fail('incomplete_draft', '缺少新名称');
+    if (!metaId && !name) return fail('incomplete_draft', '缺少要重命名的目标');
+  } else if (action === 'delete') {
+    if (!metaId && !name) return fail('incomplete_draft', '缺少要删除的目标 id');
+  } else if (!name) {
+    return fail('incomplete_draft', '缺少名称');
+  }
+
   const writes = await import('@/lib/repositories/wardrobe/wardrobe-writes');
 
   if (action === 'rename') {
@@ -307,10 +317,25 @@ export async function commitWardrobeBody(
   return ok(result.id || 'body_profile', '已保存身材档案');
 }
 
+/** W3 清单占位：穿搭 / 穿着暂未走 Agent 写库，须显式拒绝以免 capabilities 谎报 */
+async function commitWardrobeOutfitUnsupported(
+  _draft: Record<string, unknown>,
+): Promise<ChatCommitHandlerResult> {
+  return fail('unsupported_action', '穿搭暂不支持由助手写入，请在衣橱页操作');
+}
+
+async function commitWardrobeWearUnsupported(
+  _draft: Record<string, unknown>,
+): Promise<ChatCommitHandlerResult> {
+  return fail('unsupported_action', '穿着记录暂不支持由助手写入，请在衣橱页操作');
+}
+
 export const wardrobeCommitHandlers: Record<string, ChatCommitHandler> = {
   commit_wardrobe_item: async input => commitWardrobeItem(input.draft),
   commit_wardrobe_meta: async input => commitWardrobeMeta(input.draft),
   commit_wardrobe_body: async input => commitWardrobeBody(input.draft),
   commit_wardrobe_item_delete: async input => commitWardrobeItemDelete(input.draft),
   commit_wardrobe_option: async input => commitWardrobeOption(input.draft),
+  commit_wardrobe_outfit: async input => commitWardrobeOutfitUnsupported(input.draft),
+  commit_wardrobe_wear: async input => commitWardrobeWearUnsupported(input.draft),
 };

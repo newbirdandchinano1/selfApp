@@ -1,0 +1,433 @@
+/**
+ * 日 / 周 / 月维度详情屏组装（2.F.2）：
+ * 编辑器 → use-review-detail-editor；AI/事实 → use-review-detail-ai；本文件只装载与导航。
+ */
+import type { ReviewFieldEditorState } from '@/components/review/review-field-editor';
+import {
+  formatReviewHeaderDate,
+  formatReviewMonthLabel,
+  isMonthlyReviewEditable,
+  loadReviewPeriodSnapshot,
+  monthEndYmdFromMonthStart,
+  rollupMonthlyFieldsFromWeeklyJournals,
+  rollupWeeklyFieldsFromDailyEntries,
+} from '@/hooks/review/review-utils';
+import { usePageDayBoundary } from '@/contexts/day-boundary-context';
+import { useReviewDetailAi } from '@/hooks/review/use-review-detail-ai';
+import { useReviewDetailEditor } from '@/hooks/review/use-review-detail-editor';
+import { usePageApiSync } from '@/hooks/use-page-api-sync';
+import type {
+  ReviewRewriteDimensionMode,
+  ReviewRewriteDimensionResult,
+} from '@/lib/ai-api-client';
+import {
+  reviewContentToPlainDisplay,
+  type ReviewFieldModel,
+  type TextSelection,
+} from '@/lib/review/review-journal-format';
+import { listDailyReviewsBetween } from '@/lib/repositories/insights/daily-review-journal';
+import { getMonthlyReviewJournalByMonth } from '@/lib/repositories/insights/monthly-review-journal';
+import {
+  collectColumnIds,
+  emptyFieldValues,
+  migrateMonthlyLegacyFields,
+  parseDailyReviewJournal,
+  parseWeeklyReviewFields,
+  serializeReviewBody,
+  type ReviewJournalMeta,
+} from '@/lib/repositories/insights/review-journal-body';
+import type { ReviewJournalScope } from '@/lib/repositories/insights/review-journal-store';
+import { listReviewTemplate } from '@/lib/repositories/insights/review-template';
+import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
+import { getWeeklyReviewJournalByWeek } from '@/lib/repositories/insights/weekly-review-journal';
+import { fetchReviewCatalog, fetchReviewJournal, shouldFetchReviewFromApi } from '@/lib/review-page-api';
+import {
+  SCOPE_FALLBACK_TITLE,
+  SCOPE_PAGE_KEY,
+  fieldModelsToValues,
+  fieldValuesToModels,
+  firstParam,
+  getPeriodCaption,
+  scopeLabel,
+  serializeWeeklyPersistPayload,
+  type WeeklyJournalMeta,
+} from '@/hooks/review/review-dimension-detail-helpers';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+export type ReviewDimensionDetailModel = {
+  scope: ReviewJournalScope;
+  periodYmd: string;
+  loading: boolean;
+  showSkeleton: boolean;
+  saving: boolean;
+  savedFlash: boolean;
+  canEdit: boolean;
+  invalidParams: boolean;
+  fallbackTitle: string;
+  headerTitle: string;
+  headerSubtitle: string;
+  template: ReviewDimensionTemplate[];
+  dimension: ReviewDimensionTemplate | null;
+  dimensionId: string;
+  periodLabel: string;
+  fieldModels: Record<string, ReviewFieldModel>;
+  activeColumnId: string;
+  editorStateByColumn: Record<string, ReviewFieldEditorState>;
+  controlledSelectionByColumn: Record<string, TextSelection | undefined>;
+  yesterdayRows: { label: string; current: number; prev: number }[];
+  actionFeedOpenItems?: { id: string; title: string }[];
+  factsTextByColumn: Record<string, string>;
+  insertFactsLabel: string;
+  draftBusyColumnId: string | null;
+  wordCount: number;
+  meta: ReviewJournalMeta;
+  aiBusy: boolean;
+  rewriteOpen: boolean;
+  rewriteBusy: boolean;
+  rewriteError: string | null;
+  rewriteMode: ReviewRewriteDimensionMode;
+  rewriteDraft: ReviewRewriteDimensionResult | null;
+  voiceOpen: boolean;
+  voiceBusy: boolean;
+  voiceError: string | null;
+  voiceText: string;
+  goBack: () => void;
+  persist: (opts?: { force?: boolean }) => Promise<void>;
+  openDimension: (nextId: string) => void;
+  commitFieldModel: (
+    columnId: string,
+    model: ReviewFieldModel,
+    opts?: { editorState?: ReviewFieldEditorState },
+  ) => void;
+  setActiveColumnId: (columnId: string) => void;
+  onEditorStateChange: (columnId: string, state: ReviewFieldEditorState) => void;
+  onClearControlledSelection: (columnId: string) => void;
+  applyToolbarAction: (kind: 'font' | 'todo' | 'image' | 'time' | 'undo' | 'redo') => void;
+  insertTimeIntoColumn: (columnId: string) => void;
+  insertFactsIntoColumn: (columnId: string) => void;
+  runAiDraftForColumn: (columnId: string) => void;
+  openRewriteSheet: () => void;
+  runRewrite: () => void;
+  setRewriteMode: (mode: ReviewRewriteDimensionMode) => void;
+  acceptRewrite: (draft: ReviewRewriteDimensionResult) => void;
+  closeRewrite: () => void;
+  openVoiceDraft: (columnId?: string) => void;
+  runVoiceDraft: () => void;
+  setVoiceText: (text: string) => void;
+  closeVoice: () => void;
+  runAi: () => void;
+};
+
+export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimensionDetailModel {
+  const router = useRouter();
+  const { logicalTodayYmd: todayYmd } = usePageDayBoundary('review');
+  const params = useLocalSearchParams<{
+    ymd?: string | string[];
+    weekStartYmd?: string | string[];
+    monthStartYmd?: string | string[];
+    dimensionId?: string | string[];
+  }>();
+
+  const periodYmd =
+    scope === 'daily'
+      ? firstParam(params.ymd)
+      : scope === 'weekly'
+        ? firstParam(params.weekStartYmd)
+        : firstParam(params.monthStartYmd);
+  const paramDimensionId = firstParam(params.dimensionId);
+  const [dimensionId, setDimensionId] = useState(paramDimensionId);
+  const { wrapLoad } = usePageApiSync(SCOPE_PAGE_KEY[scope]);
+  const fallbackTitle = SCOPE_FALLBACK_TITLE[scope];
+
+  const [loading, setLoading] = useState(true);
+  const readyOnceRef = useRef(false);
+  const loadGenRef = useRef(0);
+  const dimensionIdRef = useRef(dimensionId);
+  dimensionIdRef.current = dimensionId;
+
+  const editor = useReviewDetailEditor({
+    scope,
+    periodYmd,
+    todayYmd,
+    dimensionIdRef,
+    fallbackTitle,
+  });
+
+  const {
+    applyLoadedState,
+    resetEditorOnError,
+    focusDimension,
+    flushPendingSave,
+    hydratedRef,
+    template,
+    periodLabel,
+    canEdit,
+    fields,
+    meta,
+    setMeta,
+    activeColumnId,
+    setActiveColumnId,
+    appendPlainIntoColumn,
+    persist,
+    flashSaved,
+    lastPersistedPayloadRef,
+    dimensionTitle,
+    saving,
+    savedFlash,
+    fieldModels,
+    editorStateByColumn,
+    controlledSelectionByColumn,
+    commitFieldModel,
+    onEditorStateChange,
+    onClearControlledSelection,
+    applyToolbarAction,
+    insertTimeIntoColumn,
+  } = editor;
+
+  useEffect(() => {
+    if (paramDimensionId) setDimensionId(paramDimensionId);
+  }, [paramDimensionId]);
+
+  const dimension = useMemo(
+    () => template.find(d => d.id === dimensionId) ?? null,
+    [template, dimensionId],
+  );
+
+  const reload = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      const activeDimId = dimensionIdRef.current;
+      if (!periodYmd || !activeDimId) return;
+      const silent = opts?.silent === true || readyOnceRef.current;
+      const gen = ++loadGenRef.current;
+      hydratedRef.current = false;
+      if (!silent) setLoading(true);
+      try {
+        await wrapLoad(async () => {
+          if (shouldFetchReviewFromApi()) {
+            if (scope === 'daily') {
+              await fetchReviewJournal({ scope: 'daily', start: periodYmd, end: periodYmd });
+            } else {
+              await Promise.all([
+                fetchReviewCatalog({ scope }),
+                fetchReviewJournal({
+                  scope,
+                  weekStart: scope === 'weekly' ? periodYmd : undefined,
+                  monthStart: scope === 'monthly' ? periodYmd : undefined,
+                }),
+              ]);
+            }
+          }
+
+          if (scope === 'daily') {
+            const [snapshot, dailyRows] = await Promise.all([
+              loadReviewPeriodSnapshot(todayYmd),
+              listDailyReviewsBetween(periodYmd, periodYmd),
+            ]);
+            const colIds = collectColumnIds(snapshot.dailyTemplate);
+            const journal = parseDailyReviewJournal(dailyRows[0]?.body ?? null, colIds);
+            const models = fieldValuesToModels(journal.fields);
+            const entry = snapshot.dailyEntries.find(e => e.ymd === periodYmd);
+            applyLoadedState({
+              tpl: snapshot.dailyTemplate,
+              models,
+              payload: serializeReviewBody(fieldModelsToValues(models), journal.meta),
+              title:
+                snapshot.dailyTemplate.find(d => d.id === activeDimId)?.title ??
+                entry?.label ??
+                fallbackTitle,
+              label: formatReviewHeaderDate(periodYmd),
+              editable: periodYmd <= todayYmd,
+              journalMeta: journal.meta,
+            });
+            return;
+          }
+
+          if (scope === 'weekly') {
+            const [snapshot, weeklyTpl, row] = await Promise.all([
+              loadReviewPeriodSnapshot(todayYmd),
+              listReviewTemplate('weekly'),
+              getWeeklyReviewJournalByWeek(periodYmd),
+            ]);
+            const colIds = collectColumnIds(weeklyTpl);
+            const parsed = await rollupWeeklyFieldsFromDailyEntries(
+              parseWeeklyReviewFields(row, colIds),
+              snapshot.dailyEntries,
+              snapshot.reviewCycleEndYmd,
+              snapshot.configuredDow,
+            );
+            const models = fieldValuesToModels(parsed);
+            const weeklyMeta: WeeklyJournalMeta = {
+              execution_score: row?.execution_score ?? 0,
+              adjust_tasks: row?.adjust_tasks === 1,
+              adjust_savings: row?.adjust_savings === 1,
+              adjust_plans: row?.adjust_plans === 1,
+              ai_coaching: row?.ai_coaching ?? null,
+            };
+            applyLoadedState({
+              tpl: weeklyTpl,
+              models,
+              payload: serializeWeeklyPersistPayload(fieldModelsToValues(models), weeklyMeta),
+              title: weeklyTpl.find(d => d.id === activeDimId)?.title ?? fallbackTitle,
+              label: snapshot.weekRangeLabel,
+              editable: snapshot.canEditWeekly,
+              weeklyMeta,
+            });
+            return;
+          }
+
+          const monthEnd = monthEndYmdFromMonthStart(periodYmd);
+          if (shouldFetchReviewFromApi()) {
+            await fetchReviewJournal({ scope: 'weekly', start: periodYmd, end: monthEnd });
+          }
+          const [tpl, row] = await Promise.all([
+            listReviewTemplate('monthly'),
+            getMonthlyReviewJournalByMonth(periodYmd),
+          ]);
+          const colIds = collectColumnIds(tpl);
+          const journal = parseDailyReviewJournal(row?.body ?? null, colIds);
+          const migrated = migrateMonthlyLegacyFields(journal.fields, row?.body);
+          const rolled = await rollupMonthlyFieldsFromWeeklyJournals(migrated, periodYmd);
+          const models = fieldValuesToModels(rolled);
+          applyLoadedState({
+            tpl,
+            models,
+            payload: serializeReviewBody(fieldModelsToValues(models), journal.meta),
+            title: tpl.find(d => d.id === activeDimId)?.title ?? fallbackTitle,
+            label: formatReviewMonthLabel(periodYmd),
+            editable: isMonthlyReviewEditable(periodYmd, todayYmd),
+            journalMeta: journal.meta,
+          });
+        });
+      } catch {
+        resetEditorOnError(fieldValuesToModels(emptyFieldValues([])), fallbackTitle);
+      } finally {
+        if (gen !== loadGenRef.current) return;
+        setLoading(false);
+        hydratedRef.current = true;
+        readyOnceRef.current = true;
+      }
+    },
+    [
+      applyLoadedState,
+      fallbackTitle,
+      hydratedRef,
+      periodYmd,
+      resetEditorOnError,
+      scope,
+      todayYmd,
+      wrapLoad,
+    ],
+  );
+
+  useEffect(() => {
+    void reload({ silent: readyOnceRef.current });
+  }, [reload]);
+
+  useEffect(() => {
+    if (!hydratedRef.current || !dimensionId || template.length === 0) return;
+    focusDimension(dimensionId, template);
+  }, [dimensionId, focusDimension, hydratedRef, template]);
+
+  const ai = useReviewDetailAi({
+    scope,
+    periodYmd,
+    periodLabel,
+    canEdit,
+    fields,
+    meta,
+    setMeta,
+    template,
+    dimension,
+    activeColumnId,
+    setActiveColumnId,
+    appendPlainIntoColumn,
+    persist,
+    flashSaved,
+    lastPersistedPayloadRef,
+  });
+
+  const openDimension = useCallback(
+    (nextId: string) => {
+      if (nextId === dimensionId || !periodYmd) return;
+      flushPendingSave();
+      setDimensionId(nextId);
+      if (template.length > 0) focusDimension(nextId, template);
+    },
+    [dimensionId, flushPendingSave, focusDimension, periodYmd, template],
+  );
+
+  const headerTitle = `${dimensionTitle || fallbackTitle} · ${scopeLabel(scope)}`;
+  const columnCount = dimension?.columns.length ?? 0;
+  const periodCaption = getPeriodCaption(scope, periodYmd, periodLabel);
+  const headerSubtitle = `${periodCaption} · ${columnCount} 个栏目`;
+  const wordCount = dimension
+    ? dimension.columns.reduce(
+        (sum, col) =>
+          sum + reviewContentToPlainDisplay(fields[col.id] ?? '').replace(/\s/g, '').length,
+        0,
+      )
+    : 0;
+
+  const goBack = useCallback(() => router.back(), [router]);
+
+  return {
+    scope,
+    periodYmd,
+    loading,
+    showSkeleton: loading && !readyOnceRef.current,
+    saving,
+    savedFlash,
+    canEdit,
+    invalidParams: !periodYmd || !dimensionId,
+    fallbackTitle,
+    headerTitle,
+    headerSubtitle,
+    template,
+    dimension,
+    dimensionId,
+    periodLabel,
+    fieldModels,
+    activeColumnId,
+    editorStateByColumn,
+    controlledSelectionByColumn,
+    yesterdayRows: ai.yesterdayRows,
+    actionFeedOpenItems: ai.actionFeedOpenItems,
+    factsTextByColumn: ai.factsTextByColumn,
+    insertFactsLabel: ai.insertFactsLabel,
+    draftBusyColumnId: ai.draftBusyColumnId,
+    wordCount,
+    meta,
+    aiBusy: ai.aiBusy,
+    rewriteOpen: ai.rewriteOpen,
+    rewriteBusy: ai.rewriteBusy,
+    rewriteError: ai.rewriteError,
+    rewriteMode: ai.rewriteMode,
+    rewriteDraft: ai.rewriteDraft,
+    voiceOpen: ai.voiceOpen,
+    voiceBusy: ai.voiceBusy,
+    voiceError: ai.voiceError,
+    voiceText: ai.voiceText,
+    goBack,
+    persist,
+    openDimension,
+    commitFieldModel,
+    setActiveColumnId,
+    onEditorStateChange,
+    onClearControlledSelection,
+    applyToolbarAction,
+    insertTimeIntoColumn,
+    insertFactsIntoColumn: ai.insertFactsIntoColumn,
+    runAiDraftForColumn: ai.runAiDraftForColumn,
+    openRewriteSheet: ai.openRewriteSheet,
+    runRewrite: ai.runRewrite,
+    setRewriteMode: ai.setRewriteMode,
+    acceptRewrite: ai.acceptRewrite,
+    closeRewrite: ai.closeRewrite,
+    openVoiceDraft: ai.openVoiceDraft,
+    runVoiceDraft: ai.runVoiceDraft,
+    setVoiceText: ai.setVoiceText,
+    closeVoice: ai.closeVoice,
+    runAi: ai.runAi,
+  };
+}

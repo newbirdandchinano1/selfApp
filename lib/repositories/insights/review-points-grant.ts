@@ -4,7 +4,7 @@ import {
   loadReviewPointsSettings,
   REVIEW_STREAK_BONUS_DAYS,
   type ReviewPointsSettings,
-} from '@/lib/review-points-settings';
+} from '@/lib/review/review-points-settings';
 import { normalizeRewardPoints, roundPoints } from '@/lib/reward-points';
 import { getDatabase } from '@/lib/database';
 import {
@@ -12,16 +12,16 @@ import {
   collectColumnIds,
   parseDailyReviewBody,
   type ReviewFieldValues,
-} from '@/lib/repositories/insights/review-journal-body';
-import { listDailyReviewsBetween } from '@/lib/repositories/insights/daily-review-journal';
-import { listReviewTemplate } from '@/lib/repositories/insights/review-template';
-import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
-import { getRollingSevenDayRangeEndingOnNextReviewDay } from '@/lib/repositories/insights/weekly-review';
+} from './review-journal-body';
+import { listDailyReviewsBetween } from './daily-review-journal';
+import { listReviewTemplate } from './review-template';
+import type { ReviewDimensionTemplate } from './review-template.types';
+import { getRollingSevenDayRangeEndingOnNextReviewDay } from './weekly-review';
 import {
   adjustPointsBalance,
   getLocalPointsBalance,
 } from '@/lib/repositories/points/points';
-import { getWeeklyReviewConfiguredWeekday } from '@/lib/weekly-review-settings';
+import { getWeeklyReviewConfiguredWeekday } from '@/lib/review/weekly-review-settings';
 
 const DAILY_REF_TYPE = 'daily_review';
 const STREAK_REF_TYPE = 'daily_review_streak7';

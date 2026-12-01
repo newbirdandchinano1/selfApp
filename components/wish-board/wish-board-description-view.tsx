@@ -1,6 +1,6 @@
-import { StoredImage } from '@/components/stored-image';
+import { StoredImage } from '@/components/ui/stored-image';
 import { Radius, Spacing } from '@/constants/design-tokens';
-import { parseWishDescription, wishDescriptionPreview } from '@/lib/wish-description';
+import { parseWishDescription, wishDescriptionPreview } from '@/lib/wish-board/wish-description';
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 

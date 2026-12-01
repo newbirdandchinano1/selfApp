@@ -1,16 +1,18 @@
 import {
-  normalizeHabitRewardPoints,
-  parseHabitRewardPoints,
-} from '@/lib/repositories/habits/habit-reward-points';
-import {
   applyCompletionPointsReward,
   applyEntityPointsReward,
 } from '@/lib/repositories/points/completion-points-grant';
-import { getHabitById } from '@/lib/repositories/habits/habit';
+import { getCheckInsMapByHabitId } from './habit-check-in';
+import { getHabitById } from './habit';
 import {
   isBreakHabitOverDailyGoal,
   isHabitDayGoalMet,
-} from '@/lib/repositories/habits/habit-goal';
+} from './habit-goal';
+import {
+  normalizeHabitRewardPoints,
+  parseHabitRewardPoints,
+} from './habit-reward-points';
+import { isTaskHabitPeriodGoalMet } from './habit-task-period';
 
 function parseBreakReward(extraData: string | null | undefined, field: 'penalty' | 'clean' | 'goal'): number {
   try {
@@ -198,8 +200,6 @@ export async function syncTaskHabitPeriodPointsReward(params: {
   logicalYmd: string;
   wasPeriodMet: boolean;
 }): Promise<number> {
-  const { getCheckInsMapByHabitId } = await import('@/lib/repositories/habits/habit-check-in');
-  const { isTaskHabitPeriodGoalMet } = await import('@/lib/repositories/habits/habit-task-period');
   const map = await getCheckInsMapByHabitId(params.habitId);
   const nowMet = isTaskHabitPeriodGoalMet({
     extraData: params.extraData,

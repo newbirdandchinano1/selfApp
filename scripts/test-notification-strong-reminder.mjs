@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 强提醒纯规则单测（不连系统通知）。
  * 用法：node --experimental-strip-types scripts/test-notification-strong-reminder.mjs
  */
@@ -16,7 +16,7 @@ import {
   stripReminderAccessorySuffix,
   STRONG_ESCALATION_OFFSET_MINUTES,
   STRONG_SNOOZE_MINUTES,
-} from '../lib/notification-strong-reminder.ts';
+} from '../lib/notifications/notification-strong-reminder.ts';
 
 let passed = 0;
 function test(name, fn) {

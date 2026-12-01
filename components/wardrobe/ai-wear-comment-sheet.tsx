@@ -1,9 +1,9 @@
 /**
  * 穿着短评：记穿着前可选 AI 一两句备注 → wear_logs.note。
  */
-import { useWardrobeTheme, wardrobeFonts, type WardrobePalette } from '@/constants/wardrobe-theme';
+import { wardrobeFonts, type WardrobePalette } from '@/constants/wardrobe-theme';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { generateWardrobeWearComment } from '@/lib/zhipu-image-parse';
+import { generateWardrobeWearComment } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
 
 export type AiWearCommentTarget =
   | { kind: 'item'; id: string; name: string; occasion?: string }

@@ -1,3 +1,7 @@
+/**
+ * app_settings 键值持久化门面（含 AsyncStorage → SQLite 迁移）。
+ * 2.H.1：跨页共享数据门面（日界/提醒/偏好等）；非页 Hook，禁止塞入 UI 态。
+ */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readApiRecord } from '@/lib/api-read';
 import { getDatabase } from '@/lib/database';

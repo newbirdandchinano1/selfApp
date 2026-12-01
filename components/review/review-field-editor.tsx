@@ -3,15 +3,16 @@ import type {
   ReviewFieldModel,
   ReviewTextModel,
   TextSelection,
-} from '@/lib/review-journal-format';
+} from '@/lib/review/review-journal-format';
 import {
   removeImageBlock,
   toggleTodoCheckedAtLineStart,
   updateReviewTextModelPlain,
-} from '@/lib/review-journal-format';
+} from '@/lib/review/review-journal-format';
 import { ReviewRichTextInput } from '@/components/review/review-rich-text-input';
 import { Radius, Spacing } from '@/constants/design-tokens';
-import { useFoldTheme } from '@/constants/review-fold-theme';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
+
 import { MaterialIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import React, { useCallback } from 'react';

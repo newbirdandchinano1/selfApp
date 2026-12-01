@@ -11,10 +11,10 @@ import {
 } from '@/components/recipe/recipe-glass-tab-bar';
 import { AppIcon } from '@/components/ui/app-icon';
 import { DRAWER_WIDTH_FALLBACK, SettingsDrawerHost } from '@/components/settings-drawer/settings-drawer';
-import { SettingsDrawerProvider } from '@/components/settings-drawer/settings-drawer-context';
+import { SettingsDrawerProvider } from '@/contexts/settings-drawer-context';
 import { useWeatherAtmosphereWebpBgEnabled } from '@/hooks/use-weather-atmosphere-webp';
 import { useNotificationInboxBadges } from '@/hooks/use-notification-inbox-badges';
-import { formatInboxBadgeDot } from '@/lib/notification-inbox-badge';
+import { formatInboxBadgeDot } from '@/hooks/bridges/notification-inbox-badge';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -85,7 +85,7 @@ export default function TabLayout() {
   }, [isDark, weatherAtmosphereBg]);
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: isDark ? '#0b1220' : '#ffffff' }]}>
       {weatherAtmosphereBg ? (
         <Suspense fallback={null}>
           <WeatherAtmosphereSkiaBackground />
@@ -151,5 +151,6 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
+  // 底色由运行时 isDark 写入，避免冷启动首帧露系统黑/灰底
   root: { flex: 1 },
 });

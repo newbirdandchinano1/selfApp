@@ -8,24 +8,25 @@ import {
   FOLD_MOTION_SPRING,
   FoldRiseIn,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
+} from '@/hooks/fold-motion';
 import { TaskStatusTag } from '@/components/tasks/task-status-tag';
-import { TaskFoldMotion, useTaskFoldTheme } from '@/constants/task-fold-theme';
+import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import {
   getDeadlineEffectivePriority,
   resolveTaskDueYmdForPriority,
-} from '@/lib/due-soon-priority-bump';
-import { getActiveFrogAssignedDates, hasActiveFrogAssignment } from '@/lib/frog-assignment';
+} from '@/hooks/bridges/due-soon-priority-bump';
+import { getActiveFrogAssignedDates, hasActiveFrogAssignment } from '@/lib/tasks/frog-assignment';
 import type { TaskTreeNode } from '@/lib/repositories/tasks/task';
 import {
   isTaskShelvedStatus,
   isTaskTerminalStatus,
   type TaskRow,
-} from '@/lib/repositories/tasks/task.types';
-import { isTaskOverdueForList } from '@/lib/standalone-todo-visibility';
+} from '@/hooks/bridges/repositories/tasks/task.types';
+import { isTaskOverdueForList } from '@/hooks/bridges/standalone-todo-visibility';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 function formatFrogLeaf(
   extraData: string | null,

@@ -81,7 +81,7 @@ function readSteps(draft: Record<string, unknown>): string[] {
 }
 
 async function resolveRecipeCategoryId(hint: string): Promise<string> {
-  const { listRecipeCategories, createRecipeCategory } = await import('@/lib/recipes');
+  const { listRecipeCategories, createRecipeCategory } = await import('@/lib/home/recipes');
   const cats = await listRecipeCategories();
   const needle = hint.trim().toLowerCase();
   if (needle) {
@@ -118,7 +118,7 @@ async function resolveCategoryLabel(
   if (categoryHint) return categoryHint.slice(0, 40);
   if (!explicitCategoryId) return '目标分类';
   try {
-    const { listRecipeCategories } = await import('@/lib/recipes');
+    const { listRecipeCategories } = await import('@/lib/home/recipes');
     const cats = await listRecipeCategories();
     return (
       cats.find(c => c.id === explicitCategoryId)?.name.slice(0, 40) ||
@@ -135,7 +135,7 @@ async function moveRecipesToCategory(opts: {
   destLabel: string;
   fromCategoryName?: string;
 }): Promise<ChatCommitHandlerResult> {
-  const { updateRecipe } = await import('@/lib/recipes');
+  const { updateRecipe } = await import('@/lib/home/recipes');
   let moved = 0;
   let lastTitle = '';
   for (const id of opts.recipeIds) {
@@ -167,7 +167,7 @@ async function resolveSourceCategoryId(
 ): Promise<string | null> {
   if (fromCategoryId) return fromCategoryId;
   if (!fromCategoryName) return null;
-  const { listRecipeCategories } = await import('@/lib/recipes');
+  const { listRecipeCategories } = await import('@/lib/home/recipes');
   const cats = await listRecipeCategories();
   const needle = fromCategoryName.trim().toLowerCase();
   const exact = cats.find(c => c.name.trim().toLowerCase() === needle);
@@ -193,7 +193,6 @@ export async function commitRecipe(
   const steps = hasSteps ? readSteps(draft) : [];
   const notes = draftString(draft, 'notes') || draftString(draft, 'note') || undefined;
 
-  const { createRecipe, updateRecipe, listRecipes } = await import('@/lib/recipes');
   let existingId =
     draftString(draft, 'recipe_id') ||
     draftString(draft, 'id') ||
@@ -219,6 +218,25 @@ export async function commitRecipe(
     !hasNotes &&
     !finishedImage &&
     !title;
+
+  // 空草稿：先 incomplete，再动态 import（避免 Node 测拉到 RN）
+  if (
+    !existingId &&
+    bulkIds.length === 0 &&
+    !moveOnlyIntent &&
+    !fromCategoryName &&
+    !fromCategoryId &&
+    !recipeTitleHint &&
+    !title &&
+    ingredients.length === 0 &&
+    steps.length === 0 &&
+    !hasNotes &&
+    !finishedImage
+  ) {
+    return fail('incomplete_draft', '菜谱标题、食材与步骤不能都为空');
+  }
+
+  const { createRecipe, updateRecipe, listRecipes } = await import('@/lib/home/recipes');
 
   // 整类移动兜底：白名单可能剃掉 recipe_ids，按源分类本地重解析
   if (
@@ -316,7 +334,7 @@ export async function commitRecipe(
 
   let categoryId = explicitCategoryId;
   if (!categoryId) {
-    const { listRecipeCategories } = await import('@/lib/recipes');
+    const { listRecipeCategories } = await import('@/lib/home/recipes');
     const cats = await listRecipeCategories();
     const needle = categoryHint.trim().toLowerCase();
     const hit =
@@ -356,7 +374,7 @@ async function resolveRecipeRef(draft: Record<string, unknown>): Promise<
     draftString(draft, 'name');
   if (!explicit && !titleHint) return { error: '请指定菜谱 id 或名称' };
 
-  const { getRecipe, listRecipes } = await import('@/lib/recipes');
+  const { getRecipe, listRecipes } = await import('@/lib/home/recipes');
   if (explicit) {
     const row = await getRecipe(explicit);
     if (row) return { id: row.id, title: row.title };
@@ -389,7 +407,7 @@ export async function commitRecipeCategory(
     renameRecipeCategory,
     getRecipeCategory,
     listRecipeCategories,
-  } = await import('@/lib/recipes');
+  } = await import('@/lib/home/recipes');
   if (existingId) {
     let row = await getRecipeCategory(existingId);
     if (!row) {
@@ -420,7 +438,7 @@ export async function commitRecipeDelete(
 ): Promise<ChatCommitHandlerResult> {
   const ref = await resolveRecipeRef(draft);
   if ('error' in ref) return fail('incomplete_draft', ref.error);
-  const { deleteRecipe } = await import('@/lib/recipes');
+  const { deleteRecipe } = await import('@/lib/home/recipes');
   const deleted = await deleteRecipe(ref.id);
   if (!deleted) return fail('recipe_missing', '找不到要删除的菜谱');
   await requestPushPending();
@@ -438,7 +456,7 @@ async function resolveCategoryRef(draft: Record<string, unknown>): Promise<
     draftString(draft, 'category_name');
   if (!explicit && !nameHint) return { error: '请指定分类 id 或名称' };
 
-  const { getRecipeCategory, listRecipeCategories } = await import('@/lib/recipes');
+  const { getRecipeCategory, listRecipeCategories } = await import('@/lib/home/recipes');
   if (explicit) {
     const row = await getRecipeCategory(explicit);
     if (row) return { id: row.id, name: row.name };
@@ -461,7 +479,7 @@ export async function commitRecipeCategoryDelete(
   if ('error' in ref) return fail('incomplete_draft', ref.error);
 
   const { listRecipes, deleteRecipe, deleteRecipeCategory } = await import(
-    '@/lib/recipes'
+    '@/lib/home/recipes'
   );
   const children = await listRecipes(ref.id);
   for (const row of children) {
@@ -470,7 +488,7 @@ export async function commitRecipeCategoryDelete(
   const deleted = await deleteRecipeCategory(ref.id);
   if (!deleted) return fail('category_missing', '找不到要删除的分类');
   try {
-    const { forgetRecipeCategoryMeta } = await import('@/lib/recipe-category-meta');
+    const { forgetRecipeCategoryMeta } = await import('@/lib/home/recipe-category-meta');
     await forgetRecipeCategoryMeta(ref.id);
   } catch {
     /* ignore meta cleanup */

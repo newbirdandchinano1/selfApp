@@ -3,7 +3,7 @@ import {
   getLogicalLocalYmd,
   loadTasksDayBoundary,
   type TasksDayBoundary,
-} from '@/lib/tasks-logical-day';
+} from '@/lib/tasks/tasks-logical-day';
 import { isValidYmd } from '@/lib/date';
 import { getCheckInsMapByHabitId } from './habit-check-in';
 import { getHabitById, getHabits, updateHabit } from './habit';
@@ -14,6 +14,7 @@ import {
   parseHabitDailyGoal,
 } from './habit-goal';
 import { parseHabitKind } from './habit-kind';
+import { applyBreakHabitReward } from './habit-points-grant';
 import { isHabitSkippedOn } from './habit-skip';
 
 /** 防止任务页加载 / 日界切换 / 详情页并发调用时重复写完成态 */
@@ -216,9 +217,6 @@ export async function tryMarkBreakHabitCompleted(
   });
   await updateHabit(habit.id, { extra_data: extra });
   try {
-    const { applyBreakHabitReward } = await import(
-      '@/lib/repositories/habits/habit-points-grant'
-    );
     await applyBreakHabitReward(habit.id, 'goal', 'earn', { extraData: extra });
   } catch (ptsErr) {
     console.warn('戒除习惯达成目标发奖失败', habit.id, ptsErr);
@@ -307,9 +305,6 @@ export async function restartBreakHabit(habitId: string): Promise<void> {
   await updateHabit(habitId, { extra_data: extra });
   if (wasSucceeded) {
     try {
-      const { applyBreakHabitReward } = await import(
-        '@/lib/repositories/habits/habit-points-grant'
-      );
       await applyBreakHabitReward(habitId, 'goal', 'undo', {
         forceUndo: true,
         extraData: habit.extra_data,

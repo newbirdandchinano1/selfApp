@@ -1,13 +1,13 @@
 /**
  * 业务页来源红点：挂载拉取 + 订阅收件箱变更。
  */
-import { subscribeNotificationInboxChanged } from '@/lib/notification-inbox-events';
+import { subscribeNotificationInboxChanged } from '@/lib/notifications/notification-inbox-events';
 import {
   emptyUnreadSourceSnapshot,
   type InboxEntityKind,
   type InboxSourceAnchor,
   type UnreadSourceSnapshot,
-} from '@/lib/notification-inbox-source';
+} from '@/lib/notifications/notification-inbox-source';
 import { getUnreadSourceSnapshot } from '@/lib/repositories/notifications/notification-inbox';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 

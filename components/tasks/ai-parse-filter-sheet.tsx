@@ -1,7 +1,7 @@
 /**
  * 列表自然语言筛选：映射到 TaskListFilterState，只改本地筛选。
  */
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+
 import type { TaskParseFilterJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import type { TagRow } from '@/lib/repositories/tags/tag.types';
@@ -11,9 +11,9 @@ import {
   type TaskEntityScopeFilter,
   type TaskListFilterState,
   type TaskLongTermFilter,
-} from '@/lib/task-list-filter';
-import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks-logical-day';
-import { parseTaskFilter } from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/task-list-filter';
+import { getDayBoundarySync, getLogicalLocalYmd } from '@/hooks/bridges/tasks-logical-day';
+import { parseTaskFilter } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -25,6 +25,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 export type AiParseFilterSheetProps = {
   visible: boolean;

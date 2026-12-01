@@ -12,7 +12,7 @@ import {
 } from '@/hooks/use-weather-summary';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { resolveWeatherDayPart } from '@/lib/weather-scene';
-import { weatherSceneVisual } from '@/lib/weather-visuals';
+import { weatherSceneVisual } from '@/hooks/bridges/weather-visuals';
 import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import {

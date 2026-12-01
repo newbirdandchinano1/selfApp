@@ -4,45 +4,29 @@
  * - 夜间 + 氛围 → 半透明墨绿玻璃卡
  * - 日间 + 氛围 → 米白实底卡（透出天气层靠页底透明）
  */
+import { adaptFoldPalette, foldFonts, type FoldPalette, type FoldSemanticPalette } from '@/constants/review-fold-theme';
+import { financeFoldFonts, type FinanceFoldPalette } from '@/constants/finance-fold-theme';
+import { healthHomeFonts, HealthHomeNutrientAccents, type HealthHomePalette } from '@/constants/health-home-theme';
+import { lifeRoadFonts, type LifeRoadPalette } from '@/constants/life-road-theme';
+import { taskFoldFonts, type TaskFoldPalette } from '@/constants/task-fold-theme';
 import {
-  adaptFoldPalette,
-  foldFonts,
-  useFoldTheme,
-  type FoldPalette,
-  type FoldSemanticPalette,
-} from '@/constants/review-fold-theme';
-import {
-  financeFoldFonts,
-  useFinanceFoldTheme,
-  type FinanceFoldPalette,
-} from '@/constants/finance-fold-theme';
-import {
-  healthHomeFonts,
-  HealthHomeNutrientAccents,
-  useHealthHomeTheme,
-  type HealthHomePalette,
-} from '@/constants/health-home-theme';
-import {
-  lifeRoadFonts,
-  useLifeRoadTheme,
-  type LifeRoadPalette,
-} from '@/constants/life-road-theme';
-import {
-  taskFoldFonts,
-  useTaskFoldTheme,
-  type TaskFoldPalette,
-} from '@/constants/task-fold-theme';
+  WEATHER_DAY_CREAM,
+  WEATHER_NIGHT_GLASS,
+} from '@/constants/weather-atmosphere-ui';
 import { useWeatherAtmosphereWebpBgEnabled } from '@/hooks/use-weather-atmosphere-webp';
 import { useMemo } from 'react';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
+import { useFinanceFoldTheme } from '@/hooks/use-finance-fold-theme';
+import { useHealthHomeTheme } from '@/hooks/use-health-home-theme';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
+import { useLifeRoadTheme } from '@/hooks/use-life-road-theme';
 
-/** 夜间氛围：墨绿玻璃不透明度 60% */
-const NIGHT_GLASS_CARD = 'rgba(24, 34, 30, 0.60)';
-const NIGHT_GLASS_SOFT = 'rgba(22, 30, 27, 0.60)';
-const NIGHT_GLASS_LINE = 'rgba(230, 221, 206, 0.26)';
-const NIGHT_GLASS_LINE2 = 'rgba(230, 221, 206, 0.38)';
-/** 日间氛围：米白实底，保证天气层上仍有清晰分区 */
-const DAY_CREAM_CARD = '#FFFCF5';
-const DAY_CREAM_NESTED = '#F7F2E8';
+const NIGHT_GLASS_CARD = WEATHER_NIGHT_GLASS.card;
+const NIGHT_GLASS_SOFT = WEATHER_NIGHT_GLASS.soft;
+const NIGHT_GLASS_LINE = WEATHER_NIGHT_GLASS.line;
+const NIGHT_GLASS_LINE2 = WEATHER_NIGHT_GLASS.line2;
+const DAY_CREAM_CARD = WEATHER_DAY_CREAM.card;
+const DAY_CREAM_NESTED = WEATHER_DAY_CREAM.nested;
 
 export function useWeatherPageBackground(fallback: string): string {
   const enabled = useWeatherAtmosphereWebpBgEnabled();

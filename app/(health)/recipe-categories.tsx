@@ -1,11 +1,11 @@
 import { RecipeCategoryIcon } from '@/components/recipe/recipe-category-icon';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
-import { fetchProfileRecipes } from '@/lib/profile-page-api';
+import { loadProfileRecipes } from '@/hooks/health/recipes-entity-writes';
 import {
   recipeCategoryIconsByGroup,
   resolveRecipeCategoryIcon,
-} from '@/lib/recipe-category-icons';
+} from '@/lib/home/recipe-category-icons';
 import {
   forgetRecipeCategoryMeta,
   iconKeyForCategory,
@@ -15,9 +15,9 @@ import {
   setRecipeCategoryOrder,
   sortCategoriesByMeta,
   type RecipeCategoryMetaStore,
-} from '@/lib/recipe-category-meta';
-import { recipeSelectionHaptic } from '@/lib/recipe-haptic';
-import { getRecipePalette } from '@/lib/recipe-theme';
+} from '@/hooks/bridges/recipe-category-meta';
+import { recipeSelectionHaptic } from '@/hooks/bridges/recipe-haptic';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
 import {
   CATEGORY_NAME_MAX,
   createRecipeCategory,
@@ -26,7 +26,7 @@ import {
   renameRecipeCategory,
   type RecipeCategory,
   type RecipeStore,
-} from '@/lib/recipes';
+} from '@/hooks/bridges/recipes';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -66,7 +66,7 @@ export default function RecipeCategoriesScreen() {
 
   const reload = useCallback(async () => {
     try {
-      await fetchProfileRecipes({ serverFallback: true }).catch(() => undefined);
+      await loadProfileRecipes({ serverFallback: true }).catch(() => undefined);
       const [s, m] = await Promise.all([loadRecipeStore(), loadRecipeCategoryMeta()]);
       setStore(s);
       setMeta(m);

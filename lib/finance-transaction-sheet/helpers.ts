@@ -1,4 +1,4 @@
-import { isFinanceLiabilityAccount } from '@/lib/finance-net-worth';
+import { isFinanceLiabilityAccount } from '@/lib/finance/finance-net-worth';
 import type { FinanceAccountBalanceRow } from '@/lib/repositories/finance/finance.types';
 import type { MaterialIcons } from '@expo/vector-icons';
 

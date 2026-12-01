@@ -11,13 +11,13 @@ import {
   FOLD_MOTION_SPRING,
   FoldRiseIn,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
-import { TaskFoldMotion, useTaskFoldTheme } from '@/constants/task-fold-theme';
+} from '@/hooks/fold-motion';
+import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { toast } from '@/lib/app-feedback';
 import {
   isNonUrgentPriorityKey,
   NON_URGENT_PRIORITY_LOCK_HINT,
-} from '@/lib/due-soon-priority-bump';
+} from '@/hooks/bridges/due-soon-priority-bump';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -30,6 +30,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 const OPTIONS: {
   key: TaskPriorityKey | 'none';

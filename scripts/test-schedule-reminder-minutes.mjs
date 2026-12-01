@@ -11,8 +11,15 @@ import {
   resolvePlacementReminderStart,
 } from '../lib/schedule/timeline/reminder-start.ts';
 import { resolvePlacementInterval } from '../lib/schedule/timeline/from-placement.ts';
-import { formatAxisHm } from '../lib/widgets/frog-schedule-glance.ts';
 import { slotStartMinutes } from '../lib/schedule/axis.ts';
+
+/** glance 模块已迁走；本脚本只校验分钟契约，本地格式化即可 */
+function formatAxisHm(totalMinutes) {
+  const mins = ((Number(totalMinutes) % (24 * 60)) + 24 * 60) % (24 * 60);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
 
 const hm = (h, m = 0) => h * 60 + m;
 

@@ -58,10 +58,20 @@ npx expo start
 
 本地 Expo Module 必须带 `ios/*.podspec`，否则 iOS autolinking 会丢弃该模块（表现为测试页「模块已链入=否」）。
 
+## 架构与 vibecoding
+
+写功能 / 让 AI 改代码时遵守：
+
+- **`lib/VIBECODING.md`** — 落点配方、会话协议、回潮即停（日常首选）
+- `lib/LAYERS.md` · `lib/DOMAINS.md` · `scripts/GATE.md` — 分层 / 域 / 门禁权威
+- `.cursor/rules/architecture-guardrails.mdc` — 编辑器始终注入的短铁律
+- `改屎山代码.txt` — 历史拆分账本（勿当新功能规范）
+
 ## 常用命令
 
 - `npm run android` / `npm run ios` — 本地原生运行
-- `npm run lint` — ESLint
+- `npm run lint` — ESLint（含 `check:layers` + `check:domains`）
+- `npm run test:gate:p0` — 拆屎山合并绿线（分层 + sync/tasks/finance/schedule/notification/assistant）；细则见 `scripts/GATE.md`
 - `npm run test:memo-richdoc` — 备忘录 RichDoc 契约 / 往返 / 边界单测
 - `npm run test:task-reminder` — 待办截止提醒纯规则（fireAt / 临期 / 抑制）
 - `npm run test:frog-schedule-glance` — 今日青蛙桌面组件纯规则（焦点 / 倒计时文案 / Live Activity 条件）

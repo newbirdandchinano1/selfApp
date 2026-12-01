@@ -9,16 +9,55 @@ import {
 import {
   INBOX_PROJECT_CATEGORY_ID,
   isProjectInInboxCategory,
-} from '@/lib/repositories/projects/constants';
-import type { ProjectCategoryRow, ProjectRow } from '@/lib/repositories/projects/project.types';
-import { formatProjectStatusLabel } from '@/lib/repositories/projects/project.types';
+} from '@/hooks/bridges/repositories/projects/constants';
+import type { ProjectCategoryRow, ProjectRow } from '@/hooks/bridges/repositories/projects/project.types';
+import { formatProjectStatusLabel } from '@/hooks/bridges/repositories/projects/project.types';
 import {
   countTaskTreeNodes,
   type TaskTreeNode,
-} from '@/lib/repositories/tasks/task';
-import { isTaskTerminalStatus } from '@/lib/repositories/tasks/task.types';
+} from '@/hooks/bridges/repositories/tasks/task';
+import { isTaskTerminalStatus } from '@/hooks/bridges/repositories/tasks/task.types';
+import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
+/** 引入选择态：已引入 √ / 可引入空圈 / 互斥锁定空圈 */
+export type RoadImportPickState = 'on' | 'off' | 'locked';
+
+function resolvePickState(
+  selected: boolean | undefined,
+  disabled: boolean | undefined,
+): RoadImportPickState {
+  if (selected) return 'on';
+  if (disabled) return 'locked';
+  return 'off';
+}
+
+function ImportPickMark({
+  state,
+  busy,
+  color,
+  muted,
+}: {
+  state: RoadImportPickState;
+  busy?: boolean;
+  color: string;
+  muted: string;
+}) {
+  if (busy) {
+    return <ActivityIndicator size="small" color={color} style={{ width: 22, height: 22 }} />;
+  }
+  if (state === 'on') {
+    return <MaterialIcons name="check" size={20} color={color} />;
+  }
+  return (
+    <MaterialIcons
+      name="radio-button-unchecked"
+      size={20}
+      color={state === 'locked' ? muted : color}
+    />
+  );
+}
 
 export type RoadProjectTreeItem = {
   id: string;
@@ -57,10 +96,26 @@ function TaskNodeRows({
   nodes,
   depth,
   lr,
+  actionVisual,
+  taskActionLabel,
+  taskActionBusyId,
+  onActionTask,
+  onPressTask,
+  isTaskActionDisabled,
+  isTaskActionSelected,
+  resolveTaskActionLabel,
 }: {
   nodes: TaskTreeNode[];
   depth: number;
   lr: LifeRoadPalette;
+  actionVisual: 'label' | 'pick';
+  taskActionLabel?: string;
+  taskActionBusyId?: string | null;
+  onActionTask?: (task: TaskTreeNode) => void;
+  onPressTask?: (task: TaskTreeNode) => void;
+  isTaskActionDisabled?: (task: TaskTreeNode) => boolean;
+  isTaskActionSelected?: (task: TaskTreeNode) => boolean;
+  resolveTaskActionLabel?: (task: TaskTreeNode) => string;
 }) {
   if (nodes.length === 0 || depth > 3) return null;
   return (
@@ -68,23 +123,75 @@ function TaskNodeRows({
       {nodes.map((node) => {
         const done = isTaskTerminalStatus(node.status);
         const children = Array.isArray(node.children) ? node.children : [];
+        const busy = taskActionBusyId === node.id;
+        const disabledByRule = !!isTaskActionDisabled?.(node);
+        const selected = !!isTaskActionSelected?.(node);
+        const actionDisabled = busy || disabledByRule;
+        const idleLabel =
+          resolveTaskActionLabel?.(node) ??
+          (selected ? '已挂' : disabledByRule ? '互斥' : taskActionLabel ?? '引入');
+        const pickState = resolvePickState(selected, disabledByRule);
+        const showAction = !!(taskActionLabel || actionVisual === 'pick') && !!onActionTask;
         return (
           <View key={node.id}>
             <View style={[styles.taskRow, { paddingLeft: 10 + depth * 12 }]}>
-              <Text style={{ fontSize: 11, color: lr.muted2, width: 12 }}>{depth > 0 ? '·' : '•'}</Text>
-              <Text
-                style={{
-                  flex: 1,
-                  fontSize: 12,
-                  color: done ? lr.muted : lr.ink3,
-                  textDecorationLine: done ? 'line-through' : 'none',
-                  opacity: done ? 0.7 : 1,
-                }}
-                numberOfLines={2}>
-                {node.title}
+              <Text style={{ fontSize: 11, color: lr.muted2, width: 12 }}>
+                {depth > 0 ? '·' : '•'}
               </Text>
+              <Pressable
+                onPress={onPressTask ? () => onPressTask(node) : undefined}
+                disabled={!onPressTask}
+                style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    color: done ? lr.muted : lr.ink3,
+                    textDecorationLine: done ? 'line-through' : 'none',
+                    opacity: done ? 0.7 : 1,
+                  }}
+                  numberOfLines={2}>
+                  {node.title}
+                </Text>
+              </Pressable>
+              {showAction ? (
+                <Pressable
+                  onPress={() => onActionTask?.(node)}
+                  disabled={actionDisabled}
+                  hitSlop={6}
+                  accessibilityLabel={idleLabel}
+                  style={{
+                    opacity: actionVisual === 'pick' ? (pickState === 'locked' ? 0.45 : 1) : actionDisabled ? 0.4 : 1,
+                  }}>
+                  {actionVisual === 'pick' ? (
+                    <ImportPickMark
+                      state={pickState}
+                      busy={busy}
+                      color={lr.pine}
+                      muted={lr.muted2}
+                    />
+                  ) : (
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: lr.pine }}>
+                      {busy ? '…' : idleLabel}
+                    </Text>
+                  )}
+                </Pressable>
+              ) : null}
             </View>
-            {children.length > 0 ? <TaskNodeRows nodes={children} depth={depth + 1} lr={lr} /> : null}
+            {children.length > 0 ? (
+              <TaskNodeRows
+                nodes={children}
+                depth={depth + 1}
+                lr={lr}
+                actionVisual={actionVisual}
+                taskActionLabel={taskActionLabel}
+                taskActionBusyId={taskActionBusyId}
+                onActionTask={onActionTask}
+                onPressTask={onPressTask}
+                isTaskActionDisabled={isTaskActionDisabled}
+                isTaskActionSelected={isTaskActionSelected}
+                resolveTaskActionLabel={resolveTaskActionLabel}
+              />
+            ) : null}
           </View>
         );
       })}
@@ -98,20 +205,40 @@ function ProjectTreeCard({
   lr,
   expanded,
   onToggleExpand,
+  actionVisual,
   actionLabel,
   actionBusy,
+  actionDisabled,
+  actionSelected,
   onAction,
   onPressProject,
+  taskActionLabel,
+  taskActionBusyId,
+  onActionTask,
+  onPressTask,
+  isTaskActionDisabled,
+  isTaskActionSelected,
+  resolveTaskActionLabel,
 }: {
   project: RoadProjectTreeItem;
   tree: TaskTreeNode[];
   lr: LifeRoadPalette;
   expanded: boolean;
   onToggleExpand: () => void;
+  actionVisual: 'label' | 'pick';
   actionLabel?: string;
   actionBusy?: boolean;
+  actionDisabled?: boolean;
+  actionSelected?: boolean;
   onAction?: () => void;
   onPressProject?: () => void;
+  taskActionLabel?: string;
+  taskActionBusyId?: string | null;
+  onActionTask?: (task: TaskTreeNode) => void;
+  onPressTask?: (task: TaskTreeNode) => void;
+  isTaskActionDisabled?: (task: TaskTreeNode) => boolean;
+  isTaskActionSelected?: (task: TaskTreeNode) => boolean;
+  resolveTaskActionLabel?: (task: TaskTreeNode) => string;
 }) {
   const progress = treeProgress(tree);
   const taskCount = countTaskTreeNodes(tree);
@@ -123,6 +250,9 @@ function ProjectTreeCard({
   ]
     .filter(Boolean)
     .join(' · ');
+  const pickState = resolvePickState(actionSelected, actionDisabled);
+  const showProjectAction =
+    !!onAction && (actionVisual === 'pick' || !!actionLabel);
 
   return (
     <View
@@ -158,17 +288,52 @@ function ProjectTreeCard({
             {meta}
           </Text>
         </Pressable>
-        {actionLabel && onAction ? (
-          <Pressable onPress={onAction} disabled={actionBusy} hitSlop={8}>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: lr.pine }}>
-              {actionBusy ? '…' : actionLabel}
-            </Text>
+        {showProjectAction ? (
+          <Pressable
+            onPress={onAction}
+            disabled={!!actionBusy || !!actionDisabled}
+            hitSlop={8}
+            accessibilityLabel={actionLabel ?? (actionSelected ? '已挂' : '引入')}
+            style={{
+              opacity:
+                actionVisual === 'pick'
+                  ? pickState === 'locked'
+                    ? 0.45
+                    : 1
+                  : actionDisabled
+                    ? 0.45
+                    : 1,
+            }}>
+            {actionVisual === 'pick' ? (
+              <ImportPickMark
+                state={pickState}
+                busy={actionBusy}
+                color={lr.pine}
+                muted={lr.muted2}
+              />
+            ) : (
+              <Text style={{ fontSize: 12, fontWeight: '700', color: lr.pine }}>
+                {actionBusy ? '…' : actionLabel}
+              </Text>
+            )}
           </Pressable>
         ) : null}
       </View>
       {expanded && hasTree ? (
         <View style={[styles.taskTree, { borderTopColor: lr.line }]}>
-          <TaskNodeRows nodes={tree} depth={0} lr={lr} />
+          <TaskNodeRows
+            nodes={tree}
+            depth={0}
+            lr={lr}
+            actionVisual={actionVisual}
+            taskActionLabel={taskActionLabel}
+            taskActionBusyId={taskActionBusyId}
+            onActionTask={onActionTask}
+            onPressTask={onPressTask}
+            isTaskActionDisabled={isTaskActionDisabled}
+            isTaskActionSelected={isTaskActionSelected}
+            resolveTaskActionLabel={resolveTaskActionLabel}
+          />
         </View>
       ) : null}
     </View>
@@ -181,11 +346,29 @@ export type RoadProjectTaskTreeListProps = {
   treeMap: Record<string, TaskTreeNode[]>;
   lr: LifeRoadPalette;
   emptyText?: string;
-  /** 项目行动作，如「引入」「去挂载」 */
+  /**
+   * 动作视觉：label=文案（默认，全景「去挂载」）；
+   * pick=已引入 √ / 未引入单选空圈（周目标引入弹窗）
+   */
+  actionVisual?: 'label' | 'pick';
+  /** 项目行动作，如「引入」「去挂载」；pick 模式下作无障碍文案 */
   actionLabel?: string | ((project: RoadProjectTreeItem) => string);
   actionBusyId?: string | null;
+  /** 项目行动作不可点（已挂 / 有任务互斥等） */
+  isProjectActionDisabled?: (project: RoadProjectTreeItem) => boolean;
+  /** pick：是否已引入本周（显示 √） */
+  isProjectActionSelected?: (project: RoadProjectTreeItem) => boolean;
   onAction?: (project: RoadProjectTreeItem) => void;
   onPressProject?: (project: RoadProjectTreeItem) => void;
+  /** 任务 / 子任务行动作（展开树后可见）；pick 时可只传 onActionTask */
+  taskActionLabel?: string;
+  taskActionBusyId?: string | null;
+  isTaskActionDisabled?: (task: TaskTreeNode, project: RoadProjectTreeItem) => boolean;
+  isTaskActionSelected?: (task: TaskTreeNode, project: RoadProjectTreeItem) => boolean;
+  /** 覆盖任务动作文案（如「已挂」「互斥」）；pick 模式下作无障碍文案 */
+  resolveTaskActionLabel?: (task: TaskTreeNode, project: RoadProjectTreeItem) => string;
+  onActionTask?: (task: TaskTreeNode, project: RoadProjectTreeItem) => void;
+  onPressTask?: (task: TaskTreeNode, project: RoadProjectTreeItem) => void;
   /** 默认展开含任务的项目（默认 false，避免列表过长） */
   defaultExpandProjects?: boolean;
 };
@@ -196,10 +379,20 @@ export function RoadProjectTaskTreeList({
   treeMap,
   lr,
   emptyText = '暂无项目',
+  actionVisual = 'label',
   actionLabel,
   actionBusyId,
+  isProjectActionDisabled,
+  isProjectActionSelected,
   onAction,
   onPressProject,
+  taskActionLabel,
+  taskActionBusyId,
+  isTaskActionDisabled,
+  isTaskActionSelected,
+  resolveTaskActionLabel,
+  onActionTask,
+  onPressTask,
   defaultExpandProjects = false,
 }: RoadProjectTaskTreeListProps) {
   const groups = useMemo((): CategoryGroup[] => {
@@ -296,10 +489,34 @@ export function RoadProjectTaskTreeList({
                     lr={lr}
                     expanded={!!expandedProjects[project.id]}
                     onToggleExpand={() => toggleProject(project.id)}
+                    actionVisual={actionVisual}
                     actionLabel={resolveActionLabel(project)}
                     actionBusy={actionBusyId === project.id}
+                    actionDisabled={isProjectActionDisabled?.(project)}
+                    actionSelected={isProjectActionSelected?.(project)}
                     onAction={onAction ? () => onAction(project) : undefined}
                     onPressProject={onPressProject ? () => onPressProject(project) : undefined}
+                    taskActionLabel={taskActionLabel}
+                    taskActionBusyId={taskActionBusyId}
+                    isTaskActionDisabled={
+                      isTaskActionDisabled
+                        ? (task) => isTaskActionDisabled(task, project)
+                        : undefined
+                    }
+                    isTaskActionSelected={
+                      isTaskActionSelected
+                        ? (task) => isTaskActionSelected(task, project)
+                        : undefined
+                    }
+                    resolveTaskActionLabel={
+                      resolveTaskActionLabel
+                        ? (task) => resolveTaskActionLabel(task, project)
+                        : undefined
+                    }
+                    onActionTask={
+                      onActionTask ? (task) => onActionTask(task, project) : undefined
+                    }
+                    onPressTask={onPressTask ? (task) => onPressTask(task, project) : undefined}
                   />
                 ))
               : null}

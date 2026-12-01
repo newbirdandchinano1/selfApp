@@ -1,6 +1,10 @@
+/**
+ * 周复盘纯规则 + 本地 SQLite 粗算（3.B.3）。
+ * 页级编排（打网 week-metrics → 失败回退本地）在 `review-page-api.fetchWeeklyReviewMetrics`；
+ * 本文件禁止 import *-page-api。
+ */
 import { ymdFromAuditDatetime, ymdFromDatetime } from '@/lib/api-mysql-datetime';
 import { formatYmd, isYmdInRange } from '@/lib/date';
-import { fetchReviewWeekMetrics } from '@/lib/review-page-api';
 import { getDatabase } from '../../database.native';
 
 export type WeeklyReviewMetrics = {
@@ -17,6 +21,15 @@ export type WeeklyReviewMetrics = {
   financeIncome: number;
   financeExpense: number;
 };
+
+export type WeeklyReviewLocalTotals = Omit<
+  WeeklyReviewMetrics,
+  'rangeKind' | 'weekStartYmd' | 'weekEndYmd' | 'rangeDisplay' | 'weekTitle'
+>;
+
+export function formatWeeklyReviewRangeChinese(start: Date, end: Date): string {
+  return `${start.getMonth() + 1}月${start.getDate()}日 – ${end.getMonth() + 1}月${end.getDate()}日`;
+}
 
 /** 本周一至本周日（本地日历） */
 export function getCurrentWeekRange(anchor: Date = new Date()): {
@@ -91,58 +104,14 @@ export function getRollingSevenDayRangeEndingOnNextReviewDay(
   };
 }
 
-function formatRangeChinese(start: Date, end: Date): string {
-  return `${start.getMonth() + 1}月${start.getDate()}日 – ${end.getMonth() + 1}月${end.getDate()}日`;
-}
-
 /**
- * 周复盘旧表单指标：优先 `GET /api/pages/review/week-metrics`。
- * 失败时仅用本地 SQLite 粗算，**禁止** `/api/data/*` 全表 List。
+ * 周复盘指标本地粗算（仅 SQLite；**禁止** `/api/data/*` 全表 List）。
+ * 页编排请用 `review-page-api.fetchWeeklyReviewMetrics`。
  */
-export async function fetchWeeklyReviewMetrics(
-  anchor: Date = new Date(),
-  range: 'rolling-7' | 'calendar-week' = 'rolling-7',
-): Promise<WeeklyReviewMetrics> {
-  const { startYmd, endYmd, start, end } =
-    range === 'rolling-7' ? getRollingSevenDayRange(anchor) : getCurrentWeekRange(anchor);
-
-  const rangeDisplay = formatRangeChinese(start, end);
-  const weekTitle =
-    range === 'rolling-7' ? `近七天复盘 · ${rangeDisplay}` : `本周复盘 · ${rangeDisplay}`;
-
-  const fromApi = await fetchReviewWeekMetrics({
-    start: startYmd,
-    end: endYmd,
-    rangeKind: range,
-  });
-
-  if (fromApi.fromApi) {
-    const { fromApi: _ok, ...metrics } = fromApi;
-    return {
-      ...metrics,
-      rangeKind: metrics.rangeKind ?? range,
-      rangeDisplay: metrics.rangeDisplay || rangeDisplay,
-      weekTitle: metrics.weekTitle || weekTitle,
-    };
-  }
-
-  const local = await computeWeeklyReviewMetricsFromLocal(startYmd, endYmd);
-  return {
-    rangeKind: range,
-    weekStartYmd: startYmd,
-    weekEndYmd: endYmd,
-    rangeDisplay,
-    weekTitle,
-    ...local,
-  };
-}
-
-async function computeWeeklyReviewMetricsFromLocal(
+export async function computeWeeklyReviewMetricsFromLocal(
   startYmd: string,
   endYmd: string,
-): Promise<
-  Omit<WeeklyReviewMetrics, 'rangeKind' | 'weekStartYmd' | 'weekEndYmd' | 'rangeDisplay' | 'weekTitle'>
-> {
+): Promise<WeeklyReviewLocalTotals> {
   const db = await getDatabase();
   if (!db) {
     return {

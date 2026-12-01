@@ -22,7 +22,7 @@ import {
   listPendingSchedulePlacements,
   listPlacementsMissingStoredMinutes,
 } from '@/lib/repositories/schedule/schedule-store';
-import { pushFrogSchedulePlacement } from '@/lib/schedule-api';
+import { pushFrogSchedulePlacement } from '@/lib/tasks/schedule-api';
 
 export {
   computePlacementMinutesBackfill,

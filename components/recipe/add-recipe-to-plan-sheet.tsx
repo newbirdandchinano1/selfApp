@@ -8,8 +8,8 @@ import {
   mealSlotLabel,
   parseLocalYmd,
   type MealSlot,
-} from '@/lib/recipe-plan';
-import { getRecipePalette } from '@/lib/recipe-theme';
+} from '@/hooks/bridges/recipe-plan';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
 import { PaletteDark, PaletteLight } from '@/constants/design-tokens';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';

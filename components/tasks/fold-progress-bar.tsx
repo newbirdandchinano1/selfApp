@@ -4,10 +4,11 @@
 import {
   FOLD_MOTION_EASE,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
-import { TaskFoldMotion, useTaskFoldTheme } from '@/constants/task-fold-theme';
+} from '@/hooks/fold-motion';
+import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import React from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 export function FoldProgressBar({
   ratio,

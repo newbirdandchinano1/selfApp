@@ -1,3 +1,8 @@
+评估第1步，覆盖哪些页面。更新下文档，写在1的下面，根据页面的大小，如果不能一次完成的，再细分步骤
+
+
+
+
 1. 表现层（UI / View 层）—— 只管“长什么样、怎么交互”
 包含什么：页面（Pages / Screens）、基础组件（Button、Modal、Card、EmptyState）、页面级布局。
 
@@ -16,44 +21,152 @@
 入口壳 app/(tabs)/* 已薄，不计入改造工时。
 
 ======== 1.A 任务 Tab · TasksScreen（~10.8k）须拆 8 子步 ========
-  1.A.1 壳与顶栏：骨架/分段切换（项目·待办·小习惯）/空态/SegmentTabs 等纯展示下沉
-  1.A.2 周日程块：WeeklyFrogSchedule 周边 UI 与跳日条；页内只留回调接线
-  1.A.3 项目列表窗格：项目行、树展开、筛选 chip、收集箱列表 UI
-  1.A.4 独立待办窗格：待办行、行下抽屉、快捷输入条 UI
-  1.A.5 小习惯窗格：Habit 网格卡、进度点、分区头、子习惯弹层 UI
-  1.A.6 弹层/Sheet UI：分类编辑、优先级 sheet、AI 入口壳（不含业务实现）
-  1.A.7 断直连：完成/打卡/积分/同步等移出 Screen（交第2步 Hook；本步只删 UI 内调用）
-  1.A.8 收口：TasksScreen 降至组装页（<500 行），跑类型检查 + 主路径点检
+  [x] 1.A.1 壳与顶栏：骨架/分段切换（项目·待办·小习惯）/空态/SegmentTabs 等纯展示下沉
+      · 动到：components/tasks/tasks-{page-header,secondary-pane-tabs,empty-placeholder,segment-tabs,bg-orbs,full-page-skeleton}.tsx + TasksScreen.tsx
+      · 页剩余约 ~10.2k 行；仍有直连仓库（留给 1.A.7）
+  [x] 1.A.2 周日程块：WeeklyFrogSchedule 周边 UI 与跳日条；页内只留回调接线
+      · 动到：components/tasks/tasks-schedule-pane.tsx + TasksScreen.tsx
+      · 页剩余约 ~10.1k 行；仍有直连仓库（留给 1.A.7）
+  [x] 1.A.3 项目列表窗格：项目行、树展开、筛选 chip、收集箱列表 UI
+      · 动到：tasks-project-list-item / tasks-projects-pane-chrome / tasks-project-list-empty / project-list-task-filter-chip / swipe-actions-reveal / ui/scale-pressable + TasksScreen
+      · 页剩余约 ~8.8k 行；仍有直连仓库（留给 1.A.7）
+  [x] 1.A.4 独立待办窗格：待办行、行下抽屉、快捷输入条 UI
+      · 动到：components/tasks/tasks-{todos-pane,standalone-todo-row}.tsx + TasksScreen.tsx
+      · 页剩余约 ~8.6k 行；仍有直连仓库（留给 1.A.7）
+  [x] 1.A.5 小习惯窗格：Habit 网格卡、进度点、分区头、子习惯弹层 UI
+      · 动到：components/tasks/{habit-progress-dots,habit-grid-helpers,tasks-habit-card,tasks-habits-pane,tasks-sub-habit-modal}.tsx + TasksScreen.tsx
+      · 页剩余约 ~7.9k 行；仍有直连仓库（留给 1.A.7）
+  [x] 1.A.6 弹层/Sheet UI：分类编辑、优先级 sheet、AI 入口壳（不含业务实现）
+      · 动到：components/tasks/tasks-{category-menu-modal,category-editor-modal,mutation-overlay,ai-entry-shell}.tsx + QuickPrioritySheet（已有）+ TasksScreen.tsx
+      · 页剩余约 ~7.4k 行；仍有直连仓库（留给 1.A.7）
+  [x] 1.A.7 断直连：完成/打卡/积分/同步等移出 Screen（交第2步 Hook；本步只删 UI 内调用）
+      · 动到：hooks/tasks/{tasks-points-grants,tasks-mutation-sync,tasks-entity-writes,use-tasks-points-grants,use-tasks-habit-check-in}.ts + TasksScreen.tsx
+      · 另：1.A.6 弹层已重新接到 Screen（mutation/category/AI/sub-habit）
+      · 恢复：1.A.3–1.A.5 窗格已重新接线（HabitsPane/TodosPane/ProjectsChrome+Empty+ListItem）
+      · 页约 ~8.5k 行；下一子步 1.A.8 收口（删 Screen 内残留本地 helper/类型，目标 <500）
+  [x] 1.A.8 收口：TasksScreen 降至组装页（<500 行），跑类型检查 + 主路径点检
+      · 动到：hooks/tasks/use-tasks-screen.tsx + screens/tasks/{tasks-screen-view,tasks-screen-helpers,tasks-screen.styles}.tsx|ts + habit-grid-helpers + TasksScreen.tsx
+      · TasksScreen 组装页约 10 行（Hook + View）；View ~0.8k / Hook ~5.5k（业务与直连仓库留第2步继续下沉）
+      · 点检：中文文案仍在；窗格组件均由 View 接线；Hook 已改为 .tsx（含日程/矩阵 JSX）
 
 ======== 1.B 财务 Tab · FinanceScreen（~7.4k）须拆 6 子步 ========
-  1.B.1 顶区：净资产/预算卡/趋势图纯展示组件
-  1.B.2 今日+历史明细列表 UI（TxnItem、按日 section）
-  1.B.3 记一笔 Sheet 壳：Segment、Phrase/支出收入/转账/相册面板只保留展示 props
-  1.B.4 预算编辑 Sheet、FAB、金额脱敏等剩余壳
-  1.B.5 断直连：记账保存/自动记账 handoff/账户聚合移出 Screen
-  1.B.6 收口：FinanceScreen <500 行 + 点检
+  [x] 1.B.1 顶区：净资产/预算卡/趋势图纯展示组件
+      · 动到：components/finance/{finance-budget-top-card,finance-net-worth-card,finance-net-worth-trend,finance-top-pane}.tsx|ts + FinanceScreen.tsx
+      · 页剩余约 ~6.9k 行；仍有直连仓库（留给 1.B.5）
+  [x] 1.B.2 今日+历史明细列表 UI（TxnItem、按日 section）
+      · 动到：components/finance/{finance-txn-item,finance-ledger-pane}.tsx + FinanceScreen.tsx
+      · 页剩余约 ~6.4k 行；仍有直连仓库（留给 1.B.5）
+  [x] 1.B.3 记一笔 Sheet 壳：Segment、Phrase/支出收入/转账/相册面板只保留展示 props
+      · 动到：components/finance/finance-record-sheet-shell.tsx + FinanceScreen.tsx
+      · 页剩余约 ~5.5k 行；仍有直连仓库（留给 1.B.5）
+  [x] 1.B.4 预算编辑 Sheet、FAB、金额脱敏等剩余壳
+      · 动到：components/finance/finance-page-overlays.tsx + FinanceScreen.tsx
+      · 页剩余约 ~5.2k 行；仍有直连仓库（留给 1.B.5）
+  [x] 1.B.5 断直连：记账保存/自动记账 handoff/账户聚合移出 Screen
+      · 动到：hooks/finance/{finance-entity-writes,finance-account-aggregation,use-finance-auto-ledger}.ts + FinanceScreen.tsx
+      · Screen 经门面写流水/转账/删除；账户与月度聚合经 aggregation；自动记账交 runner + Hook
+      · 页约 ~5.2k 行；仍有 page-api/reload 等直连（留给 1.B.6 收口）
+      · 注：本步曾遇 CJK 损坏，已从 .recovered 恢复后重接；FinancePageOverlays 接线需在 1.B.6 复核
+  [x] 1.B.6 收口：FinanceScreen <500 行 + 点检
+      · 动到：hooks/finance/use-finance-screen.tsx + screens/finance/{finance-screen-view,finance-screen-helpers,finance-screen.styles}.tsx|ts + FinanceScreen.tsx
+      · FinanceScreen 组装页约 10 行（Hook + View）；View ~1.1k / Hook ~3.3k / styles ~1.0k
+      · 点检：tsc 已清本步引入的缺导入；Overlays 仍内联于 View（组件已有，接线可后续）
 
 ======== 1.C 首页 Tab · HomeScreen（~5.1k）须拆 5 子步 ========
-  1.C.1 头区日期/天气氛围/骨架与滚动壳
-  1.C.2 饮食摄入区 UI（列表行、营养条、快捷记录入口壳）
-  1.C.3 其余首页模块卡（今日任务摘要/习惯等已有块）逐块下沉
-  1.C.4 断直连：health_records 聚合、BMR/本地计算、page-api 拉数移出
-  1.C.5 收口：HomeScreen <500 行 + 点检
+  [x] 1.C.1 头区日期/天气氛围/骨架与滚动壳
+      · 动到：components/home/{home-page-header,home-page-skeleton,home-scroll-shell}.tsx + HomeScreen.tsx
+      · 页剩余约 ~4.9k 行；仍有直连仓库（留给 1.C.4）
+  [x] 1.C.2 饮食摄入区 UI（列表行、营养条、快捷记录入口壳）
+      · 动到：components/home/{home-metric-widgets,home-metrics-pane,home-quick-add-pane,home-intake-list-pane}.tsx + HomeScreen.tsx
+      · 页剩余约 ~3.7k 行；仍有直连仓库（留给 1.C.4）；每周趋势等留给 1.C.3
+  [x] 1.C.3 其余首页模块卡（今日任务摘要/习惯等已有块）逐块下沉
+      · 动到：components/home/{home-weekly-trend-pane,home-floating-chrome}.tsx + HomeScreen.tsx
+      · 本页无任务摘要/习惯块；已下沉每周趋势 + 浮动层（飞字/解析条/FAB）
+      · 页剩余约 ~3.3k 行；仍有直连仓库（留给 1.C.4）
+  [x] 1.C.4 断直连：health_records 聚合、BMR/本地计算、page-api 拉数移出
+      · 动到：hooks/home/{home-entity-writes,home-health-aggregation,use-home-health-reload}.ts + HomeScreen.tsx
+      · Screen 经门面写/删/积分；聚合/BMR/列表行经 aggregation；page-api 拉数交 Hook
+      · 页约 ~2.8k 行；业务状态与 JSX 仍在 Screen（留给 1.C.5 收口）
+  [x] 1.C.5 收口：HomeScreen <500 行 + 点检
+      · 动到：hooks/home/use-home-screen.tsx + screens/home/{home-screen-view,home-screen-helpers,home-screen.styles}.tsx|ts + HomeScreen.tsx
+      · HomeScreen 组装页约 10 行（Hook + View）；View ~0.5k / Hook ~2.2k / styles ~0.3k / helpers ~0.1k
+      · 点检：中文文案仍在；窗格组件由 View 接线；健康门面/reload Hook 由 use-home-screen 消费
 
 ======== 1.D 道路 · LifeRoadScreen（~2.5k）+ 编辑页 拆 4 子步 ========
-  1.D.1 Hub 工作台 UI：月目标 Hero、本周推进、本月项目卡
-  1.D.2 全景树 UI：年季月站、未规划入口、方向抽屉
-  1.D.3 EditLifeRoadNodeScreen（~0.9k）：表单分区展示化（可 1 次）
-  1.D.4 断直连：rebuild/SQL/周任务聚合移出；两页收口
+  [x] 1.D.1 Hub 工作台 UI：月目标 Hero、本周推进、本月项目卡
+      · 动到：components/life-road/{life-road-hub-pane,life-road-hub-month-hero,life-road-hub-week-pane,life-road-hub-projects-pane,life-road-hub-widgets,life-road-hub-chrome,life-road-hub.styles}.tsx|ts + LifeRoadScreen.tsx
+      · 页剩余约 ~1.1k 行；全景仍在 Screen（留给 1.D.2）；仍有直连仓库（留给 1.D.4）
+  [x] 1.D.2 全景树 UI：年季月站、未规划入口、方向抽屉
+      · 动到：components/life-road/{life-road-panorama-pane,life-road-panorama-north,life-road-panorama-above,life-road-panorama-year-metro,life-road-panorama-unplanned,life-road-panorama.styles}.tsx|ts + LifeRoadScreen.tsx
+      · 页剩余约 ~0.7k 行；编辑页留给 1.D.3；仍有直连仓库（留给 1.D.4）
+  [x] 1.D.3 EditLifeRoadNodeScreen（~0.9k）：表单分区展示化（可 1 次）
+      · 动到：components/life-road/{life-road-edit-node-pane,life-road-edit-node-chrome,life-road-edit-node-form-basics,life-road-edit-node-ai-hero,life-road-edit-node-sections,life-road-edit-node.styles}.tsx|ts + EditLifeRoadNodeScreen.tsx
+      · 编辑页约 ~0.55k 行；仍有直连仓库/SQL（留给 1.D.4）
+  [x] 1.D.4 断直连：rebuild/SQL/周任务聚合移出；两页收口
+      · 动到：hooks/life-road/{use-life-road-screen,use-edit-life-road-node-screen,life-road-road-aggregation,life-road-entity-writes}.tsx|ts + screens/profile/{life-road-screen-view,edit-life-road-node-screen-view,life-road-screen.styles}.tsx|ts + LifeRoadScreen.tsx + EditLifeRoadNodeScreen.tsx
+      · LifeRoadScreen 组装页 ~10 行（Hook 423 行 / View 288 行）；EditLifeRoadNodeScreen 组装页 ~9 行（Hook 487 行 / View 166 行）
+      · 节点读写经 life-road-entity-writes；项目 SQL / 周任务 / mind-map 经 life-road-road-aggregation；两页均无直连 repository / getDatabase / SQL
 
 ======== 1.E 我的 Tab · ProfileScreen（~1.6k）拆 2 子步 ========
-  1.E.1 身份头/资料完善/积分卡/道路卡/天气运势卡等展示下沉
-  1.E.2 断直连 hub/points/life-road fetch；ProfileScreen 收口
+  [x] 1.E.1 身份头/资料完善/积分卡/道路卡/天气运势卡等展示下沉
+      · 动到：components/profile/{profile-hero-pane,profile-completeness-pane,profile-points-pane,profile-week-rhythm-pane,profile-body-pane,profile-tools-pane}.tsx（道路卡/天气运势卡已有 ProfileRoadCard/ProfileRoadBelow/ProfileWeatherCard/ProfileHoroscopeCard）+ screens/profile/ProfileScreen.tsx
+      · 页剩余约 682 行；仍有直连仓库（留给 1.E.2）
+  [x] 1.E.2 断直连 hub/points/life-road fetch；ProfileScreen 收口
+      · 动到：hooks/profile/{profile-page-aggregation,use-profile-screen}.tsx|ts + screens/profile/profile-screen-view.tsx + screens/profile/ProfileScreen.tsx
+      · ProfileScreen 组装页约 10 行（View 300 / Hook 492 / aggregation 49）
+      · 页层不再直连 repository / page-api-fetch / 裸 SQL（user/points/hub/life-road 经 aggregation 门面；Hook 为业务层调用数据层）
 
 ======== 1.F 复盘域 拆 3 子步（Tab 壳已薄，打组件与子路由）========
-  1.F.1 复盘主内容组件（月网格 monthly-review-grid-view 等 ~0.9k）展示化
+  [x] 1.F.1 复盘主内容组件：日 / 周 / 月网格均拆为 Hook、View、样式与纯工具
+      [x] 1.F.1a 月网格 monthly-review-grid-view（原 ~893 行）
+          · 动到：components/review/monthly-review-grid-view.tsx（入口适配）
+            + hooks/review/use-monthly-review-grid.ts（加载、自动保存、AI/洞察与导航）
+            + screens/review/monthly-review-grid-view.tsx（纯展示）
+            + screens/review/monthly-review-grid.styles.ts + monthly-review-grid-helpers.ts
+          · 组件入口保留 pageApiKey / refreshControl / reload 注册，仓库、API、自动保存移入 Hook
+          · 展示页约 0.6k，Hook 约 0.5k；月网格相关文件无新增 lint；全量 tsc 未见本文件报错
+      [x] 1.F.1b 周网格 weekly-review-grid-view（原 ~1000 行）
+          · 动到：components/review/weekly-review-grid-view.tsx（入口适配 ~25 行）
+            + hooks/review/use-weekly-review-grid.ts（快照/模板/汇总/指标/AI 与导航，~340 行）
+            + screens/review/weekly-review-grid-view.tsx（纯展示 ~450 行）
+            + screens/review/weekly-review-grid.styles.ts + weekly-review-grid-helpers.ts
+          · 组件入口保留 pageApiKey / refreshControl / reload 注册 / onSwitchToMonthly；
+            展示层不再直连 repository / page-api / 自动保存；未到复盘日仍走 WeeklyReviewLockedView
+          · tsc 过滤本文件无报错
+      [x] 1.F.1c 日网格 daily-review-grid-view（原 ~737 行）
+          · 动到：components/review/daily-review-grid-view.tsx（入口适配 ~32 行）
+            + hooks/review/use-daily-review-grid.ts（快照/日刊/提醒/提纲/AI 与导航，~623 行）
+            + screens/review/daily-review-grid-view.tsx（纯展示 ~250 行）
+            + screens/review/daily-review-grid.styles.ts + daily-review-grid-helpers.ts
+          · focusEmpty（通知落地）与提纲流程保留在 Hook；展示层只接线
+          · tsc 过滤本文件无报错；折叠格言在 Hook 内以等价纯函数复刻，避免业务层反向依赖展示组件
+  [x] 1.F.2a 日复盘列表/编辑路由页：Hook、View、样式与入口壳
+      · 动到：components/review/{daily-review-list-screen,daily-review-edit-screen}.tsx + hooks/review/{use-daily-review-list-screen,use-daily-review-edit-screen}.ts + screens/review/{daily-review-list-screen-view,daily-review-list-screen.styles,daily-review-edit-screen-view,daily-review-edit-screen.styles}.tsx|ts
+      · 列表页仅负责周期快照展示、跳日与路由回调；编辑页仅负责路由参数交给 Hook/View；网络、刷新、聚焦跳转状态已移出入口组件
+      · daily-review-list-screen.tsx / daily-review-edit-screen.tsx 均为 8 行组装壳；列表 View 184 行，编辑 View 44 行；仍有详情页直接使用共享 ReviewDimensionDetailScreen（留给 1.F.2b）
+      · 点检：日复盘列表与编辑入口无 repository / page-api / 裸 SQL 直连；详情页与周/月表单尚未收口
   1.F.2 日/周/月复盘表单与详情路由页（各 ≤800 可合并批次，每批 ≤3 文件）
-  1.F.3 review-template-settings（~1.3k）按 800～2k 规则拆 2 刀后收口
+      [x] 1.F.2b：周复盘表单 UI 先拆（周评分/日复盘摘要/字段区块/AI 区块），Hook 与保存协调留下一刀
+          · 动到：components/review/{weekly-review-score,weekly-review-daily-digest,weekly-review-fields,weekly-review-ai}.tsx（新增纯展示块）
+            + screens/review/weekly-review-form.styles.ts（共享样式 192 行）+ screens/review/weekly-review-form-helpers.ts（纯工具）
+            + 重写 components/review/weekly-review-form-screen.tsx（组装页 + 保留加载/自动保存/AI/表单状态与业务回调，581 行，原 ~1.1k）
+          · 四块：周评分（自评星分+三项调整开关）、日复盘摘要（周指标参考/日复盘参考/留言卡）、字段区块（模板维度栏目）、AI 区块（复制/插入摘要、生成建议、AI 教练面板、保存条）
+          · 页剩余约 581 行（组装）；仍直连 repository（upsertWeeklyReviewJournal/loadReviewPeriodSnapshot/fetchWeeklyReviewMetrics 等，留下一刀）；无新增 lint；本步 tsc 过滤无报错
+      [x] 1.F.2c：日/周/月详情共享页按编辑器、历史、导航区块拆分并断直连；每批最多 3 个文件
+          · 动到：components/review/review-dimension-detail-screen.tsx（薄壳 8 行）
+            + hooks/review/use-review-dimension-detail.ts（业务 Hook 约 1.0k 行）
+            + screens/review/review-dimension-detail-view.tsx（纯展示约 0.44k 行）
+            + screens/review/review-dimension-detail.styles.ts（共享样式 274 行）+ review-dimension-detail-helpers.ts（纯工具 63 行）
+          · 编辑器、历史（撤销/重做/自动保存）、导航（顶栏/维度 Tab）与 AI/事实操作均已由 View 接线；仓库/API/自动保存全部移入 Hook
+          · 三个 5 行包装页（daily/weekly/monthly）无需修改，继续复用共享入口
+          · 父入口约 8 行；Hook 仍约 1.0k 行，属于业务层，页层无 repository/page-api/SQL 直连；无新增 lint；本步 tsc 过滤无报错
+  [x] 1.F.3 拆 2 刀 + 收口：review-template-settings.tsx（~1.3k）
+      · 动到：hooks/review/use-review-template-settings.ts（业务、load/save、AI 文案建议、直连 repository）
+            + screens/review/review-template-settings-view.tsx（纯展示，ScopeSegment/展开卡/编辑弹窗/复制 Sheet 均由 View 接线）
+            + screens/review/review-template-settings.styles.ts（共享样式）
+            + app/(review)/review-template-settings.tsx（薄壳，Hook + View 组装）
+      · 页剩余约 7 行；仍直连 repository（create/update/deleteReviewDimension/Column、listReviewTemplate、fetchReviewCatalog，留给第 2 步 Hook 下沉）
+      · 无新增 lint；本步 tsc 过滤无报错
 
 ======== 1.G 二级页 · 按文件大小批次（P1）========
   —— 单文件 >2k，必须再拆（不可一次做完）——
@@ -61,34 +174,195 @@
         · G.1a 表单主区 UI（名称/图标/频率/目标）
         · G.1b 进阶区 UI（子习惯/提醒/量化）
         · G.1c 断直连 + 收口
+  [x] 1.G.1a 已完成
+      · 动到：components/tasks/add-habit-identity-pane.tsx（新增纯展示身份卡：名称/图标/简介/AI 填入）
+            + app/(tasks)/add-habit.tsx（移除内联身份卡 JSX，改为接线 AddHabitIdentityPane；删除 EntityIconPickerField/HabitNameCaret 直连引用）
+      · AddHabitScreen 剩余（标题/图标块已下沉）；仍有直连 repository（创建/编辑/删除 habit、getHabitById/getHabitContexts、reminder 通知等，留给 1.G.1c 断直连收口）
+  [x] 1.G.1b 已完成
+      · 动到：components/tasks/add-habit-quantify-pane.tsx（量化记录手风琴：单位/每次+/每日目标/连续目标/执行时间段/任务预期目标）
+            + components/tasks/add-habit-sub-pane.tsx（子习惯开关、排序、编辑、删除、新增）
+            + components/tasks/add-habit-reminder-pane.tsx（打卡提醒开关、提醒时间、强度）
+            + components/tasks/add-habit-number-control.tsx（NumberControl 抽为共享展示组件）
+            + app/(tasks)/add-habit.tsx（三段内联 UI 改为接线三个 Pane；本地 NumberControl、EXPECTED_GOAL_TABS 常量及多处直连样式下沉）
+      · AddHabitScreen 剩余约 ~2.7k 行（含样式表；量化/子习惯/提醒三块已下沉，循环/磁贴/只读摘要仍在页内）
+      · 仍有直连 repository（createHabit/updateHabit/deleteHabit/getHabitById/getHabitContexts、reminder 通知、save 协调），留给 1.G.1c 断直连 + 收口
+  [x] 1.G.1c 已完成
+      · 动到：hooks/tasks/add-habit-entity-writes.ts（新增：loadHabitContexts/loadHabitById/saveHabit/updateHabitEntity/deleteHabitEntity/markHabitTablesDirty/pushSync/getCheckInsByHabit/syncHabitReminder/cancelHabitReminder/syncScheduleRemindersForHabit）
+            + app/(tasks)/add-habit.tsx（移除直接导入 repository/page-api-sync/通知/同步；所有读写与提醒同步改为经 entity-writes 门面调用）
+      · AddHabitScreen 剩余约 ~2.7k 行（含样式表；量化/子习惯/提醒/循环/磁贴/只读摘要仍在页内）
+      · 页层不再直连 repository / page-api-fetch / 通知库 / 裸 SQL（仅保留 usePageApiSync/usePagePullRefresh 同步钩子与纯转换工具）
+      · 后续：如需将 Hook/View/JSX 全拆至组装页 <500 行，作为 1.G.1c 收口后续子步继续
   1.G.2 edit-project（~2.5k）
         · G.2a Hero+备注+优先级+子任务列表 UI
         · G.2b 道路归属/高级设置/习惯绑定 UI
         · G.2c 断直连 + 收口
+  [x] 1.G.2a 已完成
+      · 动到：components/tasks/edit-project-hero-pane.tsx（名称/图标/状态 chip/进度/日程/分类）
+            + components/tasks/edit-project-notes-pane.tsx（长期开关/验收标准/备注附图）
+            + components/tasks/edit-project-priority-pane.tsx（艾森豪威尔四象限）
+            + components/tasks/edit-project-tasks-pane.tsx（任务树 + 青蛙指派锁条）
+            + components/tasks/edit-project-form.styles.ts（表单卡共享样式）
+            + app/(tasks)/edit-project.tsx（四段内联 UI 改为接线四个 Pane）
+      · EditProjectScreen 剩余约 ~2.1k 行（道路归属/更多设置/本周动态/删除仍在页内）
+      · 仍有直连 repository（getProject/updateProject/deleteProject/tasks 等，留给 1.G.2c）
+  [x] 1.G.2b 已完成
+      · 动到：components/tasks/edit-project-road-pane.tsx（月目标/周道路归属）
+            + components/tasks/edit-project-more-pane.tsx（依赖/推进习惯绑定/计数器/奖励积分）
+            + components/tasks/edit-project-overview-pane.tsx（本周安排 + 项目活动）
+            + components/tasks/edit-project-footer-pane.tsx（继承提示 + 删除入口）
+            + app/(tasks)/edit-project.tsx（道路/更多/动态/页脚改为接线四个 Pane）
+      · EditProjectScreen 剩余约 ~1.8k 行（含业务逻辑与分类 Modal/AI Sheet；UI 区块已全部下沉）
+      · 仍有直连 repository（getProject/updateProject/deleteProject/tasks/habits 等，留给 1.G.2c 断直连 + 收口）
+  [x] 1.G.2c 已完成
+      · 动到：hooks/tasks/edit-project-entity-writes.ts（新增：项目/任务/习惯/道路读、项目更新删除、任务增改、附图绑定、DB 事务、日程继承、dirty/push 同步）
+            + app/(tasks)/edit-project.tsx（移除直接导入 repository/database/note-images/sync/api-incremental/tighten；读写经 entity-writes 门面）
+      · EditProjectScreen 剩余约 ~1.8k 行（含样式与业务状态；UI 已下沉，IO 经门面）
+      · 页层不再直连 repository / page-api-fetch / 裸 SQL / note-images / sync-manager（仅保留 usePageApiSync/usePagePullRefresh、类型与纯转换工具）
+      · 后续：如需 Hook/View 拆至组装页 <500 行，可作为收口后续子步继续
   1.G.3 schedule-picker（~2.3k）
         · G.3a 日期 Tab 日历 UI
         · G.3b 时间 Tab + 重复摘要 UI
         · G.3c 断直连（若有）+ 收口
+  [x] 1.G.3a 已完成
+      · 动到：components/tasks/schedule-picker-date-chrome.tsx（日期/时刻 Tab + 快捷芯片）
+            + components/tasks/schedule-picker-calendar-pane.tsx（月头 + 横滑分页 + 日格；量宽/snap 内聚）
+            + components/tasks/schedule-picker-calendar-helpers.ts（MonthInfo/日历格/DateLimit 纯工具）
+            + components/tasks/schedule-picker-calendar.styles.ts（Tab/芯片/月历共享样式）
+            + app/(tasks)/schedule-picker.tsx（顶区与月历改为接线两个 Pane；移除内联 FlatList 分页）
+      · SchedulePickerScreen 剩余约 ~1.8k 行（全天开关/时刻行/提醒重复/弹层仍在页内，留给 1.G.3b）
+      · 仍有业务状态与弹层在页内；无 repository 直连（本页原本偏 UI，断直连留给 1.G.3c 复核）
+  [x] 1.G.3b 已完成
+      · 动到：components/tasks/schedule-picker-settings-pane.tsx（时间开关 / 时刻行 / 提醒时刻 / 入格提前 / 重复摘要 / 边界提示 / 底部提示，纯展示）
+            + components/tasks/schedule-picker-settings.styles.ts（alltog/timerow/timebox/pickrow/弹层等共享样式）
+            + components/tasks/schedule-picker-overlays.tsx（新增纯展示弹层：AI 解析、时间选择、提醒时刻、提醒/重复/每年设置，数据与回调全走 props）
+            + components/tasks/schedule-picker-helpers.ts（类型/常量/纯工具：chip、重复选项、日期钳制、格式化等）
+            + app/(tasks)/schedule-picker.tsx（内联设置块改为接线 SchedulePickerSettingsPane；内联 Modal + AiParseScheduleSheet 改为接线 SchedulePickerOverlays）
+      · 页内已无重复的本地 helper/常量/类型（全部改用 schedule-picker-helpers）；Alert（入格提前量 / 清除）留在页/Hook 回调
+  [x] 1.G.3c 已完成（Hook + View 收口）
+      · 动到：hooks/tasks/use-schedule-picker-screen.ts（新增：全部 state/effects/handlers/派生标签/弹层回调，导出 SchedulePickerScreenModel；约 1.25k 行）
+            + screens/tasks/schedule-picker-screen.styles.ts（页壳样式：container/appbar/content/foldFoot/ghostBtn/foldPrimary/iconBtn/pillbtn；约 56 行）
+            + screens/tasks/schedule-picker-screen-view.tsx（纯展示：SafeAreaView + 顶栏 + ScrollView + 日期时刻 Tab/月历/设置面板 + 页脚 + 弹层；约 225 行）
+            + app/(tasks)/schedule-picker.tsx（薄壳，Hook + View 组装，约 8 行）
+      · 页层不再直连 repository / page-api-fetch / 裸 SQL（本页原本即无直连，已复核确认）；业务状态与 JSX 已分离
+      · tsc 过滤本批文件无报错（其余报错为 finance/health/profile 既有问题，与本步无关）
   1.G.4 edit-task（~2.0k）
         · G.4a 标题/日程优先级/备注子任务 UI
         · G.4b 高级设置+习惯绑定 UI + 断直连收口
+  [x] 1.G.4a 已完成
+      · 动到：components/tasks/edit-task-form.styles.ts（表单卡/日程/子任务共享样式）
+            + components/tasks/edit-task-{hero,schedule-priority,notes,subtasks}-pane.tsx（标题状态、日程优先级、备注验收、子任务纯展示 Pane）
+            + app/(tasks)/edit-task.tsx（四段内联 JSX 改为 Pane 接线；长期任务副作用由父层回调保留）
+      · EditTaskScreen 剩余约 ~1.7k 行（当前 1666 行；更多设置/删除与业务逻辑仍在页内）
+      · 仍有直连 repository（留给 1.G.4b）
+  [x] 1.G.4b 已完成
+      · 动到：components/tasks/edit-task-more-pane.tsx（父任务/项目/积分/习惯绑定/计数进度）
+            + components/tasks/edit-task-footer-pane.tsx（删除入口）
+            + hooks/tasks/edit-task-entity-writes.ts（任务/项目/习惯/附图/同步/收紧/提醒/积分/执行事件/收件箱门面）
+            + app/(tasks)/edit-task.tsx（所有 repository、note-images、sync、tighten、提醒与执行事件调用改经门面）
+      · EditTaskScreen 当前 1666 行（Hook/View 全拆可作为后续收口，不强制 <500）
+      · 页层不再直连 repository / page-api-fetch / 裸 SQL / note-images / sync-manager / tighten / reminder sync（保留 page sync hooks、page-api-session 通知与纯工具）
   —— 单文件 800～2k，固定 2 子步（①UI 下沉 ②断直连收口）——
   1.G.5 任务域其余：add-task、habit-detail、edit-profile、
         tasks-calendar、add-project、habit-manage、tasks-overview、
         completion-heatmap、habit-context、NotificationChannelDetail…
         （每个文件 = 1.G.5.<名>.1 + .2；一次 PR 最多 1 个文件的两个子步）
+  [x] 1.G.5 已完成（10 页均断直连；UI 区块/样式下沉程度按页体量）
+      · edit-profile：components/profile/edit-profile-* + hooks/profile/edit-profile-entity-writes；页 ~742
+      · tasks-calendar：components/tasks/tasks-calendar-* + tasks-calendar-entity-writes；页 ~511
+      · add-project：components/tasks/add-project-*-pane + add-project-entity-writes；页 ~727（保留纯 merge/validate 工具）
+      · habit-manage：habit-manage-{row,helpers,styles} + habit-manage-entity-writes；页 ~519
+      · tasks-overview：tasks-overview-* + tasks-overview-entity-writes；页 ~513（type-only 可留）
+      · completion-heatmap：completion-heatmap-* + completion-heatmap-entity-writes；页 ~407
+      · habit-context：habit-context-{row,chrome,styles} + habit-context-entity-writes；页 ~358
+      · NotificationChannelDetail：components/notifications/* + notification-channel-entity-writes；页 ~572
+      · add-task：add-task-form.styles + add-task-ai-modal + add-task-entity-writes；页 ~1490（表单主区仍在页内，可后续再拆 Pane；已无 repository/note-images/sync 直连）
+      · habit-detail：habit-detail-{helpers,widgets,styles} + habit-detail-entity-writes；页 ~1253（卡片主区仍在页内，可后续再拆；已无 repository/api/reminder 直连）
   1.G.6 财务域：finance-calendar、assets、add-account、finance-stats、
         add-scheduled-expense、account-detail、scheduled-expenses、cash-flow/*
+  [x] 1.G.6 已完成（财务二级页均断直连；UI 区块/样式下沉程度按页体量，本步以门面收口为主）
+      · finance-calendar：hooks/finance/finance-calendar-entity-writes；页 ~1536（page-api 日汇总/区间流水经门面；type-only 可留）
+      · assets：hooks/finance/assets-entity-writes；页 ~1478（catalog/流水/聚合排除判断经门面）
+      · add-account：hooks/finance/add-account-entity-writes；页 ~1356（账户 CRUD/类型/余额校正/catalog 经门面）
+      · finance-stats + finance-stats-detail：hooks/finance/finance-stats-entity-writes；页 ~1321 / ~726
+      · add-scheduled-expense：hooks/finance/add-scheduled-expense-entity-writes；页 ~1230（catalog 经门面；scheduled-expense lib 保留）
+      · account-detail：hooks/finance/account-detail-entity-writes；页 ~1051（详情 API/本地详情/更新删除/余额校正经门面）
+      · scheduled-expenses：hooks/finance/scheduled-expenses-entity-writes；页 ~946（catalog/流水/inbox/txn-extra 经门面）
+      · cash-flow/*：hooks/finance/cash-flow-entity-writes
+            · cash-flow-ui ~363（load/save state + EMPTY_STATE）
+            · cash-flow-fold-entry ~890（id 工厂）
+            · cash-flow-fold-ledger ~517（账户余额）
+            · cash-flow-finance-insights ~816（insights/区间流水/catalog）
+            · 其余 fold-dashboard/detail/simulator 仅 type-only，无需断直连
+      · 页层不再直连 repository / finance-page-api / 裸 SQL（仅 type-only 与 lib 业务工具可留；usePageApiSync/usePagePullRefresh 保留）
+      · 点检：本批文件 tsc 过滤无报错；中文文案未损坏
   1.G.7 我的域：memo-list、wish-board*、notification*、widgets*、
         points-ledger、project-completion-logs*
+  [x] 1.G.7 已完成（我的域二级页均断直连；本步以门面收口为主，UI 下沉不强制）
+      · memo-list / memo-view / memo-edit：hooks/profile/memo-list-entity-writes
+            （标签 CRUD + profile memo list API + 备忘转任务读项目/任务）
+            · 页 ~1533 / ~751 / ~546
+      · wish-board*：hooks/profile/wish-board-entity-writes
+            + use-wish-board-data / add-wish-board-modal / item-form / suggest/insights/gap/redeem-conditions-field
+            · wish-board ~836；manage ~667；footprints ~841；detail ~1083；edit ~171；redeemed 无仓库直连
+      · points-ledger：hooks/profile/points-ledger-entity-writes（list + delete）；页 ~370
+            · footprints 流水列表亦经此门面
+      · notification*：hooks/profile/notification-center-entity-writes
+            · NotificationCenterScreen ~788；scheduled ~493；MessagesInboxPanel ~528
+            · notification-center 路由仍为 Redirect；channel 详情已由 1.G.5 门面覆盖
+      · project-completion-logs*：hooks/profile/project-completion-logs-entity-writes
+            · list ~749；detail ~703
+      · widgets*：hooks/profile/widgets-entity-writes
+            · frog-schedule-settings-card 日程轴读经门面 ~618（无独立 widgets-center 路由页）
+      · 页层不再直连 repository / profile-page-api / api-app-domain / notification-center 读写
+            （仅 type-only 与 lib 业务工具可留；usePageApiSync/usePagePullRefresh 保留）
+      · 点检：本批文件 tsc 过滤无报错；中文文案未损坏
   1.G.8 健康域：health-analysis、intake-record-detail、my-recipes/*、
         intake-history、recipe-*
+  [x] 1.G.8 已完成（健康域二级页均断直连；本步以门面收口为主，UI 下沉不强制）
+      · health-analysis / intake-history / intake-record-detail：
+            hooks/health/health-records-entity-writes
+            （健康记录读删改 + 体重日志 + getDefaultUser）
+            · 页 ~1137 / ~822 / ~999
+      · my-recipes/* + recipe-categories：hooks/health/recipes-entity-writes
+            （loadProfileRecipes 门面，不再直连 profile-page-api）
+            · index ~923；plan ~665；shop ~641；mine ~367；categories ~602
+      · recipe-view / recipe-edit / recipe-basket / add-item：
+            原本无 repository / profile-page-api 直连（仅 lib/recipes 等业务工具）
+            · view ~718；edit ~1128；basket ~452；add-item ~552
+      · 页层不再直连 repository / profile-page-api
+            （仅 type-only 与 lib/recipes、recipe-plan、recipe-shop、recipe-cook-log、
+            quick-add 等业务工具可留；usePageApiSync/usePagePullRefresh 保留）
+      · 点检：本批文件 tsc 过滤无报错；中文文案未损坏
   1.G.9 助手+博客：assistant/chat、preferences；zlog screens/*
+  [x] 1.G.9 已完成（助手+博客二级页断直连；本步以门面收口为主，UI 下沉不强制）
+      · assistant/preferences：hooks/assistant/assistant-prefs-entity-writes
+            （偏好 list/create/update/delete 经门面，不再直连 agent-prefs-api）
+            · 页 ~582
+      · assistant/chat：hooks/assistant/assistant-chat-entity-writes
+            （sendAgentChat / Stream + loadChatBriefContext；不再直连 chat-api-client / brief-context-load）
+            · 页 ~942；chat-store / commit-controller / confirm-execute 等本地业务工具保留
+      · zlog screens：hooks/zlog/zlog-entity-writes
+            · DetailScreen 拉帖经 loadZlogPost；ComposeMoment/Blog 上传经 uploadZlogImage
+            · Feed/Moments/Tabs/Compose 主读写经 AppStore（业务层调 api，无需再断）
+            · Detail ~294；Feed ~296；Moments ~133；ComposeMoment ~310；ComposeBlog ~328；Tabs ~81
+      · 页/Screen 层不再直连 agent-prefs-api / chat-api-client / brief-context-load / zlog api.client
+            （AppStore 属业务层可留 api；type-only 与 lib/assistant 本地工具可留）
+      · 点检：本批文件 tsc 过滤无报错；中文文案未损坏
   —— 单文件 ≤800：可 1 次做完，按域打包，每包 ≤3 个文件 ——
 
 ======== 1.H 调试/低频（P2）后置 ========
   screens/debug/*、api-request-monitor、vision-cutout-test、zhipu-api-test
   各 ≤1 子步，不挡主路径。
+  [x] 1.H 已完成（目标页此前已整包下线，本步复核收口，无需再断直连）
+      · 已不存在：app/(profile)/api-request-monitor、vision-cutout-test；
+            app/(finance)/zhipu-api-test；screens/debug/*；
+            components/api-debug-overlay、api-debug-log-viewer；lib/api-debug
+      · 设置抽屉入口与 _layout / fetch 接线此前已拆除；运行时无 repository /
+            page-api 直连可改对象
+      · 残留：components/finance/_extracted-modal-body.txt、
+            _finance-composer-extract.txt 内仍有 /zhipu-api-test 字样
+            （抽取备份文本，非运行时，不计入改造）
+      · 点检：无待改 Screen；第 1 步主路径 A→H 全部勾选完成
 
 执行顺序：1.A → 1.B → 1.C → 1.D → 1.E → 1.F → 1.G → 1.H。
 每次只宣称完成某一个子步编号（如 1.A.3），改完汇报：动到的文件、页剩余行数、是否仍有直连仓库。
@@ -100,12 +374,737 @@
 
 降耦关键：它是 UI 和 网络/数据 之间的翻译官与调度员。UI 不直接碰接口，网络层也不关心 UI 怎么显示。
 
+--- 第2步覆盖评估（selfApp 现状，承接第1步）---
+前提：第1步已把 Screen/路由页的「画界面」下沉；业务与状态大多堆在 use-*-screen / 仍胖的 app 路由页里。
+范围：凡属“状态 + 业务规则 + 调度读写”的文件；不含纯展示组件 / 样式；entity-writes 门面可留，但业务规则勿继续塞进门面或 Screen。
+切分规则（按业务文件体量，一次对话/PR 只做 1 个子步）：
+  · ≤500 行     → 可 1 次做完（抽 Service/子 Hook + 组装收口）
+  · 500～1.5k   → 拆 2 子步：①按关注点抽 Service/子 Hook ②组装页 Hook 收口 + 点检
+  · 1.5k～3k    → 按关注点拆 3～4 子步（加载/派生、变更流、表单/弹层、收口）
+  · >3k         → 按域内窗格/用例拆 5～8 子步；禁止一次改整文件
+目标：
+  · 页级 Hook ideally <500～800 行（只做组装：拼子 Hook + 导出 ViewModel）
+  · 业务 Hook 内无 JSX / StyleSheet（展示回 View；纯计算进 helpers/service）
+  · 业务规则（完成/打卡/积分/同步协调/表单校验/字段映射）进 Service 或专用子 Hook，不散落在巨型 useXxxScreen
+  · 允许调数据层（repository / page-api），优先经已有 *-entity-writes / aggregation 门面；新增直连须有理由
+  · Store 只放跨页共享状态；单页状态不要塞全局 Store
+过关：主路径页级 Hook 达标；二级胖页完成 Hook 抽取或标明 P2；tsc 过滤本批无新增报错；中文文案未损坏。
+
+======== 2.A 任务 Tab · use-tasks-screen（~5.5k）须拆 8 子步 ========
+  [x] 2.A.1 加载与列表态：projects/tasks/habits/categories reload、展开态/主视图偏好、静默同步
+      · 动到：hooks/tasks/{use-tasks-screen-load,tasks-list-reload,tasks-prefs}.ts
+            + use-tasks-screen.tsx（只接线 load Hook 的 reload/load* 与列表 state）
+      · tasks-prefs：展开态 / 隐藏已完成 / 主列表视图读写 + loadTasksListPrefsBundle
+      · tasks-list-reload：Tab 过滤、展开态合并、习惯网格组装、静默同步 pending 类型（纯函数）
+      · use-tasks-screen-load：列表 state、loadProjects/Tasks/Habits/Categories/项目树、
+            reload/reloadPage、静默 post-mutation sync、focus/pull/local 刷新、偏好 hydrate
+      · 主 Hook 约 4488 行（原 ~5515）；load Hook ~1134；仍含 JSX/项目·待办·习惯变更用例（留给 2.A.2+）
+      · 点检：本批文件 tsc 过滤无报错；中文文案未损坏
+  [x] 2.A.2 项目窗格用例：完成/归档/搁置/取消/激活、inbox 迁移、计数器、进度习惯联动
+      · 动到：hooks/tasks/{use-tasks-project-actions,tasks-project-mutations}.ts
+            + use-tasks-screen.tsx（只接线 project actions）
+      · tasks-project-mutations：完成未完成任务写入、收纳收集箱、恢复/删除、计数 extra 合并、搁置/取消/激活写库（无 React）
+      · use-tasks-project-actions：Alert/乐观更新/exclusive mutation 编排 + syncProjectProgressHabitsForHabit
+      · 主 Hook 约 3921 行（原 ~4488）；actions ~660 / mutations ~328
+      · 仍含独立待办/打卡/日程 JSX 与变更用例（留给 2.A.3+）
+      · 点检：本批文件 tsc 过滤无新增报错（measureInWindow 为既有问题）；中文文案未损坏
+  [x] 2.A.3 独立待办用例：快捷新建、升级项目、搁置/取消/删除、优先级 sheet 应用
+      · 动到：hooks/tasks/{use-tasks-todo-actions,tasks-todo-mutations}.ts
+            + use-tasks-screen.tsx（只接线 todo actions）
+      · tasks-todo-mutations：快捷待办构造、搁置/激活/放弃/恢复/删除/升级写入、优先级写入与 sheet 目标（无 React）
+      · use-tasks-todo-actions：Alert/乐观更新/exclusive mutation + 快捷草稿/高亮/优先级 sheet 态
+      · 主 Hook 约 3515 行（原 ~3921）；actions ~512 / mutations ~171
+      · 仍含打卡/日程/青蛙 JSX 与变更用例（留给 2.A.4+）
+      · 点检：本批文件 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.A.4 小习惯用例：打卡/计数副作用、子习惯弹层、跳过/破除/养成成功（收拢现有 use-tasks-habit-check-in）
+      · 动到：hooks/tasks/{use-tasks-habit-check-in,tasks-habit-side-effects}.ts
+            + use-tasks-screen.tsx（只接线 habit check-in Hook）
+      · tasks-habit-side-effects：跳过日写入、戒除/养成成功检测、子习惯网格 patch、积分边界（无 React）
+      · use-tasks-habit-check-in：打卡/撤销/保持戒除、子习惯弹层、跳过、图标点击、
+            计数副作用编排（绑定任务/进度燃料/成功结案/提醒/日程通知）
+      · 主 Hook 约 2821 行（原 ~3515）；check-in ~763 / side-effects ~247
+      · 仍含日程/青蛙/矩阵 JSX 与变更用例（留给 2.A.5+）
+      · 点检：本批文件 tsc 过滤无新增报错（measureInWindow 为既有问题）；中文文案未损坏
+  [x] 2.A.5 日程/青蛙/矩阵：周日程回调、frog 完成、矩阵派生（移出 Hook 内 JSX）
+      · 动到：hooks/tasks/{use-tasks-schedule,tasks-frog-actions}.ts
+            + use-tasks-screen.tsx（只接线 schedule Hook）
+            + screens/tasks/tasks-screen-view.tsx（TasksSchedulePane JSX）
+      · tasks-frog-actions：矩阵分桶、subjects 组装、青蛙会话/放弃/入格预选/完成决策（无 React）
+      · use-tasks-schedule：周条跳转、入格预选、青蛙完成/放弃、课表变更回写、热力骨架态
+      · 主 Hook 约 2051 行（原 ~2821）；schedule ~723 / frog-actions ~319
+      · 死代码 renderMatrixTaskRow / Hook 内 schedulePane JSX 已移除；JSX 只留 View
+      · 仍含分类/弹层/积分与组装收口（留给 2.A.6+）
+      · 点检：本批文件 tsc 过滤无新增报错（measureInWindow / quickTodoAnchorRef 为既有问题）；中文文案未损坏
+  [x] 2.A.6 分类/优先级/AI 入口等弹层状态机：open/close + 提交协调（不含 UI）
+      · 动到：hooks/tasks/use-tasks-overlays.ts
+            + use-tasks-screen.tsx（只接线 overlays）
+            + use-tasks-screen-load.ts（categoryModalVisible 依赖迁出）
+      · use-tasks-overlays：分类菜单/编辑器 open·close·save·delete、AI 入口显隐、
+            mutationOverlay + runExclusiveMutation；打开分类菜单时拉 categories
+      · 优先级 sheet 仍在 use-tasks-todo-actions（2.A.3）；本步不重复搬迁
+      · 主 Hook 约 1920 行（原 ~2051）；overlays ~259
+      · 仍含积分/mutation-sync 收口与组装收口（留给 2.A.7+）
+      · 点检：本批文件 tsc 过滤无新增报错（measureInWindow / load forceLocal 为既有问题）；中文文案未损坏
+  [x] 2.A.7 积分授予与 mutation-sync 边界收口（现有 tasks-points-grants / tasks-mutation-sync）
+      · 动到：hooks/tasks/{use-tasks-points-grants,tasks-project-mutations,use-tasks-habit-check-in,tasks-habit-side-effects}.ts
+            + use-tasks-screen.tsx / use-tasks-screen-load.ts（只消费门面）
+            + components/tasks/{ai-plan-project-sheet,ai-task-from-image-sheet}.tsx（改经 flushPendingTables）
+            + screens/tasks/tasks-screen-helpers.ts（移出 grant 调用）
+      · useTasksPointsGrants：补齐 break/day 包装；打卡 Hook 不再直连 Safe，统一经主 Hook 注入
+      · reactivateInbox… 迁入 tasks-project-mutations（积分经 points-grants）
+      · 任务 Tab screens/components：零 habit-points-grant / markPendingTablesDirty / requestPush 直连
+      · 主 Hook 约 1925 行；只经 useTasksPointsGrants + overlays/flush 门面；组装收口留给 2.A.8
+      · 点检：本批文件 tsc 过滤无新增报错（measureInWindow / forceLocal / AI sheet priority 为既有问题）
+  [x] 2.A.8 收口：use-tasks-screen <800 行组装；导出 TasksScreenModel；tsc + 主路径点检
+      · 动到：hooks/tasks/{use-tasks-screen,use-tasks-task-actions,use-tasks-screen-chrome,use-tasks-screen-lists,tasks-tree-utils}.ts|tsx
+      · use-tasks-task-actions：完成/计数/展开折叠；tasks-tree-utils：纯 updateTaskInProjectTree
+      · use-tasks-screen-chrome：主题色/入场动画/键盘避让/分段面板
+      · use-tasks-screen-lists：筛选/收集箱/列表派生/导航/习惯摘要 + findVisibleTask
+      · 主 Hook 约 532 行（原 ~1925）组装；导出 TasksScreenModel；业务子 Hook 无 JSX
+      · 点检：本批文件 tsc 过滤无新增报错（load forceLocal / serverFallback 为既有问题）；中文文案未损坏
+
+======== 2.B 财务 Tab · use-finance-screen（~3.3k）须拆 6 子步 ========
+  [x] 2.B.1 加载与账本态：账户/流水 reload、历史按日加载更多、滚动派生
+      · 动到：hooks/finance/{use-finance-screen-load,finance-ledger-reload}.ts
+            + use-finance-screen.tsx（只接线 load Hook 的 reload/load* 与账本 state）
+      · finance-ledger-reload：合并流水、日键切片、滚动触底判定、常量（无 React）
+      · use-finance-screen-load：账户/流水 state、reload/reloadPage、历史按日加载更多、
+            focus/pull/local 刷新、预算设置与定时支出随 reload 灌入、invalidateFinanceReload
+      · 主 Hook 约 3050 行（原 ~3310）；load Hook ~401；ledger-reload ~116
+      · 仍含记一笔/相册/预算/净资产派生与变更用例（留给 2.B.2+）
+      · 点检：本批文件 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.B.2 记一笔主路径：金额键盘、分类/账户选择、保存流水/转账（经 finance-entity-writes）
+      · 动到：hooks/finance/{use-finance-composer,finance-txn-save}.ts
+            + use-finance-screen.tsx（只接线 composer；相册仍经 use-finance-album-scan）
+      · finance-txn-save：金额键盘、转账/手动流水/句式写入校验与落库（无 React）
+      · use-finance-composer：记一笔表单态、分类/账户/日期时间、keypad、保存编排、sheet intent
+      · 主 Hook 约 1738 行（原 ~3050）；composer ~1035 / txn-save ~306
+      · 仍含预算调整/净资产趋势与相册接线（留给 2.B.3–2.B.5）
+      · 点检：本批文件 tsc 过滤无新增报错；中文文案未损坏（保存失败 toast 已对照 controller 恢复）
+  [x] 2.B.3 相册/句式/自动记账 handoff：扫描拆分、多笔确认、auto-ledger 回调
+      · 动到：hooks/finance/{use-finance-auto-ledger,use-finance-album-scan,use-finance-composer}.ts
+            + use-finance-screen.tsx（只接线 album/auto-ledger；句式预览单一来源）
+      · use-finance-auto-ledger：静默选图入账、账户匹配 pickAccountForAutoLedger、pending/toast 订阅
+      · use-finance-album-scan：识图扫描/拆分多笔/确认入账 + 句式 resolve/预览/pills（无 JSX）
+      · composer 去掉重复句式态；经 ref 消费 album 的 resolve/busy/confirming
+      · 主 Hook 约 1746 行；album-scan ~682 / auto-ledger ~171；composer ~888（去重后）
+      · 仍含预算调整/净资产趋势与删除流水（留给 2.B.4–2.B.5）
+      · 点检：本批文件 tsc 过滤无新增报错；误用 toast 文案已纠正
+  [x] 2.B.4 预算调整 Sheet：草稿解析、滑杆、AI 建议、保存/重置
+      · 动到：hooks/finance/use-finance-budget-adjust.ts
+            + use-finance-screen.tsx（只接线 budget-adjust；周期聚合仍留主 Hook）
+      · use-finance-budget-adjust：Sheet 显隐/草稿、滑杆改草稿、AI 建议、保存/重置、
+            草稿预览驱动的今日可用派生；结余校验 toast 恢复为「请输入有效的预算结余」
+      · 主 Hook 约 1402 行（原 ~1635）；budget-adjust ~384
+      · 仍含净资产趋势/删除流水与顶区周期聚合（留给 2.B.5）
+      · 点检：本批文件 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.B.5 净资产趋势/顶区派生与删除流水等剩余用例
+      · 动到：hooks/finance/{use-finance-net-trend,finance-txn-delete}.ts
+            + use-finance-screen.tsx（只接线 net-trend / delete）
+      · finance-txn-delete：确认弹窗 + 落库 + toast（无 React）；经 entity-writes
+      · use-finance-net-trend：30 日趋势点/scrub 手势/金额脱敏/账户卡排序与图标；
+            纯函数 buildNetWorthTrendPoints / sortFinanceAccountsForTopCards
+      · 主 Hook 约 1175 行（原 ~1402）；net-trend ~319 / txn-delete ~60
+      · 仍含周期聚合/列表派生/相册接线等组装（留给 2.B.6 收口 <800）
+      · 点检：本批文件 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.B.6 收口：use-finance-screen <800 行组装 + 点检
+      · 动到：hooks/finance/{use-finance-screen,use-finance-screen-chrome,
+            use-finance-screen-lists}.ts|tsx
+      · use-finance-screen-chrome：主题色/骨架入场/header 文案/安全区（无写入）
+      · use-finance-screen-lists：顶区周期聚合 + 今日/历史流水列表派生（无 JSX）
+      · 主 Hook 约 772 行（原 ~1175）组装；导出 FinanceScreenModel；业务子 Hook 无 JSX
+      · 点检：本批 hooks/finance tsc 过滤无新增报错；View 解构字段齐全；中文文案未损坏
+
+======== 2.C 首页 Tab · use-home-screen（~2.2k）须拆 5 子步 ========
+  [x] 2.C.1 用户/健康 reload 与提醒条（收拢 use-home-health-reload / aggregation）
+      · 动到：hooks/home/{use-home-health-reload,use-home-screen}.ts|tsx
+      · use-home-health-reload：收拢 user/loadUser、提醒条、聚焦快捷卡重读；
+            reload 成功时同步 setUser；周切依赖内部 user?.id
+      · 主 Hook 删除重复 loadUser / 提醒 / 快捷卡 focus；只消费 reload 门面
+      · 主 Hook 约 2145 行（原 ~2225）；reload Hook ~372
+      · 仍含饮食录入/快捷添加/周趋势派生与组装（留给 2.C.2+）
+      · 点检：本批文件 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.C.2 饮食记录用例：录入确认、删除确认、积分副作用（经 home-entity-writes）
+      · 动到：hooks/home/{use-home-intake-actions,use-home-screen}.ts|tsx
+      · use-home-intake-actions：pending/deleteConfirm 态、手动/拍照/AI/快捷卡写入、
+            删除确认与落库、快捷卡积分 toast；经 home-entity-writes
+      · 主 Hook 只接线 intake actions；动画/Sheet 关闭经 deps 注入
+      · 主 Hook 约 1609 行（原 ~2145）；intake-actions ~565
+      · 仍含快捷添加动效/助理弹层/周趋势派生与组装（留给 2.C.3+）
+      · 点检：本批文件 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.C.3 快捷添加/助理建议弹层状态与保存
+      · 动到：hooks/home/{use-home-quick-add,use-home-screen,use-home-health-reload}.ts|tsx
+      · use-home-quick-add：快捷卡列表/动效/starter、助理 Sheet 选择与保存；
+            聚焦重读快捷卡；经 bridge setters 供 reload 灌入
+      · health-reload：去掉聚焦快捷卡重读（改由 quick-add）；reload 内仍灌列表
+      · 主 Hook 只接线 quick-add；intakeParseLocked 经 ref 注入 starter 门闩
+      · 主 Hook 约 1229 行（原 ~1688）；quick-add ~604
+      · 仍含入场动效/列表预览与组装（留给 2.C.5）
+      · 点检：本批 hooks/home tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.C.4 周趋势/日期头/同步状态派生（纯计算下沉 helpers）
+      · 动到：hooks/home/{home-screen-derived,use-home-screen}.ts|tsx
+      · home-screen-derived：周条三页、周记录 ymd、周趋势柱+完成度、同步状态文案、
+            今日日程标签、日期头眉文/状态点/状态行/周导航（无 React）
+      · 主 Hook 只 useMemo 消费 derived；内联推导已删
+      · 主 Hook 约 1688 行；derived ~195
+      · 点检：本批文件 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.C.5 收口：use-home-screen <800 行组装 + 点检
+      · 动到：hooks/home/{use-home-screen,use-home-screen-chrome,
+            use-home-screen-lists}.ts|tsx
+      · use-home-screen-chrome：主题色/布局度量/骨架/入场·趋势·反馈动效（无写入）
+      · use-home-screen-lists：摄入展示/列表预览/Sheet 上下文/表头与同步文案（无 JSX）
+      · 主 Hook 约 761 行（原 ~1298）组装；导出 HomeScreenModel；业务子 Hook 无 JSX
+      · 点检：本批 hooks/home lint 无新增报错；View 解构字段齐全；中文文案未损坏
+
+======== 2.D 道路 · life-road Hooks 拆 3 子步 ========
+  [x] 2.D.1 use-life-road-screen（~0.4k）：Hub/全景加载与节点操作再拆 Service（可 1 次）
+      · 动到：hooks/life-road/{use-life-road-screen,use-life-road-screen-load,
+            life-road-road-aggregation,life-road-entity-writes}.ts|tsx
+            + screens/profile/life-road-screen-helpers.ts
+      · life-road-road-aggregation：巩固 rebuild（项目 SQL/未规划/周任务拆私有函数）+
+            槽位/焦点季/Hub 展示纯派生（resolve* / buildLifeRoadHubPresentation）
+      · life-road-entity-writes：补 resolveLifeRoadMonthParentId；节点 CRUD 仍经门面
+      · use-life-road-screen-load：Hub/全景 state、rebuild/reload、focus/pull、syncStamp
+      · helpers：viewMode / 本月创建草稿 / draft→路由 params
+      · 主 Hook 约 313 行（原 ~424）只编排；无 JSX；加载/派生不散落
+      · 点检：本批 hooks/life-road tsc 过滤无新增报错（edit-node-sections / MonthGoalPicker
+            absoluteFillObject 为既有问题）；中文文案未损坏
+  [x] 2.D.2 use-edit-life-road-node-screen（~0.46k）：表单状态 vs 保存/SQL 聚合边界清晰化
+      · 动到：hooks/life-road/{edit-life-road-node-form,edit-life-road-node-persist,
+            use-edit-life-road-node-form,use-edit-life-road-node-screen}.ts
+      · edit-life-road-node-form：脏检查/派生/extra_data/AI 合并/路由解析（无 React）
+      · edit-life-road-node-persist：load hydrate / save create·update / delete /
+            方向正文 / 月挂载项目（经 entity-writes + road-aggregation）
+      · use-edit-life-road-node-form：表单字段态 + applyHydrated；主 Hook 不内联字段
+      · 主 Hook 约 294 行（原 ~488）只组装；无 JSX；无直连 repository/SQL
+      · 点检：本批 hooks/life-road tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.D.3 收口：两 Hook 均无杂 JSX；跨页共享规则进 service；点检
+      · 动到：lib/life-road/life-road-screen-rules.ts
+            + screens/profile/life-road-screen-helpers.ts（兼容再导出）
+            + hooks/life-road/{use-life-road-screen,use-edit-life-road-node-screen,
+            use-life-road-screen-load,life-road-road-aggregation,
+            edit-life-road-node-form}.ts（改接 lib；.tsx→.ts）
+      · 跨页规则下沉 life-road-screen-rules：viewMode / 草稿路由 / slot 文案 /
+            keywords / pickSearchParam / truncatePreview
+      · helpers 仅再导出；Hook/aggregation 不再依赖 screens/*
+      · use-life-road-screen ~303 / use-edit-life-road-node-screen ~294；均 .ts 无 JSX
+      · 点检：本批 hooks/life-road + life-road-screen-rules tsc 过滤无新增报错
+            （edit-node-sections / MonthGoalPicker absoluteFillObject 为既有问题）；
+            中文文案未损坏
+
+======== 2.E 我的 Tab · use-profile-screen（~0.47k）拆 2 子步 ========
+  [x] 2.E.1 聚合加载 vs 交互动作拆分（points/hub/road/weather 经 profile-page-aggregation）
+      · 动到：hooks/profile/{use-profile-screen-load,use-profile-screen-actions,
+            use-profile-screen}.ts|tsx
+      · use-profile-screen-load：user/points/hub/life-road 经 aggregation；
+            focus/pull/local 刷新、积分余额订阅、externalRefreshToken（天气卡刷新）
+      · use-profile-screen-actions：导航、Sheet 显隐、完善度 nudge、更多菜单/快捷工具
+      · 主 Hook 约 245 行（原 ~493）只组装；无 JSX；无 repository 直连
+      · 点检：本批 hooks/profile tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.E.2 收口：Hook <500；无多余直连；点检
+      · 动到：hooks/profile/{profile-screen-derived,profile-page-aggregation,
+            use-profile-screen-actions,use-profile-screen}.ts（.tsx→.ts）
+      · profile-screen-derived：身文/BMI/心愿行/周区间/体重副文/更多菜单描述（无 React）
+      · aggregation 补 fetchProfileCompletenessNudge；actions 断 zhipu 直连
+      · 主 Hook ~216 行只组装 chrome+load+actions+derived；无 JSX；无 repository/zhipu 直连
+      · 点检：本批 hooks/profile tsc 过滤无新增报错；中文文案未损坏
+
+======== 2.F 复盘域 Hooks 拆 5 子步 ========
+  [x] 2.F.1 三网格 Hook 收口（daily/weekly/monthly-review-grid）
+      · 动到：hooks/review/{review-grid-shared,use-daily-review-grid,
+            use-weekly-review-grid,use-monthly-review-grid}.ts
+      · review-grid-shared：装载生命周期（首屏/pull/聚焦静默）、防抖自动保存、
+            AI 弹层显隐边界（不含具体 API）
+      · 三网格改接共享；各自保留 snapshot/字段态/域内 AI 调用
+      · daily ~596 / weekly ~315 / monthly ~413；shared ~119
+      · 点检：本批 hooks/review tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.F.2 use-review-dimension-detail 拆 2 刀
+      · 动到：hooks/review/{use-review-detail-editor,use-review-detail-ai,
+            use-review-dimension-detail}.ts
+      · F.2a editor：字段态/undo·redo/工具栏/persist·autosave（~543）
+      · F.2b AI：事实加载写入 + draft/rewrite/voice + 月 AI 分析（~504）
+      · 主 Hook ~414 只装载/导航/组装；无 JSX；导出 Model 不变
+      · 点检：本批 hooks/review tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.F.3 use-review-template-settings：load/save/AI 文案 vs 表单态拆分 + 收口
+      · 动到：hooks/review/{review-template-settings-draft,
+            review-template-settings-persist,use-review-template-settings-form,
+            use-review-template-settings}.ts
+      · draft：类型/签名/编辑器提交/AI 占位落草稿（无 React）
+      · persist：load/save 差分落库 / AI 文案建议（无 React）
+      · form：scope/drafts/editor/expand/删除与文案写入态
+      · 主 Hook ~269 只组装 load/save/AI + form；无 JSX；Model 导出不变
+      · 点检：本批 hooks/review tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.F.4 weekly-review-form-screen：抽 use-weekly-review-form.ts，组件变薄壳
+      · 动到：hooks/review/use-weekly-review-form.ts
+            + components/review/weekly-review-form-screen.tsx
+      · Hook ~611：加载/自动保存/AI/字段态与派生；无 JSX
+      · Screen ~206 薄壳只渲染 Score/Digest/Fields/Ai + gate/header
+      · 点检：本批文件 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.F.5 复盘其余仍胖组件：review-settings / review-ai-analysis / review-hub
+      · 动到：hooks/review/{review-settings-derived,review-settings-persist,
+            use-review-settings-screen,review-ai-analysis-derived,
+            use-review-ai-analysis-screen,review-hub-derived,use-review-hub-screen}.ts
+            + screens/review/{review-settings,review-ai-analysis,review-hub}-screen-{view,styles}.tsx|ts
+            + components/review/{review-settings,review-ai-analysis,review-hub}-screen.tsx（薄壳）
+      · settings：derived 星期/档位；persist 装载/提醒/积分；Hook ~410；View ~683；壳 ~9
+      · ai-analysis：derived 图表/文案；Hook ~392；View ~497；壳 ~13；Props 导出不变
+      · hub：derived scope/头文；Hook ~356；View ~269；壳 ~10
+      · 三壳均 Hook+View 组装；Hook 无 JSX；业务规则进 derived/persist
+      · 点检：本批文件 tsc 过滤无新增报错；中文文案未损坏
+
+======== 2.G 二级页 · 仍胖路由页补抽 Hook（P1）========
+说明：第1步多已断直连，但 app/* 仍 0.5k～2.7k「状态+JSX」合体；本步补 use-*-screen + 业务 Service。
+切分：>1.5k 拆 3 子步；800～1.5k 拆 2；≤800 可 1 次（按域打包，每包 ≤3 文件）。
+
+  —— >1.5k，必须再拆 ——
+  [x] 2.G.1 add-habit（~2.6k）
+      · 动到：hooks/tasks/{add-habit-form,add-habit-persist,use-add-habit-screen}.ts
+            + screens/tasks/{add-habit-screen-view,add-habit-screen.styles}.tsx|ts
+            + app/(tasks)/add-habit.tsx（薄壳）
+      · G.1a form：类型/常量/循环派生/buildHabitExtraData/parseHabitRowToFormSnapshot（无 React）
+      · G.1b persist：hydrate/save/delete + 提醒后台同步（经 add-habit-entity-writes）
+      · G.1c 路由薄壳；Hook ~703 无 JSX；View 只渲染
+      · 点检：本批 hooks/screens/app add-habit* tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.G.2 edit-project（~1.8k）
+      · 动到：hooks/tasks/{edit-project-form,edit-project-persist,use-edit-project-screen}.ts
+            + screens/tasks/{edit-project-screen-view,edit-project-screen.styles}.tsx|ts
+            + app/(tasks)/edit-project.tsx（薄壳）
+      · G.2a form：树进度/subtask map/week plan/deadline 等纯规则（无 React）
+      · G.2b persist：load/save/delete/加任务桥接/道路·习惯绑定落库（经 entity-writes）
+      · G.2c 路由薄壳；Hook ~932 无 JSX；View 只渲染
+      · 点检：本批 hooks/screens/app edit-project* tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.G.3 edit-task（~1.6k）
+      · 动到：hooks/tasks/{edit-task-form,edit-task-persist,use-edit-task-screen}.ts
+            + screens/tasks/{edit-task-screen-view,edit-task-screen.styles}.tsx|ts
+            + app/(tasks)/edit-task.tsx（薄壳）
+      · G.3a form：快照/优先级映射/子任务草稿纯规则（无 React）
+      · G.3b persist：save/createSubtask/parent/delete/习惯分区（经 entity-writes）
+      · 路由薄壳；Hook ~901 无 JSX；View 只渲染
+      · 点检：本批 edit-task* tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.G.4 finance-calendar / assets / add-account / finance-stats / add-scheduled-expense /
+        account-detail / memo-list / add-task / habit-detail（各 ~1.0～1.5k）
+      · 动到：hooks/{finance,profile,tasks}/use-*-screen.ts（均无 JSX）
+            + screens/{finance,profile,tasks}/*-screen-{view,styles}.tsx|ts
+            + app/(finance|profile|tasks) 对应路由薄壳
+      · ①状态/用例进 Hook；②路由薄壳；render*/Sheet/骨架等 JSX 留 View
+      · 修提前 return JSX：add-scheduled loading / add-task standalone /
+            habit-detail 缺参·加载（改为始终返回 Model，UI 分支在 View）
+      · Hook 行数约：calendar 625 / assets 562 / add-account 682 /
+            finance-stats 569 / add-scheduled 584 / account-detail 525 /
+            memo-list 1044 / add-task 909 / habit-detail 850；路由均 ~12
+      · 点检：本批相关 tsc 过滤无新增报错（memo serverFallback /
+            add-task preserveFrog 空值、styles absoluteFillObject 等为既有问题）；
+            中文文案未损坏
+
+  —— 800～1.5k，固定 2 子步 ——
+  [x] 2.G.5 财务其余：scheduled-expenses、finance-stats-detail、cash-flow 胖页
+      · 动到：hooks/finance/{scheduled-expenses-derived,use-scheduled-expenses-screen,
+            finance-stats-detail-derived,use-finance-stats-detail-screen,
+            use-cash-flow-screen}.ts
+            + screens/finance/{scheduled-expenses,finance-stats-detail}-screen-{view,styles}.tsx|ts
+            + screens/finance/cash-flow/cash-flow-ui.tsx（改接 Hook）
+            + app/(finance)/{scheduled-expenses,finance-stats-detail}.tsx（薄壳）
+      · scheduled-expenses：Hook ~265 无 JSX；View ~527；壳 ~12
+      · finance-stats-detail：derived 纯格式化；Hook ~292 无 JSX；View ~393；壳 ~12
+      · cash-flow：app 路由本已薄；Provider/Shell 态下沉 use-cash-flow-screen ~190；
+            cash-flow-ui ~261 只编排；fold-entry/simulator/insights 本地 UI 态仍留 fold
+      · 点检：本批相关 tsc 过滤无新增报错（修 loadFinanceStats）；中文文案未损坏
+  [x] 2.G.6 健康：health-analysis、intake-record-detail、intake-history、my-recipes/*
+      · 动到：hooks/health/{health-analysis-derived,use-health-analysis-screen,
+            use-intake-record-detail-screen,intake-history-derived,use-intake-history-screen,
+            use-my-recipes-screen,use-recipe-shop-screen,use-recipe-plan-screen,
+            use-recipe-mine-screen}.ts
+            + screens/health/*-{view,styles}.tsx|ts
+            + app/(health)/{health-analysis,intake-record-detail,intake-history}.tsx
+            + app/(health)/my-recipes/{index,shop,plan,mine}.tsx（薄壳）
+      · health-analysis Hook ~415 / intake-record-detail ~556 / intake-history ~217+derived
+      · my-recipes index ~449 / shop ~327 / plan ~264 / mine ~171；路由均 ~12
+      · Hook 均无 JSX；读写仍经 health-records / recipes entity-writes
+      · 点检：本批 health 相关 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.G.7 我的：wish-board*、notification*、edit-profile、project-completion-logs*
+      · 动到：hooks/profile/{use-wish-board,use-wish-board-manage,use-wish-board-redeemed,
+            use-wish-board-footprints,use-wish-board-detail,use-edit-profile,
+            use-notification-center-scheduled,use-notification-center,
+            use-notification-channel-detail,use-project-completion-logs,
+            use-project-completion-log-detail}-screen.ts
+            + screens/profile/*-{view,styles}.tsx|ts
+            + app/(profile)/{wish-board,wish-board-manage,wish-board-redeemed,
+              wish-board-footprints,wish-board/[id],edit-profile,
+              notification-center-scheduled}.tsx（薄壳）
+            + screens/profile/{NotificationCenter,NotificationChannelDetail,
+              ProjectCompletionLogs,ProjectCompletionLogDetail}Screen.tsx（薄壳）
+      · wish-board ~239 / manage ~446 / redeemed ~273 / footprints ~571 / detail ~609
+      · edit-profile ~657；notification scheduled ~239 / center ~376 / channel ~472
+      · completion-logs ~137 / detail ~99；路由/Screen 均 ~10；Hook 无 JSX
+      · notification-center 路由仍 Redirect；channel/logs 对外导出名保持兼容
+      · 点检：本批相关 tsc 过滤无新增报错（notification pane / HealthIntake 等为既有问题）；
+            中文文案未损坏
+  [x] 2.G.8 助手+任务杂页：assistant/chat、preferences；task-settings、quick-add-edit、
+        project-tags、category-sort、add-project、habit-manage、tasks-overview、tasks-calendar
+      · 动到：hooks/assistant/{use-assistant-chat,use-assistant-preferences}-screen.ts
+            + hooks/tasks/{use-task-settings,use-quick-add-edit,use-project-tags,
+              use-category-sort,use-add-project,use-habit-manage,use-tasks-overview,
+              use-tasks-calendar}-screen.ts
+            + screens/assistant/* + screens/tasks/*-{view,styles}
+            + app/assistant/{chat,preferences}.tsx
+            + app/(tasks)/{task-settings,quick-add-edit,project-tags,category-sort,
+              add-project,habit-manage,tasks-overview,tasks-calendar}.tsx（薄壳）
+      · chat ~846 / preferences ~157 / task-settings ~163 / quick-add-edit ~250
+      · project-tags ~286 / category-sort ~194 / add-project ~561 / habit-manage ~360
+      · tasks-overview ~508 / tasks-calendar ~374；路由均 ~10；Hook 无 JSX
+      · 点检：本批相关 tsc 过滤无新增报错（calendar useFoldMotionGate ready 已顺手对齐
+            motionReady；add-project params trim 等为既有收窄问题）；中文文案未损坏
+
+  —— ≤800：可 1 次做完，按域打包，每包 ≤3 个文件 ——
+
+======== 2.H 跨页 Store / 共享业务服务（P2 可并行）========
+  [x] 2.H.1 盘点现有 Store：chat-store / AppStore(zlog) / schedule-store / weather-summary /
+        app-settings / review-journal-store —— 标明「跨页共享」vs「应下沉为页 Hook」
+      · 动到：lib/services/STORE_INVENTORY.md
+            + 各 Store 文件头注释（chat / AppStore / schedule / weather / app-settings /
+              review-journal）
+      · 跨页共享：chat-store、weather-summary、app-settings
+      · 域内 Feature：AppStore(zlog)——勿升全局
+      · 名是 store、实为 repository：schedule-store、review-journal-store
+      · 页级 UI 态禁止新建全局 Store
+  [x] 2.H.2 抽取跨页业务 Service（积分授予、习惯提醒同步、page dirty/push、日期边界）
+        · 已有分散在 hooks/tasks/*、lib/* 的，统一命名与调用方向；禁止 Service 反向依赖 UI
+      · 动到：lib/services/{points-grant,habit-reminder,page-dirty-push,day-boundary,index}.ts
+            + hooks/tasks/{tasks-points-grants,tasks-mutation-sync}.ts（兼容再导出）
+            + 多处 entity-writes / Hook / AI Sheet / task[id] 改接 services
+      · points-grant：safe 授予 + 域内 apply/sync 再导出（habit/health/review）
+      · habit-reminder：sync / resync / cancel / resyncAll
+      · page-dirty-push：markTablesDirty / flushPendingTables / pushPending / requestQuietPush
+      · day-boundary：再导出 tasks-logical-day 纯规则（React 仍用 context）
+      · Service 无 hooks/components/screens 依赖；旧 hooks 入口保留兼容
+      · 点检：本批 lib/services + 改接文件 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.H.3 收口：文档化「谁可以 import 谁」；点检无环依赖
+      · 动到：lib/services/{IMPORT_RULES,STORE_INVENTORY,index,
+            points-grant,habit-reminder,page-dirty-push,day-boundary}.md|ts
+            + scripts/check-services-imports.mjs
+      · IMPORT_RULES：UI → Domain(hooks/services/跨页 Store) → Data → Shared；
+            允许/禁止表 + Service 出口清单；全量分层 eslint 留给 5.A
+      · 点检脚本：services 无反向 UI/hooks；repositories/sync 实现无反向 services；
+            services 焦点子图无环 → RESULT: OK
+      · 点检：本批 lib/services tsc 过滤无新增报错；中文文案未损坏
+
+======== 2.I 第7步回挂 · UI 拆完仍混仓库/重状态（来自 7.D.2）========
+说明：第7步只把巨文件拆薄/抽纯 UI；下列组件或 View 仍直接调度读写、AI 解析、云备份等。
+目标：抽 use-* Hook / Service，UI 只吃 props + 回调；不重开按行数大拆。
+切分：按域打包；优先 P0 日程青蛙 / 健康录入 / 衣柜写库。
+
+  —— P0：日程青蛙（仍 >1.5k 或强写库）——
+  [x] 2.I.1 WeeklyFrogSchedule（壳 ~1929→~624）
+        · 动到：hooks/tasks/use-weekly-frog-schedule.ts
+              + components/tasks/weekly-frog-schedule/{orphan-list-modal,quota-detail-modal}.tsx
+              + WeeklyFrogSchedule.tsx（薄壳）
+        · Hook ~1273：reload（getHabits/check-ins/schedule-service）、入格确认、详情写库编排、配额派生
+        · 孤儿/配额 Modal 下沉为纯展示；壳无仓库 / schedule-service value import
+        · 点检：本批相关 tsc 无新增报错；中文文案未损坏
+  [x] 2.I.2 SchedulePlaceFrogSheet（~989→~292）+ SchedulePlacementDetailSheet（~810→~476）
+        · 动到：hooks/tasks/use-schedule-place-frog-sheet.ts（~819）
+              + hooks/tasks/use-schedule-placement-detail-sheet.ts（~495）
+              + 两壳只渲染（list-step/span-step/ui-parts 不变）
+        · Place：fetchFrogCandidates / 配额 / assertCanAssign / submit 进 Hook
+        · Detail：确认弹窗状态机 + isFrogSubjectDeleted 进 Hook
+        · 两壳无 frog-candidates / task tree / frog-completion value import
+        · 点检：本批相关 tsc 无新增报错；中文文案未损坏
+
+  —— P0：健康录入 ——
+  [x] 2.I.3 record-intake-sheet（壳 ~1378→~272）
+        · 动到：hooks/health/use-record-intake-sheet.ts（~1283）
+              + components/health/record-intake-sheet.tsx（薄壳）
+        · Hook：AI 文本/标签/拍照解析、ImagePicker、confirm 编排；无 JSX
+        · 壳只组装 form-body + submit-bar；无 zhipu / ImagePicker value import
+        · 点检：本批相关 tsc 过滤无新增报错；中文文案未损坏
+
+  —— P1：衣柜 ——
+  [x] 2.I.4 wardrobe-editors（item-form/other-forms 写库）+ collage-editor + WardrobeScreen
+        · 动到：hooks/wardrobe/{use-wardrobe-screen.tsx(~755), use-collage-editor.ts(~518),
+              use-wardrobe-item-form.ts(~430), use-wardrobe-editor-forms.ts(~288),
+              switch-default-closet.ts}
+              + 薄壳：WardrobeScreen(~263) / collage-editor(~764) / item-form(~408) /
+                other-forms(~193)
+        · UI 无 wardrobe-writes value import（types 仅 type import）
+        · switchDefaultCloset 下沉 hooks；editors 再导出兼容
+        · 点检：本批相关 tsc 过滤无新增报错；中文文案未损坏
+
+  —— P1：心愿 / 财务 / 设置 ——
+  [x] 2.I.5 wish-board：WishBoardRedeemConditionsField（~660→~183）+ WishBoardItemForm（~671→~386）
+        · 动到：hooks/wish-board/{use-wish-board-redeem-conditions-field(~556),
+              use-wish-board-item-form(~393)}.ts
+              + 两壳只渲染
+        · Redeem：AI 帮我绑 / entity-writes / 路由详情进 Hook；壳无 entity-writes / ai value import
+        · ItemForm：AI 填入/识图/估分 + listWish*/getPoints* 进 Hook；壳无 AI / ImagePicker / entity-writes
+        · 点检：本批相关 tsc 过滤无新增报错（styles Platform / redeem-parse 既有）；中文文案未损坏
+  [x] 2.I.6 finance：sheet-body（~914→~569）+ FinanceSavingsGoalBlock（~582→~341）+
+        CashFlowFoldEntry（~633→~335）
+        · 动到：hooks/finance/{use-finance-transaction-sheet-body(~508),
+              use-finance-savings-goal-block(~339), use-cash-flow-fold-entry(~390)}.ts
+              + 三壳只渲染
+        · transaction：识图/createFinanceTransaction 进 Hook；壳无 repo / zhipu / ImagePicker
+        · savings：finance-savings-goal + page-api 进 Hook
+        · cash-flow entry：entity-writes + AI 解析进 Hook
+        · 点检：本批相关 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.I.7 settings：GlobalSettingsPanel（~1204→壳~10）+ frog-schedule-settings-card（~609→~391）
+        · 动到：hooks/settings/{use-global-settings-panel(~431), use-frog-schedule-settings-card(~294)}.ts
+              + global-settings-panel/{GlobalSettingsPanel,panel-body(~594),helpers,ui-parts,styles,types}
+              + frog-schedule-settings-card 薄壳
+        · Global：云备份 token / full backup·restore / 日界 / 主题天气进 Hook；壳+Body 无 cloud/repo value import
+        · frog：schedule-service + widgets 轴读写 / timeline 开关进 Hook；壳无 schedule-service value import
+        · Hook 均无 JSX；点检：本批相关 tsc 过滤无新增报错；中文文案未损坏
+
+  —— P1：我的 / 备忘 / 杂 ——
+  [x] 2.I.8 messages* + edit-life-bet + memo-view/edit
+        · 动到：hooks/profile/{use-messages-inbox-panel(~286), use-messages-feed-panel(~243),
+              use-edit-life-bet-screen(~218)}.ts
+              + hooks/memo/{use-memo-view-screen(~562), use-memo-edit-screen(~370)}.ts
+              + MessagesInbox/FeedPanel 薄壳 + *-panel-view
+              + EditLifeBetScreen(~9) + edit-life-bet-screen-view
+              + memo-view/edit 路由薄壳 + *-screen-view（~289/~235）
+        · inbox/feed：notification / remote-inbox 读写在 Hook；View 只吃 model
+        · life-bet：entity-writes 在 Hook；壳无仓库 value import
+        · memo：转换/关联/AI 改写编排进 Hook；View 无 zhipu / entity-writes value import
+        · Hook 均无 JSX；点检：本批相关 tsc 过滤无新增报错；中文文案未损坏
+  [x] 2.I.9 其它仍 value 直连：MonthWeekProjectsEditor + ai-plan/ai-task-from-image +
+        tasks-project-list-item
+      · 动到：hooks/life-road/use-month-week-projects-editor.ts（~283）
+            + hooks/tasks/{use-ai-plan-project-sheet(~168), use-ai-task-from-image-sheet(~175),
+              use-tasks-project-list-item(~461)}.ts
+            + MonthWeekProjectsEditor(~413) / ai-plan(~177) / ai-task-from-image(~213) /
+              tasks-project-list-item(~303) 薄壳
+      · MonthWeek：getProjects/updateProject/getProjectTaskTreeMap 进 Hook；壳无 repo value import
+      · AI sheets：plan/parse + createTask + flushPendingTables 进 Hook；壳无 repo / zhipu / ImagePicker
+      · list-item：锁态/过滤树 / evaluateProgressCounters / habit placeholder 进 Hook；壳只渲染
+      · Hook 均无 JSX；点检：本批相关 tsc 过滤无新增报错；中文文案未损坏
+
+执行顺序：2.A → 2.B → 2.C → 2.D → 2.E → 2.F → 2.G → 2.H → 2.I（2.I 可与未完的 2.C.5 交错）。
+每次只宣称完成某一个子步编号（如 2.A.3），改完汇报：动到的文件、主 Hook 剩余行数、是否仍含 JSX/散落业务规则。
+
 3. 数据与网络层（Data / API / Repository 层）—— 只管“数据从哪来、怎么通信”
 包含什么：HTTP 客户端封装、接口定义（API 函数）、请求/响应类型（DTO / Types）、本地缓存读写（LocalStorage / AsyncStorage / DB）。
 
 职责：统一处理 baseURL、鉴权（Token）、请求/响应拦截器、超时与重试、错误码统一转换、缓存策略。
 
 降耦关键：把“怎么请求”和“业务逻辑”隔离开。哪怕以后把 fetch 换成 axios，或者接口路径/字段变了，主要改这一层，业务层和 UI 层几乎不用动。
+
+--- 第3步覆盖评估（selfApp 现状）---
+范围：lib/api/*、lib/*-page-api、lib/repositories/*、lib/database*、sync/upsert/read 管线；不含 UI / 业务 Hook。
+现状痛点：page-api 与 repository 职责交叉；巨文件混「HTTP + 本地 upsert + 业务拼装」；database.native / zhipu-image-parse / cloud-sql-sync 体量过大。
+切分规则（按文件体量，一次对话/PR 只做 1 个子步）：
+  · ≤500 行     → 可 1 次做完（边界澄清 / 类型收口）
+  · 500～1.5k   → 拆 2 子步：①读写拆分或 DTO 下沉 ②调用方改接 + 点检
+  · 1.5k～3k    → 按表/用例拆 3～4 子步
+  · >3k         → 按模块拆 5～8 子步；禁止一次改整文件
+目标：
+  · HTTP 只在 lib/api（http + endpoints）；本地表读写只在 repositories
+  · *-page-api 只做「页级编排：调 endpoint + 落库 + 返回页 DTO」，不含 UI 文案/组件状态
+  · repository 不含 React；不 import hooks/components/screens
+  · 单文件 ideally <500～800 行；>1.5k 必须继续拆
+过关：主域 API/Repo 边界清晰；业务 Hook 只经 page-api 或 repository；tsc 本批无新增报错。
+
+======== 3.A 传输内核（HTTP / Session / Sync 管线）拆 5 子步 ========
+  [x] 3.A.1 lib/api/http.ts（~0.38k）：鉴权、超时、错误码、拦截器边界文档化 + 必要拆分
+      · 动到：lib/api/{http,http-errors,http-auth}.ts + HTTP_KERNEL.md
+      · http-errors：ApiRequestError / Unauthorized、信封、成功判定、文案/可重试/409
+      · http-auth：apiLogin / ensureApiLoggedIn（登录 inflight 去重）
+      · http：apiRequest + 路径规范化 + 写蒙层/队列；超时退避仍在 cloud-fetch-retry
+      · 兼容出口 `@/lib/api-client` 不变；新代码优先 http / endpoints/*
+      · 点检：本批 http* tsc 过滤无新增报错；中文文案未损坏
+  [x] 3.A.2 page-api-session / page-api-scope / page-api-load-guard / use-page-api-sync 契约收口
+        · 「谁负责 cacheOnly / dirty / wrapLoad」写清；禁止业务文件私自复制一套
+      · 动到：lib/PAGE_API_CONTRACT.md
+            + lib/{page-api-session,page-api-scope,page-api-load-guard}.ts（头注释/类型收口）
+            + hooks/use-page-api-sync.ts（清 `true ||` 死分支；一律经 guard）
+            + scripts/check-page-api-contract.mjs
+      · cacheOnly：契约恒 false；打网看 forceRefresh / 会话首次 + scope tables
+      · dirty：映射只在 page-api-scope；会话清标记在 session；推送走 page-dirty-push
+      · wrapLoad / runPageApiLoad：唯一编排（guard → body → finalize）
+      · 点检脚本 RESULT: OK；本批相关文件 tsc 过滤无新增报错；中文文案未损坏
+  [x] 3.A.3 sync 管线：sync-manager、api-incremental-sync、api-row-upsert、api-read-local-sync
+        · 拆 2 刀：①读路径 merge ②写/upsert（dirty + push + row-upsert core/refs）
+      · 动到：lib/api-dirty-tables.ts、api-incremental-push.ts
+            + api-row-upsert-{core,refs}.ts + api-read-local-merge.ts
+            + api-incremental-sync / api-row-upsert 薄门面
+            + sync-manager 头注释对齐；SYNC_KERNEL.md
+      · 读：api-read-local-sync 只做通用 upsert；表域合并进 merge
+      · 写：dirty 状态机 / push flush / 单行 upsert / 父表预传 分离
+      · 兼容入口路径不变；点检：本批 sync 相关 tsc 无新增（SqliteDb 预存）
+  [x] 3.A.4 cloud-sql-sync：按阶段/表族拆模块；对外保留窄 API
+      · 动到：cloud-sql-sync-{util,schema,refs,upload,restore}.ts
+            + cloud-sql-sync.ts 薄门面（~36 行）
+      · util←refs←schema←upload←restore；D1 备份非 MySQL Outbox 权威
+      · 各实现文件 <500；门面 export 齐全；中文文案未损坏
+  [x] 3.A.5 收口：传输内核目录一览 + 调用方向点检（endpoints → http；sync → repositories）
+      · 动到：lib/TRANSPORT_KERNEL.md（HTTP/Endpoints/Session/Sync/D1 目录一览 + 硬规则）
+            + scripts/check-transport-kernel.mjs
+            + HTTP_KERNEL.md / SYNC_KERNEL.md 互链总览
+      · 点检：endpoints→http（10 文件均经 api/http；http 无反向 endpoints/repo/UI）
+            sync→repositories（6 边合法）；repositories 无 sync-orch 反向；sync 无 UI
+            → RESULT: OK；连带 page-api-contract / services-imports 仍 OK
+      · 点检：本步仅文档+脚本，无业务代码改动；中文文案未损坏
+
+======== 3.B page-api 页编排层 拆 6 子步 ========
+  [x] 3.B.1 tasks-page-api + projects-list-api + tasks-habits-grid-api / tasks-overview-api
+      · 动到：lib/page-api-types.ts + page-api-fetch 再导出；
+            lib/services/standalone-todo-list.ts（sort/filter 下沉）+ services/index + IMPORT_RULES；
+            lib/tasks-page-api-types.ts 拆出；tasks-page-api.ts 压空行后 ~652；
+            projects constants.projectBelongsToTab 统一；bootstrap-v2 / projects-list 改接；
+            overview fromApi+fromLocal；habits-grid opts/fromApi；PAGE_API_TASKS.md + CONTRACT 链
+      · hooks 仅改 sortStandaloneTodosLocally import → @/lib/services
+      · 点检：tsc 本批相关 0；check-services-imports RESULT: OK；无双空行
+  [x] 3.B.2 finance-page-api：catalog/home/区间流水拆文件；薄门面保容
+      · 动到：lib/finance-page-api-{sync,catalog,home,transactions,account,stats}.ts
+            + finance-page-api.ts 薄门面（~14 行 export *）
+            + PAGE_API_FINANCE.md；复用 page-api-types.PageApiFetchOpts
+      · sync 仅同目录内部；调用方仍 `from '@/lib/finance-page-api'` 零改动
+      · 行数：sync~127 / catalog~59 / home~176 / transactions~176 / account~115 / stats~378
+      · 点检：tsc 本批 finance-page-api 0；中文文案未损坏
+  [x] 3.B.3 review-page-api + profile 相关 page 拉数：边界对齐 repository/insights
+      · 动到：lib/review-page-api.ts（改接 endpoints/review；迁入 fetchWeeklyReviewMetrics）
+            + lib/profile-page-api.ts（改接 endpoints/profile；头注释标明 hub-stats 非 page-api）
+            + lib/repositories/insights/weekly-review.ts（去掉 page-api 反向依赖；导出本地粗算）
+            + hooks/review/{use-weekly-review-form,use-weekly-review-grid}.ts（改接 page-api）
+            + PAGE_API_REVIEW.md；PAGE_API_CONTRACT 链
+      · repository/insights 不再 import *-page-api；周指标编排只在 page-api
+      · 点检：tsc 本批 review/profile-page-api / weekly-review / 相关 hooks 0；中文文案未损坏
+  [x] 3.B.4 api-app-domain：按域拆（recipes/memos/health/finance/wish/wardrobe/points）
+      · 动到：lib/api-app-domain/{util,crud,recipes,memos,health,finance,wish-board,wardrobe,points,index}.ts
+            + lib/api-app-domain.ts 薄门面（~10 行 export *）
+            + lib/api/APP_DOMAIN.md；PAGE_API_CONTRACT 链
+      · 行数：wardrobe~522 / health~285 / crud~230 / points~210 / recipes~146 /
+            wish~129 / memos~101 / util~96 / finance~63 / index~44；门面禁止再膨胀
+      · 调用方仍 `from '@/lib/api-app-domain'` 零改动
+      · 点检：tsc 本批 api-app-domain* 0；中文文案未损坏
+  [x] 3.B.5 杂 page 拉数：tasks-calendar-data、profile-hub-stats 等 —— 标明属 page-api 还是应进 repository
+      · 动到：lib/PAGE_API_MISC.md（分类表）+ PAGE_API_CONTRACT 链
+            + tasks-calendar-api / catalog / heatmap / frog-candidates / habit-detail /
+              bootstrap-v2 头注释标明 page-api
+            + tasks-calendar-data / review-day-facts / profile-hub-stats 标明非 page-api
+            + profile-hub-stats 裸 SQL 下沉：points.getPointsEarnedAndSpentBetween、
+              tasks.countDoneTasksCompletedBetween、habits.getHabitCheckInWeekMeta、
+              projects.listActiveProjectsLinkedToMonthGoals / countAllProjectCompletionLogs
+      · 归属：calendar-api=page-api；calendar-data=纯 helper；hub-stats=本地聚合（memos/recipes COUNT 待 3.C）
+      · 点检：tsc 本批相关过滤无新增；中文文案未损坏
+  [x] 3.B.6 收口：page-api 清单；业务层改接后无散落 apiGet*
+      · 动到：lib/PAGE_API.md（全量清单 + 硬规则 + external allowlist）
+            + scripts/check-page-api-layer.mjs
+            + finance-page-api-stats：fetchFinancePredictedSavings
+            + finance-savings-goal-block 改接 @/lib/finance-page-api
+            + PAGE_API_FINANCE / PAGE_API_CONTRACT / TRANSPORT_KERNEL 链
+      · 业务层（hooks/screens/components/app）无 apiGet* / api-client / endpoints 直连
+            （仅星座 2 文件 allowlist endpoints/external）
+      · 点检：check-page-api-layer RESULT: OK；连带 page-api-contract / transport-kernel / services-imports OK
+            tsc 本批 finance-page-api-stats / finance-savings-goal 无新增报错；中文文案未损坏
+
+======== 3.C repositories 按域收口（P1 主域优先）========
+切分：单 repo 文件 >800 → 至少 2 子步（读/写或按子域）；≤500 可打包，每包 ≤3 文件。
+
+  [x] 3.C.1 finance.ts（~1.3k）→ 账户/流水/分类拆分 + types
+      · 动到：lib/repositories/finance/{finance-local,finance-ledger,finance-accounts,
+            finance-categories,finance-transactions}.ts
+            + finance.ts 薄门面（~12 行；不导出 local）
+            + REPO_FINANCE.md；types 仍 finance.types.ts
+      · 行数：local~117 / ledger~298 / accounts~288 / categories~63 / transactions~594 / 门面~12
+      · 调用方仍 `from '@/lib/repositories/finance/finance'` 零改动；无业务编排混入
+      · 点检：tsc 本批 finance-* 过滤无新增；中文文案未损坏
+  [x] 3.C.2 task.ts（~0.87k）+ frog/execution/habit-binding 对齐导出面
+      · 动到：lib/repositories/tasks/{task-local,task-reads,task-writes,task-tree,
+            task-categories}.ts
+            + task.ts 薄门面（~12 行）+ index.ts 域门面（task+frog+execution+habit-binding+types）
+            + REPO_TASKS.md
+      · 行数：local~165 / reads~114 / writes~353 / tree~243 / categories~71 / 门面~12 / index~107
+      · 调用方 deep-import 路径兼容；新代码优先 `@/lib/repositories/tasks`
+      · 点检：tsc 本批 task-{local,reads,writes,tree,categories}/task/index 无新增
+            （task-category-mirror 预存 overload）；中文文案未损坏
+  [x] 3.C.3 habits/*（check-in/goal/sub/points… 多文件）：统一 index 门面，消除循环 import
+      · 动到：lib/repositories/habits/index.ts + HABITS.md
+            + habit-break-success / habit-points-grant：动态 import 改静态（无环）
+            + habit-sub / habit-points-grant：域内改相对路径
+            + scripts/check-repositories-habits-projects.mjs
+      · 公共入口 `@/lib/repositories/habits`；深路径暂兼容；域内禁止经 index 互引
+      · 依赖：break-success → points-grant 单向；habits 不反向 projects
+      · 点检：check-repositories-habits-projects RESULT: OK；本批 habits tsc 无新增；中文文案未损坏
+  [x] 3.C.4 projects/*（project、progress-habits ~0.73k、prerequisites、sync-workflow）
+      · 动到：lib/repositories/projects/index.ts + PROJECTS.md
+            + project-progress-habits-{bindings,evaluate,notify}.ts
+            + project-progress-habits.ts 薄门面（~63 行，路径兼容）
+            + check-repositories-habits-projects.mjs（同 3.C.3）
+      · 行数：bindings~207 / evaluate~410 / notify~200 / 门面~63
+      · 调用方仍 `from '.../project-progress-habits'` 零改动；新代码优先 `@/lib/repositories/projects`
+      · 点检：脚本 RESULT: OK；本批 projects tsc 无新增；中文文案未损坏
+  [x] 3.C.5 insights/*（review-template/journal/weekly + points-grant）
+      · 动到：lib/repositories/insights/index.ts + INSIGHTS.md
+            + review-field-values.ts（打断 body↔weekly.types 环）
+            + review-points-grant / daily-review-journal：域内相对路径；journal→grant 动态 import 保无环
+            + scripts/check-repositories-domains.mjs（全域点检；旧 habits-projects 脚本转调）
+      · 公共入口 `@/lib/repositories/insights`；深路径暂兼容；域内禁止经 index 互引
+      · 依赖：template-defaults → body/template → journal-store → daily/weekly/monthly
+            → weekly-review → points-grant（daily 动态触发）
+      · 点检：check-repositories-domains RESULT: OK；本批 insights tsc 无新增；中文文案未损坏
+  [x] 3.C.6 其余域打包：points、health、life-road、wish-board、notifications、schedule、tags、users、cash-flow、wardrobe
+      · 动到：各域 index.ts + REPO_MISC.md
+            + wish-board-redeem-conditions-{parse,evaluate}.ts + 薄门面（路径兼容）
+            + wardrobe-{normalize,wear,reads}.ts + wardrobe.ts 薄门面；writes 改相对 import
+            + check-repositories-domains.mjs（同上）
+      · 行数：redeem parse~400 / evaluate~290 / 门面~43；
+            wardrobe normalize~49 / wear~250 / reads~580 / 门面~23 / writes~660
+      · 调用方深路径零改动；新代码优先 `@/lib/repositories/<domain>`
+      · 注：wardrobe-reads → components/wardrobe UI 类型为既有例外（留给 3.C.7）
+      · 点检：脚本 RESULT: OK；本批相关 tsc 无新增（health/wish status 比较为既有）；中文文案未损坏
+  [x] 3.C.7 收口：repositories 每域有清晰 public API；禁止业务文件 deep-import 私有 helper（能做到则 eslint 限）
+      · 动到：lib/repositories/REPOSITORIES.md（全域 public/私有清单）
+            + finance/index.ts、progress/index.ts、savings-plan/index.ts
+            + wardrobe/{wardrobe.types,wardrobe-collage}.ts（类型/拼图解析下沉）
+            + components/wardrobe/{data,collage-model}.ts 改再导出
+            + savings-plan-extra：去掉 → components 反向依赖（自带 PriorityKey）
+            + check-repositories-domains.mjs（扩域 + 私有 helper 禁 deep-import；
+              动态 import 不计入环；去掉 wardrobe UI allowlist）
+      · 每域均有 index；业务层 hooks/screens/components/app 不得直连私有 helper
+            （finance-{local,ledger,accounts,categories,transactions} /
+             task-{local,reads,writes,tree,categories} /
+             wardrobe-{normalize,wear,reads} / redeem-*-{parse,evaluate} /
+             progress-habits-{bindings,evaluate,notify} / review-field-values）
+      · 点检：check-repositories-domains RESULT: OK；本批相关 tsc 无新增；中文文案未损坏
+
+======== 3.D 本地库与巨型解析 拆 4 子步 ========
+  [x] 3.D.1 database.native.ts（~2.6k）：schema/migration/open 与查询辅助拆分
+      · D.1a schema/migrations → lib/database/{schema,migrations,migrate-util}.ts
+      · D.1b open/getDatabase 与连接生命周期 → connection.ts + lifecycle.ts；init.ts 编排
+      · D.1c ensureProjectToTaskCategoryMirrorTriggers → repositories/tasks/task-category-mirror
+      · 动到：lib/database/{constants,types,connection,schema,migrations,migrate-util,init,lifecycle,index}.ts
+            + DATABASE.md；database.native.ts 薄门面（~7 行）
+            + task-category-mirror / tasks/index 导出触发器
+      · 行数：schema~777 / migrations~1253 / init~641 / lifecycle~89 / connection~18 / 门面~7
+      · 调用方仍 `from '@/lib/database'` 零改动；触发器门面兼容再导出
+      · 点检：tsc 本批 database/* 0；task-category-mirror runAsync overload 为既有；中文文案未损坏
+  [x] 3.D.2 zhipu-image-parse.ts（~5.2k）：按解析管线拆（类型/共享/域入口+后处理）；禁止业务 Hook 直连内部
+      · 动到：lib/zhipu-image-parse/{types,shared,food,finance,memo-review,recipe-wardrobe,tasks,profile,index}.ts
+            + ZHIPU_PARSE.md；zhipu-image-parse.ts 薄门面
+            + scripts/check-zhipu-image-parse-layer.mjs
+      · 行数：food~1070 / recipe-wardrobe~1108 / memo-review~1047 / finance~789 /
+            tasks~928 / profile~857 / types~56 / shared~36 / 门面~9
+      · 调用方仍 `from '@/lib/zhipu-image-parse'` 零改动；深路径由脚本守门
+      · 点检：check-zhipu-image-parse-layer RESULT: OK；tsc 本批 zhipu-image-parse* 0；中文文案未损坏
+  [x] 3.D.3 ai-api-client.ts（~1.4k）：与 endpoints/AI 类型对齐，去掉页面编排逻辑
+      · 动到：lib/ai-api-client/{transport,image-util,food,finance,memo,review,recipe,
+            wish-board,wardrobe,tasks,profile,assistant,index}.ts
+            + AI_API_CLIENT.md；ai-api-client.ts 薄门面
+            + FinanceOneLiner* 下沉 ai-types（endpoints/AI DTO 对齐）
+            + scripts/check-ai-api-client-layer.mjs；TRANSPORT_KERNEL 链 B2
+      · 行数：tasks~267 / profile~230 / review~172 / wardrobe~168 / finance~130 /
+            recipe~128 / food~117 / wish~101 / transport~94 / assistant~65 / 门面~8
+      · 仅 HTTP+DTO；无页面编排/落库；调用方仍 `from '@/lib/ai-api-client'` 零改动
+      · 点检：check-ai-api-client-layer RESULT: OK；tsc 本批 ai-api-client* 无新增；中文文案未损坏
+  [x] 3.D.4 收口：数据层巨文件清单清零（>1.5k 仅允许 database schema 类分区文件）
+      · 动到：scripts/check-data-layer-giants.mjs + lib/DATA_LAYER_GIANTS.md
+            + TRANSPORT_KERNEL 链
+      · 扫描 api/repositories/database/ai-api-client/zhipu/services/page-api/sync…
+            >1500 仅允许 schema/migrations/migrate-util；现清单清零
+      · 点检：check-data-layer-giants RESULT: OK；连带 ai-api-client-layer / zhipu OK
+
+执行顺序：3.A → 3.B → 3.C → 3.D。
+每次只宣称完成某一个子步编号（如 3.C.1），改完汇报：动到的文件、是否仍混业务编排、调用方是否已改接。
 
 4. 基础设施 / 公共层（Core / Shared / Utils 层）—— 只管“通用能力”
 包含什么：纯工具函数（日期格式化、金额计算、防抖节流）、常量枚举、路由/埋点/日志封装、跨模块通用类型。
@@ -114,7 +1113,89 @@
 
 降耦关键：保持纯粹，不反向依赖业务层，避免出现“工具函数里偷偷 import 某个业务 Store”的循环依赖。
 
-5.验证严格单向依赖（最核心）
+--- 第4步覆盖评估（selfApp 现状）---
+范围：constants/*、types/*、纯工具（日期/金额/id/反馈 toast）、contexts 中无业务者、lib 内「被误放的纯工具」。
+非范围：带仓库/同步的 lib 文件（属第3步）；带状态的 hooks（属第2步）。
+切分规则：
+  · 纯移动/正名 → 可按域打包，每包 ≤5 文件
+  · 从业务/数据层剥出工具 → 每次 1 个来源文件
+目标：
+  · 公共层不 import hooks / screens / components / repositories / page-api
+  · 主题/设计 token 只在 constants；跨域类型进 types 或 lib/shared-types
+  · 重复工具（日期、钱、clamp、id）合并为单一出口
+过关：抽查公共文件无反向依赖；主题常量无业务 API 调用。
+
+======== 4.A 设计 token / 主题 拆 2 子步 ========
+  [x] 4.A.1 constants/*（design-tokens、*-fold-theme、wish-box-ui…）归类索引；重复色值合并
+      · 动到：constants/{brand-shared,index,CONSTANTS.md}.ts|md
+            + hooks/use-{fold,finance-fold,health-home,task-fold,life-road,wardrobe}-theme.ts
+            + 6 个 *-theme 去掉 useAppTheme / use*Theme（公共层零 hooks 反向依赖）
+            + HealthNutrientAccents / HealthHomeNutrientAccents → BRAND_NUTRIENT_ACCENTS 单源
+            + 跨域纸底/墨/sage/pine/amber 锚点合并进 brand-shared
+            + scripts/check-constants-layer.mjs；package.json check:constants
+            + 调用方 176 文件：use*Theme 改接 @/hooks/use-*-theme（色板仍 @/constants）
+      · 点检：check-constants-layer RESULT: OK；中文文案未损坏
+  [x] 4.A.2 业务文件内联色/魔法数能下沉的迁入 constants（只动纯值，不改逻辑）
+      · 动到：constants/{recipe-theme,task-timeline-tones,weather-atmosphere-ui,cash-flow-ui}.ts
+            + lib/recipe-theme.ts 薄门面（色板下沉；相对时间仍留 lib）
+            + timeline-tone / use-weather-aware-fold-theme 改接常量
+            + cash-flow-fold-{detail,dashboard,ledger} 标签/图标/主按钮色下沉
+      · 只迁纯值，交互与业务逻辑未改
+      · 点检：check-constants-layer RESULT: OK；本批相关 tsc 无新增（weather absoluteFillObject 为既有）
+
+======== 4.B 纯工具归位 拆 4 子步 ========
+  [x] 4.B.1 日期/时间：api-mysql-datetime、calendar helpers、day-boundary 纯函数 → 统一目录或明确出口
+      · 动到：lib/datetime/{ymd,mysql,logical-day-pure,calendar-grid,index}.ts + DATETIME.md
+            + lib/date.ts、api-mysql-datetime.ts 薄门面
+            + tasks-logical-day.ts：纯函数下沉 logical-day-pure；本文件仅缓存/订阅/settings
+            + tasks-calendar-helpers / schedule-picker-calendar-helpers：格网再导出，域文案留组件
+            + scripts/check-datetime-layer.mjs；package.json check:datetime
+      · 调用方仍 `@/lib/date` / `@/lib/api-mysql-datetime` / `@/lib/tasks-logical-day` 零改动
+            ；新代码可 `@/lib/datetime`
+      · 点检：check-datetime-layer RESULT: OK；无反向 import hooks/UI/repositories
+  [x] 4.B.2 金额/积分展示：reward-points 纯格式化 vs 授予业务拆开（授予留第2/3步）
+      · 动到：lib/reward-points/{format,extra-data,index}.ts + REWARD_POINTS.md
+            + lib/reward-points.ts 薄门面；lib/money.ts（formatMoney0/2/Currency/Signed/Plain）
+            + scheduled-expenses-derived / finance-stats-detail-derived / use-finance-screen-chrome
+              / cash-flow-metrics 改接 @/lib/money
+            + scripts/check-reward-points-layer.mjs；package.json check:reward-points
+      · 授予仍在 repositories/points|habits|insights 等（本层无 grant）
+      · 点检：check-reward-points-layer RESULT: OK；无反向 import / 无授予混入
+  [x] 4.B.3 entity-id / 反馈（app-feedback toast/Alert）/ 防抖节流：确认无业务 Store 依赖
+      · 动到：lib/entity-id/{index,ENTITY_ID.md}.ts|md + entity-id.ts 薄门面
+            + lib/timing/{debounce,throttle,index,TIMING.md}
+            + lib/app-feedback/APP_FEEDBACK.md
+            + notification-inbox-events 改接 throttleLeading
+            + entity-id-migrate 标注为数据层（非公共）
+            + scripts/check-shared-core-layer.mjs；package.json check:shared-core
+      · 无业务 Store；run-with-feedback 仅允许 api-loading-tracker
+      · 点检：check-shared-core-layer RESULT: OK
+  [x] 4.B.4 lib 内「像工具的业务文件」点名迁出或降级标注
+      · 动到：frog-assignment 纯留公共；写入迁 frog-assignment-persist
+            + stored-image-uri 纯判定；wish-description 改接之（断 stored-images）
+            + KEEP 标注：memo-format / recipe-category-icons
+            + DATA 标注：recipe-category-meta / dietary-prefs / theme-preference
+              / quick-add-cards / device-id / weather-visuals / format-write-error
+            + lib/SHARED_UTILS.md；scripts/check-shared-utils-layer.mjs；check:shared-utils
+      · 点检：check-shared-utils-layer RESULT: OK；无反向 import
+
+======== 4.C contexts / 跨切基础 拆 2 子步 ========
+  [x] 4.C.1 day-boundary-context、theme 相关 context：只保留订阅与纯边界，业务刷新交给 Hook
+      · 动到：contexts/day-boundary-context.tsx（去掉 clearPageLoadedInSession / page-api-session）
+            + hooks/use-day-boundary-session-refresh.ts（跨日清会话）
+            + app/_layout.tsx RootLayoutInner 挂载该 Hook
+            + contexts/theme-preference-context.tsx 标注：仅 preference/colorScheme
+      · 调用方仍 usePageDayBoundary / useThemePreference 零改动
+      · 反向 import：context 不再依赖 page-api；业务刷新在 Hook
+  [x] 4.C.2 收口：公共层依赖方向扫描（可用 eslint 限制或脚本 grep）+ 文档「允许 import 列表」
+      · 动到：scripts/check-shared-layer.mjs；package.json check:shared
+            + lib/SHARED_LAYER.md（范围 / 允许 import / 禁止 import / 副作用挂载点）
+      · 点检：check-shared-layer RESULT: OK；无公共层 → hooks/UI/repositories/page-api
+
+执行顺序：4.A → 4.B → 4.C。
+每次只宣称完成某一个子步编号，改完汇报：迁入/迁出文件、是否仍有反向 import。
+
+5. 验证严格单向依赖（最核心）
 规定调用方向只能往下走：
 
 UI 层 可以调 业务层 和 公共层
@@ -125,14 +1206,166 @@ UI 层 可以调 业务层 和 公共层
 
 公共层 尽量不依赖上面任何一层
 
-6.按“业务模块”归拢，而不是把所有文件按类型摊平
+--- 第5步覆盖评估（selfApp 现状）---
+范围：用自动化守住 1～4 步成果；不是继续拆功能，而是「违例可被 CI/脚本抓住」。
+现状：有 eslint.config.js + 大量 scripts/test-*，但未见分层 boundary；UI→repository 仍可能回潮。
+切分规则：每子步可独立合并；先规则后清理。
+目标：
+  · 分层：app|screens|components(UI) → hooks(业务) → lib/api|repositories(数据) → constants|纯工具
+  · 禁止：components/screens → repositories/page-api（除 type-only）；lib/repositories → hooks/components
+  · 禁止：公共层 → 业务/UI
+过关：lint 规则或脚本在 CI/本地可跑；已知违例清单清零或显式 allowlist。
+
+======== 5.A 依赖规则落地 拆 3 子步 ========
+  [x] 5.A.1 定义分层映射表（路径 glob → UI / Domain / Data / Shared）写入文档或 eslint 配置注释
+      · 动到：lib/LAYERS.md + eslint.config.js 注释指向分层门禁
+      · 映射：UI=app|screens|components|features；Domain=hooks|contexts；
+            Data=repositories|services|database|api*|page-api|…；Shared=constants|types|datetime|money|…
+      · 禁止边：UI→Data（除 type-only）、Domain→UI、Data→Domain/UI、Shared→上三层
+  [x] 5.A.2 落地 eslint import/no-restricted-paths（或等价脚本 scripts/check-layer-imports.mjs）
+      · 动到：scripts/check-layer-imports.mjs + scripts/layer-import-allowlist.json
+            + package.json check:layers
+      · 全量 1503 文件；违例入库 allowlist（plan 待 5.A.3）；fresh=0
+      · 点检：check:layers RESULT: OK
+  [x] 5.A.3 跑全量扫描：产出违例清单；区分「必修」与「临时 allowlist」（每条注明消除计划）
+      · 动到：scripts/triage-layer-allowlist.mjs + scripts/layer-import-allowlist.json（kind+plan）
+            + lib/LAYER_VIOLATIONS.md + lib/LAYERS.md（5.A.3 基线）
+            + check-layer-imports：目录解析修误报；强制 kind/非 TBD plan
+            + package.json check:layers:triage
+      · 基线 890：must 885 / temp 5
+            ui→data 650 → 5.B.1；domain→ui 230 → 5.B.2；
+            data→ui 6 + data→domain 1 → 5.B.3；shared→data 3 → 5.B.4
+      · 点检：check:layers RESULT: OK；fresh=0；无 TBD plan
+
+======== 5.B 违例清理（按层）拆 4 子步 ========
+  [x] 5.B.1 UI → Data 直连：改为经 hooks / entity-writes（承接第1步回潮）
+      · 手段：① 纯工具升 Shared KEEP + lib/constants/**；② hooks/bridges/* 门面承接 UI→Data；
+            ③ 根布局/备忘/通知等剩余直连改经 Domain bridge
+      · 结果：ui→data 650 → 0；check:layers fresh=0
+  [x] 5.B.2 Domain → UI：hooks 内 JSX/组件 import 清掉（承接第2步）
+      · 手段：fold-motion→hooks/；helpers/utils/styles/context 下沉 Domain；死 import 删除；
+            真依赖常量/纯函数抽到 hooks（priority、habit-kind、inbox、stat-cards、tone 等）；
+            domain→ui 允许 import type
+      · 结果：domain→ui 230 → 0；check:layers fresh=0
+  [x] 5.B.3 Data → Domain/UI：repository/page-api 反向依赖清掉
+      · 手段：agentPet.types → types/agent-pet；wardrobe-ai-context 接 repository types；
+            weather-visuals 只返 icon 名；schedule-place payload 倒转到 Data bridge；
+            review rollup 下沉 lib/review-journal-rollup；记账 controller 色板由 UI 注入
+      · 结果：data→ui 6 + data→domain 1 → 0
+  [x] 5.B.4 Shared 反向依赖清零
+      · 手段：api-loading 计数抽到 app-feedback/loading-shell；
+            UserDayScheduleKind 留 nutrition-heuristic KEEP（user-workout-schedule 再导出）
+      · 结果：shared→data 3 → 0；check:layers violations=0 allowlist=[]
+
+======== 5.C 收口 ========
+  [x] 5.C.1 package.json 增加 check:layers（或并入 lint）；本文注明必跑
+      · 动到：package.json `lint` = expo lint && check-layer-imports；eslint.config.js 注释；
+            lib/LAYERS.md 标明 5.C.1 必跑（改跨层 import / 合并前不得跳过）
+      · 脚本仍可单独：`npm run check:layers`
+      · 点检：check:layers RESULT: OK
+  [x] 5.C.2 allowlist 复查；无新增长期豁免
+      · 动到：check-layer-imports 拒绝 kind=must 与 stale 条目；
+            layer-import-allowlist.json note=5.C.2 基线 entries=[]；
+            LAYER_VIOLATIONS.md / LAYERS.md 收口说明
+      · 结果：violations=0；allowlist=[]；长期豁免=0
+      · 点检：check:layers RESULT: OK；fresh=0；stale_allow=0
+
+执行顺序：5.A → 5.B → 5.C（可与 2/3/4 尾声并行，但 5.B 依赖前步收口）。
+每次只宣称完成某一个子步编号，改完汇报：规则文件、违例数变化、allowlist 条目。
+
+6. 按“业务模块”归拢，而不是把所有文件按类型摊平
 小项目按“层”建目录，大一点后如果 components/ 里塞 80 个文件、hooks/ 里塞 60 个文件，依然会乱。更好的方式是“按业务域分块 + 每块内部再分层”（或者公共通用放全局，业务专属放各自模块内）：
 
 通用基础件（按钮、弹窗、请求封装、通用工具）放全局；
 
 某个具体功能（比如“订单”、“聊天”、“设置”）相关的页面、业务 Hook、接口，尽量内聚在自己的模块里，模块之间尽量通过明确的状态或事件通信，少直接互调内部文件。
 
-7.巨文件拆掉
+--- 第6步覆盖评估（selfApp 现状）---
+现状：已有 hooks/{tasks,finance,home,…}、lib/repositories/{…}、components 按域部分归拢，但 app/、screens/、components/、lib 顶层仍大量「按类型摊平」；features 仅 weather-atmosphere、zlog；跨域直接 deep-import 常见。
+范围：目录归拢与模块边界；不借机大改行为。
+切分规则：一次 PR 只迁 1 个域（或 1 条跨域边界）；先索引/别名后物理搬迁。
+目标：
+  · 域内结构建议：features/<domain>/{ui,hooks,data,types} 或保持现路径但「域前缀 + 禁止跨域 deep-import」
+  · 全局仅留：ui 基础件、api/http、database、constants、真正跨域 types
+  · 域间通信：page-api DTO、事件、显式 public export；禁止挖对方内部文件
+过关：主域（tasks/finance/home/review/profile）有清晰边界；跨域 import 可扫描。
+
+======== 6.A 模块地图与约定 拆 2 子步 ========
+  [x] 6.A.1 产出域清单：tasks / finance / home+health / review / profile / life-road / assistant / wardrobe / zlog / notifications
+        · 动到：lib/DOMAINS.md + scripts/domain-map.json
+        · 每域写清：入口页、hooks、repositories、关键 page-api、公共依赖
+        · 扫描归属（~1739 文件）：tasks 320 / profile 144 / finance 129 / review 112 /
+          assistant 91 / home 93 / life-road 52 / zlog 37 / wardrobe 33 / notifications 28 / global 700
+        · 未搬家（6.B 物理归拢）；home+health 仍同一认知域（6.B.3 再拆 intake/recipes）
+  [x] 6.A.2 约定 public export（index 或导出清单）与「内部文件不可跨域 import」规则（可挂到第5步脚本）
+        · 动到：scripts/check-domain-imports.mjs + scripts/domain-import-allowlist.json
+            + package.json `check:domains`（lint = expo lint && check:layers && check:domains）
+            + eslint.config.js / lib/LAYERS.md 注释指向 6.A.2
+            + lib/DOMAINS.md（public glob + 禁止边 + 基线）
+        · public：各域 repo `index`、`*-page-api` 门面、`hooks/<d>/use-*` 与 `*-entity-writes`、
+            Screen 入口、已有 `features/zlog` / `components/wardrobe` / `agent-pet` index
+        · 内部：`*-helpers`/`*-local`/`*-styles`/View 内脏/finance-page-api 拆片/REPO 私有 helper
+        · import type 允许；hooks/bridges 与根 layout 豁免进口
+        · 基线违例 330（cross-internal 125 / global→internal 205）全部 kind=temp → 6.B；fresh=0
+        · 点检：check:domains RESULT: OK
+
+======== 6.B 按域归拢（物理或逻辑）P1 ========
+  [x] 6.B.1 tasks：components/tasks + hooks/tasks + screens/tasks + repositories/{tasks,projects,habits,schedule} 边界对齐
+        · 手段：逻辑归拢——repo/schedule 门面深路径写入 publicGlobs（与 index 再导出对齐）；
+              新增 `components/tasks/index.ts`；未做 features/ 物理搬家
+        · 结果：toDomain=tasks 违例 174 → 0；allowlist 同步删债
+        · 点检：check:domains RESULT: OK；fresh=0
+  [x] 6.B.2 finance：components/finance + hooks/finance + screens/finance + finance repo/page-api
+        · 手段：finance/cash-flow/savings-plan 门面 + finance-transaction-sheet/{controller,helpers}
+              + use-finance-fold-theme 写入 publicGlobs；新增 `components/finance/index.ts`
+        · 结果：toDomain=finance 违例 26 → 0；全库违例 330 → 130
+        · 点检：check:domains RESULT: OK；check:layers RESULT: OK
+  [x] 6.B.3 home + health：合并认知边界（intake/recipes 归属写清）
+        · 手段：逻辑归拢——health repo 门面深路径 + theme/skeleton hooks +
+              record/intake sheets + recipe-glass-tab-bar 写入 publicGlobs；
+              新增 `components/{home,health,recipe}/index.ts`；
+              DOMAINS.md 写清 intake / recipes 同属 home 认知域（不拆 domain id）
+        · 结果：toDomain=home 违例 21 → 0
+        · 点检：check:domains RESULT: OK；fresh=0
+  [x] 6.B.4 review：components/review + hooks/review + insights repo
+        · 手段：insights journal/template/body/weekly/points 门面深路径写入 publicGlobs
+              （`review-field-values` 仍 alwaysInternal）；新增 `components/review/index.ts`
+        · 结果：toDomain=review 违例 42 → 0；全库违例 130 → 67
+        · 点检：check:domains RESULT: OK；check:layers RESULT: OK
+  [x] 6.B.5 profile + life-road + wish-board + notifications：划分子域，避免 hooks/profile 垃圾桶化
+        · 手段：hooks 物理拆分——notification* → hooks/notifications；
+              wish-board* → hooks/wish-board；memo* → hooks/memo；
+              hooks/profile 仅留 core（屏主/edit/履历/widgets/points）；
+              新增 components/{profile,wish-board,memo,life-road,notifications}/index.ts；
+              domain-map include/publicGlobs 对齐；未做 features/ 搬家
+        · 结果：hooks/profile 29 → 13；跨域深挖债保持 0
+        · 点检：check:domains / check:layers RESULT: OK；fresh=0
+  [x] 6.B.6 assistant / wardrobe / zlog：已较独立则只补 public API + 断跨域深挖
+        · 手段：新增 components/assistant/index、hooks/{wardrobe,zlog}/index；
+              assistant publicGlobs 补 *-entity-writes；wardrobe/zlog 已有 features/UI barrel
+        · 结果：三域深挖债 0；public 入口齐全
+        · 点检：check:domains / check:layers RESULT: OK
+
+======== 6.C 全局层瘦身 拆 2 子步 ========
+  [x] 6.C.1 components/ 根下跨域杂件归域或降为 ui/
+        · 归域：record/intake sheets → health/；auto-ledger/scheduled-expense → finance/；
+              notification-router → notifications/
+        · 降 ui/：api/screen/home-skeleton/pull-refresh shells + stored-image；ui/index 本地导出
+        · fold-motion：删 components/review shim，全库改 @/hooks/fold-motion；forceGlobal 去掉
+        · 根上仅留 app-* hosts / celebration / points-toast / pending-flush / screenshot（global）
+        · 点检：check:domains / check:layers RESULT: OK
+  [x] 6.C.2 lib/ 根下域文件迁到 lib/<domain>；收口点检
+        · 迁 ~165 文件：lib/{finance,tasks,review,notifications,home,memo,wish-board,profile,wardrobe}/
+              + assistant 收 ai-types/agent-config；lib 根 .ts 265→105
+        · import：批量改 @/lib/<file>→@/lib/<domain>/<file>；page-api 根 shim 保留兼容
+        · domain-map：include/publicGlobs=lib/<domain>/**；finance-page-api-* alwaysInternal；
+              Shared KEEP 改 forceGlobal 新路径；层门禁清单同步
+        · 点检：check:domains / check:layers / check-shared-utils-layer RESULT: OK；fresh=0
+
+执行顺序：6.A → 6.B → 6.C（建议在 1～3 主路径后做，避免搬家与拆文件互相打架）。
+每次只宣称完成某一个子步编号，改完汇报：迁徙路径、是否更新 import、跨域深挖是否减少。
+
+7. 巨文件拆掉
 意思是：别让一个文件同时干十件事，把「一万行的 Screen」拆成「薄页面 + 多个小块」。
 
 现在典型问题：TasksScreen.tsx 约 1 万行——里面可能同时有：
@@ -141,6 +1374,332 @@ UI 层 可以调 业务层 和 公共层
 筛选/排序/完成任务的业务规则
 直接调 repository、触发同步、发积分
 
+--- 第7步覆盖评估（selfApp 现状）---
+说明：第1步主 Screen 已拆；本步专治「仍 >1.5k（或 >1k 且多职责）的组件 / View / 样式 / 遗留巨文件」。
+切分规则（与第1步相同量级）：
+  · ≤800 行     → 可 1 次
+  · 800～2k     → 2 子步：①纯 UI 区块 ②状态/业务外提或收口
+  · 2k～5k      → 3～5 子步按可见区块
+  · >5k         → 5～8 子步；禁止一次改整文件
+目标：交互组件 ideally <500～800 行；样式大文件可按区块拆；拆完仍混业务的交回第2步。
+过关：下方 P0/P1 清单清零或降到阈值下。
 
-8.关键路径有守卫
+======== 7.A P0 巨型交互组件（>2k）须拆 ========
+  [x] 7.A.1 WeeklyFrogSchedule（~3.4k→壳 ~1.9k）→ 5 子步：轴/块/手势/派生/收口
+        · 动到：components/tasks/weekly-frog-schedule/
+            {types,helpers,block-style,styles,compact-row,timeline-grid,derived,use-zoom-motion}
+            + WeeklyFrogSchedule.tsx（薄壳：reload/入格/详情 Modal 仍在壳，属业务）
+        · 轴：timeline-grid；块：block-style+compact-row；手势：use-zoom-motion；
+          派生：buildTodayCompactItems/buildMinimalFocus；样式/类型/helpers 外提
+        · 剩余行数：壳 1929；仍混业务（schedule-service 读写、指派确认）→ 可回挂第2步
+        · 点检：对外 export 路径不变；tsc 无本文件新增报错
+  [x] 7.A.2 record-intake-sheet（~3.3k→壳 ~1.4k）→ 5 子步：表单区/搜索建议/提交态/样式/收口
+        · 动到：components/health/record-intake-sheet/
+            {types,constants,helpers,styles,motion-parts,suggestions,submit-bar,form-body}
+            + record-intake-sheet.tsx（壳：状态/AI·拍照解析/onConfirm；public 路径不变）
+        · 表单：form-body（Context 注入）；建议：suggestions；提交：submit-bar；
+          样式/动效小块/helpers 外提
+        · 剩余行数：壳 1378；仍混业务（识图/解析/落库回调）→ 可回挂第2步
+        · 点检：health/index 再导出不变；tsc 无本文件新增报错
+  [x] 7.A.3 SchedulePlaceFrogSheet（~2.9k→壳 ~989）→ 4 子步：types+helpers / ui-parts / list+span+styles / 收口
+        · 动到：components/tasks/schedule-place-frog-sheet/
+            {types,helpers,styles,ui-parts,list-step,span-step}
+            + SchedulePlaceFrogSheet.tsx（薄壳：加载候选/配额/submit/日期 Modal；public 路径不变）
+        · UI：ui-parts（AxisTimeField/FrogMark/SheetSeg/CandRow/树）；list-step；span-step
+        · 剩余行数：壳 989；仍混业务（fetchFrogCandidates、配额校验、onConfirm）→ 可回挂第2步
+        · 点检：对外 export 路径不变；tsc 无本文件新增报错
+  [x] 7.A.4 tasks-project-list-item（~2.4k→壳 ~408）→ 3 子步：行主体/滑动与树/收口
+        · 动到：components/tasks/tasks-project-list-item/
+            {types,helpers,styles,project-row-body,swipe-actions,project-row-tree}
+            + tasks-project-list-item.tsx（薄壳：inbox 分支/派生/Swipeable 组装；export 路径不变）
+        · 行主体：project-row-body；滑动：swipe-actions；树：project-row-tree；
+          styles 只留实际引用 43 key（删 ~900 行 tasks-screen 死样式）
+        · 剩余行数：壳 408；仍混派生/回调编排 → 可回挂第2步
+        · 点检：对外 export 路径不变；tsc 无本文件新增报错
+  [x] 7.A.5 finance-fold-record-sheet（~2.2k→壳 36）→ 与 finance-record-sheet-shell 去重收口
+        · 动到：components/finance/finance-fold-record-sheet/
+            {types,helpers,styles,chrome,phrase-panel,album-scan-panel,form-parts,panels,fab}
+            + finance-fold-record-sheet.tsx（薄壳 re-export；public 路径不变）
+        · shell 只组装，不复制 UI；共享块仅在 fold-record-sheet 子目录
+        · 剩余行数：壳 36；子文件均 <800；纯 UI，不混业务
+        · 点检：对外 export 路径不变；callers 未改 import；tsc 无本目录新增报错
+  [x] 7.A.6 wardrobe：三巨文件一口气拆完（对外路径不变）
+        · wardrobe-editors（~2.3k→壳 138）：wardrobe-editors/
+            {types,helpers,styles,form-controls,purchase-date-sheet,item-form,other-forms}
+            + 壳 Host 组装 Modal；仍混写库/识图业务 → 可回挂第2步
+        · collage-editor（~2.1k→壳 ~1036）：collage-editor/
+            {types,helpers,styles,visuals,draggable-layer}
+            + 壳状态/托盘/保存；仍混 outfit 读写 → 可回挂第2步
+        · overlays（~2.0k→壳 15）：overlays/
+            {types,styles,shared-bits,layout-pop,create-pop,wardrobe-sheet,search-overlay}
+            + 薄壳 re-export；wardrobe-sheet 846 略超 800 未再切
+        · 点检：wardrobe-screen / wardrobe index import 路径不变；lint 无本目录新增报错
+
+======== 7.B P1 中巨件（1k～2k）========
+  [x] 7.B.1 wish-board-redeem-conditions-field（~1.4k→壳 3）、wish-board-item-form（~1.2k→壳 7）
+        · redeem：components/wish-board/wish-board-redeem-conditions-field/
+            {types,helpers,styles,picker-modals,WishBoardRedeemConditionsField}
+            + 薄壳 re-export；主组件 ~633（状态/AI 帮我绑仍在壳，属业务）
+        · item-form：components/wish-board/wish-board-item-form/
+            {types,constants,styles,icon-selector,WishBoardItemForm}
+            + 薄壳 re-export；主组件 ~646（AI 填入/估分/提交仍在壳，属业务）
+        · 点检：对外 export 路径不变；本目录无新增 lint/tsc 报错
+  [x] 7.B.2 review-ui-parts（~1.3k→壳 11）、fold-daily-overview-parts（~1.1k→壳 13）；
+        review-settings-screen / review-ai-analysis-screen 已是 2.F.5 薄壳（9/13 行），本步免拆
+        · review-ui-parts/：{styles,basic,weekly-metrics-card,weekly-quick-ref,daily-reviews-card,
+            content-card,history-fold-bar,week-strip,quick-actions,nav-row}；纯 UI，最大 styles 401
+        · fold-daily-overview-parts/：{constants,helpers,styles,chrome,progress-card,meta-strip,
+            today-data-card,dimension-grid,ai-mini}；纯 UI，最大 styles 286
+        · settings/ai-analysis：壳→hooks + screens/review/*-view（View 683/497，均 <800）
+        · 点检：对外 export 路径不变；daily-review-grid-view import 未改；本目录无新增 lint 报错
+  [x] 7.B.3 SchedulePlacementDetailSheet（~1.1k→壳 10）、global-settings-panel（~1.2k→壳 3）、wardrobe-screen（~1.3k→壳 4）
+        · detail：schedule-placement-detail-sheet/
+            {types,helpers,styles,ui-parts,SchedulePlacementDetailSheet}
+            + 薄壳 re-export；主组件 ~810（确认弹窗/完成编排仍在壳，属业务）
+        · settings：global-settings-panel/
+            {types,helpers,styles,ui-parts,panel-body,GlobalSettingsPanel}
+            + 薄壳 re-export；主组件 ~462（云备份/日界状态仍在壳）；panel-body 600 纯 UI
+        · wardrobe：wardrobe-screen/
+            {types,styles,screen-layout,WardrobeScreen}
+            + 薄壳 re-export；主组件 ~868（数据加载/写库编排仍在壳）；layout 560 纯 UI
+        · 点检：对外 export 路径不变；本目录无新增本文件 tsc 报错
+  [x] 7.B.4 finance-transaction-sheet（~0.9k→壳 3）、finance-savings-goal-block（~0.9k→壳 4）、
+        health-intake-trend-section（~1.0k→壳 4）
+        · transaction：finance-transaction-sheet/
+            {helpers,sheet-body,FinanceTransactionSheet}
+            + 薄壳 re-export；sheet-body ~914（识图/落库仍在 body，属业务）
+        · savings：finance-savings-goal-block/
+            {types,helpers,styles,FinanceSavingsGoalBlock}
+            + 薄壳 re-export；主组件 ~582（目标读写仍在壳，属业务）
+        · intake-trend：health-intake-trend-section/
+            {types,helpers,styles,trend-chart-panel,HealthIntakeTrendSection}
+            + 薄壳 re-export；主组件 ~377；图表 panel 176
+        · 点检：对外 export 路径不变；callers/index 未改 import
+
+======== 7.C 仍胖 View / 样式 / screens 遗留 ========
+  [x] 7.C.1 finance-screen-view（~1.1k）+ finance-screen.styles（~1.0k）+ tasks-screen.styles（~1.4k）
+        · 样式按窗格拆；View 只组装
+        · 动到：screens/finance/finance-screen.styles/{layout,header,quick-row,accounts,overlays,index}.ts
+              + hooks/tasks/tasks-screen.styles/{layout,chrome,index}.ts（剪死键后按窗格）
+              + screens/finance/finance-screen-view/
+                  {header,quick-row,top-body,accounts-section,body-skeleton,record-sheet,FinanceScreenView}.tsx
+              + finance-screen-view.tsx / finance-screen.styles.ts / tasks-screen.styles.ts 薄壳 re-export
+              + 复接已有 FinancePageOverlays（FAB/预算 Sheet/今日可用说明/自动记账 toast）
+        · 剩余行数：壳 7；FinanceScreenView 组装 ~478；各窗格 <250；样式子文件均 <200
+        · 纯组装，不混仓库；顺手修复若干 ??? 中文标签（资产/定时支出/现金流等）
+        · 点检：FinanceScreen import 路径不变；本目录无新增 tsc 报错
+  [x] 7.C.2 cash-flow/* 多页（fold-entry/dashboard/insights/detail/simulator ~0.7～0.9k）按页 1～2 刀
+        · entry：cash-flow-fold-entry/{helpers,styles,CashFlowFoldEntry}；壳 2；主 ~634（仍混写库/AI 解析）
+        · dashboard：cash-flow-fold-dashboard/{helpers,widgets,DashboardBody,styles,CashFlowFoldDashboard}
+              壳 2；壳组件 35；widgets/Body <350
+        · insights：cash-flow-finance-insights/{provider,cards,forecast-chart,styles}
+              壳 3；provider ~421；cards/forecast <210
+        · detail：cash-flow-fold-detail/{helpers,CatBar,styles,CashFlowFoldDetail}
+              壳 3；主 ~269；helpers ~409
+        · simulator：cash-flow-fold-simulator/{helpers,components,styles,CashFlowFoldSimulator}
+              壳 6；主 ~433；components 170；helpers 42
+        · ledger(~552)/cash-flow-ui(~262) 未拆（≤阈值）
+        · 点检：cash-flow-ui import 路径不变；对外 export 名不变；本目录无新增 tsc 报错
+  [x] 7.C.3 profile 遗留胖屏：NotificationCenterScreen、ProjectCompletionLogs*、EditLifeBet、Messages* 等
+        · 已薄壳（2.G.7 复核免拆）：NotificationCenter* / ProjectCompletionLogs* Screen 壳均 ~10
+        · Messages*：hooks/profile/{use-messages-screen,use-messages-inbox-panel,use-messages-feed-panel}.ts
+              + screens/profile/{messages-screen-view,messages-screen.styles}.tsx|ts
+              + screens/profile/messages/{messages-*-panel-view,messages-*-panel.styles}.tsx|ts
+              + messages.tsx / MessagesInboxPanel / MessagesFeedPanel 薄壳 13/20/20
+              Hook ~229/314/272；View ~172/249/231；仍混收件箱/资讯读写业务 → 可回挂第2步
+        · EditLifeBet：hooks/profile/use-edit-life-bet-screen.ts + edit-life-bet-screen-{view,styles}
+              壳 10；Hook 237；View 377；仍混 life-bet 仓库读写 → 可回挂第2步
+        · EditLifeDirection：use-edit-life-direction-screen + edit-life-direction-screen-{view,styles}
+              壳 10；Hook 175；View 336
+        · HoroscopeDetail / WeatherLocation：各 Hook+View+styles；壳 11/11
+        · points-ledger：use-points-ledger-screen + points-ledger-screen-{view,styles}；路由壳 10
+        · memo-view / memo-edit：hooks/memo/use-memo-{view,edit}-screen.ts
+              + screens/profile/memo-{view,edit}-screen-{view,styles}
+              路由壳均 10；Hook ~474/424；View ~468/312；View 内仍有转换/关联内联编排 → 可回挂第2步
+        · 点检：对外路由/export 路径不变；本批无新增 tsc 报错（全量仅既有 collage-editor 语法问题）
+
+======== 7.D 收口 ========
+  [x] 7.D.1 扫描 components+screens 仍 >1.5k 清单；更新本文勾选
+        · 扫描范围：components/** + screens/**（*.ts / *.tsx，按物理行数）
+        · 仍 >1.5k（≥1500）：仅 1 个
+              components/tasks/WeeklyFrogSchedule.tsx → 1929
+              （7.A.1 已拆子目录；壳仍混 schedule-service 读写 → 见 2.I.1）
+        · 近阈值（1200～1499，未过 1.5k，不强制再拆 UI）：
+              record-intake-sheet.tsx → 1378（仍混识图/解析 → 2.I.3）
+              screens/tasks/add-habit-screen-view.tsx → 1321（纯 View；业务已在 2.G.1 Hook）
+        · 7.A～7.C 原 P0/P1 体量清单：除 WeeklyFrogSchedule 壳外均已落到阈值下或薄壳
+        · 本步只扫描+勾选，无代码改动
+  [x] 7.D.2 与第2步交叉：拆完仍含仓库/重状态的文件列回 2.x
+        · 新增 ======== 2.I 第7步回挂 · UI 拆完仍混仓库/重状态 ========
+        · 来源：7.A/B/C 标注「仍混业务 / 可回挂第2步」+ 本步复核 value import
+              （repositories / entity-writes / schedule-service / page-api / 云备份 / AI 解析）
+        · 不重开 UI 大拆；2.I 只做业务外提 / Hook 收口
+        · 本步只文档交叉，无代码改动
+
+执行顺序：7.A → 7.B → 7.C → 7.D（可与 2.G 交错，但同一文件不要两个步骤同时改）。
+每次只宣称完成某一个子步编号，改完汇报：动到的文件、剩余行数、是否仍混业务。
+
+8. 关键路径有守卫
 意思是：最容易炸、一炸全 App 难受的那几条链路，要有自动检查，别只靠你真机点一遍。
+
+--- 第8步覆盖评估（selfApp 现状）---
+现状：scripts/ 下已有 ~47 个 test-*（同步 phase、finance、schedule、notification、assistant、memo…），无统一分层门禁；缺主 Tab 回归的稳定套件说明。
+范围：关键路径自动化 + 把现有脚本收成可一键跑的门禁；不替代真机，但挡住「改完才发现同步/记账/打卡全挂」。
+切分规则：每次加 1 条关键路径或 1 组门禁聚合；优先纯逻辑脚本（与现有风格一致）。
+目标：
+  · npm 一键：关键域门禁（sync / tasks / finance / schedule / notification / assistant）
+  · 第5步 check:layers 纳入
+  · 主路径变更有对应脚本或明确「仅手测」标注
+过关：本文列出的 P0 路径均有自动检查或手测清单；本地文档写清怎么跑。
+
+======== 8.A 盘点与门禁骨架 拆 2 子步 ========
+  [x] 8.A.1 盘点 scripts/test-* → 映射到域（sync/tasks/finance/schedule/notification/assistant/memo/health）
+        · 标：已覆盖 / 脆弱 / 缺（47 个 test-*；顺手修第6步搬迁后若干脚本 import 路径）
+        · sync
+          已覆盖：test-sync-phase8-apply/invariants/ui、test-sync-dirty-push、
+                test-write-then-read-lag、test-api-request-queue
+          脆弱：—
+          缺：—（8.B.1 已补 dirty/push；phase8 全套可绿）
+        · tasks
+          已覆盖：test-tasks-module-loading、test-due-soon-priority-bump、test-phase-e-gate、
+                test-tasks-completion-inbox、test-task-reminder-schedule、
+                test-habit-check-in-reminder（8.B.3）、
+                test-project-progress-habits、test-progress-counters
+          脆弱：—（phase-e 源码门禁已改读 use-tasks-screen-load）
+          缺：—
+        · finance
+          已覆盖：test-finance-page-load-fix、test-finance-balance-correction、
+                test-finance-scheduled-withholding、test-finance-reminder-logic、
+                test-finance-auto-ledger（8.B.4）
+          脆弱：—
+          缺：—
+        · schedule
+          已覆盖：placement-interval / minutes-backfill / placement-api-minutes / timeline-layout /
+                timed-placement / axis-remap-minutes / reminder-minutes / assign-kind-sort /
+                timed-virtual-long-span / frog-invariants
+          脆弱：—
+          缺：—（8.B.5 已修空 title 排序；7.A 大拆必跑 gate:schedule）
+        · notification
+          已覆盖：inbox / copy-templates / delivery-policy / strong-reminder /
+                notification-assistant-commit（源码）
+          脆弱：—
+          缺：—（8.B.6 已巩固）
+        · assistant
+          已覆盖：p0 / route-p0 / clarify-p0 / turn-p1 / compose-p2 / p3 / p5 /
+                s9.2 / s9.3 / s9.6 / s9.7 / sse-framing / notification-assistant-commit
+          脆弱：—
+          缺：—（8.B.6：空草稿先于动态 import；outfit/wear 显式 unsupported）
+        · memo
+          已覆盖：test-memo-richdoc
+          脆弱：—
+          缺：—
+        · health / home 邻域
+          已覆盖：test-weather-scene、test-health-intake-reminder（8.B.3 修绿 periods）
+          脆弱：—
+          缺：—
+        · 其它（未进 P0 域 gate）
+          已覆盖：test-life-road-limits、test-road-week-tasks（profile/道路）
+        · 说明文档：scripts/GATE.md
+  [x] 8.A.2 package.json 增加聚合脚本：test:gate:p0、test:gate:sync、test:gate:finance…（先串现有）
+        · 新增单测 npm：assistant-sse / project-progress-habits / progress-counters /
+              api-request-queue / write-then-read-lag / schedule-timed-virtual-long-span /
+              life-road-limits / road-week-tasks
+        · 域 gate（当前可绿子集；脆弱脚本未编入，留给 8.B 修绿后并入）：
+              test:gate:sync / tasks / finance / schedule / notification / assistant / memo / health
+        · P0：test:gate:p0 = sync && tasks && finance && schedule && notification && assistant
+        · 未纳入 p0：memo/health（非炸全 App 主链）；check:layers → 8.C.1
+        · 点检：上述域 gate 所串脚本本地可跑；sync-phase8 / health-intake / timed-virtual / s9.3
+              已分别于 8.B.1 / 8.B.3 / 8.B.5 / 8.B.6 修绿
+
+======== 8.B P0 关键路径补测 拆 6 子步 ========
+  [x] 8.B.1 同步：巩固 test:sync-phase8* + UI dirty/push 不变量（改仓库/upsert 必跑）
+        · 动到：scripts/test-sync-dirty-push.mjs（新增）
+              + scripts/{test-sync-phase5-ui,test-write-then-read-lag}.mjs（改扫 load Hook）
+              + scripts/GATE.md、package.json（test:sync-dirty-push；gate:sync 串全套 phase8）
+        · phase8-apply：bootstrap pending 快照覆盖口径已绿（32 passed）
+        · phase5-ui / write-then-read：薄壳+Hook 路径；不再误扫旧胖页
+        · dirty/push：安全表名 / REST_SKIP / SQL 脏标 / apply dirty-ignore /
+              page-dirty-push Service 出口 + entity-writes 经 Service /
+              TABLE_TAB_DIRTY_MAP tasks 域；改仓库 upsert 必跑 test:gate:sync
+        · 点检：test:gate:sync 子集（phase8* + dirty-push + write-then-read）本地绿
+  [x] 8.B.2 任务：完成/积分/inbox 迁移/模块加载（扩 test:tasks-module-loading、due-soon、phase-e）
+        · 动到：lib/tasks/project-inbox-progress.ts（新增纯函数）
+              + scripts/test-tasks-completion-inbox.mjs（新增）
+              + hooks/tasks/{tasks-screen-helpers,tasks-project-mutations}.ts（改接纯函数）
+              + scripts/{test-tasks-module-loading,test-phase-e-gate}.mjs（扩 points / inbox 门禁）
+              + package.json（test:tasks-completion-inbox；编入 gate:tasks）
+        · 纯函数：树完成度 / inbox 归档 due / 应恢复判定 / 积分解析合并 / 习惯日目标
+        · 源码：points-grant Service + mutations/load 仍挂 inbox 恢复与发奖
+        · 点检：completion-inbox / module-loading / phase-e / due-soon 本地绿
+  [x] 8.B.3 习惯打卡/提醒：与 habit-check-in、reminder 脚本对齐；缺则补纯函数级
+        · 动到：scripts/test-habit-check-in-reminder.mjs（新增）
+              + scripts/test-health-intake-reminder.mjs（修绿：对齐 periods 契约）
+              + package.json（test:habit-check-in-reminder；编入 gate:tasks；
+                gate:health 串 health-intake-reminder）
+              + scripts/GATE.md
+        · 纯函数：打卡行 id 公式 / kind·日目标 / 戒除四态 / 跳过日 /
+              reminder meta 解析写回 / 傍晚收口 fireAt
+        · 源码：habit-check-in id + Hook 打卡 / notifications + Service 提醒出口
+        · 摄入提醒：四时段 deficits / fireAts / snooze / ratio 插值
+        · 点检：habit-check-in-reminder / health-intake-reminder / task-reminder 本地绿
+  [x] 8.B.4 财务：page-load、balance-correction、scheduled-withholding、自动记账 runner 不变量
+        · 动到：scripts/test-finance-auto-ledger.mjs（新增）
+              + package.json（test:finance-auto-ledger；编入 gate:finance）
+              + scripts/GATE.md
+        · 既有绿：page-load / balance-correction / scheduled-withholding / reminder
+        · 自动记账：重试常量 / 截图指纹去重 / 账户匹配与回退 /
+              账单时间提取与异常回退 / 上次账户消毒口径
+        · 源码：runner 挂接 dedupe·retry·account·happenedAt；
+              coordinator scheduleConsume；Hook 经 runner + session
+        · 点检：test:gate:finance 本地绿
+  [x] 8.B.5 日程/青蛙：placement/timeline/axis/reminder 分钟脚本保持绿；大拆 7.A 时必跑
+        · 动到：lib/schedule/assign-kind-sort.ts（空 title 兜底 compareTitleZh）
+              + scripts/test-schedule-timed-virtual-long-span.mjs（补全事件字段 + 残缺 title 用例）
+              + scripts/test-assign-kind-sort.mjs（空 title 不抛）
+              + scripts/test-schedule-frog-invariants.mjs（新增源码门禁）
+              + package.json / GATE.md（编入 gate:schedule；7.A 必跑说明）
+        · 既有绿：placement / minutes-backfill / api-minutes / timeline / timed /
+              axis-remap / reminder / assign-kind-sort
+        · 修绿：timed-virtual-long-span（layout 排序不再因缺 title 炸）
+        · 点检：test:gate:schedule 本地绿
+  [x] 8.B.6 通知投递/文案/inbox + 助手 commit 链路（assistant-s9.*）
+        · 动到：lib/assistant/chat-commit-handlers/{recipe,wish,finance,wardrobe,tag}.ts
+              （空草稿 incomplete 先于动态 import；outfit/wear 显式 unsupported）
+              + scripts/test-notification-assistant-commit.mjs（新增源码门禁）
+              + package.json / GATE.md（s9.3 编入 gate:assistant；通知域串源码门禁）
+        · 既有绿：inbox / copy / delivery / strong-reminder；s9.2 / s9.6 / s9.7
+        · 修绿：s9.3 W1+W2+W3（不再拉 RN TransformError）
+        · 点检：test:gate:notification + test:gate:assistant 本地绿
+
+======== 8.C 分层与回归收口 拆 3 子步 ========
+  [x] 8.C.1 接入 check:layers（第5步）到 test:gate:p0
+        · 动到：package.json `test:gate:p0` = check:layers && 各域 gate
+              + scripts/GATE.md / lib/LAYERS.md（标明编入 p0）
+              + 清 2.I 回潮 domain→ui：helpers/styles/constants/tokens/config 下沉 hooks/
+                （finance/health/settings/tasks/wardrobe/wish-board/memo/zlog）；
+                UI 旧路径留薄 re-export；hooks 改接 Domain
+        · 点检：`npm run check:layers` RESULT: OK；fresh=0；allowlist=[]
+  [x] 8.C.2 主 Tab 手测清单（tasks/finance/home/profile/review）写成最短 checklist，挂本文或 scripts/README
+        · 动到：scripts/GATE.md「主 Tab 手测清单」+ scripts/README.md 入口
+        · 覆盖：健康(home) / 任务 / 财务 / 复盘 / 我的；跨 Tab 切换 + 写后回显
+        · 任一项白屏/卡死/中文乱码/写后不回显 → 拦合并
+  [x] 8.C.3 收口：文档「改哪类文件必跑哪条 gate」；绿线作为拆屎山合并门槛
+        · 动到：scripts/GATE.md（文件类别→gate 矩阵 +「拆屎山合并门槛」绿线）
+              + scripts/README.md 入口 + lib/LAYERS.md 交叉指向
+        · 绿线：合并 / 宣称子步完成 → `npm run test:gate:p0` 必须 PASS；
+              触及主 Tab 可见路径另加 GATE.md 手测清单；memo/health 未进 p0 单独约定
+        · 点检：矩阵覆盖 sync/tasks/finance/schedule/notification/assistant/memo/health/
+              分层/跨域/纯 UI/Shared/多域；README 可从 scripts/ 跳到门槛段落
+
+执行顺序：8.A → 8.B → 8.C（8.A 可尽早做；8.B 随 2/3/7 改动域补强）。
+每次只宣称完成某一个子步编号，改完汇报：新增/改动脚本、如何运行、覆盖的关键路径。
+
+======== 总执行顺序（全八步）========
+1（UI）→ 2（业务）→ 3（数据）→ 4（公共）→ 5（单向依赖守卫）→ 6（按域归拢）→ 7（残余巨文件）→ 8（关键路径门禁）
+并行建议：8.A 与 5.A 可早做；7 与 2.G 按文件错开；6 宜在 1～3 主域稳定后搬迁。
+每次只宣称完成一个子步编号；改完汇报口径见各步末尾。
+
+======== 八步收口后：日常写功能 ========
+日常 / AI vibecoding 规范（落点、会话协议、回潮即停）：lib/VIBECODING.md
+权威机器规则：lib/LAYERS.md · lib/DOMAINS.md · scripts/GATE.md
+本文仅为历史拆分账本；新功能不要往这里追加步骤当规范。

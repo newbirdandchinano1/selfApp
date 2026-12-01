@@ -6,7 +6,7 @@
  * Agent 只读 Tool 原样转发给 self_app_back；本客户端不把密码交给 Agent。
  */
 
-import { getAgentApiKey, getAgentBaseUrl } from '@/lib/agent-config';
+import { getAgentApiKey, getAgentBaseUrl } from '@/lib/assistant/agent-config';
 import { getApiAuthToken } from '@/lib/api-config';
 import { ApiRequestError } from '@/lib/api/http';
 import type { ActionCard } from '@/lib/assistant/action-card';

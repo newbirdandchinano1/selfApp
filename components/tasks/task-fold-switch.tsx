@@ -1,8 +1,9 @@
 /**
  * 任务折页开关 — 对齐设计稿 `.switch`：260ms 弹簧拇指；拒绝开启时可回弹。
  */
-import { FOLD_MOTION_SPRING } from '@/components/review/fold-motion';
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+import { FOLD_MOTION_SPRING } from '@/hooks/fold-motion';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
+
 import React from 'react';
 import { Animated, Pressable, StyleSheet } from 'react-native';
 

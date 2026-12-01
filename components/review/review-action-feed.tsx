@@ -2,19 +2,20 @@
  * 复盘「缺陷 / 新想法」反哺执行：快捷新建 + AI 智能拆分。
  */
 import { FoldCard } from '@/components/review/fold-ui';
-import { useFoldTheme } from '@/constants/review-fold-theme';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
+
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import { formatYmd } from '@/lib/date';
-import type { ReviewAiScope } from '@/lib/review-ai-analysis';
+import type { ReviewAiScope } from '@/lib/review/review-ai-analysis';
 import {
   hrefForReviewAiSuggestion,
   REVIEW_AI_ACTION_META,
-} from '@/lib/review-ai-quick-create';
-import type { ReviewAiSuggestion, ReviewAiSuggestionAction } from '@/lib/review-ai-sections';
+} from '@/hooks/bridges/review-ai-quick-create';
+import type { ReviewAiSuggestion, ReviewAiSuggestionAction } from '@/lib/review/review-ai-sections';
 import {
   BUILTIN_REVIEW_DIMENSION_IDS,
-} from '@/lib/repositories/insights/review-template-defaults';
-import { convertReviewActions } from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/repositories/insights/review-template-defaults';
+import { convertReviewActions } from '@/hooks/bridges/zhipu-image-parse';
 import type { ReviewConvertActionItem } from '@/lib/ai-api-client';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';

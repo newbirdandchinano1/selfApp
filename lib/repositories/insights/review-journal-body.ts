@@ -7,20 +7,14 @@ import {
   builtinReviewColumnId,
   childToParentBuiltinColumnId,
 } from './review-template-defaults';
-import { reviewContentToPlainDisplay, reviewContentToPlainPreview } from '@/lib/review-journal-format';
+import { reviewContentToPlainDisplay, reviewContentToPlainPreview } from '@/lib/review/review-journal-format';
 import type { ReviewColumnTemplate, ReviewDimensionTemplate } from './review-template.types';
 import type { WeeklyReviewJournalRow } from './weekly-review-journal.types';
+import type { ReviewFieldValues, ReviewJournalMeta } from './review-field-values';
+
+export type { ReviewFieldValues, ReviewJournalMeta } from './review-field-values';
 
 export const REVIEW_BODY_VERSION = 2 as const;
-
-export type ReviewFieldValues = Record<string, string>;
-
-export type ReviewJournalMeta = {
-  weather?: string;
-  mood?: string;
-  /** AI 分析正文（日/月复盘） */
-  ai_analysis?: string;
-};
 
 export function emptyFieldValues(columnIds: string[]): ReviewFieldValues {
   const out: ReviewFieldValues = {};

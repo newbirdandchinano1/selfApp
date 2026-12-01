@@ -1,4 +1,4 @@
-/**
+﻿/**
  * P0 送达策略纯规则单测。
  * 用法：node --experimental-strip-types scripts/test-notification-delivery-policy.mjs
  */
@@ -17,7 +17,7 @@ import {
   partitionByFireAtMinute,
   planNotificationFireAts,
   resolveDeliveryStrong,
-} from '../lib/notification-delivery-policy.ts';
+} from '../lib/notifications/notification-delivery-policy.ts';
 
 let passed = 0;
 function test(name, fn) {

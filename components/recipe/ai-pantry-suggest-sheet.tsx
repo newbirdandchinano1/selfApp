@@ -1,12 +1,12 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import type { RecipePantrySuggestionJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { addRecipeToBasket } from '@/lib/recipe-basket';
-import { buildRecipeAiSummaries, parsePantryText } from '@/lib/recipe-ai-context';
-import { addRecipeToShop } from '@/lib/recipe-shop';
-import { getRecipePalette } from '@/lib/recipe-theme';
-import type { RecipeStore } from '@/lib/recipes';
-import { suggestRecipeFromPantry } from '@/lib/zhipu-image-parse';
+import { addRecipeToBasket } from '@/hooks/bridges/recipe-basket';
+import { buildRecipeAiSummaries, parsePantryText } from '@/hooks/bridges/recipe-ai-context';
+import { addRecipeToShop } from '@/hooks/bridges/recipe-shop';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
+import type { RecipeStore } from '@/lib/home/recipes';
+import { suggestRecipeFromPantry } from '@/hooks/bridges/zhipu-image-parse';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import {

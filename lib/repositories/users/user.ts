@@ -1,11 +1,11 @@
 import { readApiRecord, readApiTable } from '@/lib/api-read';
 import { sortByUpdatedDesc } from '@/lib/api-read-helpers';
-import { deriveRestDaysFromWorkoutDays, parseUserWeekDaysJson } from '@/lib/user-workout-schedule';
+import { deriveRestDaysFromWorkoutDays, parseUserWeekDaysJson } from '@/lib/home/user-workout-schedule';
 
 import { getDatabase } from '../../database.native';
 import type { UpdateDefaultUserInput, UserRow } from './user.types';
 
-export { deriveRestDaysFromWorkoutDays } from '@/lib/user-workout-schedule';
+export { deriveRestDaysFromWorkoutDays } from '@/lib/home/user-workout-schedule';
 
 function serializeWeekDays(days: string[]): string {
   return JSON.stringify(days);

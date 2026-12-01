@@ -1,12 +1,12 @@
 /**
  * 摄入详情「份量修正」：原四项 + 用户修正句 → AI 草稿 → 确认后由调用方 updateHealthRecord。
  */
-import { useHealthHomeTheme } from '@/constants/health-home-theme';
+
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import {
   adjustFoodIntake,
   type FoodAdjustIntakeJson,
-} from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/zhipu-image-parse';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -20,6 +20,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHealthHomeTheme } from '@/hooks/use-health-home-theme';
 
 export type AdjustIntakeSource = {
   title: string;

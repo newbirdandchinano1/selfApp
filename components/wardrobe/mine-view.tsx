@@ -15,8 +15,8 @@ import {
 } from '@/components/wardrobe/icons';
 import { PageTitleItal } from '@/components/wardrobe/page-title-ital';
 import { UsageRing } from '@/components/wardrobe/usage-ring';
-import { FoldRiseIn, useFoldMotionGate } from '@/components/review/fold-motion';
-import { useWardrobeTheme, wardrobeEm, wardrobeFonts, wardrobeType, type WardrobePalette } from '@/constants/wardrobe-theme';
+import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
+import { wardrobeEm, wardrobeFonts, wardrobeType, type WardrobePalette } from '@/constants/wardrobe-theme';
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
@@ -26,6 +26,7 @@ import {
   View,
   type RefreshControlProps,
 } from 'react-native';
+import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
 
 export type MineViewProps = {
   items: WardrobeItem[];

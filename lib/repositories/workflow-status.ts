@@ -1,4 +1,4 @@
-import { getFrogAssignedDates } from '@/lib/frog-assignment';
+import { getFrogAssignedDates } from '@/lib/tasks/frog-assignment';
 import {
   compareYmd,
   projectHasScheduleBounds,

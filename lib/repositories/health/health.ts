@@ -93,7 +93,7 @@ export async function createHealthRecord(input: CreateHealthRecordInput) {
   }
   const { requestPush } = await import('@/lib/sync-manager');
   await requestPush({ awaitSync: true });
-  void import('@/lib/notification-center')
+  void import('@/lib/notifications/notification-center')
     .then(({ resyncAppNotificationsAfterPreferenceChange }) =>
       resyncAppNotificationsAfterPreferenceChange(),
     )
@@ -346,7 +346,7 @@ export async function updateHealthRecord(id: string, input: UpdateHealthRecordIn
   );
   const { requestPush } = await import('@/lib/sync-manager');
   await requestPush({ awaitSync: true });
-  void import('@/lib/notification-center')
+  void import('@/lib/notifications/notification-center')
     .then(({ resyncAppNotificationsAfterPreferenceChange }) =>
       resyncAppNotificationsAfterPreferenceChange(),
     )
@@ -378,7 +378,7 @@ export async function deleteHealthRecord(id: string) {
   );
   const { requestPush } = await import('@/lib/sync-manager');
   await requestPush({ awaitSync: true });
-  void import('@/lib/notification-center')
+  void import('@/lib/notifications/notification-center')
     .then(({ resyncAppNotificationsAfterPreferenceChange }) =>
       resyncAppNotificationsAfterPreferenceChange(),
     )

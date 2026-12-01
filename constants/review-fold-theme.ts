@@ -6,8 +6,15 @@
  * 页面组件优先用语义名（ink / paperAlt / cardRing / amberInk …）。
  */
 import { appFonts } from '@/constants/app-fonts';
-import { useAppTheme } from '@/hooks/use-app-theme';
-import { useMemo } from 'react';
+import {
+  BRAND_AMBER_DARK,
+  BRAND_INK2_DARK,
+  BRAND_INK_DARK,
+  BRAND_MUTED_DARK,
+  BRAND_PINE_DARK,
+  BRAND_SAGE,
+  BRAND_WHITE,
+} from '@/constants/brand-shared';
 
 /** 折页 · FOLD 设计令牌（复盘页面专用，不影响全局蓝色主题） */
 export const FOLD_LIGHT = {
@@ -21,7 +28,7 @@ export const FOLD_LIGHT = {
   pine2: '#2F5A4C',
   pineButton: '#23443A',
   onPineButton: '#F9F5EB',
-  sage: '#7FA695',
+  sage: BRAND_SAGE,
   sage2: '#DDE8E0',
   amber: '#D99A4E',
   amber2: '#F4E5CC',
@@ -31,7 +38,7 @@ export const FOLD_LIGHT = {
   faint: '#A0A69E',
   line: '#E6DDCE',
   line2: '#D8CDBB',
-  white: '#FFFDF8',
+  white: BRAND_WHITE,
   summaryBg: '#1F3A31',
   summaryText: '#F5F0E5',
   summaryMuted: '#AEC4B9',
@@ -59,23 +66,23 @@ export const FOLD_DARK: FoldPalette = {
   paper2: '#1E2822',
   card: '#1B2420',
   cardSoft: 'rgba(27,36,32,0.75)',
-  ink: '#F2EEE4',
-  ink2: '#C6D0C9',
-  pine: '#A9C7B9',
+  ink: BRAND_INK_DARK,
+  ink2: BRAND_INK2_DARK,
+  pine: BRAND_PINE_DARK,
   pine2: '#8DB5A3',
   pineButton: '#2F5A4C',
   onPineButton: '#F7F2E7',
-  sage: '#7FA695',
+  sage: BRAND_SAGE,
   sage2: 'rgba(127,166,149,0.22)',
-  amber: '#E0B072',
+  amber: BRAND_AMBER_DARK,
   amber2: 'rgba(224,176,114,0.18)',
   clay: '#E08B6D',
   clay2: 'rgba(224,139,109,0.2)',
-  muted: '#8A968F',
+  muted: BRAND_MUTED_DARK,
   faint: '#77837C',
   line: 'rgba(230,221,206,0.14)',
   line2: 'rgba(230,221,206,0.24)',
-  white: '#FFFDF8',
+  white: BRAND_WHITE,
   summaryBg: '#1B332B',
   summaryText: '#F5F0E5',
   summaryMuted: '#AEC4B9',
@@ -171,16 +178,4 @@ export function adaptFoldPalette(fold: FoldPalette, isDark: boolean): FoldSemant
     aiLine: fold.summaryLine,
     aiOrb: fold.badgeText,
   };
-}
-
-export function useFoldTheme(): {
-  fold: FoldPalette;
-  palette: FoldSemanticPalette;
-  isDark: boolean;
-  fonts: typeof foldFonts;
-} {
-  const { isDark } = useAppTheme();
-  const fold = isDark ? FOLD_DARK : FOLD_LIGHT;
-  const palette = useMemo(() => adaptFoldPalette(fold, isDark), [fold, isDark]);
-  return { fold, palette, isDark, fonts: foldFonts };
 }

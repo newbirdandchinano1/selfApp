@@ -1,12 +1,17 @@
 /**
  * 任务状态标签：列表 / 详情 / 项目树共用文案与色调。
  */
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+
 import type { TaskStatus } from '@/lib/repositories/tasks/task.types';
+import {
+  useTaskStatusToneColors,
+  type TaskStatusTone,
+} from '@/hooks/tasks/use-task-status-tone-colors';
 import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-export type TaskStatusTone = 'green' | 'amber' | 'gray' | 'rose' | 'pond';
+export type { TaskStatusTone } from '@/hooks/tasks/use-task-status-tone-colors';
+export { useTaskStatusToneColors } from '@/hooks/tasks/use-task-status-tone-colors';
 
 export function formatTaskStatusLabel(status: string | null | undefined): string {
   if (status === 'doing') return '进行中';
@@ -40,22 +45,6 @@ export function shouldShowTaskStatusMarker(status: string | null | undefined): b
 export function taskStatusMarkerLabel(status: string | null | undefined): string {
   if (status === 'shelved') return '搁置';
   return formatTaskStatusLabel(status);
-}
-
-type ToneColors = { bg: string; fg: string };
-
-export function useTaskStatusToneColors(): Record<TaskStatusTone, ToneColors> {
-  const { tf, isDark } = useTaskFoldTheme();
-  return React.useMemo(
-    () => ({
-      green: { bg: tf.lily2, fg: tf.frog },
-      pond: { bg: tf.sage2, fg: isDark ? tf.pond : '#36594D' },
-      amber: { bg: tf.amber2, fg: tf.amberInk },
-      gray: { bg: isDark ? tf.paper3 : '#EAE6DC', fg: '#777B75' },
-      rose: { bg: tf.rose2, fg: tf.rose },
-    }),
-    [isDark, tf],
-  );
 }
 
 type TaskStatusTagProps = {

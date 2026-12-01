@@ -1,4 +1,4 @@
-import { formatLocalYmdFromDate, logicalYmdToLocalDate } from '@/lib/tasks-logical-day';
+import { formatLocalYmdFromDate, logicalYmdToLocalDate } from '@/lib/tasks/tasks-logical-day';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 

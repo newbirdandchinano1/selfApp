@@ -1,3 +1,11 @@
+/**
+ * 页面 API 会话状态与 load 编排（3.A.2）。
+ *
+ * 负责：sessionLoaded / synced、dirty 清会话、runPageLoadBody / finalize / runPageApiLoad。
+ * cacheOnly 契约恒为 false（见 PAGE_API_CONTRACT.md）；映射表在 page-api-scope。
+ * React 入口用 hooks/use-page-api-sync；勿在业务文件复制本文件三件套。
+ */
+
 import { ApiRequestError } from '@/lib/api-client';
 import { getApiLoadingError, reportApiLoadingError } from '@/lib/api-loading-tracker';
 import { syncPageScopeFromApi } from '@/lib/api-page-sync';
@@ -205,6 +213,11 @@ export function markTabPagesDirtyForTable(table: string): void {
 
 export type PageApiReadOpts = {
   forceRefresh?: boolean;
+  /**
+   * 契约恒为 false（3.A.2）。保留字段以免旧调用方解构报错；
+   * 禁止业务再用它决定是否打网。
+   */
+  cacheOnly: boolean;
 };
 
 type PageApiReadFrame = PageApiReadOpts & { restFailed: boolean };
@@ -227,8 +240,11 @@ export function shouldReadPageFromServer(input: {
 }
 
 /** forceRefresh：忽略 inflight 并允许再次页面 REST；默认回前台/脏表重载只读 SQLite */
-export function resolvePageApiReadOpts(_pageKey: string, _forceRefresh?: boolean): { forceRefresh: boolean } {
-  return { forceRefresh: Boolean(_forceRefresh) };
+export function resolvePageApiReadOpts(
+  _pageKey: string,
+  _forceRefresh?: boolean,
+): PageApiReadOpts {
+  return { forceRefresh: Boolean(_forceRefresh), cacheOnly: false };
 }
 
 const activePageReadStack: PageApiReadFrame[] = [];
@@ -248,7 +264,14 @@ export function getActivePageApiReadOpts(): PageApiReadOpts | undefined {
   return opts;
 }
 
-export function resolveReadCacheOnly(): boolean {
+/**
+ * 表级读是否跳过网络。契约恒 false；opts 仅兼容旧签名。
+ * @see PAGE_API_CONTRACT.md
+ */
+export function resolveReadCacheOnly(_opts?: {
+  cacheOnly?: boolean;
+  forceRefresh?: boolean;
+}): boolean {
   return false;
 }
 
@@ -260,7 +283,7 @@ export function resolveReadServerFallback(): boolean {
 export async function runPageLoadBody(
   pageKey: string,
   fn: () => Promise<boolean | void | Record<string, unknown>>,
-  readOpts: { forceRefresh?: boolean },
+  readOpts: PageApiReadOpts,
   _forceRefresh: boolean,
 ): Promise<{ ok: boolean | void | Record<string, unknown>; restFailed: boolean }> {
   const invokeLoadFn = async (): Promise<boolean | void | Record<string, unknown>> => {
@@ -305,8 +328,8 @@ export async function runPageLoadBody(
 
 export function finalizePageLoadSession(
   pageKey: string,
-  _readOpts: { forceRefresh?: boolean },
-  ok: boolean | void,
+  _readOpts: PageApiReadOpts,
+  ok: boolean | void | Record<string, unknown>,
   restFailed: boolean,
 ): void {
   if (ok === false) {
@@ -334,7 +357,7 @@ export function finalizePageLoadSession(
   markProcessWarmSession();
 }
 
-/** 非 React 组件内执行与 wrapLoad 等价的页面级读库策略：一律打网 */
+/** 非 React 组件内执行与 wrapLoad 等价的页面级读库策略 */
 export async function runPageApiLoad(
   pageKey: string,
   fn: () => Promise<boolean | void>,
@@ -352,60 +375,3 @@ export async function runPageApiLoad(
     force: forceRefresh,
   });
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

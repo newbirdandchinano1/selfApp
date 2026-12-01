@@ -1,0 +1,53 @@
+import { StyleSheet } from 'react-native';
+
+export const horoscopeDetailScreenStyles = StyleSheet.create({
+  root: { flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { fontSize: 17, fontWeight: '700' },
+  sub: { fontSize: 12, marginTop: 2 },
+  scroll: { padding: 16, gap: 12 },
+  center: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 48,
+  },
+  retry: { fontSize: 13, fontWeight: '700' },
+  section: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    padding: 14,
+    gap: 8,
+  },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  sectionTitle: { fontSize: 15, fontWeight: '700' },
+  notice: { fontSize: 13, fontWeight: '600', lineHeight: 20 },
+  starGrid: { gap: 8 },
+  starLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  starLabel: { fontSize: 12, width: 32 },
+  indexVal: { fontSize: 16, fontWeight: '700' },
+  lucky: { fontSize: 11, lineHeight: 16 },
+  field: { gap: 4 },
+  fieldLabel: { fontSize: 12, fontWeight: '700' },
+  fieldBody: { fontSize: 13, lineHeight: 20 },
+});

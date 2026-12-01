@@ -1,14 +1,12 @@
 /**
  * 任务页项目卡「道路归属」条：对齐设计稿 .tp-road，点按打开导图。
  */
-import {
-  lifeRoadType,
-  useLifeRoadTheme,
-} from '@/constants/life-road-theme';
+import { lifeRoadType } from '@/constants/life-road-theme';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { useLifeRoadTheme } from '@/hooks/use-life-road-theme';
 
 export type ProjectRoadLinkBarProps = {
   /** 如「11 月 · 稳定节奏」 */

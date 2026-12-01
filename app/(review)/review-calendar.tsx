@@ -1,4 +1,4 @@
-import { FoldPopIn, FoldRiseIn, useFoldMotionGate } from '@/components/review/fold-motion';
+import { FoldPopIn, FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
 import { FoldCard, FoldIconButton, FoldPillButton, FoldTag, foldDimensionGlyph, foldFonts, useFoldTheme } from '@/components/review/fold-ui';
 import { FoldReviewFooter, FoldReviewHeader } from '@/components/review/fold-review-chrome';
 import {
@@ -8,28 +8,28 @@ import {
   isDailyReviewSkippedForYmd,
   isFutureYmd,
   isoWeekNumber,
-} from '@/components/review/review-utils';
+} from '@/hooks/review/review-utils';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
-import { reviewContentToPlainDisplay } from '@/lib/review-journal-format';
-import { listDailyReviewsBetween } from '@/lib/repositories/insights/daily-review-journal';
+import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
+import { listDailyReviewsBetween } from '@/hooks/bridges/repositories/insights/daily-review-journal';
 import {
   collectColumnIds,
   emptyFieldValues,
   parseDailyReviewBody,
   type ReviewFieldValues,
-} from '@/lib/repositories/insights/review-journal-body';
-import { BUILTIN_REVIEW_DIMENSION_IDS } from '@/lib/repositories/insights/review-template-defaults';
-import { listReviewTemplate } from '@/lib/repositories/insights/review-template';
+} from '@/hooks/bridges/repositories/insights/review-journal-body';
+import { BUILTIN_REVIEW_DIMENSION_IDS } from '@/hooks/bridges/repositories/insights/review-template-defaults';
+import { listReviewTemplate } from '@/hooks/bridges/repositories/insights/review-template';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import {
   fetchReviewCatalog,
   fetchReviewJournal,
   shouldFetchReviewFromApi,
-} from '@/lib/review-page-api';
+} from '@/hooks/bridges/review-page-api';
 import { formatYmd } from '@/lib/date';
-import { refreshYmdFocusAfterLogicalDayChange } from '@/lib/tasks-logical-day';
-import { getWeeklyReviewConfiguredWeekday } from '@/lib/weekly-review-settings';
+import { refreshYmdFocusAfterLogicalDayChange } from '@/hooks/bridges/tasks-logical-day';
+import { getWeeklyReviewConfiguredWeekday } from '@/hooks/bridges/weekly-review-settings';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';

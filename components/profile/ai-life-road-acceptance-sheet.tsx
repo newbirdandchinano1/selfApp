@@ -1,7 +1,7 @@
 /**
  * 道路节点「AI 拆解」：基于标题与梗概生成目标/任务草稿 → 勾选合并进编辑态（不自动标 done）。
  */
-import { useLifeRoadTheme } from '@/constants/life-road-theme';
+
 import type { LifeRoadPlanAcceptanceItemJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import {
@@ -11,7 +11,7 @@ import {
   type LifeRoadAcceptanceItem,
 } from '@/lib/life-road/life-road-acceptance';
 import type { LifeRoadNodeKind } from '@/lib/life-road/life-road-node-model';
-import { draftLifeRoadAcceptance } from '@/lib/zhipu-image-parse';
+import { draftLifeRoadAcceptance } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,6 +23,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLifeRoadTheme } from '@/hooks/use-life-road-theme';
 
 export type AiLifeRoadAcceptanceSheetProps = {
   visible: boolean;

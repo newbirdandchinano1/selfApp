@@ -414,6 +414,36 @@ export async function listLocalPointsLedger(params?: {
 }
 
 /**
+ * 区间积分入账/支出（本地流水；按 created_at 的逻辑日 YMD 过滤）。
+ * 供 profile-hub 本周节奏；失败返回 0，不抛错。
+ */
+export async function getPointsEarnedAndSpentBetween(
+  startYmd: string,
+  endYmd: string,
+): Promise<{ earned: number; spent: number }> {
+  try {
+    const { isYmdInRange } = await import('@/lib/date');
+    const { ymdFromAuditDatetime } = await import('@/lib/api-mysql-datetime');
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{ delta: number; created_at: string }>(
+      `SELECT delta, created_at FROM points_ledger WHERE sync_status != 'pending_delete'`,
+    );
+    let earned = 0;
+    let spent = 0;
+    for (const row of rows ?? []) {
+      const day = ymdFromAuditDatetime(row.created_at) ?? String(row.created_at).slice(0, 10);
+      if (!day || !isYmdInRange(day, startYmd, endYmd)) continue;
+      const delta = asPoints(Number(row.delta) || 0);
+      if (delta > 0) earned += delta;
+      else if (delta < 0) spent += Math.abs(delta);
+    }
+    return { earned: asPoints(earned), spent: asPoints(spent) };
+  } catch {
+    return { earned: 0, spent: 0 };
+  }
+}
+
+/**
  * 本月已攒积分：本地流水里本月正向 delta 之和（用于心愿匣「本月已攒 +X」）。
  * 与余额无关，只统计入账；读取失败返回 0，不抛错。
  */

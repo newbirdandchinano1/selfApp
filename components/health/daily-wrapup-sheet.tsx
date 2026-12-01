@@ -1,13 +1,13 @@
 /**
  * 「今日小结」：日终收口文案（只读）；失败回退规则文案。
  */
-import { useHealthHomeTheme } from '@/constants/health-home-theme';
+
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { buildHealthIntakeReminderCopy, type HealthIntakeDeficit } from '@/lib/health-intake-reminder-logic';
+import { buildHealthIntakeReminderCopy, type HealthIntakeDeficit } from '@/lib/home/health-intake-reminder-logic';
 import {
   analyzeFoodDailyWrapup,
   type FoodDailyWrapupJson,
-} from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/zhipu-image-parse';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHealthHomeTheme } from '@/hooks/use-health-home-theme';
 
 export type DailyWrapupGapContext = {
   todayYmd: string;

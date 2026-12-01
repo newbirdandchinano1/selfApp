@@ -1,13 +1,9 @@
-import { FOLD_MOTION_EASE, useFoldMotionGate } from '@/components/review/fold-motion';
-import {
-  useWardrobeTheme,
-  wardrobeEm,
-  wardrobeFonts,
-  type WardrobePalette,
-} from '@/constants/wardrobe-theme';
+import { FOLD_MOTION_EASE, useFoldMotionGate } from '@/hooks/fold-motion';
+import { wardrobeEm, wardrobeFonts, type WardrobePalette } from '@/constants/wardrobe-theme';
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
 
 type UsageRingProps = {
   percent: number;

@@ -4,6 +4,16 @@
  */
 
 import { appFonts, face } from '@/constants/app-fonts';
+import {
+  BRAND_AMBER_DARK,
+  BRAND_INK2_DARK,
+  BRAND_INK_DARK,
+  BRAND_MUTED_DARK,
+  BRAND_NUTRIENT_ACCENTS,
+  BRAND_PAPER_DARK,
+  BRAND_PINE_DARK,
+  BRAND_SAGE,
+} from '@/constants/brand-shared';
 
 /** 4pt 网格间距 */
 export const Spacing = {
@@ -211,7 +221,7 @@ export const PaletteLight = {
   textSecondary: '#4E5A54',
   textMuted: '#7E877F',
   primary: '#1E3932',
-  primarySoft: '#7FA695',
+  primarySoft: BRAND_SAGE,
   primaryMuted: '#DDE6DF',
   primaryRing: '#2D463F',
   secondary: '#5F8A6E',
@@ -238,24 +248,24 @@ export const PaletteLight = {
 
 /** 语义色板 — 深色（对齐 HEALTH_HOME_DARK） */
 export const PaletteDark = {
-  background: '#121A16',
+  background: BRAND_PAPER_DARK,
   surface: '#1B2420',
   surfaceMuted: 'rgba(148,163,152,0.1)',
   surfaceSubtle: 'rgba(148,163,152,0.08)',
   input: '#1A2320',
-  text: '#F2EEE4',
-  textSecondary: '#C6D0C9',
-  textMuted: '#8A968F',
-  primary: '#A9C7B9',
-  primarySoft: '#7FA695',
+  text: BRAND_INK_DARK,
+  textSecondary: BRAND_INK2_DARK,
+  textMuted: BRAND_MUTED_DARK,
+  primary: BRAND_PINE_DARK,
+  primarySoft: BRAND_SAGE,
   primaryMuted: 'rgba(127,166,149,0.22)',
-  primaryRing: '#A9C7B9',
-  secondary: '#7FA695',
-  tertiary: '#E0B072',
+  primaryRing: BRAND_PINE_DARK,
+  secondary: BRAND_SAGE,
+  tertiary: BRAND_AMBER_DARK,
   danger: '#dc2626',
   dangerSoft: '#ef4444',
   dangerSurface: '#fecaca',
-  success: '#7FA695',
+  success: BRAND_SAGE,
   successSwitch: '#4ade80',
   outline: 'rgba(230,221,206,0.12)',
   outlineStrong: 'rgba(230,221,206,0.22)',
@@ -263,13 +273,13 @@ export const PaletteDark = {
   onPrimary: '#F7F2E7',
   onAccent: '#F7F2E7',
   accentCard: 'rgba(27,36,32,0.92)',
-  accentIcon: '#E0B072',
+  accentIcon: BRAND_AMBER_DARK,
   capsule: 'rgba(127,166,149,0.22)',
   progressTrack: 'rgba(230,221,206,0.14)',
-  progressFill: '#A9C7B9',
+  progressFill: BRAND_PINE_DARK,
   headerScrim: 'rgba(18,26,22,0.92)',
   tabBarBorder: 'rgba(230,221,206,0.22)',
-  iconOnLight: '#F2EEE4',
+  iconOnLight: BRAND_INK_DARK,
 } as const;
 
 export type ColorScheme = 'light' | 'dark';
@@ -279,13 +289,8 @@ export function getPalette(scheme: ColorScheme): AppPalette {
   return (scheme === 'dark' ? PaletteDark : PaletteLight) as AppPalette;
 }
 
-/** 健康页营养素区分色（功能语义，非全局主色；对齐 health-screens 设计稿） */
-export const HealthNutrientAccents = {
-  hydration: '#4F8FA8',
-  protein: '#C47852',
-  carbohydrate: '#C4A04A',
-  calories: '#5F8A6E',
-} as const;
+/** 健康页营养素区分色（单源 brand-shared；与 HealthHomeNutrientAccents 同源） */
+export const HealthNutrientAccents = BRAND_NUTRIENT_ACCENTS;
 
 /**
  * 任务页专用语义色（优先级象限、热力图、积分等）。

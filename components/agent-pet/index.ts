@@ -16,4 +16,4 @@ export type {
   AgentPetSide,
   AgentPetTaskProgress,
   AgentPetVisualState,
-} from '@/components/agent-pet/types/agentPet.types';
+} from '@/types/agent-pet';

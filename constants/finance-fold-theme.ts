@@ -3,7 +3,12 @@
  * Paper / Pine / Sage / Amber / Clay；仅财务相关页消费。
  */
 import { appFonts } from '@/constants/app-fonts';
-import { useAppTheme } from '@/hooks/use-app-theme';
+import {
+  BRAND_AMBER_DARK,
+  BRAND_INK2_DARK,
+  BRAND_PINE_DARK,
+  BRAND_WHITE,
+} from '@/constants/brand-shared';
 
 export const FINANCE_FOLD_LIGHT = {
   paper: '#F3EEE4',
@@ -28,7 +33,7 @@ export const FINANCE_FOLD_LIGHT = {
   faint: '#A6ABA3',
   line: '#E4DAC8',
   line2: '#D3C6B2',
-  white: '#FFFDF8',
+  white: BRAND_WHITE,
   budgetFrom: '#254A3D',
   budgetMid: '#1C3A30',
   budgetTo: '#183128',
@@ -53,14 +58,14 @@ export const FINANCE_FOLD_DARK: FinanceFoldPalette = {
   card: 'rgba(255,255,255,0.055)',
   cardSoft: 'rgba(255,255,255,0.08)',
   ink: '#F6F0E3',
-  ink2: '#C6D0C9',
-  pine: '#A9C7B9',
+  ink2: BRAND_INK2_DARK,
+  pine: BRAND_PINE_DARK,
   pine2: '#8DB5A3',
   pine3: '#6D9482',
   onPine: '#F7F2E7',
   sage: '#86A795',
   sage2: 'rgba(134,167,149,0.22)',
-  amber: '#E0B072',
+  amber: BRAND_AMBER_DARK,
   amber2: 'rgba(224,176,114,0.18)',
   amberInk: '#EFC894',
   clay: '#E08B6D',
@@ -70,7 +75,7 @@ export const FINANCE_FOLD_DARK: FinanceFoldPalette = {
   faint: '#7A8A82',
   line: 'rgba(235,219,189,0.12)',
   line2: 'rgba(235,219,189,0.22)',
-  white: '#FFFDF8',
+  white: BRAND_WHITE,
   budgetFrom: '#24483C',
   budgetMid: '#1A332B',
   budgetTo: '#142820',
@@ -94,16 +99,3 @@ export const financeFoldFonts = {
   mono: appFonts.mono,
   monoBold: appFonts.monoBold,
 } as const;
-
-export function useFinanceFoldTheme(): {
-  ff: FinanceFoldPalette;
-  isDark: boolean;
-  fonts: typeof financeFoldFonts;
-} {
-  const { isDark } = useAppTheme();
-  return {
-    ff: isDark ? FINANCE_FOLD_DARK : FINANCE_FOLD_LIGHT,
-    isDark,
-    fonts: financeFoldFonts,
-  };
-}

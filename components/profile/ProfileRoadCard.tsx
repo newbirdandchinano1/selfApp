@@ -1,12 +1,12 @@
 /**
  * 我的页「我的道路」摘要卡：对齐奶油松墨高定版 `renderProfile` filled / empty。
  */
-import { useWardrobeFonts } from '@/components/wardrobe/use-wardrobe-fonts';
+import { useWardrobeFonts } from '@/hooks/wardrobe/use-wardrobe-fonts';
 import { MotionPressable } from '@/components/ui/motion-pressable';
 import { getMinTouchTarget, Motion } from '@/constants/design-tokens';
 import { lifeRoadType } from '@/constants/life-road-theme';
 import { useWeatherAwareLifeRoadTheme } from '@/hooks/use-weather-aware-fold-theme';
-import type { ProfileRoadHub } from '@/lib/profile-hub-stats';
+import type { ProfileRoadHub } from '@/lib/profile/profile-hub-stats';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,

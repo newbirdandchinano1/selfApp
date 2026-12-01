@@ -1,4 +1,4 @@
-import { StoredImage } from '@/components/stored-image';
+import { StoredImage } from '@/components/ui/stored-image';
 import { Radius } from '@/constants/design-tokens';
 import { MemoText } from '@/constants/memo-ui';
 import {
@@ -6,7 +6,7 @@ import {
   type RichBlock,
   type RichMark,
   type RichTextRun,
-} from '@/lib/memo-richdoc';
+} from '@/hooks/bridges/memo-richdoc';
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 

@@ -155,3 +155,18 @@ export function weekGoalFingerprint(
     .map((k) => `${k}:${goals[k]?.done ? 1 : 0}:${(goals[k]?.text ?? '').trim()}`)
     .join('|');
 }
+
+/** 本地日历今日 YYYY-MM-DD */
+export function lifeRoadTodayYmd(now: Date = new Date()): string {
+  return toYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
+
+/** 落在 [startYmd, endYmd] 内的周栏；无匹配返回 null */
+export function findWeekContainingYmd(
+  weeks: LifeRoadWeekSlot[],
+  ymd: string,
+): LifeRoadWeekSlot | null {
+  const key = ymd.trim();
+  if (!key) return null;
+  return weeks.find((w) => w.startYmd <= key && key <= w.endYmd) ?? null;
+}

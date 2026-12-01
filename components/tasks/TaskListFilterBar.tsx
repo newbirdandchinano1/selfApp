@@ -11,10 +11,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 import { AiParseFilterSheet } from '@/components/tasks/ai-parse-filter-sheet';
 import { MotionPressable } from '@/components/ui/motion-pressable';
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+
 import type { TagRow } from '@/lib/repositories/tags/tag.types';
 import {
   countActiveTaskListFilterDims,
@@ -29,7 +30,7 @@ import {
   type TaskEntityScopeFilter,
   type TaskListFilterState,
   type TaskLongTermFilter,
-} from '@/lib/task-list-filter';
+} from '@/hooks/bridges/task-list-filter';
 
 type Props = {
   value: TaskListFilterState;

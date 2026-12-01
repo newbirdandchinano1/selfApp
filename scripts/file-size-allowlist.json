@@ -1,0 +1,13 @@
+{
+  "generatedAt": "2026-03-02T00:00:00.000Z",
+  "soft": 800,
+  "hard": 1500,
+  "note": "≥hard 须有条目且 lines≤maxLines；降到 hard 以下后删条目。禁止把 soft 告警长期当豁免。刷新骨架：node scripts/check-file-size.mjs --write-allowlist",
+  "entries": [
+    {
+      "path": "app/(tasks)/task/[id].tsx",
+      "maxLines": 2717,
+      "plan": "拆 use-task-detail-screen + View；禁止在壳内继续堆业务"
+    }
+  ]
+}

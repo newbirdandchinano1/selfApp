@@ -2,7 +2,7 @@
  * 每日青蛙指派上限（四象限）：
  * 紧急重要 2 · 紧急不重要 3 · 不紧急重要 4 · 不紧急不重要 5
  */
-import { isFrogAssignedOn } from '@/lib/frog-assignment';
+import { isFrogAssignedOn } from '@/lib/tasks/frog-assignment';
 import { getProjectById, getProjects } from '@/lib/repositories/projects/project';
 import { getTaskById, getTasks } from '@/lib/repositories/tasks/task';
 

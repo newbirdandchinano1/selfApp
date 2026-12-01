@@ -7,17 +7,17 @@ import {
   removeRecipesFromBasket,
   type RecipeBasketItem,
   type RecipeBasketStore,
-} from '@/lib/recipe-basket';
+} from '@/hooks/bridges/recipe-basket';
 import {
   addRecipePlanEntry,
   formatLocalYmd,
   MEAL_SLOTS,
   mealSlotLabel,
   type MealSlot,
-} from '@/lib/recipe-plan';
-import { addRecipeToShop } from '@/lib/recipe-shop';
-import { getRecipePalette } from '@/lib/recipe-theme';
-import { loadRecipeStore, recipeListPreviewTitle } from '@/lib/recipes';
+} from '@/hooks/bridges/recipe-plan';
+import { addRecipeToShop } from '@/hooks/bridges/recipe-shop';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
+import { loadRecipeStore, recipeListPreviewTitle } from '@/hooks/bridges/recipes';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';

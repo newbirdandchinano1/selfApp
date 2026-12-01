@@ -1,5 +1,5 @@
-import { addDaysToLogicalYmd } from '@/lib/tasks-logical-day';
-import { startOfWeekMonday } from '@/lib/tasks-global-heatmap';
+import { addDaysToLogicalYmd } from '@/lib/tasks/tasks-logical-day';
+import { startOfWeekMonday } from '@/lib/tasks/tasks-global-heatmap';
 import {
   computeBuildExpectedGoalProgress,
   parseBuildHabitExpectedGoal,

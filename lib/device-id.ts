@@ -1,3 +1,4 @@
+/** 设备 id 持久化（同步基础设施，非 4.B.4 公共纯工具） */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const DEVICE_ID_KEY = '@selfapp/sync-device-id-v1';

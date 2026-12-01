@@ -15,7 +15,7 @@ import {
   type ProgressCounter,
   type ProgressCounterPeriod,
   type ProgressCounterPeriodReset,
-} from '@/lib/repositories/progress/progress-counters';
+} from '@/hooks/bridges/repositories/progress/progress-counters';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useState } from 'react';
 import {

@@ -23,14 +23,14 @@ import { toast } from '@/lib/app-feedback';
 import type { ActionCard } from '@/lib/assistant/action-card';
 import type { AgentThinkingState } from '@/lib/assistant/agent-thinking-status';
 import { shouldShowThinkingOrb } from '@/lib/assistant/agent-thinking-status';
-import { ChatMarkdownText } from '@/lib/assistant/chat-markdown';
+import { ChatMarkdownText } from '@/hooks/bridges/assistant/chat-markdown';
 import {
   textFromParts,
   type ChatAnswerMeta,
   type ChatMessage,
   type ChatMessagePart,
   type ChatSourceLabel,
-} from '@/lib/assistant/chat-types';
+} from '@/hooks/bridges/assistant/chat-types';
 
 function formatBubbleClock(ts: number): string {
   const d = new Date(ts);

@@ -14,8 +14,8 @@
 import { EmptyCategoryCard, ItemCard } from '@/components/wardrobe/item-card';
 import { IconArrow, IconFlame, IconMore, IconPlus } from '@/components/wardrobe/icons';
 import { UsageRing } from '@/components/wardrobe/usage-ring';
-import { FoldRiseIn, useFoldMotionGate } from '@/components/review/fold-motion';
-import { useWardrobeTheme, wardrobeEm, wardrobeFonts, wardrobeType, type WardrobePalette } from '@/constants/wardrobe-theme';
+import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
+import { wardrobeEm, wardrobeFonts, wardrobeType, type WardrobePalette } from '@/constants/wardrobe-theme';
 import { formatYmd, parseYmd } from '@/lib/date';
 import type { WardrobeWearWeek } from '@/lib/repositories/wardrobe/wardrobe';
 import React, { memo, useMemo, useRef, useState } from 'react';
@@ -28,6 +28,7 @@ import {
   View,
   type RefreshControlProps,
 } from 'react-native';
+import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
 
 export type ClosetViewProps = {
   items: WardrobeItem[];

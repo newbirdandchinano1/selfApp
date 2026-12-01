@@ -2,7 +2,7 @@
  * 「今天穿什么」AI 候选 Sheet：只读推荐，确认后走现有 wear / 打开详情 / 拼图种子。
  */
 import type { WardrobeItem, WardrobeOutfit } from '@/components/wardrobe/data';
-import { useWardrobeTheme, wardrobeFonts, type WardrobePalette } from '@/constants/wardrobe-theme';
+import { wardrobeFonts, type WardrobePalette } from '@/constants/wardrobe-theme';
 import type { WardrobeSuggestTodayAltJson, WardrobeSuggestTodayJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import {
@@ -11,8 +11,8 @@ import {
   guessRecentlyWornItemIds,
   seasonHintFromFilter,
   todayYmdLocal,
-} from '@/lib/wardrobe-ai-context';
-import { suggestWardrobeToday } from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/wardrobe-ai-context';
+import { suggestWardrobeToday } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -24,6 +24,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
 
 export type AiSuggestTodaySheetProps = {
   visible: boolean;

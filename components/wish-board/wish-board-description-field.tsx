@@ -1,5 +1,5 @@
 import { WishFormLabel } from '@/components/wish-board/wish-board-form-ui';
-import { StoredImage } from '@/components/stored-image';
+import { StoredImage } from '@/components/ui/stored-image';
 import type { WishBoxPalette, WishBoxShadowSet } from '@/constants/wish-box-ui';
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
 import { toast, toUserMessage } from '@/lib/app-feedback';
@@ -10,8 +10,8 @@ import {
   WISH_DESCRIPTION_IMAGE_MAX,
   WISH_DESCRIPTION_TEXT_MAX,
   type WishDescriptionParts,
-} from '@/lib/wish-description';
-import { uploadWishImage } from '@/lib/wish-images';
+} from '@/lib/wish-board/wish-description';
+import { uploadWishImage } from '@/hooks/bridges/wish-images';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useMemo, useState } from 'react';

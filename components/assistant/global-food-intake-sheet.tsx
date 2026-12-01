@@ -1,18 +1,18 @@
 /**
  * 根级饮食预览 Sheet：订阅 openFoodIntakeSheet，确认后写 health_records。
  */
-import { RecordIntakeSheet, type RecordIntakeConfirmPayload } from '@/components/record-intake-sheet';
+import { RecordIntakeSheet, type RecordIntakeConfirmPayload } from '@/components/health/record-intake-sheet';
 import {
   subscribeFoodIntakeSheetOpen,
   type FoodIntakeSheetLaunchIntent,
-} from '@/lib/assistant/food-intake-sheet';
+} from '@/hooks/bridges/assistant/food-intake-sheet';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import { makeTimestampEntityId } from '@/lib/entity-id';
-import { getResolvedGlobalIntakeTargets } from '@/lib/global-intake-targets';
-import { createHealthRecord } from '@/lib/repositories/health/health';
-import { getDefaultUser } from '@/lib/repositories/users/user';
-import { getDayBoundaryForPageSync, getLogicalLocalYmd } from '@/lib/tasks-logical-day';
-import type { FoodTextIntakeJson } from '@/lib/ai-types';
+import { getResolvedGlobalIntakeTargets } from '@/hooks/bridges/global-intake-targets';
+import { createHealthRecord } from '@/hooks/bridges/repositories/health/health';
+import { getDefaultUser } from '@/hooks/bridges/repositories/users/user';
+import { getDayBoundaryForPageSync, getLogicalLocalYmd } from '@/hooks/bridges/tasks-logical-day';
+import type { FoodTextIntakeJson } from '@/lib/assistant/ai-types';
 import React from 'react';
 
 const AI_TEXT_KEY = 'ai_text_intake';
@@ -64,7 +64,7 @@ export function GlobalFoodIntakeSheet() {
         if (payload.mode === 'ai') {
           let d = payload.parsed;
           if (!d && payload.text?.trim()) {
-            const { parseFoodIntakeFromText } = await import('@/lib/zhipu-image-parse');
+            const { parseFoodIntakeFromText } = await import('@/hooks/bridges/zhipu-image-parse');
             const r = await parseFoodIntakeFromText({ text: payload.text.trim() });
             if (!r.ok) {
               toast.error(r.error || '识别失败');

@@ -5,8 +5,8 @@ import {
   FOLD_MOTION_EASE,
   FOLD_MOTION_SPRING,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
-import { foldFonts, useFoldTheme } from '@/constants/review-fold-theme';
+} from '@/hooks/fold-motion';
+import { foldFonts } from '@/constants/review-fold-theme';
 import { getMinTouchTarget } from '@/constants/design-tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -18,6 +18,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 const MIN_TOUCH = getMinTouchTarget(Platform.OS);
 

@@ -1,6 +1,6 @@
 import { buildStyledRunNodes } from '@/components/rich-text/build-styled-runs';
-import type { ReviewCharStyle, ReviewFontSize, ReviewTextModel, TextSelection } from '@/lib/review-journal-format';
-import { REVIEW_FONT_SIZES } from '@/lib/review-journal-format';
+import type { ReviewCharStyle, ReviewFontSize, ReviewTextModel, TextSelection } from '@/lib/review/review-journal-format';
+import { REVIEW_FONT_SIZES } from '@/lib/review/review-journal-format';
 import type { RichCharStyle } from '@/lib/rich-text/index';
 import { splitPlainIntoLines, TODO_CHECKED, TODO_UNCHECKED } from '@/lib/rich-text/index';
 import React, { useMemo } from 'react';

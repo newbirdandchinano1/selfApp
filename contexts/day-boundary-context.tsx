@@ -1,4 +1,7 @@
-import { clearPageLoadedInSession } from '@/lib/page-api-session';
+/**
+ * 4.C.1：日界 Context —— 只保留配置订阅、逻辑日时钟与纯边界派生。
+ * 跨日清 page-api 会话等业务刷新见 `@/hooks/use-day-boundary-session-refresh`。
+ */
 import {
   DEFAULT_DAY_BOUNDARY_PAGES,
   DEFAULT_TASKS_DAY_BOUNDARY,
@@ -11,7 +14,7 @@ import {
   subscribeDayBoundary,
   type DayBoundaryPageId,
   type TasksDayBoundary,
-} from '@/lib/tasks-logical-day';
+} from '@/lib/tasks/tasks-logical-day';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
@@ -99,7 +102,6 @@ export function DayBoundaryProvider({ children }: { children: React.ReactNode })
 
     const onDayKeyAdvanced = () => {
       lastEmittedKeyRef.current = currentDayKey();
-      clearPageLoadedInSession();
       bump();
     };
 
@@ -202,7 +204,6 @@ export function DayBoundaryProvider({ children }: { children: React.ReactNode })
     }
     if (lastEmittedKeyRef.current === key) return;
     lastEmittedKeyRef.current = key;
-    clearPageLoadedInSession();
   }, [boundary, dayClock]);
 
   const setBoundary = useCallback(async (next: TasksDayBoundary) => {

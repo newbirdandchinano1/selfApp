@@ -3,7 +3,7 @@ import { AddRecipeToPlanSheet } from '@/components/recipe/add-recipe-to-plan-she
 import { AiRecipeRewriteSheet } from '@/components/recipe/ai-recipe-rewrite-sheet';
 import { CompleteRecipeCookSheet } from '@/components/recipe/complete-recipe-cook-sheet';
 import { RecipeMotionPressable } from '@/components/recipe/recipe-motion-pressable';
-import { StoredImage } from '@/components/stored-image';
+import { StoredImage } from '@/components/ui/stored-image';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
@@ -15,15 +15,15 @@ import {
   loadRecipeCookLogStore,
   logsForRecipe,
   type RecipeCookLog,
-} from '@/lib/recipe-cook-log';
-import { addRecipeToShop } from '@/lib/recipe-shop';
+} from '@/hooks/bridges/recipe-cook-log';
+import { addRecipeToShop } from '@/hooks/bridges/recipe-shop';
 import {
   getRecipe,
   getRecipeCategory,
   recipeListPreviewTitle,
   type RecipeItem,
-} from '@/lib/recipes';
-import { getRecipePalette } from '@/lib/recipe-theme';
+} from '@/hooks/bridges/recipes';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useLocalSearchParams, useRouter } from 'expo-router';

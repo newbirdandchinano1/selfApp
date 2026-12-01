@@ -14,9 +14,9 @@ import type {
   AgentPetRenderEngine,
 } from '@/components/agent-pet/types/agentPet.types';
 import { glassTabBarContentInset } from '@/components/recipe/recipe-glass-tab-bar';
-import { subscribeAgentPetEvents } from '@/lib/assistant/agent-pet-events';
+import { subscribeAgentPetEvents } from '@/hooks/bridges/assistant/agent-pet-events';
 import { createThinkingState } from '@/lib/assistant/agent-thinking-status';
-import { subscribeGlobalAssistant } from '@/lib/assistant/host-controller';
+import { subscribeGlobalAssistant } from '@/hooks/bridges/assistant/host-controller';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { usePathname, useRouter } from 'expo-router';
 import React from 'react';

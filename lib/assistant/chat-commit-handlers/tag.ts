@@ -93,6 +93,11 @@ export async function commitTag(
     return fail('incomplete_draft', 'entity_type 仅支持 memo（任务侧标签已下线）');
   }
 
+  // 空草稿：先 incomplete，再动态 import（避免 Node 测拉到 RN）
+  if (!tagId && !name && !newNames.length && !entityId) {
+    return fail('incomplete_draft', '缺少标签名称');
+  }
+
   const { makeTimestampEntityId } = await import('@/lib/entity-id');
   const { createTag, getTags, setEntityTagIds, updateTag, isTagNameDuplicate } =
     await import('@/lib/repositories/tags/tag');
@@ -188,6 +193,16 @@ export async function commitTag(
 export async function commitTagDelete(
   draft: Record<string, unknown>,
 ): Promise<ChatCommitHandlerResult> {
+  const tagId = draftString(draft, 'tag_id') || draftString(draft, 'id');
+  const nameHint =
+    draftString(draft, 'old_name') ||
+    draftString(draft, 'tag_name') ||
+    draftString(draft, 'name');
+  // 空草稿：先 tag_missing，再动态 import（避免 Node 测拉到 RN）
+  if (!tagId && !nameHint) {
+    return fail('tag_missing', '找不到要操作的备忘标签');
+  }
+
   const resolved = await resolveMemoTagId(draft);
   if ('error' in resolved) return fail('tag_missing', resolved.error);
 

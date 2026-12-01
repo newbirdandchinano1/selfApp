@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 财务提醒纯规则单测（不连系统通知）。
  * 用法：node --experimental-strip-types scripts/test-finance-reminder-logic.mjs
  */
@@ -12,7 +12,7 @@ import {
   markBudgetThresholdNotified,
   pickNextScheduledExpenseReminder,
   resolveBudgetThresholdToNotify,
-} from '../lib/finance-reminder-logic.ts';
+} from '../lib/finance/finance-reminder-logic.ts';
 
 let passed = 0;
 function test(name, fn) {

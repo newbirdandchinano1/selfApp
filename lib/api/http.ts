@@ -1,25 +1,49 @@
 /**
- * HTTP 底层：鉴权、信封解析、apiRequest、上传 body 准备。
+ * HTTP 传输内核 · 请求入口（3.A.1）。
+ *
+ * 职责：路径规范化、Bearer 注入、队列、写蒙层、信封成功判定后返回 data。
+ * 超时/退避 → cloud-fetch-retry；错误类型 → http-errors；鉴权 → http-auth。
  * 业务 endpoints / CRUD 由此调用；领域接口请放 api/endpoints/*。
+ *
+ * 边界文档见同目录 HTTP_KERNEL.md。
  */
 
 import {
-    clearApiAuthToken,
-    getApiAuthToken,
-    getApiBaseUrl,
-    getApiPassword,
-    getApiUsername,
-    setApiAuthToken,
+  clearApiAuthToken,
+  getApiBaseUrl,
 } from '@/lib/api-config';
 import { mapTableRowForMysqlApiUpload } from '@/lib/api-mysql-column-map';
 import { formatWallClockDatetimeLocal, normalizeRecordForMysqlApi } from '@/lib/api-mysql-datetime';
 import {
-    type ApiUploadSlimOptions,
-    slimRecordForMysqlApi,
+  type ApiUploadSlimOptions,
+  slimRecordForMysqlApi,
 } from '@/lib/api-mysql-payload';
 import { enqueueApiRequest } from '@/lib/api-request-queue';
-import { toUserMessage } from '@/lib/app-feedback/to-user-message';
 import { fetchWithTimeoutAndRetry, isAbortError, throwIfAborted } from '@/lib/cloud-fetch-retry';
+
+import { apiLogin, ensureApiLoggedIn } from '@/lib/api/http-auth';
+import {
+  ApiRequestError,
+  ApiUnauthorizedError,
+  extractEnvelope,
+  isApiResponseSuccess,
+  parseResponseBody,
+} from '@/lib/api/http-errors';
+
+export {
+  ApiRequestError,
+  ApiUnauthorizedError,
+  extractEnvelope,
+  formatApiErrorMessage,
+  isApiErrorRetryable,
+  isApiResponseSuccess,
+  isDuplicateRecordApiError,
+  parseResponseBody,
+  serializeApiErrorForDiagnostic,
+  type ApiEnvelope,
+} from '@/lib/api/http-errors';
+
+export { apiLogin, ensureApiLoggedIn } from '@/lib/api/http-auth';
 
 export function prepareRowBodyForApi(
   table: string,
@@ -36,208 +60,6 @@ export function prepareRowBodyForApi(
     normalized.updated_at = formatWallClockDatetimeLocal(new Date());
   }
   return slimRecordForMysqlApi(normalized, opts);
-}
-
-type ApiEnvelope<T> = {
-  code: number;
-  message: string;
-  data: T | null;
-};
-
-export class ApiUnauthorizedError extends Error {
-  constructor(message = '未登录或 Token 已过期') {
-    super(message);
-    this.name = 'ApiUnauthorizedError';
-  }
-}
-
-export class ApiRequestError extends Error {
-  readonly httpStatus: number;
-  readonly apiCode: number;
-  readonly retryable: boolean;
-  readonly retryAfterSec?: number;
-  readonly data: unknown;
-
-  constructor(
-    message: string,
-    httpStatus: number,
-    apiCode: number,
-    opts?: { retryable?: boolean; retryAfterSec?: number; data?: unknown },
-  ) {
-    super(message);
-    this.name = 'ApiRequestError';
-    this.httpStatus = httpStatus;
-    this.apiCode = apiCode;
-    this.retryable = opts?.retryable ?? false;
-    this.retryAfterSec = opts?.retryAfterSec;
-    this.data = opts?.data ?? null;
-  }
-}
-
-/** 按规范：HTTP 200 且 body.code === 0 为成功 */
-export function isApiResponseSuccess(httpStatus: number, apiCode: number): boolean {
-  return httpStatus === 200 && apiCode === 0;
-}
-
-export function formatApiErrorMessage(err: unknown): string {
-  return toUserMessage(err, '操作失败，请稍后重试');
-}
-
-export function isApiErrorRetryable(err: unknown): boolean {
-  if (err instanceof ApiRequestError) return err.retryable;
-  if (err instanceof ApiUnauthorizedError) return true;
-  if (isAbortError(err)) return true;
-  return true;
-}
-
-/** upsert 流程中 POST 409 / 唯一约束冲突，上层会改走 PUT，不应弹全局错误 */
-export function isDuplicateRecordApiError(err: unknown): boolean {
-  if (!(err instanceof ApiRequestError)) return false;
-  if (err.httpStatus === 409) {
-    const data = err.data;
-    if (data && typeof data === 'object' && (data as { conflict?: boolean }).conflict === true) {
-      return false;
-    }
-    if (/tombstone|expected_rev|版本冲突|已删除（tombstone）/.test(err.message)) return false;
-    return true;
-  }
-  return /已存在|duplicate|唯一字段冲突/.test(err.message);
-}
-
-function serializeUnknownError(err: unknown): string {
-  if (err instanceof Error) {
-    const lines = [`${err.name}: ${err.message}`];
-    if (typeof err.stack === 'string' && err.stack.trim()) lines.push(err.stack);
-    return lines.join('\n');
-  }
-  try {
-    return JSON.stringify(err, null, 2);
-  } catch {
-    return String(err);
-  }
-}
-
-export function serializeApiErrorForDiagnostic(err: unknown): string {
-  return serializeUnknownError(err);
-}
-
-export async function parseResponseBody(res: Response): Promise<{ parsed: unknown; text: string }> {
-  const text = await res.text().catch(() => '');
-  if (!text.trim()) return { parsed: null, text: '' };
-
-  // 诊断日志：记录大响应的大小，帮助排查截断问题
-  if (text.length > 50_000) {
-    const contentLength = res.headers.get('Content-Length');
-    console.log(
-      `[api] 响应体大小: ${text.length} 字符` +
-      (contentLength != null ? ` (Content-Length: ${contentLength})` : '') +
-      ` ${res.url?.slice(-60)}`,
-    );
-  }
-
-  try {
-    return { parsed: JSON.parse(text) as unknown, text };
-  } catch {
-    // 首字符非 JSON（HTML/网关页/明文）或响应被截断
-    const contentLength = res.headers.get('Content-Length');
-    const head = text.trim().slice(0, 80).replace(/\s+/g, ' ');
-    console.warn('[api] JSON 解析失败', {
-      status: res.status,
-      textLength: text.length,
-      contentLength: contentLength ?? 'unknown',
-      textHead: head,
-      textTail: text.slice(-200),
-    });
-    const looksHtml = /^\s*</.test(text);
-    throw new ApiRequestError(
-      looksHtml
-        ? `接口返回了非 JSON（疑似 HTML/网关错误，HTTP ${res.status}）`
-        : `JSON 解析失败（HTTP ${res.status}，${text.length} 字符）：${head || '(空)'}`,
-      res.status,
-      -1,
-      { retryable: true },
-    );
-  }
-}
-
-export function extractEnvelope(parsed: unknown): ApiEnvelope<unknown> | null {
-  if (!parsed || typeof parsed !== 'object') return null;
-  const o = parsed as Record<string, unknown>;
-  if (typeof o.code !== 'number') return null;
-  return {
-    code: o.code,
-    message: typeof o.message === 'string' ? o.message : '',
-    data: (o.data ?? null) as unknown,
-  };
-}
-
-/** 并发 ensureApiLoggedIn 共用一次登录，避免冷启动多请求各自打 /auth/login */
-let loginInflight: Promise<string> | null = null;
-
-export async function apiLogin(opts?: {
-  signal?: AbortSignal;
-  username?: string;
-  password?: string;
-  /**
-   * 已在 apiRequest 队列内时跳过再入队，避免写队列重入死锁。
-   * 独立调用登录仍走 write 队列。
-   */
-  skipQueue?: boolean;
-}): Promise<string> {
-  if (loginInflight) return loginInflight;
-
-  const run = async (): Promise<string> => {
-    const baseUrl = await getApiBaseUrl();
-    const username = opts?.username ?? (await getApiUsername());
-    const password = opts?.password ?? (await getApiPassword());
-
-    throwIfAborted(opts?.signal);
-
-    const res = await fetchWithTimeoutAndRetry(
-      `${baseUrl}/api/app/auth/login`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      },
-      { signal: opts?.signal, perAttemptTimeoutMs: 8_000, maxAttempts: 2 },
-    );
-
-    const { parsed, text } = await parseResponseBody(res);
-    const envelope = extractEnvelope(parsed);
-
-    if (!envelope || !isApiResponseSuccess(res.status, envelope.code)) {
-      const message = envelope?.message || `登录失败：HTTP ${res.status}`;
-      throw new ApiRequestError(message, res.status, envelope?.code ?? -1, {
-        retryable: res.status >= 500,
-      });
-    }
-
-    const token = (envelope.data as { token?: string } | null)?.token;
-    if (!token) {
-      throw new ApiRequestError('登录响应缺少 token', res.status, envelope.code);
-    }
-
-    await setApiAuthToken(token);
-    const { schedulePendingFlushAfterLogin } = await import('@/lib/pending-flush-gate');
-    schedulePendingFlushAfterLogin();
-    return token;
-  };
-
-  const queued = opts?.skipQueue ? run() : enqueueApiRequest(run, { kind: 'write' });
-  loginInflight = queued.finally(() => {
-    loginInflight = null;
-  });
-  return loginInflight;
-}
-
-export async function ensureApiLoggedIn(opts?: {
-  signal?: AbortSignal;
-  skipQueue?: boolean;
-}): Promise<string> {
-  const existing = await getApiAuthToken();
-  if (existing) return existing;
-  return apiLogin(opts);
 }
 
 type ApiRequestOptions = {

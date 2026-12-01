@@ -1,0 +1,56 @@
+import { StyleSheet } from 'react-native';
+
+export const weatherLocationScreenStyles = StyleSheet.create({
+  safe: { flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  navBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { flex: 1, fontSize: 17, fontWeight: '700' },
+  saveBtn: {
+    minWidth: 64,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  saveText: { fontSize: 13, fontWeight: '700' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: 16, paddingBottom: 40, gap: 8 },
+  hint: { fontSize: 12, lineHeight: 18, marginBottom: 4 },
+  modeRow: {
+    flexDirection: 'row',
+    gap: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    padding: 8,
+    marginBottom: 6,
+  },
+  modeChip: {
+    flex: 1,
+    alignItems: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingVertical: 10,
+  },
+  section: { fontSize: 13, fontWeight: '700', marginTop: 8 },
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  preset: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+});

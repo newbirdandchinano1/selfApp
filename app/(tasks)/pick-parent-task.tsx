@@ -1,20 +1,21 @@
-﻿/**
+/**
  * 选择父任务 — 对齐设计稿 shot 16
  * 不可选行锁定 · 路径芯片 · 选中弹簧 · 搜索过滤可选项
  */
 import { ComposerTopBar } from '@/components/composer';
-import { FoldRiseIn, useFoldMotionGate } from '@/components/review/fold-motion';
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
+
 import { toast } from '@/lib/app-feedback';
-import { getProjectById } from '@/lib/repositories/projects/project';
+import { getProjectById } from '@/hooks/bridges/repositories/projects/project';
 import {
   getEligibleParentTaskCandidates,
   getTaskById,
   getTasksByProjectId,
   type TaskTreeNode,
-} from '@/lib/repositories/tasks/task';
+} from '@/hooks/bridges/repositories/tasks/task';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
-import { normalizeRouteParam } from '@/lib/schedule-picker-bridge';
+import { normalizeRouteParam } from '@/hooks/bridges/schedule-picker-bridge';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';

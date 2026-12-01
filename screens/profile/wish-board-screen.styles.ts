@@ -1,0 +1,313 @@
+/**
+ * wish-board 页样式（2.G.7）。
+ */
+import {
+  type WishBoxPalette,
+  type WishBoxShadowSet,
+} from '@/constants/wish-box-ui';
+import { StyleSheet } from 'react-native';
+
+export function wishBoardScreenStyles(c: WishBoxPalette, shadows: WishBoxShadowSet) {
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: c.bg,
+    },
+    appbar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 4,
+      gap: 8,
+    },
+    backHit: {
+      width: 28,
+      height: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    appbarLeft: {
+      flex: 1,
+      minWidth: 0,
+    },
+    hello: {
+      fontSize: 13,
+      color: c.muted,
+      fontWeight: '600',
+    },
+    appTitle: {
+      fontSize: 24,
+      fontWeight: '800',
+      color: c.ink,
+      letterSpacing: 1,
+      marginTop: 1,
+    },
+    appbarRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    iconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 14,
+      backgroundColor: c.card,
+      borderWidth: 1,
+      borderColor: c.line,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dot: {
+      position: 'absolute',
+      top: 9,
+      right: 10,
+      width: 8,
+      height: 8,
+      borderRadius: 99,
+      backgroundColor: c.pri,
+      borderWidth: 2,
+      borderColor: c.card,
+    },
+    avatar: {
+      width: 40,
+      height: 40,
+      borderRadius: 14,
+      backgroundColor: c.pri,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+      shadowColor: c.pri,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.35,
+      shadowRadius: 9,
+      elevation: 4,
+    },
+    avatarText: {
+      color: '#fff',
+      fontWeight: '800',
+      fontSize: 16,
+    },
+    loadingBox: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    loadingText: {
+      color: c.muted,
+      fontWeight: '600',
+    },
+    listContent: {
+      paddingBottom: 36,
+      flexGrow: 1,
+    },
+    row: {
+      paddingHorizontal: 16,
+      gap: 10,
+    },
+    cell: {
+      flex: 1,
+    },
+    errorText: {
+      textAlign: 'center',
+      color: c.danger,
+      fontWeight: '600',
+      marginTop: 8,
+      paddingHorizontal: 20,
+    },
+    sec: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      marginTop: 12,
+      marginBottom: 10,
+    },
+    secLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+    },
+    secTitle: {
+      fontSize: 16.5,
+      fontWeight: '800',
+      color: c.ink,
+    },
+    countTag: {
+      backgroundColor: c.priSoft,
+      borderRadius: 99,
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+    },
+    countTagText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: c.pri,
+      fontVariant: ['tabular-nums'],
+    },
+    secRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    addBtn: {
+      backgroundColor: c.priSoft,
+      borderRadius: 99,
+      paddingHorizontal: 13,
+      paddingVertical: 7,
+    },
+    addBtnText: {
+      fontSize: 12.5,
+      fontWeight: '800',
+      color: c.pri,
+    },
+    moreText: {
+      fontSize: 12.5,
+      color: c.muted,
+      fontWeight: '600',
+    },
+    grouph: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 20,
+      marginTop: 10,
+      marginBottom: 7,
+    },
+    groupLine: {
+      flex: 1,
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: c.line,
+    },
+    groupText: {
+      fontSize: 11.5,
+      fontWeight: '800',
+      color: c.muted,
+      letterSpacing: 0.3,
+    },
+    recent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginHorizontal: 16,
+      marginTop: 11,
+      paddingVertical: 11,
+      paddingHorizontal: 13,
+      backgroundColor: c.card,
+      borderWidth: 1,
+      borderColor: c.line,
+      borderRadius: 18,
+    },
+    recentIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: c.coinWash,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    recentEmoji: {
+      fontSize: 19,
+    },
+    recentBody: {
+      flex: 1,
+      minWidth: 0,
+    },
+    recentTitle: {
+      fontSize: 12.5,
+      fontWeight: '800',
+      color: c.ink,
+    },
+    recentSub: {
+      fontSize: 10.5,
+      color: c.muted,
+      marginTop: 2,
+    },
+    recentPts: {
+      fontSize: 13.5,
+      fontWeight: '800',
+      color: c.pri,
+      fontVariant: ['tabular-nums'],
+    },
+    recentArrow: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: c.muted,
+    },
+    waitingFooter: {
+      marginTop: 2,
+      paddingBottom: 8,
+    },
+    tipCard: {
+      marginHorizontal: 16,
+      marginTop: 12,
+      paddingVertical: 14,
+      paddingHorizontal: 15,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      borderRadius: 20,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: c.tipLine,
+      backgroundColor: c.tip,
+    },
+    tipIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 15,
+      backgroundColor: c.pri,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+    tipEmoji: {
+      fontSize: 22,
+    },
+    tipBody: {
+      flex: 1,
+      minWidth: 0,
+    },
+    tipTitle: {
+      fontSize: 13.5,
+      fontWeight: '800',
+      color: c.ink,
+    },
+    tipSub: {
+      fontSize: 11.5,
+      color: c.muted,
+      marginTop: 3,
+      lineHeight: 18,
+    },
+    tipSubStrong: {
+      color: c.pri,
+      fontWeight: '800',
+    },
+    tipArrow: {
+      fontSize: 16,
+      color: c.pri,
+      fontWeight: '800',
+    },
+    dashAdd: {
+      marginHorizontal: 16,
+      marginTop: 12,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: c.dashedLine,
+      borderRadius: 20,
+      paddingVertical: 15,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.card,
+    },
+    dashAddText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: c.dashedText,
+    },
+    empty: {
+      paddingTop: 36,
+    },
+  });
+}
+

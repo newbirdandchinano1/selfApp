@@ -20,7 +20,7 @@ import {
 
   resolvePeriodBudgetSurplus,
 
-} from '@/lib/finance-monthly-budget';
+} from '@/lib/finance/finance-monthly-budget';
 
 import {
 
@@ -30,7 +30,7 @@ import {
 
   type ScheduledFinanceExpense,
 
-} from '@/lib/finance-scheduled-expense';
+} from '@/lib/finance/finance-scheduled-expense';
 
 import {
 
@@ -48,13 +48,13 @@ import {
 
 } from './brief-context';
 
-import { loadReviewDayFacts } from '@/lib/review-day-facts';
+import { loadReviewDayFacts } from '@/lib/review/review-day-facts';
 
 import { listDailyReviewsBetween } from '@/lib/repositories/insights/daily-review-journal';
 
 import { getFinanceTransactionsByYmd } from '@/lib/repositories/finance/finance';
 
-import { buildTaskAiSummaries, buildHabitAiSummaries, type HabitAiSource } from '@/lib/task-ai-context';
+import { buildTaskAiSummaries, buildHabitAiSummaries, type HabitAiSource } from '@/lib/tasks/task-ai-context';
 
 import { getHabits } from '@/lib/repositories/habits/habit';
 
@@ -64,9 +64,9 @@ import { parseHabitKind } from '@/lib/repositories/habits/habit-kind';
 
 import { getTasks } from '@/lib/repositories/tasks/task';
 
-import { isStandaloneTodoTask } from '@/lib/standalone-todo-task';
+import { isStandaloneTodoTask } from '@/lib/tasks/standalone-todo-task';
 
-import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks-logical-day';
+import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks/tasks-logical-day';
 
 
 

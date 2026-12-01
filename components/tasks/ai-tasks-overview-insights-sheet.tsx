@@ -1,10 +1,10 @@
 /**
  * 待办总览「洞察」：只读展示，可点聚焦任务打开详情。
  */
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+
 import type { TaskOverviewInsightsJson, TaskAiTaskSummary } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { analyzeTaskOverviewInsights } from '@/lib/zhipu-image-parse';
+import { analyzeTaskOverviewInsights } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 export type AiTasksOverviewInsightsSheetProps = {
   visible: boolean;

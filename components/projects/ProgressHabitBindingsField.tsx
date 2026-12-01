@@ -12,7 +12,7 @@ import {
   resolveHabitNativeProgressFuel,
   snapshotProgressTargetDaysForHabit,
   type ProjectProgressHabitBinding,
-} from '@/lib/repositories/projects/project-progress-habits';
+} from '@/hooks/bridges/repositories/projects/project-progress-habits';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';

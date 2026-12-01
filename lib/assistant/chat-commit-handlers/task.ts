@@ -299,14 +299,14 @@ export async function commitPromoteTodoToProject(
         t => !t.project_id && !t.parent_task_id && t.title.trim().toLowerCase().includes(needle),
       );
     if (!hit) return fail('incomplete_draft', `找不到独立待办「${title}」`);
-    const { upgradeStandaloneTodoToProject } = await import('@/lib/standalone-todo-to-project');
+    const { upgradeStandaloneTodoToProject } = await import('@/lib/tasks/standalone-todo-to-project');
     const result = await upgradeStandaloneTodoToProject(hit.id);
     if (!result.ok) return fail(result.code, result.message);
     await requestPushPending();
     return ok(result.projectId, `已将「${result.projectName}」升为项目`);
   }
 
-  const { upgradeStandaloneTodoToProject } = await import('@/lib/standalone-todo-to-project');
+  const { upgradeStandaloneTodoToProject } = await import('@/lib/tasks/standalone-todo-to-project');
   const result = await upgradeStandaloneTodoToProject(taskId);
   if (!result.ok) return fail(result.code, result.message);
   await requestPushPending();
@@ -325,7 +325,7 @@ export async function commitDayBoundary(
   }
   const minute = typeof minuteRaw === 'number' ? minuteRaw : Number(minuteRaw);
   const { saveConfiguredDayBoundary, saveDayBoundaryPages, normalizeDayBoundaryPages } =
-    await import('@/lib/tasks-logical-day');
+    await import('@/lib/tasks/tasks-logical-day');
   await saveConfiguredDayBoundary({
     hour: Math.min(23, Math.max(0, Math.round(hour))),
     minute: Math.min(59, Math.max(0, Math.round(Number.isFinite(minute) ? minute : 0))),

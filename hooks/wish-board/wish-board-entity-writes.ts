@@ -1,0 +1,116 @@
+/**
+ * 心愿板域数据门面（1.G.7）。
+ * 页 / 组件 / useWishBoardData 经此读写心愿、积分与兑换条件，不再直连 repository / profile-page-api。
+ */
+import { fetchProfileWishBoard } from '@/lib/profile-page-api';
+import { getHabits } from '@/lib/repositories/habits/habit';
+import { parseHabitKind } from '@/lib/repositories/habits/habit-kind';
+import {
+  deletePointsLedgerRecord,
+  getPointsBalance,
+  getPointsEarnedThisMonth,
+} from '@/lib/repositories/points/points';
+import { getProjects } from '@/lib/repositories/projects/project';
+import { buildTaskTreeFromRows, getTasks, type TaskTreeNode } from '@/lib/repositories/tasks/task';
+import { getDefaultUser } from '@/lib/repositories/users/user';
+import {
+  createWishBoardItem,
+  deleteWishBoardItem,
+  getWishBoardItemById,
+  listWishBoardItems,
+  listWishRedeemRecords,
+  redeemWishBoardItem,
+  updateWishBoardItem,
+} from '@/lib/repositories/wish-board/wish-board';
+import {
+  emptyWishBoardRedeemConditions,
+  evaluateWishBoardRedeemEligibilitySync,
+  formatAvailableFromDate,
+  formatAvailableFromLabel,
+  formatWishBoardRedeemConditionsSummary,
+  formatWishHabitConditionMeta,
+  formatWishHabitPickerSubtitle,
+  hasWishBoardRedeemConditions,
+  isHabitEligibleForWishRedeem,
+  isProjectBoundTask,
+  isProjectRedeemConditionMet,
+  isTaskRedeemConditionMet,
+  isTodoBoundTask,
+  loadWishBoardCurrentNetWorth,
+  normalizeMinNetWorth,
+  parseAvailableFromDate,
+  parseWishBoardRedeemConditions,
+  type WishBoardRedeemConditionCheck,
+  type WishBoardRedeemConditionKind,
+  type WishBoardRedeemConditions,
+  type WishBoardRedeemEligibility,
+} from '@/lib/repositories/wish-board/wish-board-redeem-conditions';
+
+export type {
+  TaskTreeNode,
+  WishBoardRedeemConditionCheck,
+  WishBoardRedeemConditionKind,
+  WishBoardRedeemConditions,
+  WishBoardRedeemEligibility,
+};
+
+export {
+  buildTaskTreeFromRows,
+  createWishBoardItem,
+  deleteWishBoardItem,
+  emptyWishBoardRedeemConditions,
+  evaluateWishBoardRedeemEligibilitySync,
+  formatAvailableFromDate,
+  formatAvailableFromLabel,
+  formatWishBoardRedeemConditionsSummary,
+  formatWishHabitConditionMeta,
+  formatWishHabitPickerSubtitle,
+  getPointsBalance,
+  getPointsEarnedThisMonth,
+  getWishBoardItemById,
+  hasWishBoardRedeemConditions,
+  isHabitEligibleForWishRedeem,
+  isProjectBoundTask,
+  isProjectRedeemConditionMet,
+  isTaskRedeemConditionMet,
+  isTodoBoundTask,
+  listWishBoardItems,
+  listWishRedeemRecords,
+  loadWishBoardCurrentNetWorth,
+  normalizeMinNetWorth,
+  parseAvailableFromDate,
+  parseHabitKind,
+  parseWishBoardRedeemConditions,
+  redeemWishBoardItem,
+  updateWishBoardItem,
+};
+
+export async function loadProfileWishBoard(
+  ...args: Parameters<typeof fetchProfileWishBoard>
+) {
+  return fetchProfileWishBoard(...args);
+}
+
+export async function loadWishBoardHabits(...args: Parameters<typeof getHabits>) {
+  return getHabits(...args);
+}
+
+export async function loadWishBoardProjects(...args: Parameters<typeof getProjects>) {
+  return getProjects(...args);
+}
+
+export async function loadWishBoardTasks(...args: Parameters<typeof getTasks>) {
+  return getTasks(...args);
+}
+
+export async function loadWishBoardDefaultUser(
+  ...args: Parameters<typeof getDefaultUser>
+) {
+  return getDefaultUser(...args);
+}
+
+export async function deleteWishBoardPointsLedgerRecord(
+  ...args: Parameters<typeof deletePointsLedgerRecord>
+) {
+  return deletePointsLedgerRecord(...args);
+}

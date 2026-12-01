@@ -6,15 +6,15 @@ import {
   invalidateTasksCalendarLocalBaseCache,
   resetTasksCalendarApiCapabilities,
   type TasksCalendarMonthPayload,
-} from '@/lib/tasks-calendar-api';
+} from '@/lib/tasks/tasks-calendar-api';
 import {
   calendarRangeKey,
   emptyCalendarDay,
   monthGridBounds,
   type TasksCalendarDaySummary,
   type TasksCalendarGridDay,
-} from '@/lib/tasks-calendar-data';
-import type { TasksDayBoundary } from '@/lib/tasks-logical-day';
+} from '@/lib/tasks/tasks-calendar-data';
+import type { TasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 import React from 'react';
 
 function addMonths(monthStart: Date, delta: number): Date {

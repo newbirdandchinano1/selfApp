@@ -4,13 +4,13 @@ import {
   type WishBoxShadowSet,
 } from '@/constants/wish-box-ui';
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
-import { aiWishBoardInsights } from '@/lib/ai-api-client';
+import { aiWishBoardInsights } from '@/hooks/bridges/ai-api-client';
 import { toUserMessage } from '@/lib/app-feedback';
-import { getPointsEarnedThisMonth } from '@/lib/repositories/points/points';
 import {
+  getPointsEarnedThisMonth,
   listWishBoardItems,
   listWishRedeemRecords,
-} from '@/lib/repositories/wish-board/wish-board';
+} from '@/hooks/wish-board/wish-board-entity-writes';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {

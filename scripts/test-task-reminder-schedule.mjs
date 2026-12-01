@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 待办截止 / 临期 / 滞留纯规则单测（不连系统通知）。
  * 用法：node --experimental-strip-types scripts/test-task-reminder-schedule.mjs
  */
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   buildHabitEveningWrapFireAt,
   habitReminderNeedsEveningWrap,
-} from '../lib/habit-reminder-logic.ts';
+} from '../lib/tasks/habit-reminder-logic.ts';
 import {
   buildOverdueStickyFireAt,
   buildTaskReminderFireAt,
@@ -23,12 +23,12 @@ import {
   resolveTaskDeadlineReminderFireAt,
   resolveTaskDeadlineReminderIntensity,
   shouldSuppressTaskDeadlineReminder,
-} from '../lib/task-reminder-schedule.ts';
+} from '../lib/tasks/task-reminder-schedule.ts';
 import {
   isProjectStaleWithoutSlot,
   resolveProjectProgressNudge,
   shouldSuppressProjectProgressReminder,
-} from '../lib/project-progress-reminder-logic.ts';
+} from '../lib/tasks/project-progress-reminder-logic.ts';
 
 let passed = 0;
 function test(name, fn) {

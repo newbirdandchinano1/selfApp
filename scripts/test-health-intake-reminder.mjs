@@ -1,17 +1,23 @@
-/**
+﻿/**
  * 健康摄入提醒纯规则单测（不连系统通知）。
+ * 对齐四时段 periods 契约（8.B.3 修绿）。
  * 用法：node --experimental-strip-types scripts/test-health-intake-reminder.mjs
  */
 
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_HEALTH_INTAKE_PERIODS,
+  buildFireAtOnLogicalDay,
   buildHealthIntakeReminderCopy,
   computeHealthIntakeFireAts,
   deferOutOfQuietHours,
   isInQuietHours,
   listHealthIntakeDeficits,
+  listHealthIntakePeriodDeficits,
   parseHealthIntakeTimestamp,
-} from '../lib/health-intake-reminder-logic.ts';
+  resolveExpectedRatioAt,
+  scaleHealthIntakeTargets,
+} from '../lib/home/health-intake-reminder-logic.ts';
 
 let passed = 0;
 function test(name, fn) {
@@ -20,16 +26,16 @@ function test(name, fn) {
   console.log(`ok - ${name}`);
 }
 
+const dayTargets = {
+  hydration: 2000,
+  protein: 80,
+  carbohydrate: 200,
+  calories: 2000,
+};
+
 const basePrefs = {
-  mode: 'meal_windows',
+  periods: DEFAULT_HEALTH_INTAKE_PERIODS.map((p) => ({ ...p })),
   focusKeys: ['hydration', 'protein', 'carbohydrate', 'calories'],
-  mealWindows: [
-    { hour: 12, minute: 0 },
-    { hour: 18, minute: 30 },
-  ],
-  wrapHour: 20,
-  wrapMinute: 0,
-  intervalMinutes: 60,
   quietStartHour: 23,
   quietStartMinute: 0,
   quietEndHour: 7,
@@ -37,6 +43,13 @@ const basePrefs = {
   snoozeUntilMs: null,
   dayMuteYmd: null,
   dayMuteKeys: [],
+};
+
+const lowTotals = {
+  hydration: 500,
+  protein: 10,
+  carbohydrate: 100,
+  calories: 1800,
 };
 
 test('quiet hours cross midnight', () => {
@@ -57,20 +70,18 @@ test('defer out of quiet hours', () => {
 });
 
 test('deficits sorted by gap ratio + focus/mute', () => {
-  const totals = { hydration: 500, protein: 10, carbohydrate: 100, calories: 1800 };
-  const targets = { hydration: 2000, protein: 80, carbohydrate: 200, calories: 2000 };
-  const all = listHealthIntakeDeficits(totals, targets, basePrefs, '2026-11-04');
+  const all = listHealthIntakeDeficits(lowTotals, dayTargets, basePrefs, '2026-11-04');
   assert.equal(all[0].key, 'protein');
   const muted = listHealthIntakeDeficits(
-    totals,
-    targets,
+    lowTotals,
+    dayTargets,
     { ...basePrefs, dayMuteYmd: '2026-11-04', dayMuteKeys: ['protein'] },
     '2026-11-04',
   );
-  assert.ok(muted.every(d => d.key !== 'protein'));
+  assert.ok(muted.every((d) => d.key !== 'protein'));
   const focused = listHealthIntakeDeficits(
-    totals,
-    targets,
+    lowTotals,
+    dayTargets,
     { ...basePrefs, focusKeys: ['hydration'] },
     '2026-11-04',
   );
@@ -78,10 +89,24 @@ test('deficits sorted by gap ratio + focus/mute', () => {
   assert.equal(focused[0].key, 'hydration');
 });
 
+test('period deficits scale by expectedRatio', () => {
+  const half = listHealthIntakePeriodDeficits({
+    totals: { hydration: 400, protein: 40, carbohydrate: 100, calories: 1000 },
+    dayTargets,
+    expectedRatio: 0.5,
+    prefs: basePrefs,
+    logicalYmd: '2026-11-04',
+  });
+  assert.ok(half.some((d) => d.key === 'hydration'));
+  assert.ok(!half.some((d) => d.key === 'protein'));
+  const scaled = scaleHealthIntakeTargets(dayTargets, 0.5);
+  assert.equal(scaled.hydration, 1000);
+});
+
 test('copy highlights primary deficit', () => {
   const deficits = listHealthIntakeDeficits(
     { hydration: 500, protein: 10, carbohydrate: 200, calories: 2000 },
-    { hydration: 2000, protein: 80, carbohydrate: 200, calories: 2000 },
+    dayTargets,
     basePrefs,
     '2026-11-04',
   );
@@ -91,32 +116,31 @@ test('copy highlights primary deficit', () => {
   assert.match(copy.body, /记一餐就补上/);
 });
 
-test('meal_windows schedules future meal + wrap without past quota burn', () => {
-  const now = new Date(2026, 10, 4, 13, 0, 0, 0);
+test('periods schedule future checkpoints under deficit + max 2/day', () => {
+  const now = new Date(2026, 10, 4, 11, 0, 0, 0);
   const slots = computeHealthIntakeFireAts({
-    prefs: { ...basePrefs, mode: 'meal_windows' },
+    prefs: basePrefs,
     logicalYmd: '2026-11-04',
     now,
+    totals: lowTotals,
+    dayTargets,
   });
   assert.ok(slots.length >= 1);
   assert.ok(slots.length <= 2);
-  assert.ok(slots.every(s => s.fireAt.getTime() > now.getTime()));
-  const roles = slots.map(s => s.role);
-  assert.ok(roles.includes('meal') || roles.includes('wrap'));
+  assert.ok(slots.every((s) => s.fireAt.getTime() > now.getTime()));
+  assert.ok(slots.every((s) => ['morning', 'noon', 'afternoon', 'evening'].includes(s.periodId)));
 });
 
-test('hydration_interval anchors from last intake', () => {
-  const now = new Date(2026, 10, 4, 14, 0, 0, 0);
-  const last = new Date(2026, 10, 4, 13, 0, 0, 0);
+test('met progress skips fire slots', () => {
+  const now = new Date(2026, 10, 4, 11, 0, 0, 0);
   const slots = computeHealthIntakeFireAts({
-    prefs: { ...basePrefs, mode: 'hydration_interval', intervalMinutes: 60 },
+    prefs: basePrefs,
     logicalYmd: '2026-11-04',
     now,
-    lastIntakeAt: last,
+    totals: dayTargets,
+    dayTargets,
   });
-  assert.ok(slots.length >= 1);
-  assert.equal(slots[0].role, 'interval');
-  assert.equal(slots[0].fireAt.getHours(), 15);
+  assert.equal(slots.length, 0);
 });
 
 test('snooze pushes earliest fire', () => {
@@ -125,17 +149,31 @@ test('snooze pushes earliest fire', () => {
   const slots = computeHealthIntakeFireAts({
     prefs: {
       ...basePrefs,
-      mode: 'meal_windows',
       snoozeUntilMs: snoozeUntil,
     },
     logicalYmd: '2026-11-04',
     now,
+    totals: lowTotals,
+    dayTargets,
   });
   assert.ok(slots.length >= 1);
   assert.ok(slots[0].fireAt.getTime() >= snoozeUntil);
 });
 
-test('parse timestamp', () => {
+test('resolveExpectedRatioAt interpolates between periods', () => {
+  const before = resolveExpectedRatioAt(new Date(2026, 10, 4, 9, 0, 0, 0), DEFAULT_HEALTH_INTAKE_PERIODS);
+  assert.equal(before, 0.25);
+  const mid = resolveExpectedRatioAt(new Date(2026, 10, 4, 11, 30, 0, 0), DEFAULT_HEALTH_INTAKE_PERIODS);
+  assert.ok(mid > 0.25 && mid < 0.5);
+  const late = resolveExpectedRatioAt(new Date(2026, 10, 4, 21, 0, 0, 0), DEFAULT_HEALTH_INTAKE_PERIODS);
+  assert.equal(late, 1);
+});
+
+test('buildFireAtOnLogicalDay + parse timestamp', () => {
+  const fire = buildFireAtOnLogicalDay('2026-11-04', 13, 0);
+  assert.ok(fire);
+  assert.equal(fire.getHours(), 13);
+  assert.equal(buildFireAtOnLogicalDay('bad', 13, 0), null);
   const a = parseHealthIntakeTimestamp('2026-11-04 12:30:00');
   assert.ok(a instanceof Date);
   assert.equal(a.getHours(), 12);

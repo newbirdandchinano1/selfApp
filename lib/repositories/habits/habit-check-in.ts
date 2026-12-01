@@ -3,7 +3,7 @@ import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import { isYmdInRange } from '@/lib/api-read-helpers';
 import { ymdPrefix } from '@/lib/date';
 import { getDatabase } from '../../database.native';
-import { getLogicalLocalYmd, loadTasksDayBoundary } from '../../tasks-logical-day';
+import { getLogicalLocalYmd, loadTasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 
 /** 打卡行 id：用 habitId 摘要避免 hci_{完整habitId}_{日期} 超过 MySQL VARCHAR(36) */
 export function habitCheckInRowId(habitId: string, recordDateYmd: string): string {
@@ -485,6 +485,26 @@ export async function getAllHabitCheckInsMaps(): Promise<Map<string, Record<stri
 export async function getHabitCheckInListStats(): Promise<Map<string, HabitCheckInListStat>> {
   const { checkStats } = await loadHabitCheckInPageData();
   return checkStats;
+}
+
+/**
+ * 区间内「活跃习惯数 + 打卡次数合计」（count>0 计入）。
+ * 供 profile-hub 本周节奏；底层复用 range 查询。
+ */
+export async function getHabitCheckInWeekMeta(
+  startYmd: string,
+  endYmd: string,
+): Promise<{ checkIns: number; habits: number }> {
+  const habitIds = await loadActiveHabitIds();
+  if (habitIds.size === 0) return { checkIns: 0, habits: 0 };
+  const byDay = await getHabitCheckInCountsByDateRange(startYmd, endYmd, { habitIds });
+  let checkIns = 0;
+  for (const dayMap of byDay.values()) {
+    for (const count of dayMap.values()) {
+      if (count > 0) checkIns += count;
+    }
+  }
+  return { checkIns, habits: habitIds.size };
 }
 
 /** 日期区间内各习惯每日打卡次数（仅本地，禁止打卡全表 List） */

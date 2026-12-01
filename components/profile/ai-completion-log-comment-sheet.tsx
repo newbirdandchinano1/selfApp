@@ -1,11 +1,11 @@
 /**
  * 完成履历「AI 短评」：只读展示，可复制或确认后写入备忘。
  */
-import { foldFonts, useFoldTheme } from '@/constants/review-fold-theme';
+import { foldFonts } from '@/constants/review-fold-theme';
 import type { ProfileCompletionLogCommentJson } from '@/lib/ai-api-client';
 import { Alert, toast, toUserMessage } from '@/lib/app-feedback';
-import { createMemo } from '@/lib/memos';
-import { draftProfileCompletionLogComment } from '@/lib/zhipu-image-parse';
+import { createMemo } from '@/hooks/bridges/memos';
+import { draftProfileCompletionLogComment } from '@/hooks/bridges/zhipu-image-parse';
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -18,6 +18,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 export type AiCompletionLogCommentSheetProps = {
   visible: boolean;

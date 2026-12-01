@@ -187,7 +187,7 @@ export async function pullAndApplySyncChanges(opts?: { signal?: AbortSignal }): 
       const dirtyTables = [...allDirty].sort();
       if (dirtyTables.length > 0 && !needFullSync) {
         try {
-          const { reloadDayBoundaryFromStore } = await import('@/lib/tasks-logical-day');
+          const { reloadDayBoundaryFromStore } = await import('@/lib/tasks/tasks-logical-day');
           if (dirtyTables.includes('app_settings')) await reloadDayBoundaryFromStore();
         } catch (e) {
           console.warn('[sync-pull] ??????', e);

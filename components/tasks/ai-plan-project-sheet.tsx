@@ -1,16 +1,12 @@
 /**
- * 项目「AI 规划」：里程碑树预览 → 确认后批量建顶层任务与子任务。
+ * 项目「AI 规划」薄壳（2.I.9）：编排在 useAiPlanProjectSheet。
  */
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
-import type { TaskPlanProjectJson, TaskPlanProjectMilestoneJson } from '@/lib/ai-api-client';
-import { toast, toUserMessage } from '@/lib/app-feedback';
-import { makeTimestampEntityId } from '@/lib/entity-id';
-import { markPendingTablesDirty } from '@/lib/api-incremental-sync';
-import { createTask } from '@/lib/repositories/tasks/task';
-import { requestPush } from '@/lib/sync-manager';
-import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks-logical-day';
-import { planTaskProject } from '@/lib/zhipu-image-parse';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { TaskPlanProjectMilestoneJson } from '@/lib/ai-api-client';
+import {
+  useAiPlanProjectSheet,
+  type UseAiPlanProjectSheetParams,
+} from '@/hooks/tasks/use-ai-plan-project-sheet';
+import React, { useMemo } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -20,134 +16,26 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export type AiPlanProjectSheetProps = {
-  visible: boolean;
-  onClose: () => void;
-  projectId: string;
-  projectName: string;
-  description?: string | null;
-  dueYmd?: string | null;
-  existingTopTitles?: string[];
-  onCreated?: () => void;
-};
+export type AiPlanProjectSheetProps = UseAiPlanProjectSheetParams;
 
-export function AiPlanProjectSheet({
-  visible,
-  onClose,
-  projectId,
-  projectName,
-  description,
-  dueYmd,
-  existingTopTitles = [],
-  onCreated,
-}: AiPlanProjectSheetProps) {
-  const insets = useSafeAreaInsets();
-  const { tf, fonts } = useTaskFoldTheme();
-  const styles = useMemo(() => createStyles(tf.frog), [tf.frog]);
-
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [data, setData] = useState<TaskPlanProjectJson | null>(null);
-  const [fetched, setFetched] = useState(false);
-  const [selected, setSelected] = useState<Set<number>>(() => new Set());
-
-  useEffect(() => {
-    if (!visible) {
-      setData(null);
-      setFetched(false);
-      setLoading(false);
-      setSelected(new Set());
-    }
-  }, [visible]);
-
-  const run = useCallback(async () => {
-    if (!projectName.trim()) {
-      toast.info('请先填写项目名称');
-      return;
-    }
-    setLoading(true);
-    try {
-      const r = await planTaskProject({
-        projectName,
-        description: description ?? undefined,
-        dueYmd: dueYmd ?? undefined,
-        existingTopTitles,
-        todayYmd: getLogicalLocalYmd(new Date(), getDayBoundarySync()),
-      });
-      if (!r.ok) {
-        toast.error(r.error || '规划失败');
-        return;
-      }
-      setData(r.data);
-      setSelected(new Set(r.data.milestones.map((_, i) => i)));
-      setFetched(true);
-    } catch (e) {
-      toast.error(toUserMessage(e, '规划失败'));
-    } finally {
-      setLoading(false);
-    }
-  }, [description, dueYmd, existingTopTitles, projectName]);
-
-  useEffect(() => {
-    if (visible && !fetched && !loading && projectName.trim()) {
-      void run();
-    }
-  }, [visible, fetched, loading, projectName, run]);
-
-  const toggle = (i: number) => {
-    setSelected(prev => {
-      const next = new Set(prev);
-      if (next.has(i)) next.delete(i);
-      else next.add(i);
-      return next;
-    });
-  };
-
-  const handleConfirm = async () => {
-    if (!data || !projectId.trim()) return;
-    const chosen = data.milestones.filter((_, i) => selected.has(i));
-    if (!chosen.length) {
-      toast.info('请至少勾选一个里程碑');
-      return;
-    }
-    setSaving(true);
-    try {
-      for (const m of chosen) {
-        const parentId = makeTimestampEntityId('tsk_', 8);
-        await createTask({
-          id: parentId,
-          project_id: projectId,
-          parent_task_id: null,
-          title: m.title.slice(0, 50),
-          status: 'todo',
-          priority: m.priority ?? 0,
-        });
-        for (const childTitle of m.children_titles ?? []) {
-          const t = childTitle.trim().slice(0, 50);
-          if (!t) continue;
-          await createTask({
-            id: makeTimestampEntityId('tsk_', 8),
-            project_id: projectId,
-            parent_task_id: parentId,
-            title: t,
-            status: 'todo',
-            priority: 0,
-          });
-        }
-      }
-      await markPendingTablesDirty(['tasks']);
-      void requestPush();
-      toast.success(`已创建 ${chosen.length} 个里程碑`);
-      onCreated?.();
-      onClose();
-    } catch (e) {
-      toast.error(toUserMessage(e, '写入失败'));
-    } finally {
-      setSaving(false);
-    }
-  };
+export function AiPlanProjectSheet(props: AiPlanProjectSheetProps) {
+  const {
+    visible,
+    onClose,
+    accent,
+    fonts,
+    sheetPaddingBottom,
+    loading,
+    saving,
+    data,
+    selected,
+    confirmDisabled,
+    toggle,
+    regenerate,
+    handleConfirm,
+  } = useAiPlanProjectSheet(props);
+  const styles = useMemo(() => createStyles(accent), [accent]);
 
   const renderMilestone = (m: TaskPlanProjectMilestoneJson, i: number) => {
     const on = selected.has(i);
@@ -163,7 +51,7 @@ export function AiPlanProjectSheet({
           </Text>
           {(m.children_titles?.length ?? 0) > 0 ? (
             <Text style={styles.rowMeta} numberOfLines={3}>
-              {m.children_titles.map(c => `· ${c}`).join('\n')}
+              {m.children_titles.map((c) => `· ${c}`).join('\n')}
             </Text>
           ) : null}
         </View>
@@ -175,7 +63,7 @@ export function AiPlanProjectSheet({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <View style={[styles.sheet, { paddingBottom: sheetPaddingBottom }]}>
           <View style={styles.handle} />
           <View style={styles.head}>
             <Text style={[styles.title, { fontFamily: fonts.serif }]}>AI 规划</Text>
@@ -191,7 +79,7 @@ export function AiPlanProjectSheet({
             showsVerticalScrollIndicator={false}>
             {loading ? (
               <View style={styles.loadingBox}>
-                <ActivityIndicator color={tf.frog} />
+                <ActivityIndicator color={accent} />
                 <Text style={styles.loadingText}>正在规划…</Text>
               </View>
             ) : null}
@@ -199,18 +87,12 @@ export function AiPlanProjectSheet({
           </ScrollView>
 
           <View style={styles.footer}>
-            <Pressable
-              style={styles.ghostBtn}
-              disabled={loading}
-              onPress={() => {
-                setFetched(false);
-                void run();
-              }}>
+            <Pressable style={styles.ghostBtn} disabled={loading} onPress={regenerate}>
               <Text style={styles.ghostText}>重新生成</Text>
             </Pressable>
             <Pressable
-              style={[styles.primaryBtn, (loading || saving || !data) && styles.btnDisabled]}
-              disabled={loading || saving || !data}
+              style={[styles.primaryBtn, confirmDisabled && styles.btnDisabled]}
+              disabled={confirmDisabled}
               onPress={() => void handleConfirm()}>
               <Text style={styles.primaryText}>{saving ? '写入中…' : '确认创建'}</Text>
             </Pressable>

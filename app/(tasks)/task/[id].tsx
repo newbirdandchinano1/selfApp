@@ -1,14 +1,14 @@
-﻿import { AddSubtaskSheet, type AddSubtaskDraft } from '@/components/entity-form';
+import { AddSubtaskSheet, type AddSubtaskDraft } from '@/components/entity-form';
 import { ProjectRoadLinkBar } from '@/components/life-road/ProjectRoadLinkBar';
 import {
   formatProjectRoadCaption,
   parseLifeWeekKey,
-} from '@/lib/life-road/project-road-link';
+} from '@/hooks/bridges/life-road/project-road-link';
 import { listWeeksInMonth } from '@/lib/life-road/life-road-weeks';
 import {
   FoldRiseIn,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
+} from '@/hooks/fold-motion';
 import { AcceptanceChecklistEditor } from '@/components/tasks/AcceptanceChecklistEditor';
 import { AcceptanceReviewModal } from '@/components/tasks/AcceptanceReviewModal';
 import { AiTaskBreakdownSheet } from '@/components/tasks/ai-task-breakdown-sheet';
@@ -21,7 +21,7 @@ import {
   formatTaskStatusLabel,
   TaskStatusTag,
 } from '@/components/tasks/task-status-tag';
-import { TaskFoldMotion, useTaskFoldTheme } from '@/constants/task-fold-theme';
+import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
 import {
   acceptanceChecklistToLines,
@@ -35,22 +35,22 @@ import { formatTaskAuditDatetimeLocal } from '@/lib/api-mysql-datetime';
 import { toast, Alert } from '@/lib/app-feedback';
 import type { TaskBreakdownJson } from '@/lib/ai-api-client';
 import { formatYmd, parseYmd } from '@/lib/date';
-import { daysBetweenYmd } from '@/lib/project-progress-reminder-logic';
+import { daysBetweenYmd } from '@/lib/tasks/project-progress-reminder-logic';
 import { makeTimestampEntityId } from '@/lib/entity-id';
-import { formatWriteError } from '@/lib/format-write-error';
+import { formatWriteError } from '@/hooks/bridges/format-write-error';
 import {
   frogAssignedBlocksChildMessage,
   getActiveFrogAssignedDates,
   getFrogAssignedDates,
   hasActiveFrogAssignment,
   hasFrogAssignment,
-} from '@/lib/frog-assignment';
-import { clearFrogSessionCompletedOn, getIsLongTermTask } from '@/lib/long-term-task';
-import { parseNoteImageUris } from '@/lib/note-image-extra';
-import { notifyPageDataChanged } from '@/lib/page-api-session';
-import { applyTaskCompletionPointsReward } from '@/lib/repositories/habits/habit-points-grant';
-import { getLifeRoadNodeById } from '@/lib/repositories/life-road/life-road-node';
-import { getProjectById } from '@/lib/repositories/projects/project';
+} from '@/lib/tasks/frog-assignment';
+import { clearFrogSessionCompletedOn, getIsLongTermTask } from '@/hooks/bridges/long-term-task';
+import { parseNoteImageUris } from '@/lib/memo/note-image-extra';
+import { notifyPageDataChanged } from '@/hooks/bridges/page-api-session';
+import { applyTaskCompletionPointsReward } from '@/hooks/bridges/services/points-grant';
+import { getLifeRoadNodeById } from '@/hooks/bridges/repositories/life-road/life-road-node';
+import { getProjectById } from '@/hooks/bridges/repositories/projects/project';
 import {
   cascadeParentTaskStatusAfterChildChange,
   countIncompleteDescendantTasks,
@@ -62,18 +62,18 @@ import {
   getTasksByProjectId,
   updateTask,
   type TaskTreeNode,
-} from '@/lib/repositories/tasks/task';
+} from '@/hooks/bridges/repositories/tasks/task';
 import {
   isTaskShelvedStatus,
   isTaskTerminalStatus,
   normalizeTaskPriority,
-} from '@/lib/repositories/tasks/task.types';
-import { setPendingSchedulePlace } from '@/lib/schedule-place-bridge';
+} from '@/hooks/bridges/repositories/tasks/task.types';
+import { setPendingSchedulePlace } from '@/hooks/bridges/schedule-place-bridge';
 import {
   getRecentExecutionEventsForTaskIds,
   insertTaskExecutionEvent,
   type TaskExecutionEventWithTitle,
-} from '@/lib/repositories/tasks/task-execution-events';
+} from '@/hooks/bridges/repositories/tasks/task-execution-events';
 import { parseRewardPointsFromExtraData } from '@/lib/reward-points';
 import {
   bumpProgressCounter,
@@ -83,33 +83,33 @@ import {
   parseProgressCounters,
   setProgressCounterCurrent,
   undoLastProgressCounterChange,
-} from '@/lib/repositories/progress/progress-counters';
+} from '@/hooks/bridges/repositories/progress/progress-counters';
 import {
   getDeadlineEffectivePriority,
   resolveTaskDueYmdForPriority,
-} from '@/lib/due-soon-priority-bump';
-import { dueDateFromScheduleMeta } from '@/lib/schedule-inherit';
-import { isTaskOverdueForList } from '@/lib/standalone-todo-visibility';
-import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks-logical-day';
+} from '@/hooks/bridges/due-soon-priority-bump';
+import { dueDateFromScheduleMeta } from '@/hooks/bridges/schedule-inherit';
+import { isTaskOverdueForList } from '@/hooks/bridges/standalone-todo-visibility';
+import { getDayBoundarySync, getLogicalLocalYmd } from '@/hooks/bridges/tasks-logical-day';
 import {
   consumeSchedulePickerResult,
   normalizeRouteParam,
   type PickedScheduleMeta,
   type SchedulePickerResult,
-} from '@/lib/schedule-picker-bridge';
-import { formatScheduleTimeHm, type ScheduleMeta } from '@/lib/schedule/meta';
-import { clearSubjectAssignDay } from '@/lib/schedule-service';
-import { isStandaloneTodoTask, standaloneTodoEditorHref } from '@/lib/standalone-todo-task';
-import { requestPush } from '@/lib/sync-manager';
+} from '@/hooks/bridges/schedule-picker-bridge';
+import { formatScheduleTimeHm, type ScheduleMeta } from '@/hooks/bridges/schedule/meta';
+import { clearSubjectAssignDay } from '@/hooks/bridges/schedule-service';
+import { isStandaloneTodoTask, standaloneTodoEditorHref } from '@/hooks/bridges/standalone-todo-task';
+import { requestPush } from '@/hooks/bridges/sync-manager';
 import {
   formatNextTaskReminderLine,
   formatTaskReminderLabel,
   formatTaskReminderOptionLabel,
   TASK_REMINDER_OPTIONS,
   type TaskReminderOption,
-} from '@/lib/task-reminder-schedule';
-import { resyncTaskDeadlineReminderForTaskId } from '@/lib/task-deadline-reminder-notifications';
-import { parseTaskRepeatSchedule } from '@/lib/task-repeat-rollover';
+} from '@/lib/tasks/task-reminder-schedule';
+import { resyncTaskDeadlineReminderForTaskId } from '@/hooks/bridges/task-deadline-reminder-notifications';
+import { parseTaskRepeatSchedule } from '@/hooks/bridges/task-repeat-rollover';
 import { MaterialIcons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -127,6 +127,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 declare global {
   // eslint-disable-next-line no-var

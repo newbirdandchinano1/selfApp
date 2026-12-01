@@ -1,7 +1,7 @@
 /**
- * 天气卡视觉：icon CDN、场景色板、Material 回退图标。
+ * 天气卡视觉：icon CDN、场景色板、Material 回退图标名（字符串）。
+ * UI 层再把 fallbackIcon 交给 AppIcon。
  */
-import type { AppIconName } from '@/components/ui/app-icon';
 import {
   resolveWeatherSceneKey,
   type WeatherDayPart,
@@ -78,7 +78,8 @@ export type WeatherSceneVisual = {
   wash: string;
   washDeep: string;
   accent: string;
-  fallbackIcon: AppIconName;
+  /** Material / AppIcon 名，由 UI 映射为 AppIconName */
+  fallbackIcon: string;
   label: string;
 };
 
@@ -184,6 +185,6 @@ export function weatherSceneVisual(
 export function weatherFallbackIcon(
   text?: string | null,
   icon?: string | null,
-): AppIconName {
+): string {
   return weatherSceneVisual(weatherSceneFromNow({ text, icon })).fallbackIcon;
 }

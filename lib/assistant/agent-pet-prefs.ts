@@ -3,7 +3,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { AgentPetPosition } from '@/components/agent-pet/types/agentPet.types';
+import type { AgentPetPosition } from '@/types/agent-pet';
 
 const VISIBLE_KEY = '@selfapp/agent_pet_visible_v1';
 const POSITION_KEY = '@selfapp/agent_pet_position_v1';

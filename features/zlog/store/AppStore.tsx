@@ -1,3 +1,7 @@
+/**
+ * zlog 域 Feature Store（帖子 / 动态）。
+ * 2.H.1：仅 zlog 屏幕使用，属域内共享，勿升为全局 App Store；长期可再拆 use-zlog-*-screen。
+ */
 import React, {
   createContext,
   useCallback,

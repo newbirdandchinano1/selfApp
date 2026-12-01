@@ -2,7 +2,8 @@
  * 子任务全部完成后弹出：核对验收清单（提示任务目标，非拆分子任务）
  */
 import { AcceptanceChecklistEditor } from '@/components/tasks/AcceptanceChecklistEditor';
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
+
 import type { AcceptanceCriterionItem } from '@/lib/acceptance-criteria';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';

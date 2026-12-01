@@ -1,8 +1,8 @@
 import {
   formatInboxBadgeCount,
   formatInboxBadgeDot,
-} from '@/lib/notification-inbox-badge';
-import { subscribeNotificationInboxChanged } from '@/lib/notification-inbox-events';
+} from '@/lib/notifications/notification-inbox-badge';
+import { subscribeNotificationInboxChanged } from '@/lib/notifications/notification-inbox-events';
 import {
   countUnreadByModuleTab,
   type UnreadCountByModuleTab,

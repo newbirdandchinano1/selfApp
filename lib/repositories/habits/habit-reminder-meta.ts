@@ -1,4 +1,4 @@
-import type { HabitReminderIntensity } from '@/lib/habit-reminder-logic';
+import type { HabitReminderIntensity } from '@/lib/tasks/habit-reminder-logic';
 
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n);

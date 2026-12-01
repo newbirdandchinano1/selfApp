@@ -438,7 +438,7 @@ export async function commitReviewFillEmpty(
     builtinReviewFactsFieldPatch,
     loadReviewDayFacts,
     reviewDayFactsIsEmpty,
-  } = await import('@/lib/review-day-facts');
+  } = await import('@/lib/review/review-day-facts');
 
   if (scope === 'daily') {
     const facts = await loadReviewDayFacts(period);
@@ -481,13 +481,13 @@ export async function commitReviewFillEmpty(
       '@/lib/repositories/insights/weekly-review-journal'
     );
     const { rollupWeeklyFieldsFromDailyEntries } = await import(
-      '@/components/review/review-utils'
+      '@/lib/review/review-journal-rollup'
     );
     const { listDailyReviewsBetween } = await import(
       '@/lib/repositories/insights/daily-review-journal'
     );
     const { getWeeklyReviewConfiguredWeekday } = await import(
-      '@/lib/weekly-review-settings'
+      '@/lib/review/weekly-review-settings'
     );
     const { addDaysToYmd } = await import('@/lib/date');
     const tpl = await listReviewTemplate('weekly');
@@ -550,7 +550,7 @@ export async function commitReviewFillEmpty(
     '@/lib/repositories/insights/monthly-review-journal'
   );
   const { rollupMonthlyFieldsFromWeeklyJournals } = await import(
-    '@/components/review/review-utils'
+    '@/lib/review/review-journal-rollup'
   );
   const tpl = await listReviewTemplate('monthly');
   const colIds = collectColumnIds(tpl);
@@ -591,7 +591,7 @@ export async function commitReviewSettings(
     const n = Math.round(weekdayRaw);
     if (n < 0 || n > 6) return fail('invalid_weekday', '周复盘日须为 0–6');
     const { setWeeklyReviewConfiguredWeekday } = await import(
-      '@/lib/weekly-review-settings'
+      '@/lib/review/weekly-review-settings'
     );
     await setWeeklyReviewConfiguredWeekday(n);
     const labels = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -603,7 +603,7 @@ export async function commitReviewSettings(
   const dailyMinute = draftNumber(draft, 'daily_reminder_minute');
   if (dailyEnabled != null || dailyHour != null || dailyMinute != null) {
     const { getDailyReviewReminderSettings, setDailyReviewReminderSettings } =
-      await import('@/lib/daily-review-reminder-settings');
+      await import('@/lib/review/daily-review-reminder-settings');
     const prev = await getDailyReviewReminderSettings();
     const next = {
       enabled: dailyEnabled ?? prev.enabled,
@@ -623,7 +623,7 @@ export async function commitReviewSettings(
   const weeklyMinute = draftNumber(draft, 'weekly_reminder_minute');
   if (weeklyEnabled != null || weeklyHour != null || weeklyMinute != null) {
     const { getWeeklyReviewReminderSettings, setWeeklyReviewReminderSettings } =
-      await import('@/lib/weekly-review-reminder-settings');
+      await import('@/lib/review/weekly-review-reminder-settings');
     const prev = await getWeeklyReviewReminderSettings();
     const next = {
       enabled: weeklyEnabled ?? prev.enabled,
@@ -643,7 +643,7 @@ export async function commitReviewSettings(
   const streakBonus = draftNumber(draft, 'streak7_bonus_points');
   if (pointsEnabled != null || dailyReward != null || streakBonus != null) {
     const { loadReviewPointsSettings, saveReviewPointsSettings } = await import(
-      '@/lib/review-points-settings'
+      '@/lib/review/review-points-settings'
     );
     const prev = await loadReviewPointsSettings();
     const next = {

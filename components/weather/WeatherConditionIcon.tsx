@@ -6,7 +6,7 @@ import {
   qweatherColorIconUrl,
   qweatherMonoIconUrl,
   weatherFallbackIcon,
-} from '@/lib/weather-visuals';
+} from '@/hooks/bridges/weather-visuals';
 import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -47,7 +47,7 @@ export function WeatherConditionIcon({
     setStage(forceFallback ? 'fallback' : colorUrl ? 'color' : monoUrl ? 'mono' : 'fallback');
   }, [colorUrl, forceFallback, monoUrl]);
 
-  const fallback: AppIconName = weatherFallbackIcon(text, icon);
+  const fallback = weatherFallbackIcon(text, icon) as AppIconName;
   const uri = stage === 'color' ? colorUrl : stage === 'mono' ? monoUrl : null;
 
   if (!uri || stage === 'fallback') {

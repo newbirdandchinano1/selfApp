@@ -4,18 +4,18 @@ import {
   type WishBoxShadowSet,
 } from '@/constants/wish-box-ui';
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
-import { aiWishBoardSuggestNext } from '@/lib/ai-api-client';
-import type { WishBoardSuggestNextCandidate } from '@/lib/ai-types';
+import { aiWishBoardSuggestNext } from '@/hooks/bridges/ai-api-client';
+import type { WishBoardSuggestNextCandidate } from '@/lib/assistant/ai-types';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import {
   DEFAULT_WISH_BOARD_ICON_KEY,
   WISH_BOARD_ICON_OPTIONS,
 } from '@/lib/constants/wish-board-icons';
-import { getPointsEarnedThisMonth } from '@/lib/repositories/points/points';
 import {
+  getPointsEarnedThisMonth,
   listWishBoardItems,
   listWishRedeemRecords,
-} from '@/lib/repositories/wish-board/wish-board';
+} from '@/hooks/wish-board/wish-board-entity-writes';
 import type { WishBoardWishType } from '@/lib/repositories/wish-board/wish-board.types';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';

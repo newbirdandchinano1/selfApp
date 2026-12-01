@@ -1,5 +1,5 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { getRecipePalette } from '@/lib/recipe-theme';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation, useRouter } from 'expo-router';
 import React, { useCallback } from 'react';

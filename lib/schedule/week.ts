@@ -1,4 +1,4 @@
-import { addDaysToLogicalYmd, formatLocalYmdFromDate, logicalYmdToLocalDate } from '@/lib/tasks-logical-day';
+import { addDaysToLogicalYmd, formatLocalYmdFromDate, logicalYmdToLocalDate } from '@/lib/tasks/tasks-logical-day';
 import { isValidYmd } from '@/lib/schedule/ymd';
 
 export { isValidYmd };

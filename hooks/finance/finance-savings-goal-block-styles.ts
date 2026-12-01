@@ -1,0 +1,275 @@
+import { Radius, Spacing } from '@/constants/design-tokens';
+import { StyleSheet } from 'react-native';
+
+export const styles = StyleSheet.create({
+  goalCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingVertical: 10,
+    paddingHorizontal: 11,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  goalCardEmbedded: {
+    borderRadius: 0,
+    paddingHorizontal: 0,
+    paddingTop: 10,
+    paddingBottom: 2,
+  },
+  goalIc: {
+    width: 31,
+    height: 31,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  goalMain: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  goalTop: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  goalTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  goalAmount: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  goalTrack: {
+    height: 3,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  goalFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  goalSub: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  goalSubText: {
+    fontSize: 10,
+    fontWeight: '500',
+    flexShrink: 1,
+  },
+  goalPredict: {
+    fontSize: 10,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  mergedKicker: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  mergedHint: {
+    fontSize: 11,
+    fontWeight: '500',
+    lineHeight: 14,
+    marginTop: 1,
+  },
+  mergedValue: {
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    marginTop: 2,
+  },
+  kav: {
+    flex: 1,
+  },
+  overlayInner: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(15, 23, 42, 0.42)',
+  },
+  sheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    gap: 12,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  sheetTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  clearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  clearBtnText: {
+    color: '#ef4444',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  sheetHint: {
+    fontSize: 13,
+    fontWeight: '500',
+    lineHeight: 18,
+    marginBottom: 4,
+  },
+  inputRow: {
+    borderRadius: Radius.lg,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dateRow: {
+    justifyContent: 'space-between',
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    minWidth: 72,
+  },
+  yuan: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  amountInput: {
+    flex: 1,
+    fontSize: 20,
+    fontWeight: '800',
+    padding: 0,
+  },
+  dateValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  dateOverlayRoot: {
+    zIndex: 999,
+    elevation: 99,
+  },
+  dateOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  dateScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(15, 23, 42, 0.42)',
+  },
+  dateSheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    overflow: 'hidden',
+  },
+  dateSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  dateSheetTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  dateSheetDone: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  datePreview: {
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    marginTop: 14,
+    marginBottom: 6,
+    paddingHorizontal: 20,
+  },
+  monthNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  monthNavBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  weekdayRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 12,
+    marginBottom: 4,
+  },
+  weekdayCell: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  monthGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+  },
+  dayCell: {
+    width: `${100 / 7}%`,
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayHit: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayCellText: {
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 18,
+    textAlign: 'center',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
+  saveBtn: {
+    marginTop: Spacing.md,
+    borderRadius: Radius.xl,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  saveBtnText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+});

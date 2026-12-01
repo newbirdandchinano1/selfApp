@@ -1,10 +1,10 @@
 /**
  * 习惯缺口 → 今日补打建议（只读，不自动打卡）。
  */
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+
 import type { TaskAiHabitSummary, TaskHabitNudgeJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { analyzeTaskHabitNudge } from '@/lib/zhipu-image-parse';
+import { analyzeTaskHabitNudge } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 export type AiHabitNudgeSheetProps = {
   visible: boolean;

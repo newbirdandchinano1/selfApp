@@ -1,7 +1,7 @@
 import { AppCard } from '@/components/ui/app-card';
 import { getMinTouchTarget, Radius, Shadows, Spacing, Typography } from '@/constants/design-tokens';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { REVIEW_PAGE_PADDING_X, reviewContentMaxWidth } from '@/lib/review-layout';
+import { REVIEW_PAGE_PADDING_X, reviewContentMaxWidth } from '@/lib/review/review-layout';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
 import {

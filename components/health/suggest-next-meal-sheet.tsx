@@ -1,21 +1,21 @@
 /**
  * 「补一餐」：今日缺口 → AI 建议（tips / 快捷卡 / 菜谱 / 草稿）；不自动写库。
  */
-import { useHealthHomeTheme } from '@/constants/health-home-theme';
+
 import type { FoodQuickAddHint, FoodRecipeHint } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { formatDietaryPrefsForAi, loadDietaryPrefs } from '@/lib/dietary-prefs';
+import { formatDietaryPrefsForAi, loadDietaryPrefs } from '@/hooks/bridges/dietary-prefs';
 import {
   formatQuickAddMetricSummary,
   type QuickAddCardItem,
-} from '@/lib/quick-add-cards';
-import { buildRecipeAiSummaries } from '@/lib/recipe-ai-context';
-import { loadRecipeStore } from '@/lib/recipes';
+} from '@/hooks/bridges/quick-add-cards';
+import { buildRecipeAiSummaries } from '@/hooks/bridges/recipe-ai-context';
+import { loadRecipeStore } from '@/hooks/bridges/recipes';
 import {
   suggestFoodNextMeal,
   type FoodSuggestNextMealDraft,
   type FoodSuggestNextMealJson,
-} from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/zhipu-image-parse';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -28,6 +28,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHealthHomeTheme } from '@/hooks/use-health-home-theme';
 
 export type SuggestNextMealGapContext = {
   todayYmd: string;

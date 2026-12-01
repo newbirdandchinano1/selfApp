@@ -5,7 +5,7 @@ import {
 } from '@/components/recipe/recipe-glass-tab-bar';
 import { RecipeHubHeader } from '@/components/recipe/recipe-hub-header';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { getRecipePalette } from '@/lib/recipe-theme';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';

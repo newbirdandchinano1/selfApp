@@ -1,15 +1,15 @@
 import { makeTimestampEntityId } from '@/lib/entity-id';
-import { getHabitById, updateHabit } from '@/lib/repositories/habits/habit';
 import {
   getCheckInsMapByHabitId,
   upsertHabitDayCount,
-} from '@/lib/repositories/habits/habit-check-in';
-import { parseHabitDailyGoal } from '@/lib/repositories/habits/habit-goal';
-import { parseHabitKind } from '@/lib/repositories/habits/habit-kind';
+} from './habit-check-in';
+import { getHabitById, updateHabit } from './habit';
+import { parseHabitDailyGoal } from './habit-goal';
+import { parseHabitKind } from './habit-kind';
 import {
   getTaskPeriodRange,
   parseTaskRepeatPeriod,
-} from '@/lib/repositories/habits/habit-task-period';
+} from './habit-task-period';
 
 export type HabitSubItem = {
   id: string;

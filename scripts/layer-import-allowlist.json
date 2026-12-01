@@ -1,0 +1,12 @@
+{
+  "generatedAt": "2026-11-29T12:20:52.603Z",
+  "note": "5.C.2 基线：entries=[]。禁止 kind=must 长期豁免；新违例改代码。kind=temp 仅临时且须非 TBD plan。刷新：npm run check:layers:triage。",
+  "summary": {
+    "total": 0,
+    "must": 0,
+    "temp": 0,
+    "byRule": {},
+    "byRuleKind": {}
+  },
+  "entries": []
+}

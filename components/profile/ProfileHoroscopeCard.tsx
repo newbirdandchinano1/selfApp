@@ -8,7 +8,7 @@ import { useWeatherAwareFoldTheme as useFoldTheme } from '@/hooks/use-weather-aw
 import {
   apiExternalHoroscope,
   type ExternalHoroscopeDayLike,
-} from '@/lib/api/endpoints/external';
+} from '@/hooks/bridges/api/endpoints/external';
 import { toUserMessage } from '@/lib/app-feedback';
 import { resolveZodiacVisual } from '@/lib/zodiac-visuals';
 import { useRouter } from 'expo-router';

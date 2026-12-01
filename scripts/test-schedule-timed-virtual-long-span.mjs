@@ -82,10 +82,30 @@ assert.equal(
   false,
 );
 
+const ev = (id, startMinutes, endMinutes, extra = {}) => ({
+  id,
+  startMinutes,
+  endMinutes,
+  allDay: false,
+  kind: 'frog',
+  title: id,
+  done: false,
+  overdue: false,
+  priority: 0,
+  ...extra,
+});
+
 const laid = layoutOverlappingEvents([
-  { id: 'long', startMinutes: timed.startMinutes, endMinutes: timed.endMinutes, allDay: false },
-  { id: 'short', startMinutes: 15 * 60, endMinutes: 15 * 60 + 30, allDay: false },
+  ev('long', timed.startMinutes, timed.endMinutes),
+  ev('short', 15 * 60, 15 * 60 + 30),
 ]);
 assert.equal(laid.length, 2);
+
+// 残缺 title / kind 不得炸布局排序（8.B.5）
+const laidBare = layoutOverlappingEvents([
+  { id: 'bare-a', startMinutes: 900, endMinutes: 960, allDay: false },
+  { id: 'bare-b', startMinutes: 930, endMinutes: 990, allDay: false },
+]);
+assert.equal(laidBare.length, 2);
 
 console.log('ok: long timed span 13:00–17:00 through lunch');

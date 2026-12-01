@@ -2,32 +2,33 @@ import {
   FoldPopIn,
   FoldRiseIn,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
+} from '@/hooks/fold-motion';
 import { FinanceCategoryPicker } from '@/components/finance/finance-category-picker';
 import { FinanceFoldSwitch } from '@/components/finance/finance-fold-switch';
 import { Skeleton } from '@/components/ui';
 import { Layout } from '@/constants/design-tokens';
-import { useFinanceFoldTheme } from '@/constants/finance-fold-theme';
+import { useFinanceFoldTheme } from '@/hooks/use-finance-fold-theme';
+
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
 import { formatFinanceHappenedAt, parseStoredDatetime } from '@/lib/api-mysql-datetime';
-import { fetchFinanceCatalog } from '@/lib/finance-page-api';
-import { useFinanceSheetCategories } from '@/lib/finance-transaction-sheet/use-sheet-categories';
-import { notifyFinanceSheetSaved } from '@/lib/finance-transaction-sheet/controller';
-import { FINANCE_SHEET_CATEGORY_ID_PREFIX } from '@/lib/repositories/finance/finance-sheet-category';
+import { fetchFinanceCatalog } from '@/hooks/bridges/finance-page-api';
+import { useFinanceSheetCategories } from '@/hooks/bridges/finance-transaction-sheet/use-sheet-categories';
+import { notifyFinanceSheetSaved } from '@/hooks/bridges/finance-transaction-sheet/controller';
+import { FINANCE_SHEET_CATEGORY_ID_PREFIX } from '@/hooks/bridges/repositories/finance/finance-sheet-category';
 import {
   deleteFinanceTransaction,
   getFinanceTransactionById,
   updateFinanceTransaction,
-} from '@/lib/repositories/finance/finance';
+} from '@/hooks/bridges/repositories/finance/finance';
 import type { FinanceAccountBalanceRow, FinanceTransactionRow } from '@/lib/repositories/finance/finance.types';
 import {
   budgetExtraPatchForTransaction,
   isExpenseIncludedInBudget,
   isIncomeIncludedInBudget,
-} from '@/lib/repositories/finance/finance-transaction-extra';
-import { tryPersistFinanceTxnAiComment } from '@/lib/repositories/finance/finance-txn-ai-comment';
-import { suggestFinanceCategory } from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/repositories/finance/finance-transaction-extra';
+import { tryPersistFinanceTxnAiComment } from '@/hooks/bridges/repositories/finance/finance-txn-ai-comment';
+import { suggestFinanceCategory } from '@/hooks/bridges/zhipu-image-parse';
 import { MaterialIcons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useLocalSearchParams, useRouter } from 'expo-router';

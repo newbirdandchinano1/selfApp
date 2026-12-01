@@ -14,3 +14,13 @@ export const INBOX_PROJECT_RETENTION_DAYS = INBOX_PROJECT_FULL_RETENTION_DAYS;
 export function isProjectInInboxCategory(categoryId: string | null | undefined): boolean {
   return !categoryId || categoryId === INBOX_PROJECT_CATEGORY_ID;
 }
+
+/** 项目是否属于当前分类 Tab（与列表展示过滤一致） */
+export function projectBelongsToTab(
+  project: { category_id?: string | null },
+  projectTab: string,
+): boolean {
+  if (projectTab === 'all') return !isProjectInInboxCategory(project.category_id);
+  if (projectTab === INBOX_PROJECT_CATEGORY_ID) return isProjectInInboxCategory(project.category_id);
+  return String(project.category_id ?? '') === projectTab;
+}

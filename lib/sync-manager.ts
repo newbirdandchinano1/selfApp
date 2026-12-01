@@ -3,6 +3,9 @@
  * 预热：登录/启动 bootstrapIfNeeded；失败不得标 bootstrap_done。
  * 失效：SSE / 回前台 / 轮询 pullChanges、用户下拉 refreshFromUser、本机写成功后 UPSERT。
  * 丢弃：登出清 token 时 discard 本地业务表。
+ *
+ * 3.A.3：本文件只做队列/运行时；脏表与行上传见 SYNC_KERNEL.md。
+ * 业务写请走 `@/lib/services/page-dirty-push` 或 `requestPush`，禁止私自 flush。
  */
 import { AppState, type AppStateStatus } from 'react-native';
 

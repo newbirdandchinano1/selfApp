@@ -4,11 +4,12 @@
 import {
   FOLD_MOTION_EASE,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
-import { TaskFoldMotion, useTaskFoldTheme } from '@/constants/task-fold-theme';
+} from '@/hooks/fold-motion';
+import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import React from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 

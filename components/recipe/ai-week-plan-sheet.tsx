@@ -6,15 +6,15 @@ import {
   buildRecipeAiSummaries,
   isMealSlot,
   weekRangeContaining,
-} from '@/lib/recipe-ai-context';
+} from '@/hooks/bridges/recipe-ai-context';
 import {
   addRecipePlanEntry,
   mealSlotLabel,
   type RecipePlanStore,
-} from '@/lib/recipe-plan';
-import { getRecipePalette } from '@/lib/recipe-theme';
-import type { RecipeStore } from '@/lib/recipes';
-import { suggestRecipeWeekPlan } from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/recipe-plan';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
+import type { RecipeStore } from '@/lib/home/recipes';
+import { suggestRecipeWeekPlan } from '@/hooks/bridges/zhipu-image-parse';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {

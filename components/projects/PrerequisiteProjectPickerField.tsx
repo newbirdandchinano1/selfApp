@@ -3,7 +3,7 @@ import {
   useFoldBottomSheetRequestClose,
 } from '@/components/ui/fold-bottom-sheet';
 import type { ProjectRow } from '@/lib/repositories/projects/project.types';
-import { validatePrerequisiteSelection } from '@/lib/repositories/projects/project-prerequisites';
+import { validatePrerequisiteSelection } from '@/hooks/bridges/repositories/projects/project-prerequisites';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Alert } from '@/lib/app-feedback';

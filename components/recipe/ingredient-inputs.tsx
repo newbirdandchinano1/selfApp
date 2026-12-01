@@ -1,7 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { RecipeIngredient } from '@/lib/recipes';
+import type { RecipeIngredient } from '@/lib/home/recipes';
 
 export const RECIPE_INGREDIENT_NAME_MAX = 200;
 export const RECIPE_INGREDIENT_AMOUNT_MAX = 200;

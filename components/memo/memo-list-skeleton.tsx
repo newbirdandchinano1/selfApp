@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spacing } from '@/constants/design-tokens';
+import { memoSkeletonPapers } from '@/components/memo/memo-paper';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
-/** 与 memo-paper 便利贴色同系：奶油 / sage / 琥珀浅洗 */
-const PAPERS = ['#E4EDE7', '#F3EBD8', '#DDE6DF', '#EFE6D4', '#E8F0EB'];
 const HEIGHTS = [128, 168, 112, 148, 136, 156];
 
 /**
@@ -13,7 +13,12 @@ const HEIGHTS = [128, 168, 112, 148, 136, 156];
  * 仅备忘录使用；其它 CRUD 页面仍走默认 spinner。
  */
 export function MemoListSkeleton() {
-  const notes = HEIGHTS.map((height, index) => ({ height, color: PAPERS[index % PAPERS.length] }));
+  const { isDark } = useAppTheme();
+  const papers = useMemo(() => memoSkeletonPapers(isDark), [isDark]);
+  const notes = HEIGHTS.map((height, index) => ({
+    height,
+    color: papers[index % papers.length]!,
+  }));
   const left = notes.filter((_, index) => index % 2 === 0);
   const right = notes.filter((_, index) => index % 2 === 1);
 

@@ -1,5 +1,5 @@
 import { FinanceDeeplinkLoading } from '@/components/finance/finance-deeplink-loading';
-import { setFinanceSheetLaunchIntent } from '@/lib/finance-transaction-sheet/controller';
+import { setFinanceSheetLaunchIntent } from '@/hooks/bridges/finance-transaction-sheet/controller';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 

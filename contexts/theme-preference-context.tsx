@@ -1,3 +1,11 @@
+/**
+ * 外观偏好 Context（4.C.1）：只订阅/持久化 preference 与解析 colorScheme。
+ * 无业务刷新、无 page-api / repository 依赖。
+ */
+/**
+ * 4.C.1：主题偏好 Context —— 只订阅/持久化 preference 与派生 colorScheme。
+ * 无业务 Store / page-api / 域刷新副作用。
+ */
 import {
   loadThemePreference,
   resolveColorScheme,

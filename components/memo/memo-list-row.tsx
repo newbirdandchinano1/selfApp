@@ -5,22 +5,23 @@ import { MotionPressable } from '@/components/ui';
 import { Layout, Motion, Spacing } from '@/constants/design-tokens';
 import { MemoText, memoTagStyle } from '@/constants/memo-ui';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
-import { memoListPreviewTitle, type MemoItem } from '@/lib/memos';
-import { plainTextFromBody } from '@/lib/memo-richdoc/plain-text';
+import { memoListPreviewTitle, type MemoItem } from '@/hooks/bridges/memos';
+import { plainTextFromBody } from '@/hooks/bridges/memo-richdoc/plain-text';
 import type { TagRow } from '@/lib/repositories/tags/tag.types';
 import { MaterialIcons } from '@expo/vector-icons';
 
+import { useAppTheme } from '@/hooks/use-app-theme';
+
 import {
-  MEMO_INK,
-  MEMO_INK_SOFT,
-  MEMO_WASH,
+  memoInk,
+  memoInkSoft,
+  memoPaperColor,
+  memoWash,
   Thumbtack,
   shiftPaper,
 } from './memo-paper';
 import { hasMemoExpanded, markMemoExpanded } from './use-memo-list-motion';
 
-const INK = MEMO_INK;
-const INK_SOFT = MEMO_INK_SOFT;
 /** 卷起时只露出轴的厚度，文字不缩放。 */
 const ROLL_CLOSED = 18;
 
@@ -69,9 +70,13 @@ export function MemoListRow({
   onLongPress,
   onAiPress,
 }: Props) {
+  const { isDark } = useAppTheme();
   const pinned = Boolean(item.is_pinned);
-  const paper = '#FBF8F1';
-  const edge = shiftPaper(paper, -14);
+  const paper = memoPaperColor(item.id, isDark);
+  const edge = shiftPaper(paper, isDark ? 14 : -14);
+  const ink = memoInk(isDark);
+  const inkSoft = memoInkSoft(isDark);
+  const wash = memoWash(isDark);
   // The memo surface now follows the shared paper/card language used by the
   // other profile modules. Keep the stable paper color for detail continuity,
   // but remove the per-card rotation so text remains calm and scannable.
@@ -182,38 +187,49 @@ export function MemoListRow({
           style={[
             styles.note,
             wide ? styles.noteWide : null,
-            { backgroundColor: paper, borderBottomColor: edge },
+            {
+              backgroundColor: paper,
+              borderBottomColor: edge,
+              borderColor: isDark ? 'rgba(230,221,206,0.12)' : 'rgba(33,69,58,0.14)',
+            },
           ]}>
-          <View pointerEvents="none" style={styles.sheen} />
+          <View pointerEvents="none" style={[styles.sheen, isDark ? styles.sheenDark : null]} />
           <View pointerEvents="none" style={styles.rules}>
             {Array.from({ length: lineCount }).map((_, index) => (
               <View key={index} style={[styles.rule, { top: (wide ? 58 : 50) + index * (wide ? 24 : 22) }]} />
             ))}
           </View>
-          <Animated.View pointerEvents="none" style={[styles.highlightWash, { opacity: highlight }]} />
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.highlightWash,
+              isDark ? styles.highlightWashDark : null,
+              { opacity: highlight },
+            ]}
+          />
           <View style={styles.noteHead}>
             <MotionPressable
               onPress={() => onAiPress(item)}
               accessibilityLabel="AI 分析"
               hitSlop={6}
               style={styles.aiBtn}>
-              <MaterialIcons name="auto-awesome" size={wide ? 18 : 16} color={INK_SOFT} />
+              <MaterialIcons name="auto-awesome" size={wide ? 18 : 16} color={inkSoft} />
             </MotionPressable>
           </View>
-          <Text style={[styles.title, wide ? styles.titleWide : null]} numberOfLines={wide ? 4 : 3}>
+          <Text style={[styles.title, wide ? styles.titleWide : null, { color: ink }]} numberOfLines={wide ? 4 : 3}>
             {memoListPreviewTitle(item)}
           </Text>
-          <Text style={[styles.body, wide ? styles.bodyWide : null]} numberOfLines={lineCount}>
+          <Text style={[styles.body, wide ? styles.bodyWide : null, { color: ink }]} numberOfLines={lineCount}>
             {stickyPreview(item, wide)}
           </Text>
           {tags.length > 0 ? (
             <View style={styles.tagRow}>
               {tags.slice(0, wide ? 4 : 3).map(t => {
-                const tagStyle = memoTagStyle(t.color, false);
+                const tagStyle = memoTagStyle(t.color, isDark);
                 return (
-                  <View key={t.id} style={[styles.miniTag, { backgroundColor: MEMO_WASH }]}>
+                  <View key={t.id} style={[styles.miniTag, { backgroundColor: wash }]}>
                     <View style={[styles.tagDot, { backgroundColor: tagStyle.color }]} />
-                    <Text style={styles.miniTagText} numberOfLines={1}>
+                    <Text style={[styles.miniTagText, { color: ink }]} numberOfLines={1}>
                       {t.name}
                     </Text>
                   </View>
@@ -222,22 +238,22 @@ export function MemoListRow({
             </View>
           ) : null}
           {item.ai_evaluation ? (
-            <Text style={styles.aiText} numberOfLines={wide ? 3 : 2}>
+            <Text style={[styles.aiText, { color: inkSoft }]} numberOfLines={wide ? 3 : 2}>
               AI · {item.ai_evaluation}
             </Text>
           ) : aiPending ? (
             <View style={styles.aiPending}>
-              <ActivityIndicator color={INK} size="small" style={styles.aiSpinner} />
-              <Text style={styles.aiText}>AI 分析中…</Text>
+              <ActivityIndicator color={ink} size="small" style={styles.aiSpinner} />
+              <Text style={[styles.aiText, { color: inkSoft }]}>AI 分析中…</Text>
             </View>
           ) : null}
           {converting ? (
             <View style={styles.aiPending}>
-              <ActivityIndicator color={INK} size="small" style={styles.aiSpinner} />
-              <Text style={styles.aiText}>转换中…</Text>
+              <ActivityIndicator color={ink} size="small" style={styles.aiSpinner} />
+              <Text style={[styles.aiText, { color: inkSoft }]}>转换中…</Text>
             </View>
           ) : (
-            <Text style={[styles.time, wide ? styles.timeWide : null]} numberOfLines={1}>
+            <Text style={[styles.time, wide ? styles.timeWide : null, { color: inkSoft }]} numberOfLines={1}>
               {timeLabel}
             </Text>
           )}
@@ -338,6 +354,9 @@ const styles = StyleSheet.create({
     height: 5,
     backgroundColor: 'rgba(255,255,255,0.18)',
   },
+  sheenDark: {
+    backgroundColor: 'rgba(242,238,228,0.06)',
+  },
   rules: {
     display: 'none',
   },
@@ -352,17 +371,20 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(255,255,255,0.55)',
   },
+  highlightWashDark: {
+    backgroundColor: 'rgba(169,199,185,0.22)',
+  },
   noteHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
     marginBottom: 6,
   },
-  time: { ...MemoText.time, color: INK_SOFT, marginTop: 10, paddingRight: 8 },
+  time: { ...MemoText.time, marginTop: 10, paddingRight: 8 },
   timeWide: { fontSize: 13 },
-  title: { ...MemoText.listTitle, color: INK, marginBottom: 6, fontWeight: '600' },
+  title: { ...MemoText.listTitle, marginBottom: 6, fontWeight: '600' },
   titleWide: { fontSize: 20, lineHeight: 26 },
-  body: { ...MemoText.preview, color: INK, lineHeight: 22 },
+  body: { ...MemoText.preview, lineHeight: 22 },
   bodyWide: { fontSize: 16, lineHeight: 24 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 10 },
   miniTag: {
@@ -376,8 +398,8 @@ const styles = StyleSheet.create({
     maxWidth: 120,
   },
   tagDot: { width: 6, height: 6, borderRadius: 3 },
-  miniTagText: { ...MemoText.tag, color: INK, fontWeight: '600', flexShrink: 1 },
-  aiText: { ...MemoText.caption, color: INK_SOFT, marginTop: 8 },
+  miniTagText: { ...MemoText.tag, fontWeight: '600', flexShrink: 1 },
+  aiText: { ...MemoText.caption, marginTop: 8 },
   aiPending: {
     flexDirection: 'row',
     alignItems: 'center',

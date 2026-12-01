@@ -3,11 +3,11 @@
  * 左：竖线 + 彩点 + 语义时段标签；右：浅底圆角事件卡，同刻横向多栏。
  * 全天独立顶栏；break 禁排区仅弱提示，不画旧课表厚休息行。
  */
-import { FOLD_MOTION_EASE } from '@/components/review/fold-motion';
-import { TaskFoldMotion, useTaskFoldTheme } from '@/constants/task-fold-theme';
+import { FOLD_MOTION_EASE } from '@/hooks/fold-motion';
+import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
-import { formatMinutesAsHm, type AxisLike } from '@/lib/schedule/axis';
+import { formatMinutesAsHm, type AxisLike } from '@/hooks/bridges/schedule/axis';
 import {
   eventFrameInAxis,
   layoutCardsHorizontally,
@@ -15,8 +15,8 @@ import {
   splitAllDayEvents,
   timelineBodyHeightPx,
   TIMELINE_MINUTE_PX,
-} from '@/lib/schedule/timeline/layout';
-import { semanticBucketsForAxis } from '@/lib/schedule/timeline/labels';
+} from '@/hooks/bridges/schedule/timeline/layout';
+import { semanticBucketsForAxis } from '@/hooks/bridges/schedule/timeline/labels';
 import type { TimelineEvent } from '@/lib/schedule/timeline/types';
 import type { ScheduleBreak } from '@/lib/schedule/types';
 import React from 'react';
@@ -29,6 +29,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 import { AllDayRow } from '@/components/tasks/timeline/AllDayRow';
 import { TimelineEventCard } from '@/components/tasks/timeline/TimelineEventCard';

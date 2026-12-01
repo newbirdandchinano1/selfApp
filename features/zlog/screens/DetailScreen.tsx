@@ -14,7 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/colors';
-import { api } from '../api/client';
+import { loadZlogPost } from '@/hooks/zlog/zlog-entity-writes';
 import type { PostVO } from '../api/types';
 import { useAppStore } from '../store/AppStore';
 import { GradientCover } from '../components/GradientCover';
@@ -48,8 +48,7 @@ export default function DetailScreen() {
     }
     let alive = true;
     setLoading((prev) => (post ? prev : true));
-    api
-      .getPost(postId)
+    loadZlogPost(postId)
       .then((data) => {
         if (!alive) return;
         setPost((prev) => ({ ...(prev || {}), ...data }));

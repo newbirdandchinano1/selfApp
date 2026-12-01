@@ -5,7 +5,7 @@
 import type {
   AgentPetTaskProgress,
   AgentPetVisualState,
-} from '@/components/agent-pet/types/agentPet.types';
+} from '@/types/agent-pet';
 
 export type AgentPetEvent =
   | { type: 'bubble'; text: string; force?: boolean }

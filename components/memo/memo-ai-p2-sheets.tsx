@@ -5,7 +5,7 @@
 import { useMemoCenterSheetClose } from '@/components/memo/memo-center-sheet';
 import { AppButton, MotionPressable } from '@/components/ui';
 import { MemoText } from '@/constants/memo-ui';
-import type { MemoLinkSuggestJson } from '@/lib/ai-types';
+import type { MemoLinkSuggestJson } from '@/lib/assistant/ai-types';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';

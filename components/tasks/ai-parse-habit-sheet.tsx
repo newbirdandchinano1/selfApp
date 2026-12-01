@@ -1,11 +1,11 @@
 /**
  * 习惯「AI 填入」：一句话解析后回填表单字段，确认仍走保存。
  */
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+
 import type { TaskParseHabitJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks-logical-day';
-import { parseTaskHabit } from '@/lib/zhipu-image-parse';
+import { getDayBoundarySync, getLogicalLocalYmd } from '@/hooks/bridges/tasks-logical-day';
+import { parseTaskHabit } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,6 +17,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 export type AiParseHabitSheetProps = {
   visible: boolean;

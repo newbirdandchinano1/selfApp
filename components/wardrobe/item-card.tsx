@@ -4,16 +4,11 @@ import {
   wardrobeItemHasCutout,
   wardrobeItemPhotoSurface,
 } from '@/components/wardrobe/garments';
-import { FoldRiseIn, useFoldMotionGate } from '@/components/review/fold-motion';
-import {
-  useWardrobeTheme,
-  wardrobeEm,
-  wardrobeFonts,
-  wardrobeType,
-  type WardrobePalette,
-} from '@/constants/wardrobe-theme';
+import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
+import { wardrobeEm, wardrobeFonts, wardrobeType, type WardrobePalette } from '@/constants/wardrobe-theme';
 import React, { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
 
 export type ItemCardProps = {
   item: WardrobeItem;

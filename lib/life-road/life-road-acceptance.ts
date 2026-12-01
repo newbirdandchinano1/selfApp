@@ -1,8 +1,8 @@
 /**
  * 道路节点清单：存于 life_road_nodes.extra_data.acceptance_criteria。
  * 年 / 季 =「目标」；月 =「任务」。
- * 顶层条目按 priority（p0 / p1 / p2）分层；年可连季、季可连月；
- * 月可嵌套子任务；叶子后可快速建项目。不进任务日历 / 积分 / 截止日期。
+ * 优先级对齐任务域艾森豪威尔四象限（P1–P4）；年可连季、季可连月；
+ * 月可嵌套子任务（任务树）；叶子后可快速建项目。不进任务日历 / 积分 / 截止日期。
  */
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import {
@@ -17,16 +17,39 @@ export const LIFE_ROAD_ACCEPTANCE_MAX_ITEMS = 40;
 export const LIFE_ROAD_ACCEPTANCE_TEXT_MAX = 80;
 export const LIFE_ROAD_ACCEPTANCE_MAX_DEPTH = 3;
 
-export const LIFE_ROAD_ACCEPTANCE_PRIORITIES = ['p0', 'p1', 'p2'] as const;
+/** P1 紧急重要 → P4 不紧急不重要（与任务四象限同序） */
+export const LIFE_ROAD_ACCEPTANCE_PRIORITIES = ['p1', 'p2', 'p3', 'p4'] as const;
 export type LifeRoadAcceptancePriority = (typeof LIFE_ROAD_ACCEPTANCE_PRIORITIES)[number];
 
 export const LIFE_ROAD_ACCEPTANCE_PRIORITY_LABELS: Record<
   LifeRoadAcceptancePriority,
   string
 > = {
-  p0: 'P0',
   p1: 'P1',
   p2: 'P2',
+  p3: 'P3',
+  p4: 'P4',
+};
+
+/** 四象限完整文案 */
+export const LIFE_ROAD_ACCEPTANCE_PRIORITY_QUADRANT: Record<
+  LifeRoadAcceptancePriority,
+  string
+> = {
+  p1: '紧急重要',
+  p2: '紧急不重要',
+  p3: '不紧急重要',
+  p4: '不紧急不重要',
+};
+
+export const LIFE_ROAD_ACCEPTANCE_PRIORITY_HINTS: Record<
+  LifeRoadAcceptancePriority,
+  string
+> = {
+  p1: '立刻做',
+  p2: '尽快处理',
+  p3: '计划安排',
+  p4: '有空再做',
 };
 
 /** 用户可见名词：年/季=目标，月=任务 */
@@ -40,7 +63,7 @@ export type LifeRoadAcceptanceItem = {
   id: string;
   text: string;
   done: boolean;
-  /** 顶层分层：p0 最高，缺省 p1（兼容旧数据） */
+  /** 顶层所属四象限：P1–P4，缺省 p1（兼容旧 p0→p1） */
   priority: LifeRoadAcceptancePriority;
   /** 年节点目标 → 连接的季 1–4 */
   link_quarter?: 1 | 2 | 3 | 4 | null;
@@ -85,8 +108,11 @@ function parsePriority(raw: unknown): LifeRoadAcceptancePriority {
   const s = String(raw ?? '')
     .trim()
     .toLowerCase();
-  if (s === 'p0' || s === '0') return 'p0';
+  // 旧版 p0（最高）→ P1；其余按四象限落位
+  if (s === 'p0' || s === '0') return 'p1';
   if (s === 'p2' || s === '2') return 'p2';
+  if (s === 'p3' || s === '3') return 'p3';
+  if (s === 'p4' || s === '4') return 'p4';
   return 'p1';
 }
 
@@ -150,19 +176,47 @@ export function createAcceptanceItem(
   };
 }
 
-/** 顶层按 P0 → P1 → P2 分层（仅 depth=1；子项仍挂在父下） */
+/** 顶层按 P1 → P4 分组（仅 depth=1；子项仍挂在父下；列表默认按任务树顺序展示） */
 export function groupAcceptanceByPriority(
   items: LifeRoadAcceptanceItem[],
 ): Record<LifeRoadAcceptancePriority, LifeRoadAcceptanceItem[]> {
   const groups: Record<LifeRoadAcceptancePriority, LifeRoadAcceptanceItem[]> = {
-    p0: [],
     p1: [],
     p2: [],
+    p3: [],
+    p4: [],
   };
   for (const it of items) {
     groups[it.priority ?? 'p1'].push(it);
   }
   return groups;
+}
+
+	/** 用某象限新列表替换全量中的该优先级根项（子树随根项一起） */
+	export function replaceAcceptancePriorityLayer(
+  all: LifeRoadAcceptanceItem[],
+  priority: LifeRoadAcceptancePriority,
+  layer: LifeRoadAcceptanceItem[],
+): LifeRoadAcceptanceItem[] {
+  const nextLayer = layer.map((it) => ({
+    ...it,
+    priority,
+    children: it.children ?? [],
+  }));
+  const out: LifeRoadAcceptanceItem[] = [];
+  let inserted = false;
+  for (const it of all) {
+    if ((it.priority ?? 'p1') === priority) {
+      if (!inserted) {
+        out.push(...nextLayer);
+        inserted = true;
+      }
+      continue;
+    }
+    out.push(it);
+  }
+  if (!inserted) out.push(...nextLayer);
+  return out;
 }
 
 export function flattenAcceptanceItems(

@@ -1,81 +1,32 @@
 /**
  * 衣橱 UI 类型与设计稿演示常量。
- * 线上数据来自 `lib/repositories/wardrobe`（SQLite + /api/app/wardrobe）；
+ * 类型 / CLOSET_ORDER 已下沉 `lib/repositories/wardrobe/wardrobe.types`（3.C.7）；
+ * 本文件再导出以兼容既有 `from '@/components/wardrobe/data'`。
  * WARDROBE_* 演示数组仅供设计对照，默认不灌入云同步。
  */
-import type { OutfitCollagePersisted } from '@/components/wardrobe/collage-model';
-
-export type WardrobeArt =
-  | 'hoodie'
-  | 'knit'
-  | 'shirt'
-  | 'pants'
-  | 'jeans'
-  | 'skirt'
-  | 'coat'
-  | 'jacket'
-  | 'dress'
-  | 'suit'
-  | 'sneaker'
-  | 'bag';
-
-export type WardrobeItem = {
-  id: string;
-  name: string;
-  category: string;
-  price: string;
-  season: string;
-  color: string;
-  brand: string;
-  wear: number;
-  warmth: string;
-  code: string;
-  fit: string;
-  art: WardrobeArt;
-  tint: string;
-  tint2: string;
-  line: string;
-  tags: string[];
-  date: string;
-  /** 主图本地 / 远程 URI */
-  image_uri?: string;
-  /** Vision 抠图透明 PNG（统一库或本地） */
-  cutout_uri?: string;
-  /** 编辑表单用：原始购买日 YYYY-MM-DD */
-  purchased_on?: string;
-  note?: string;
-  /** 收纳位置，存 extra_data.storage_location */
-  storage_location?: string;
-  /** 单品链接，存 extra_data.product_url */
-  product_url?: string;
-  /** 备注附图，存 extra_data.note_image_uri */
-  note_image_uri?: string;
-};
-
-export type WardrobeCategory = {
-  name: string;
-  ids: string[];
-  tint: string;
-  tint2: string;
-  tone: string;
-};
-
-export type WardrobeOutfit = {
-  id: string;
-  name: string;
-  occasion: string;
-  date: string;
-  wear: number;
-  items: string[];
-  note: string;
-  /** 拼图版式，来自 wardrobe_outfits.extra_data.collage */
-  collage?: OutfitCollagePersisted | null;
-};
-
-export type ClosetLayout = 'card' | 'double' | 'single';
-export type ClosetSort = 'recent' | 'category' | 'color' | 'price' | 'wear';
-export type WardrobeTab = 'closet' | 'outfits' | 'mine';
-export type SeasonFilter = 'all' | 'ss' | 'aw';
+export type {
+  WardrobeArt,
+  WardrobeItem,
+  WardrobeCategory,
+  WardrobeOutfit,
+  ClosetLayout,
+  ClosetSort,
+  WardrobeTab,
+  SeasonFilter,
+} from '@/hooks/bridges/repositories/wardrobe/wardrobe.types';
+export {
+  UNCATEGORIZED_CATEGORY_NAME,
+  CLOSET_ORDER,
+  isUncategorizedCategory,
+} from '@/hooks/bridges/repositories/wardrobe/wardrobe.types';
+import type {
+  ClosetSort,
+  SeasonFilter,
+  WardrobeCategory,
+  WardrobeItem,
+  WardrobeOutfit,
+} from '@/hooks/bridges/repositories/wardrobe/wardrobe.types';
+import { CLOSET_ORDER } from '@/hooks/bridges/repositories/wardrobe/wardrobe.types';
 
 export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
@@ -395,24 +346,7 @@ export const WARDROBE_OUTFITS: WardrobeOutfit[] = [
   },
 ];
 
-export const OCCASIONS = ['全部', '工作', '正装', '休闲', '运动', '派对', '居家', '度假'] as const;
-export const UNCATEGORIZED_CATEGORY_NAME = '未分类';
-
-export const CLOSET_ORDER = [
-  UNCATEGORIZED_CATEGORY_NAME,
-  '上衣',
-  '下装',
-  '连衣裙',
-  '外套',
-  '运动装',
-  '正装',
-  '鞋履',
-  '配饰',
-] as const;
-
-export function isUncategorizedCategory(name: string): boolean {
-  return name === UNCATEGORIZED_CATEGORY_NAME;
-}
+export { OCCASIONS } from '@/hooks/wardrobe/wardrobe-occasions';
 export const RECENT_SEARCHES = ['针织', '通勤', '雾蓝', '秋冬', '帆布鞋'];
 
 export function itemById(id: string, items: WardrobeItem[] = WARDROBE_ITEMS): WardrobeItem | undefined {

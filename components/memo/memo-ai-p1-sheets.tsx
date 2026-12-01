@@ -10,7 +10,7 @@ import type {
   MemoDraftFromImageJson,
   MemoRewriteJson,
   MemoRewriteMode,
-} from '@/lib/ai-types';
+} from '@/lib/assistant/ai-types';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import {

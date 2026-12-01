@@ -1,7 +1,7 @@
 /**
  * 复盘 P1：单栏改写 / 写前提纲 Modal 内容。
  */
-import { useFoldTheme } from '@/constants/review-fold-theme';
+
 import type {
   ReviewOutlineItem,
   ReviewOutlineResult,
@@ -20,6 +20,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 const REWRITE_MODES: { id: ReviewRewriteDimensionMode; label: string }[] = [
   { id: 'tighten', label: '精炼' },

@@ -1,3 +1,7 @@
+/**
+ * 实体 id SQLite 迁移（数据层，非 4.B.3 公共工具）。
+ * 纯 id 生成/缩短见 `@/lib/entity-id`。
+ */
 import type * as SQLite from 'expo-sqlite';
 import {
   beginCloudSqliteDirtyIgnoreBatch,

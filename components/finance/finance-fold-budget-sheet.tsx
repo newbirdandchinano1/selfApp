@@ -10,7 +10,7 @@ import {
   FOLD_MOTION_EASE,
   FoldRiseIn,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
+} from '@/hooks/fold-motion';
 import {
   financeFoldFonts,
   type FinanceFoldPalette,

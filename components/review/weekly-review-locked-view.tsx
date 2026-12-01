@@ -1,7 +1,7 @@
-import { FoldPopIn, FoldRiseIn, useFoldMotionGate } from '@/components/review/fold-motion';
+import { FoldPopIn, FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
 import { FoldCard, foldDimensionGlyph, useFoldTheme } from '@/components/review/fold-ui';
-import type { DailyEntry } from '@/components/review/review-utils';
-import { reviewContentToPlainDisplay } from '@/lib/review-journal-format';
+import type { DailyEntry } from '@/hooks/review/review-utils';
+import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import type { ReviewFieldValues } from '@/lib/repositories/insights/review-journal-body';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import { MaterialIcons } from '@expo/vector-icons';

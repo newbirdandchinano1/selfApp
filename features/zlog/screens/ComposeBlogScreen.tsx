@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/colors';
-import { api } from '../api/client';
+import { uploadZlogImage } from '@/hooks/zlog/zlog-entity-writes';
 import { useAppStore } from '../store/AppStore';
 import { useToast } from '../components/Toast';
 import { Chip } from '../components/Chip';
@@ -74,7 +74,7 @@ export default function ComposeBlogScreen() {
     if (result.canceled || !result.assets.length) return;
     setUploading(true);
     try {
-      const data = await api.uploadImage(result.assets[0].uri);
+      const data = await uploadZlogImage(result.assets[0].uri);
       setCover({ url: data.url, local: result.assets[0].uri });
       show('封面上传成功', 'ok');
     } catch (err: any) {

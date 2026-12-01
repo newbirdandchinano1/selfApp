@@ -1,0 +1,47 @@
+---
+description: selfApp 分层与 vibecoding 防屎山铁律（LAYERS / DOMAINS / GATE / VIBECODING）
+alwaysApply: true
+---
+
+# selfApp 架构守卫
+
+权威文档（均在 `selfApp/` 下）：`lib/LAYERS.md`、`lib/DOMAINS.md`、`scripts/GATE.md`。  
+**写功能 / 让 AI 改代码**：先读并遵守 `lib/VIBECODING.md`（落点配方、会话协议、回潮即停）。  
+历史账本：`改屎山代码.txt`（日常以 md 为准，勿当新功能规范）。
+
+## 单向依赖（硬）
+
+```
+UI (app|screens|components|features)
+  → Domain (hooks|contexts)
+  → Data (repositories|page-api|services|database|…)
+  → Shared (constants|types|datetime|money|…)
+```
+
+- Screen / 组件：**禁止** value-import repository / page-api / 裸 SQL；只展示 + 回调。
+- Hook：**禁止** JSX / StyleSheet；读写优先 `hooks/<域>/*-entity-writes` 或 aggregation。
+- 跨域：只走 public export；细节见 `DOMAINS.md`。
+- `check:layers` / `check:domains` / `check:file-size` 红了：**禁止**扩 allowlist 当长期豁免（file-size 仅允许带 plan 的硬债封顶）。
+
+## 落点与体量
+
+| 东西 | 落哪 | 阈值 |
+|------|------|------|
+| 路由页 | `Hook + View` 薄壳 | 壳 ideally ≤20 行 |
+| 状态/业务 | `hooks/<域>/` | 页级 Hook ideally &lt;500～800 |
+| 纯 UI | `components/<域>/`、`screens/<域>/` | 单文件 ideally &lt;800；≥1500 门禁失败 |
+| 纯计算 | helpers / Service，无 React | — |
+
+体量机器门禁：`npm run check:file-size`（soft 800 告警 / hard 1500 失败；债见 `scripts/file-size-allowlist.json`）。
+
+一次对话 / 一个 PR：只动 **1 个域、1 个关注点**。禁止「先写在页里以后再拆」。
+
+## 门禁
+
+- 开发中：按 `scripts/GATE.md`「改哪类文件必跑哪条 gate」跑最小集。
+- 合并 / 宣称完成：`npm run test:gate:p0`（含 `check:layers` + `check:file-size`）。
+- 动主 Tab 可见路径：另过 GATE.md 手测清单（白屏/乱码/写后不回显 → 拦）。
+
+## 回潮即停
+
+UI→Data 直连、Hook 内 JSX、单文件继续胀过阈值、一 PR 跨多域、为过门禁加长期 allowlist → 停手，先拆/改接线，再写功能。

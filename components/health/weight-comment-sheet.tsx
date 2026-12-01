@@ -1,12 +1,12 @@
 /**
  * 体重趋势短评（只读）；失败时展示本地规则短评 + 免责声明。
  */
-import { useHealthHomeTheme } from '@/constants/health-home-theme';
+
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import {
   analyzeFoodWeightComment,
   type FoodWeightCommentJson,
-} from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/zhipu-image-parse';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -18,6 +18,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHealthHomeTheme } from '@/hooks/use-health-home-theme';
 
 export type WeightCommentContext = {
   /** 近 14～30 日体重点 */

@@ -70,7 +70,7 @@ async function resetLocalReadCachesAfterClear(): Promise<void> {
   const { invalidateAllInflightApiTableFetches } = await import('@/lib/api-read');
   invalidateAllInflightApiTableFetches();
 
-  const { invalidateTasksCalendarLocalBaseCache } = await import('@/lib/tasks-calendar-api');
+  const { invalidateTasksCalendarLocalBaseCache } = await import('@/lib/tasks/tasks-calendar-api');
   invalidateTasksCalendarLocalBaseCache();
 
   const { clearAllApiDirtyTables } = await import('@/lib/api-incremental-sync');
@@ -82,10 +82,10 @@ async function resetLocalReadCachesAfterClear(): Promise<void> {
   const { clearTasksBootstrapVersionCache } = await import('@/lib/api-page-sync');
   await clearTasksBootstrapVersionCache();
 
-  const { clearTasksCatalogSyncCache } = await import('@/lib/tasks-catalog-api');
+  const { clearTasksCatalogSyncCache } = await import('@/lib/tasks/tasks-catalog-api');
   await clearTasksCatalogSyncCache();
 
-  const { clearTasksTableSyncCache } = await import('@/lib/tasks-table-sync');
+  const { clearTasksTableSyncCache } = await import('@/lib/tasks/tasks-table-sync');
   await clearTasksTableSyncCache();
 
   const { resetBootstrapCache } = await import('@/lib/sync-bootstrap');

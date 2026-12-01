@@ -2,7 +2,7 @@
  * 折页 · 深链 Loading：对齐设计稿 18 `/auto-ledger`、19 `/screenshot`
  * 轨道旋转 / 扫描角标 / 步骤点亮 / loadFade；无业务 UI。
  */
-import { FOLD_MOTION_EASE, useFoldMotionGate } from '@/components/review/fold-motion';
+import { FOLD_MOTION_EASE, useFoldMotionGate } from '@/hooks/fold-motion';
 import { financeFoldFonts } from '@/constants/finance-fold-theme';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';

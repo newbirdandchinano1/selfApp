@@ -1,8 +1,8 @@
 import {
-  beginApiLoading,
-  endApiLoading,
-  getApiLoadingError,
-} from '@/lib/api-loading-tracker';
+  beginAppLoading,
+  endAppLoading,
+  getAppLoadingError,
+} from './loading-shell';
 
 import { toast } from './toast-events';
 import { isServerBusyError, toUserMessage } from './to-user-message';
@@ -28,7 +28,7 @@ export async function runWithFeedback<T>(
   opts: RunWithFeedbackOptions = {},
 ): Promise<T> {
   const useLocalLoading = Boolean(opts.loading);
-  if (useLocalLoading) beginApiLoading();
+  if (useLocalLoading) beginAppLoading();
 
   try {
     const result = await action();
@@ -36,11 +36,11 @@ export async function runWithFeedback<T>(
     return result;
   } catch (err) {
     // 双弹规避：壳内已有失败卡时不再 Toast；瞬时繁忙由网络层静默重试，不打扰
-    if (!getApiLoadingError() && !isServerBusyError(err)) {
+    if (!getAppLoadingError() && !isServerBusyError(err)) {
       toast.error(toUserMessage(err, opts.errorFallback ?? '操作失败，请稍后重试'));
     }
     throw err;
   } finally {
-    if (useLocalLoading) endApiLoading();
+    if (useLocalLoading) endAppLoading();
   }
 }

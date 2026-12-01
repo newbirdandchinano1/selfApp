@@ -1,6 +1,7 @@
 import { WardrobeScreen } from '@/components/wardrobe';
 import type { WardrobeTab } from '@/components/wardrobe/data';
-import { useWardrobeTheme } from '@/constants/wardrobe-theme';
+import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
+
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import { View } from 'react-native';

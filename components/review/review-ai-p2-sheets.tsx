@@ -1,14 +1,14 @@
 /**
  * 复盘 P2：跨周期洞察 / 语音记一笔 / 模板文案建议 Modal。
  */
-import { useFoldTheme } from '@/constants/review-fold-theme';
+
 import type {
   ReviewPeriodInsightsResult,
   ReviewSuggestTemplateCopyResult,
   ReviewTemplateCopyColumn,
 } from '@/lib/ai-api-client';
-import { REVIEW_AI_ACTION_META } from '@/lib/review-ai-quick-create';
-import type { ReviewAiSuggestion, ReviewAiSuggestionAction } from '@/lib/review-ai-sections';
+import { REVIEW_AI_ACTION_META } from '@/hooks/bridges/review-ai-quick-create';
+import type { ReviewAiSuggestion, ReviewAiSuggestionAction } from '@/lib/review/review-ai-sections';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -22,6 +22,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 function toSuggestion(action: {
   action?: string;

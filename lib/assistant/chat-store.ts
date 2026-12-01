@@ -1,6 +1,8 @@
 /**
  * 全局助手多会话本地存储（阶段二）。
  * AsyncStorage；不进云同步。最多保留近期会话，避免无限膨胀。
+ *
+ * 2.H.1：跨页共享 Store（助手聊天页 / commit / 入口共用）；非 React，勿下沉为单页 Hook。
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 

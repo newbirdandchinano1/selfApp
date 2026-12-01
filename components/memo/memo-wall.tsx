@@ -4,53 +4,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAppTheme } from '@/hooks/use-app-theme';
 
-export type MemoWallTone = {
-  base: string;
-  chip: string;
-  search: string;
-  line: string;
-  ink: string;
-  muted: string;
-  /** 筛选抽屉面板 */
-  drawerPaper: string;
-  drawerCavity: string;
-  searchBg: string;
-  chipBg: string;
-};
-
-/**
- * 备忘录墙面色 — 对齐健康页奶油纸 / 松墨绿（不再用牛皮纸棕）。
- * 浅色：略深一档的奶油墙，贴便利贴；深色：同一套松墨夜色。
- */
-export function memoWallTone(isDark: boolean): MemoWallTone {
-  const h = isDark ? HEALTH_HOME_DARK : HEALTH_HOME_LIGHT;
-  if (isDark) {
-    return {
-      base: h.paper,
-      chip: h.cardMuted,
-      search: h.card,
-      line: h.lineStrong,
-      ink: h.ink,
-      muted: h.muted,
-      drawerPaper: h.card,
-      drawerCavity: h.paperAlt,
-      searchBg: 'rgba(242,238,228,0.1)',
-      chipBg: 'rgba(169,199,185,0.14)',
-    };
-  }
-  return {
-    base: h.paperAlt,
-    chip: 'rgba(255,254,248,0.82)',
-    search: 'rgba(255,254,248,0.94)',
-    line: h.lineStrong,
-    ink: h.ink,
-    muted: h.muted,
-    drawerPaper: h.paper,
-    drawerCavity: h.cardMuted,
-    searchBg: h.sageSoft,
-    chipBg: h.track,
-  };
-}
+export type { MemoWallTone } from '@/hooks/memo/memo-wall-tone';
+export { memoWallTone } from '@/hooks/memo/memo-wall-tone';
 
 /**
  * 备忘录首页的墙面。只用普通 View，避免 SVG 在 Android 上画到内容上面。

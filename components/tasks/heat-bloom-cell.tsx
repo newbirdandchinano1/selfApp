@@ -4,7 +4,7 @@
  * 选中 / 今日：双环用绝对定位叠在格上（等同 CSS box-shadow），不改变格子占位，避免后续格错位
  * 减弱动效：仅 120ms 透明度，无缩放
  */
-import { FOLD_MOTION_EASE } from '@/components/review/fold-motion';
+import { FOLD_MOTION_EASE } from '@/hooks/fold-motion';
 import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import React from 'react';
 import { Animated, Pressable, View } from 'react-native';

@@ -4,8 +4,8 @@
  */
 
 import { formatStoredDatetimeHm, parseStoredDatetime } from '@/lib/api-mysql-datetime';
-import type { TaskReminderOption } from '@/lib/task-reminder-schedule';
-import type { TaskRepeatOption } from '@/lib/task-repeat-rollover';
+import type { TaskReminderOption } from '@/lib/tasks/task-reminder-schedule';
+import type { TaskRepeatOption } from '@/lib/tasks/task-repeat-rollover';
 import {
   isLogicalDayInYmdRange,
   scheduleDateToYmd,

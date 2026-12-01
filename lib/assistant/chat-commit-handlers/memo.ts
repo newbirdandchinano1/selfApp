@@ -147,7 +147,7 @@ export async function commitMemo(draft: Record<string, unknown>): Promise<ChatCo
     draftString(draft, 'original_title') || draftString(draft, 'locate_title') || '';
 
   if (pinFlag !== null && !draftString(draft, 'body_plain') && !draftString(draft, 'body')) {
-    const { setMemoPinned, listMemos } = await import('@/lib/memos');
+    const { setMemoPinned, listMemos } = await import('@/lib/memo/memos');
     let memoId = existingId;
     // 旧卡/模型把 id 塞进 title 时，按 id 定位，勿用 id 字符串去匹配标题
     if (!memoId && titleHint && looksLikeMemoId(titleHint)) {
@@ -218,7 +218,7 @@ export async function commitMemo(draft: Record<string, unknown>): Promise<ChatCo
   const title = titleRaw || '新备忘';
   const tagIds = await resolveMemoTagIds(draft);
 
-  const { createMemo, updateMemo, listMemos } = await import('@/lib/memos');
+  const { createMemo, updateMemo, listMemos } = await import('@/lib/memo/memos');
 
   // 更新定位：只认 memo_id；缺 id 时才用「定位时标题」original_title/locate_title。
   // 禁止用可编辑的 title（用户改名后）反查，否则会找不到原备忘。
@@ -283,7 +283,7 @@ async function resolveMemoRef(
     return { error: '请指定要删除的备忘（id 或标题）' };
   }
 
-  const { getMemo, listMemos } = await import('@/lib/memos');
+  const { getMemo, listMemos } = await import('@/lib/memo/memos');
   if (explicit) {
     const row = await getMemo(explicit);
     if (row) return { id: row.id, title: row.title };
@@ -309,7 +309,7 @@ export async function commitMemoDelete(
   const ref = await resolveMemoRef(draft);
   if ('error' in ref) return fail('incomplete_draft', ref.error);
 
-  const { deleteMemo } = await import('@/lib/memos');
+  const { deleteMemo } = await import('@/lib/memo/memos');
   const deleted = await deleteMemo(ref.id);
   if (!deleted) return fail('memo_missing', '找不到要删除的备忘');
   await requestPushPending();

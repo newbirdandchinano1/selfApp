@@ -4,7 +4,12 @@
  */
 import { Platform, type TextStyle } from 'react-native';
 
-import { useAppTheme } from '@/hooks/use-app-theme';
+import {
+  BRAND_AMBER_DARK,
+  BRAND_INK2_DARK,
+  BRAND_PAPER_DARK,
+  BRAND_PINE_DARK,
+} from '@/constants/brand-shared';
 import { wardrobeEm, wardrobeFonts } from '@/constants/wardrobe-theme';
 
 export const LIFE_ROAD_LIGHT = {
@@ -27,7 +32,7 @@ export const LIFE_ROAD_LIGHT = {
   sage3: '#C5D6C8',
   amber: '#E0B35A',
   amber2: '#F3E3C7',
-  amber3: '#E0B072',
+  amber3: BRAND_AMBER_DARK,
   clay: '#BF6F52',
   clay2: '#F1DCD2',
   line: 'rgba(30, 57, 50, 0.08)',
@@ -42,7 +47,7 @@ export const LIFE_ROAD_LIGHT = {
   onRoadMute: 'rgba(245,243,232,0.47)',
   onRoadDir: '#F5F3E8',
   onRoadFocus: 'rgba(245,243,232,0.9)',
-  openAccent: '#A9C7B9',
+  openAccent: BRAND_PINE_DARK,
   /** 道路树主卡（半透明奶油纸） */
   treeCard: 'rgba(250,248,240,0.72)',
   /** 顶栏返回 / 次级面板 */
@@ -89,26 +94,26 @@ export type LifeRoadPalette = { readonly [K in keyof typeof LIFE_ROAD_LIGHT]: st
 
 /** 松林夜：对齐 HTML `.theme-dark` */
 export const LIFE_ROAD_DARK: LifeRoadPalette = {
-  paper: '#121A16',
+  paper: BRAND_PAPER_DARK,
   paper2: '#1E2C25',
   card: '#17211C',
   card2: '#1E2C25',
   white: '#1E2C25',
-  ink: '#A9C7B9',
-  ink2: '#C6D0C9',
+  ink: BRAND_PINE_DARK,
+  ink2: BRAND_INK2_DARK,
   ink3: '#8AA89A',
   muted: '#526E60',
   muted2: '#3E564B',
-  pine: '#A9C7B9',
+  pine: BRAND_PINE_DARK,
   pine2: '#8DB5A3',
   pine3: '#6D9482',
   pine4: '#3E6556',
   sage: '#769988',
   sage2: 'rgba(118,153,136,0.22)',
   sage3: 'rgba(169,199,185,0.28)',
-  amber: '#E0B072',
+  amber: BRAND_AMBER_DARK,
   amber2: 'rgba(224,176,114,0.18)',
-  amber3: '#E0B072',
+  amber3: BRAND_AMBER_DARK,
   clay: '#E08B6D',
   clay2: 'rgba(224,139,109,0.2)',
   line: 'rgba(169,199,185,0.10)',
@@ -122,7 +127,7 @@ export const LIFE_ROAD_DARK: LifeRoadPalette = {
   onRoadMute: 'rgba(245,243,232,0.47)',
   onRoadDir: '#F5F3E8',
   onRoadFocus: 'rgba(245,243,232,0.9)',
-  openAccent: '#A9C7B9',
+  openAccent: BRAND_PINE_DARK,
   treeCard: '#17211C',
   softPanel: 'rgba(255,252,245,0.05)',
   iconBtn: '#1E2C25',
@@ -159,14 +164,6 @@ export const LIFE_ROAD_DARK: LifeRoadPalette = {
   toneDroppedBg: 'rgba(224,139,109,0.18)',
   toneDroppedBorder: 'rgba(224,139,109,0.28)',
 };
-
-export function useLifeRoadTheme(): { lr: LifeRoadPalette; isDark: boolean } {
-  const { isDark } = useAppTheme();
-  return {
-    lr: isDark ? LIFE_ROAD_DARK : LIFE_ROAD_LIGHT,
-    isDark,
-  };
-}
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -220,6 +217,23 @@ export const lifeRoadType = {
     fontSize: 15,
     lineHeight: 25,
     letterSpacing: wardrobeEm(0.02, 15),
+  } satisfies TextStyle,
+
+  /** 全景年 / 季 / 月目标标题（衬线醒目） */
+  serifGoal: {
+    ...face(wardrobeFonts.serifBold, '700'),
+    fontSize: 15,
+    lineHeight: 22,
+    letterSpacing: wardrobeEm(0.03, 15),
+  } satisfies TextStyle,
+
+  /** 全景目标空态占位（衬线斜体） */
+  serifGoalEmpty: {
+    ...face(wardrobeFonts.serif, '400'),
+    fontSize: 13,
+    lineHeight: 19,
+    letterSpacing: wardrobeEm(0.02, 13),
+    fontStyle: 'italic',
   } satisfies TextStyle,
 
   serifEmpty: {

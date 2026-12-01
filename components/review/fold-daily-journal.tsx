@@ -1,4 +1,4 @@
-import { FoldRiseIn, useFoldMotionGate } from '@/components/review/fold-motion';
+import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
 import { FoldCard, FoldSectionHeader, FoldTag, foldFonts } from '@/components/review/fold-ui';
 import {
   dailyEntryHasContent,
@@ -7,10 +7,11 @@ import {
   isDailySkipped,
   splitEntryLabel,
   type DailyEntry,
-} from '@/components/review/review-utils';
+} from '@/hooks/review/review-utils';
 import { Typography } from '@/constants/design-tokens';
-import { useFoldTheme } from '@/constants/review-fold-theme';
-import { reviewContentToPlainDisplay } from '@/lib/review-journal-format';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
+
+import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';

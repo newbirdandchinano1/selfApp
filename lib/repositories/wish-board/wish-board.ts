@@ -18,12 +18,12 @@ import {
   assertWishDescriptionParts,
   parseWishDescription,
   WISH_DESCRIPTION_TOTAL_MAX,
-} from '@/lib/wish-description';
+} from '@/lib/wish-board/wish-description';
 import {
   bindWishDescriptionImages,
   releaseRemovedWishImages,
   releaseWishDescriptionImages,
-} from '@/lib/wish-images';
+} from '@/lib/wish-board/wish-images';
 import {
   assertWishBoardRedeemEligible,
   emptyWishBoardRedeemConditions,

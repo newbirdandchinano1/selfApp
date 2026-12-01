@@ -1,11 +1,7 @@
-import {
-  useWardrobeTheme,
-  wardrobeFonts,
-  wardrobeType,
-  type WardrobePalette,
-} from '@/constants/wardrobe-theme';
+import { wardrobeFonts, wardrobeType, type WardrobePalette } from '@/constants/wardrobe-theme';
 import React, { memo, useMemo } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
 
 /**
  * 设计稿 `.page-title .ital`：「自己」「衣橱」斜体 + 琥珀底划。

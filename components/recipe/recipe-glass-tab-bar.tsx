@@ -1,7 +1,7 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
-import { hydrateRecipeHaptic, recipeSelectionHaptic } from '@/lib/recipe-haptic';
-import { getRecipePalette } from '@/lib/recipe-theme';
+import { hydrateRecipeHaptic, recipeSelectionHaptic } from '@/hooks/bridges/recipe-haptic';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
 import {
   resetTabBarAutoHide,
   tabBarVisibility,
@@ -670,18 +670,11 @@ function TabItem({
   );
 }
 
-/** 列表等内容区底部预留，避免被悬浮栏挡住 */
-export function recipeGlassTabBarContentInset(bottomInset: number): number {
-  return RECIPE_GLASS_TAB_BAR_HEIGHT + RECIPE_GLASS_TAB_BAR_GAP + Math.max(bottomInset, 10) + 8;
-}
-
-/** 通用别名：悬浮底栏的内容区底部预留 */
-export const glassTabBarContentInset = recipeGlassTabBarContentInset;
-
-/** 悬浮栏从屏幕底边算起的总高度（供抽屉手势区等外部避让） */
-export function glassTabBarFloatHeight(bottomInset: number): number {
-  return RECIPE_GLASS_TAB_BAR_HEIGHT + Math.max(bottomInset, 10);
-}
+export {
+  recipeGlassTabBarContentInset,
+  glassTabBarContentInset,
+  glassTabBarFloatHeight,
+} from '@/hooks/ui/glass-tab-bar-inset';
 
 /** tabBarBadge → 展示文案；0 / 空串 / NaN 视为无角标 */
 function normalizeTabBadge(raw: string | number | undefined): string | undefined {

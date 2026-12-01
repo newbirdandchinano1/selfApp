@@ -2,7 +2,7 @@
  * 日程表时间线重构 · 特性开关
  *
  * 阶段 L：日视图固定时间线（已删经典课表 UI / timeline_ui 开关）。
- * 阶段 J+K：App `timeline_write` 默认开；桌面 write 仍默认关（见桌面 timeline-flags）。
+ * M4：App / 桌面 `timeline_write` 均默认开（两端同步发版）。
  * 停双写仍待桌面写入稳定 ≥14 天（决议 #17）。
  */
 import { AppSettingKey, getAppSettingRaw, setAppSetting } from '@/lib/app-settings-store';

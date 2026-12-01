@@ -69,6 +69,16 @@ export function parseCompletionLogTagNames(raw: string | null | undefined): stri
   }
 }
 
+/** 全部未删履历条数（供 profile 菜单角标） */
+export async function countAllProjectCompletionLogs(): Promise<number> {
+  const db = await getDatabase();
+  if (!db) return 0;
+  const row = await db.getFirstAsync<{ c: number }>(
+    `SELECT COUNT(*) AS c FROM project_completion_logs WHERE sync_status != 'pending_delete'`,
+  );
+  return Number(row?.c ?? 0);
+}
+
 /** 是否已有该项目的履历（任意一条） */
 export async function hasProjectCompletionLog(projectId: string): Promise<boolean> {
   const id = projectId.trim();

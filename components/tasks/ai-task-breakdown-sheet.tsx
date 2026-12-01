@@ -1,11 +1,11 @@
 /**
  * 任务「AI 拆解」预览：确认后批量建子任务 / 写入验收 checklist。
  */
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+
 import type { TaskBreakdownJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { getLogicalLocalYmd, getDayBoundarySync } from '@/lib/tasks-logical-day';
-import { breakdownTask } from '@/lib/zhipu-image-parse';
+import { getLogicalLocalYmd, getDayBoundarySync } from '@/hooks/bridges/tasks-logical-day';
+import { breakdownTask } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,6 +17,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 export type AiTaskBreakdownSheetProps = {
   visible: boolean;

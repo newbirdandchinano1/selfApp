@@ -6,9 +6,10 @@
 
  */
 
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+
 
 import { useAppTheme } from '@/hooks/use-app-theme';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 import type { SemanticBucketSegment } from '@/lib/schedule/timeline/labels';
 

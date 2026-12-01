@@ -1,26 +1,24 @@
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
-import { subscribePointsBalanceChanged } from '@/lib/points-balance-events';
-import { fetchProfileWishBoard } from '@/lib/profile-page-api';
-import { getHabits } from '@/lib/repositories/habits/habit';
-import type { HabitRow } from '@/lib/repositories/habits/habit.types';
-import { getProjects } from '@/lib/repositories/projects/project';
-import type { ProjectRow } from '@/lib/repositories/projects/project.types';
-import { getTasks } from '@/lib/repositories/tasks/task';
-import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import {
   evaluateWishBoardRedeemEligibilitySync,
   formatWishBoardRedeemConditionsSummary,
-  hasWishBoardRedeemConditions,
-  loadWishBoardCurrentNetWorth,
-  parseWishBoardRedeemConditions,
-  type WishBoardRedeemEligibility,
-} from '@/lib/repositories/wish-board/wish-board-redeem-conditions';
-import {
   getPointsBalance,
+  getPointsEarnedThisMonth,
+  hasWishBoardRedeemConditions,
   listWishBoardItems,
   listWishRedeemRecords,
-} from '@/lib/repositories/wish-board/wish-board';
-import { getPointsEarnedThisMonth } from '@/lib/repositories/points/points';
+  loadProfileWishBoard,
+  loadWishBoardCurrentNetWorth,
+  loadWishBoardHabits,
+  loadWishBoardProjects,
+  loadWishBoardTasks,
+  parseWishBoardRedeemConditions,
+} from '@/hooks/wish-board/wish-board-entity-writes';
+import { subscribePointsBalanceChanged } from '@/lib/points-balance-events';
+import type { HabitRow } from '@/lib/repositories/habits/habit.types';
+import type { ProjectRow } from '@/lib/repositories/projects/project.types';
+import type { TaskRow } from '@/lib/repositories/tasks/task.types';
+import type { WishBoardRedeemEligibility } from '@/lib/repositories/wish-board/wish-board-redeem-conditions';
 import type { WishBoardItemRow, WishRedeemRecord } from '@/lib/repositories/wish-board/wish-board.types';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -109,7 +107,7 @@ export function useWishBoardData() {
       setLoadError(null);
       try {
         await wrapLoad(async () => {
-          await fetchProfileWishBoard();
+          await loadProfileWishBoard();
           const [
             nextBalance,
             nextItems,
@@ -122,9 +120,9 @@ export function useWishBoardData() {
             getPointsBalance(),
             listWishBoardItems(),
             listWishRedeemRecords(),
-            getProjects(),
-            getTasks(),
-            getHabits(),
+            loadWishBoardProjects(),
+            loadWishBoardTasks(),
+            loadWishBoardHabits(),
             loadWishBoardCurrentNetWorth(),
           ]);
           setBalance(nextBalance);

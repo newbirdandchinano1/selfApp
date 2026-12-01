@@ -1,13 +1,13 @@
 /**
  * 我的页「本周节奏」洞察：只读展示，可按 open_hint 深链。
  */
-import { foldFonts, useFoldTheme } from '@/constants/review-fold-theme';
+import { foldFonts } from '@/constants/review-fold-theme';
 import type {
   ProfileWeekRhythmInsightsJson,
   ProfileWeekRhythmOpenHint,
 } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { analyzeProfileWeekRhythmInsights } from '@/lib/zhipu-image-parse';
+import { analyzeProfileWeekRhythmInsights } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 const OPEN_LABEL: Record<ProfileWeekRhythmOpenHint, string> = {
   tasks: '去任务',

@@ -1,11 +1,11 @@
 /**
  * 任务短评 / 阻塞诊断：确认后追加到备注。
  */
-import { useTaskFoldTheme } from '@/constants/task-fold-theme';
+
 import type { TaskCommentJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks-logical-day';
-import { analyzeTaskComment } from '@/lib/zhipu-image-parse';
+import { getDayBoundarySync, getLogicalLocalYmd } from '@/hooks/bridges/tasks-logical-day';
+import { analyzeTaskComment } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 export type AiTaskCommentSheetProps = {
   visible: boolean;

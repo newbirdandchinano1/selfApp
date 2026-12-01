@@ -9,16 +9,16 @@ export {
   labelsFromPickerResult,
   labelsFromScheduleMeta,
   type ComposerScheduleLabels,
-} from './schedule-labels';
+} from '@/hooks/entity-form/schedule-labels';
 export {
   useComposerSchedule,
   type ComposerScheduleApi,
   type UseComposerScheduleOptions,
-} from './use-composer-schedule';
+} from '@/hooks/entity-form/use-composer-schedule';
 export {
   clampTitle,
   ENTITY_TITLE_MAX,
   extractDueDateFromDeadlineText,
   validateRequiredTitle,
   type EntityTitleKind,
-} from './validation';
+} from '@/hooks/entity-form/validation';

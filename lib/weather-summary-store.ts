@@ -1,6 +1,8 @@
 /**
  * 天气 summary store：拉取缓存、定位变更 / 前台刷新。
  * 供 ProfileWeatherCard 使用。
+ *
+ * 2.H.1：跨页共享内存订阅 Store；经 use-weather-summary 订阅，勿下沉为单页 Hook。
  */
 import {
   apiExternalWeatherSummary,

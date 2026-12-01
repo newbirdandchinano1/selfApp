@@ -1,5 +1,5 @@
 import { Radius } from '@/constants/design-tokens';
-import type { MemoFormatAction } from '@/lib/memo-format';
+import type { MemoFormatAction } from '@/lib/memo/memo-format';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';

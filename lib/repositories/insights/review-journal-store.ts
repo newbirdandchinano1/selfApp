@@ -1,6 +1,8 @@
 /**
  * 日 / 周 / 月复盘 journal 的同构存储层。
  * 差别主要是表名与主键列（哪一天 / 哪周 / 哪月）；日·月 body 同构，周刊走 extra_data + legacy 列。
+ *
+ * 2.H.1：名是 store、实为 repository（复盘域数据层）；业务经 review hooks / page-api，勿当跨页 UI Store。
  */
 import { getDatabase } from '../../database.native';
 import type { DailyReviewJournalRow } from './daily-review-journal.types';

@@ -49,7 +49,7 @@ export async function commitProfile(
 
   const { getDefaultUser, updateDefaultUser } = await import('@/lib/repositories/users/user');
   const { isFitnessLifestyle, parseUserWeekDaysJson, USER_WEEK_DAYS } = await import(
-    '@/lib/user-workout-schedule'
+    '@/lib/home/user-workout-schedule'
   );
 
   const current = await getDefaultUser();
@@ -95,7 +95,7 @@ export async function commitProfile(
 
   if (hasDietary) {
     const { loadDietaryPrefs, normalizeDietaryPrefs, saveDietaryPrefs } = await import(
-      '@/lib/dietary-prefs'
+      '@/lib/home/dietary-prefs'
     );
     const currentDietary = await loadDietaryPrefs();
     const dietarySrc =

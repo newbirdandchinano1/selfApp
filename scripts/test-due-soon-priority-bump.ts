@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 临期优先级：不紧急 → 紧急（保留重要轴）+ 写库/UI 锁定规则
  * 运行：npx --yes tsx scripts/test-due-soon-priority-bump.ts
  */
@@ -13,7 +13,7 @@ import {
   isDueWithinPriorityWindow,
   isNonUrgentPriorityKey,
   shouldLockNonUrgentPriority,
-} from '../lib/due-soon-priority-bump';
+} from '../lib/tasks/due-soon-priority-bump';
 
 let passed = 0;
 let failed = 0;

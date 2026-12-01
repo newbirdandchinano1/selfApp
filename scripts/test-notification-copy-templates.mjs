@@ -1,4 +1,4 @@
-/**
+﻿/**
  * L0/L1 通知文案模板冒烟（无 RN）。
  * 运行：node --experimental-strip-types scripts/test-notification-copy-templates.mjs
  * 或：npm run test:notification-copy（若已登记）
@@ -12,7 +12,7 @@ import {
   buildTaskDeadlineCopy,
   dayPartFromHour,
   pickVariant,
-} from '../lib/notification-copy-templates.ts';
+} from '../lib/notifications/notification-copy-templates.ts';
 
 assert.equal(pickVariant('a', ['x']), 'x');
 assert.equal(pickVariant('same', ['a', 'b', 'c']), pickVariant('same', ['a', 'b', 'c']));

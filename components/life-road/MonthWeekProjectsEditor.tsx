@@ -1,30 +1,22 @@
 /**
- * 月编辑页 · 周目标栏 + 本周项目列表（新建 / 引入现有）。
+ * 月编辑页 · 周目标栏 + 本周项目列表（薄壳，2.I.9）。
+ * 读写/引入编排在 useMonthWeekProjectsEditor。
  */
+import { MonthWeekMountedList } from '@/components/life-road/MonthWeekMountedItems';
 import {
   RoadProjectTaskTreeList,
-  type RoadProjectTreeItem,
 } from '@/components/life-road/RoadProjectTaskTreeList';
 import {
   lifeRoadType,
   type LifeRoadPalette,
 } from '@/constants/life-road-theme';
-import { toast, toUserMessage } from '@/lib/app-feedback';
+import { AppIcon } from '@/components/ui/app-icon';
+import type { LifeRoadWeekGoalEntry } from '@/lib/life-road/life-road-weeks';
 import {
-  listWeeksInMonth,
-  type LifeRoadWeekGoalEntry,
-  type LifeRoadWeekSlot,
-} from '@/lib/life-road/life-road-weeks';
-import { mergeLifeWeekKeyIntoExtraData } from '@/lib/life-road/project-road-link';
-import { isProjectInInboxCategory } from '@/lib/repositories/projects/constants';
-import { getProjectCategories, getProjects, updateProject } from '@/lib/repositories/projects/project';
-import type { ProjectCategoryRow, ProjectRow } from '@/lib/repositories/projects/project.types';
-import {
-  getProjectTaskTreeMap,
-  type TaskTreeNode,
-} from '@/lib/repositories/tasks/task';
-import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+  useMonthWeekProjectsEditor,
+  type MonthWeekProjectRef,
+} from '@/hooks/life-road/use-month-week-projects-editor';
+import React from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -35,14 +27,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export type MonthWeekProjectRef = {
-  id: string;
-  name: string;
-  status: string;
-  weekKey: string | null;
-};
+export type { MonthWeekProjectRef };
 
 type Props = {
   calendarYear: number;
@@ -56,188 +42,44 @@ type Props = {
   lr: LifeRoadPalette;
 };
 
-function ProjectRowView({
-  project,
-  lr,
-  onPress,
-  onDetach,
-}: {
-  project: MonthWeekProjectRef;
-  lr: LifeRoadPalette;
-  onPress: () => void;
-  onDetach: () => void;
-}) {
-  return (
-    <View
-      style={[
-        styles.projRow,
-        { borderColor: lr.line, backgroundColor: lr.chip },
-      ]}>
-      <Pressable onPress={onPress} style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: lr.ink2 }} numberOfLines={1}>
-          {project.name}
-        </Text>
-        <Text style={{ fontSize: 10, color: lr.muted, marginTop: 2 }}>{project.status}</Text>
-      </Pressable>
-      <Pressable onPress={onDetach} hitSlop={8} accessibilityLabel="移出本周">
-        <Text style={{ fontSize: 11, color: lr.clay, fontWeight: '600' }}>移出</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-export function MonthWeekProjectsEditor({
-  calendarYear,
-  month,
-  monthNodeId,
-  weekGoals,
-  onChangeWeekGoals,
-  projects,
-  onProjectsChanged,
-  lr,
-}: Props) {
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const weeks = useMemo(
-    () => listWeeksInMonth(calendarYear, month),
-    [calendarYear, month],
-  );
-
-  const [importWeek, setImportWeek] = useState<LifeRoadWeekSlot | null>(null);
-  const [importCandidates, setImportCandidates] = useState<ProjectRow[]>([]);
-  const [importCategories, setImportCategories] = useState<ProjectCategoryRow[]>([]);
-  const [importTreeMap, setImportTreeMap] = useState<Record<string, TaskTreeNode[]>>({});
-  const [importLoading, setImportLoading] = useState(false);
-  const [importBusyId, setImportBusyId] = useState<string | null>(null);
-
-  const projectsByWeek = useMemo(() => {
-    const map = new Map<string, MonthWeekProjectRef[]>();
-    const unassigned: MonthWeekProjectRef[] = [];
-    for (const p of projects) {
-      const key = p.weekKey?.trim() || '';
-      if (!key) {
-        unassigned.push(p);
-        continue;
-      }
-      const list = map.get(key) ?? [];
-      list.push(p);
-      map.set(key, list);
-    }
-    return { map, unassigned };
-  }, [projects]);
-
-  const ensureSaved = useCallback(() => {
-    if (!monthNodeId) {
-      toast.warn('请先保存月节点，再挂项目');
-      return false;
-    }
-    return true;
-  }, [monthNodeId]);
-
-  const openCreate = (week: LifeRoadWeekSlot) => {
-    if (!ensureSaved()) return;
-    router.push({
-      pathname: '/add-project',
-      params: {
-        life_month_goal_id: monthNodeId!,
-        life_week_key: week.weekKey,
-      },
-    });
-  };
-
-  const openImport = async (week: LifeRoadWeekSlot) => {
-    if (!ensureSaved()) return;
-    setImportWeek(week);
-    setImportLoading(true);
-    try {
-      const [all, categories] = await Promise.all([getProjects(), getProjectCategories()]);
-      const linkedIds = new Set(
-        projects.filter((p) => p.weekKey === week.weekKey).map((p) => p.id),
-      );
-      const candidates = (all ?? []).filter(
-        (p) =>
-          !linkedIds.has(p.id) &&
-          p.status !== 'cancelled' &&
-          !isProjectInInboxCategory(p.category_id),
-      );
-      const treeMap = await getProjectTaskTreeMap(candidates.map((p) => p.id));
-      setImportCandidates(candidates);
-      setImportCategories(categories ?? []);
-      setImportTreeMap(treeMap);
-    } catch (e) {
-      toast.error(toUserMessage(e, '加载项目失败'));
-      setImportWeek(null);
-    } finally {
-      setImportLoading(false);
-    }
-  };
-
-  const importTreeItems = useMemo((): RoadProjectTreeItem[] => {
-    return importCandidates.map((p) => ({
-      id: p.id,
-      name: p.name,
-      status: p.status,
-      category_id: p.category_id,
-      life_month_goal_id: p.life_month_goal_id,
-      hint: p.life_month_goal_id ? '已有道路归属' : null,
-    }));
-  }, [importCandidates]);
-
-  const attachProject = async (project: ProjectRow) => {
-    if (!importWeek || !monthNodeId) return;
-    setImportBusyId(project.id);
-    try {
-      await updateProject(project.id, {
-        life_month_goal_id: monthNodeId,
-        extra_data: mergeLifeWeekKeyIntoExtraData(project.extra_data, importWeek.weekKey),
-      });
-      toast.success(`已引入「${project.name}」`);
-      onProjectsChanged();
-      setImportCandidates((prev) => prev.filter((p) => p.id !== project.id));
-    } catch (e) {
-      toast.error(toUserMessage(e, '引入失败'));
-    } finally {
-      setImportBusyId(null);
-    }
-  };
-
-  const detachProject = async (project: MonthWeekProjectRef) => {
-    try {
-      const rows = await getProjects();
-      const full = rows.find((p) => p.id === project.id);
-      await updateProject(project.id, {
-        life_month_goal_id: null,
-        extra_data: mergeLifeWeekKeyIntoExtraData(full?.extra_data ?? null, null),
-      });
-      toast.success('已移出本周');
-      onProjectsChanged();
-    } catch (e) {
-      toast.error(toUserMessage(e, '移出失败'));
-    }
-  };
-
-  const setWeekText = (weekKey: string, text: string) => {
-    const next = { ...weekGoals };
-    const trimmed = text.trim();
-    if (!trimmed) {
-      delete next[weekKey];
-    } else {
-      next[weekKey] = {
-        text,
-        done: weekGoals[weekKey]?.done ?? false,
-      };
-    }
-    onChangeWeekGoals(next);
-  };
-
-  useEffect(() => {
-    if (!importWeek) {
-      setImportCandidates([]);
-      setImportCategories([]);
-      setImportTreeMap({});
-      setImportBusyId(null);
-    }
-  }, [importWeek]);
+export function MonthWeekProjectsEditor(props: Props) {
+  const model = useMonthWeekProjectsEditor(props);
+  const {
+    lr,
+    insets,
+    weeks,
+    weekGoals,
+    currentWeekKey,
+    expandedWeekKey,
+    unassignedOpen,
+    projectsByWeek,
+    tasksByWeek,
+    mountedTreeMap,
+    importWeek,
+    importCategories,
+    importTreeMap,
+    importTreeItems,
+    importLoading,
+    importBusyId,
+    toggleWeek,
+    toggleUnassigned,
+    openCreate,
+    openImport,
+    closeImport,
+    openProject,
+    openTask,
+    detachProject,
+    detachTask,
+    setWeekText,
+    onImportAction,
+    onImportTaskAction,
+    isProjectImportDisabled,
+    isProjectImportSelected,
+    resolveProjectImportLabel,
+    isTaskImportDisabled,
+    isTaskImportSelected,
+    resolveTaskImportLabel,
+  } = model;
 
   if (weeks.length === 0) return null;
 
@@ -253,72 +95,125 @@ export function MonthWeekProjectsEditor({
         </Text>
       </View>
       <Text style={{ fontSize: 11, color: lr.muted, marginBottom: 8, lineHeight: 16 }}>
-        统一规则：周一至周日、不跨月，月初/月末残段各自成栏。栏下可新建或引入任务页项目。
+        统一规则：周一至周日、不跨月，月初/月末残段各自成栏。栏下可新建项目，或引入项目 / 任务 /
+        子任务。
       </Text>
 
       {weeks.map((week) => {
         const goal = weekGoals[week.weekKey];
         const weekProjects = projectsByWeek.map.get(week.weekKey) ?? [];
+        const weekTasks = tasksByWeek.get(week.weekKey) ?? [];
+        const expanded = expandedWeekKey === week.weekKey;
+        const isCurrent = currentWeekKey != null && week.weekKey === currentWeekKey;
+        const summaryBits = [
+          goal?.text?.trim() ? '有目标' : null,
+          weekProjects.length > 0 ? `${weekProjects.length} 项目` : null,
+          weekTasks.length > 0 ? `${weekTasks.length} 任务` : null,
+        ].filter(Boolean);
         return (
           <View
             key={week.weekKey}
             style={[
               styles.weekCard,
-              { borderColor: lr.line, backgroundColor: lr.chipSoft },
+              {
+                borderColor: expanded ? lr.pine : lr.line,
+                backgroundColor: lr.chipSoft,
+              },
             ]}>
-            <Text style={[styles.weekTitle, { color: lr.pine }]}>{week.label}</Text>
-            <TextInput
-              value={goal?.text ?? ''}
-              onChangeText={(t) => setWeekText(week.weekKey, t)}
-              placeholder="本周目标（可选）"
-              placeholderTextColor={lr.muted2}
-              style={[
-                styles.weekInput,
-                {
-                  color: lr.ink3,
-                  borderColor: lr.line,
-                  backgroundColor: lr.softPanel,
-                },
-              ]}
-            />
-            <View style={styles.projHead}>
-              <Text style={{ fontSize: 11, fontWeight: '600', color: lr.ink3 }}>
-                本周项目 · {weekProjects.length}
-              </Text>
-              <View style={styles.projActions}>
-                <Pressable
-                  onPress={() => openCreate(week)}
-                  style={[styles.miniBtn, { borderColor: lr.pine }]}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: lr.pine }}>
-                    新建
+            <Pressable
+              onPress={() => toggleWeek(week.weekKey)}
+              style={styles.weekFoldHead}
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={[styles.weekTitle, { color: lr.pine, flexShrink: 1 }]} numberOfLines={1}>
+                    {week.label}
                   </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => void openImport(week)}
-                  style={[styles.miniBtn, { borderColor: lr.line }]}>
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: lr.ink3 }}>
-                    引入
+                  {isCurrent ? (
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        color: lr.onRoad,
+                        backgroundColor: lr.pine,
+                        overflow: 'hidden',
+                        borderRadius: 6,
+                        paddingHorizontal: 6,
+                        paddingVertical: 2,
+                      }}>
+                      本周
+                    </Text>
+                  ) : null}
+                </View>
+                {!expanded && summaryBits.length > 0 ? (
+                  <Text style={{ fontSize: 10, color: lr.muted, marginTop: 2 }} numberOfLines={1}>
+                    {summaryBits.join(' · ')}
                   </Text>
-                </Pressable>
+                ) : null}
               </View>
-            </View>
-            {weekProjects.length === 0 ? (
-              <Text style={{ fontSize: 11, color: lr.muted, fontStyle: 'italic' }}>
-                暂无项目
-              </Text>
-            ) : (
-              weekProjects.map((p) => (
-                <ProjectRowView
-                  key={p.id}
-                  project={p}
-                  lr={lr}
-                  onPress={() =>
-                    router.push({ pathname: '/edit-project', params: { id: p.id } })
-                  }
-                  onDetach={() => void detachProject(p)}
+              <AppIcon
+                name={expanded ? 'expand-less' : 'expand-more'}
+                size={18}
+                color={lr.sage}
+              />
+            </Pressable>
+
+            {expanded ? (
+              <>
+                <TextInput
+                  value={goal?.text ?? ''}
+                  onChangeText={(t) => setWeekText(week.weekKey, t)}
+                  placeholder="本周目标（可选）"
+                  placeholderTextColor={lr.muted2}
+                  style={[
+                    styles.weekInput,
+                    {
+                      color: lr.ink3,
+                      borderColor: lr.line,
+                      backgroundColor: lr.softPanel,
+                    },
+                  ]}
                 />
-              ))
-            )}
+                <View style={styles.projHead}>
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: lr.ink3 }}>
+                    本周挂载 · {weekProjects.length + weekTasks.length}
+                  </Text>
+                  <View style={styles.projActions}>
+                    <Pressable
+                      onPress={() => openCreate(week)}
+                      style={[styles.miniBtn, { borderColor: lr.pine }]}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: lr.pine }}>
+                        新建
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => void openImport(week)}
+                      style={[styles.miniBtn, { borderColor: lr.line }]}>
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: lr.ink3 }}>
+                        引入
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+                {weekProjects.length === 0 && weekTasks.length === 0 ? (
+                  <Text style={{ fontSize: 11, color: lr.muted, fontStyle: 'italic' }}>
+                    暂无项目或任务 · 点「引入」可从任务树挂入
+                  </Text>
+                ) : (
+                  <MonthWeekMountedList
+                    projects={weekProjects}
+                    tasks={weekTasks}
+                    treeMap={mountedTreeMap}
+                    lr={lr}
+                    onPressProject={openProject}
+                    onPressTask={openTask}
+                    onDetachProject={(p) => void detachProject(p)}
+                    onDetachTask={(t) => void detachTask(t)}
+                  />
+                )}
+              </>
+            ) : null}
           </View>
         );
       })}
@@ -329,18 +224,32 @@ export function MonthWeekProjectsEditor({
             styles.weekCard,
             { borderColor: lr.line2, backgroundColor: lr.nextYearBg },
           ]}>
-          <Text style={[styles.weekTitle, { color: lr.muted }]}>未分周 · 仅挂月</Text>
-          {projectsByWeek.unassigned.map((p) => (
-            <ProjectRowView
-              key={p.id}
-              project={p}
-              lr={lr}
-              onPress={() =>
-                router.push({ pathname: '/edit-project', params: { id: p.id } })
-              }
-              onDetach={() => void detachProject(p)}
+          <Pressable
+            onPress={toggleUnassigned}
+            style={styles.weekFoldHead}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: unassignedOpen }}>
+            <Text style={[styles.weekTitle, { color: lr.muted, flex: 1 }]}>
+              未分周 · 仅挂月 · {projectsByWeek.unassigned.length}
+            </Text>
+            <AppIcon
+              name={unassignedOpen ? 'expand-less' : 'expand-more'}
+              size={18}
+              color={lr.sage}
             />
-          ))}
+          </Pressable>
+          {unassignedOpen ? (
+            <MonthWeekMountedList
+              projects={projectsByWeek.unassigned}
+              tasks={[]}
+              treeMap={mountedTreeMap}
+              lr={lr}
+              onPressProject={openProject}
+              onPressTask={openTask}
+              onDetachProject={(p) => void detachProject(p)}
+              onDetachTask={() => undefined}
+            />
+          ) : null}
         </View>
       ) : null}
 
@@ -348,9 +257,9 @@ export function MonthWeekProjectsEditor({
         visible={importWeek != null}
         animationType="slide"
         transparent
-        onRequestClose={() => setImportWeek(null)}>
+        onRequestClose={closeImport}>
         <View style={styles.modalRoot}>
-          <Pressable style={styles.backdrop} onPress={() => setImportWeek(null)} />
+          <Pressable style={styles.backdrop} onPress={closeImport} />
           <View
             style={[
               styles.sheet,
@@ -363,16 +272,16 @@ export function MonthWeekProjectsEditor({
             <View style={styles.sheetHead}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[lifeRoadType.kickerTiny, { color: lr.clay }]}>
-                  IMPORT · 引入项目
+                  IMPORT · 引入
                 </Text>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: lr.ink, marginTop: 4 }}>
                   {importWeek?.label ?? '本周'}
                 </Text>
                 <Text style={{ fontSize: 12, color: lr.muted, marginTop: 4 }}>
-                  按分类与任务树浏览，再引入到本周
+                  点空圈引入；√ 表示已挂本周。整挂项目与单独挂任务互斥（灰圈=不可选）
                 </Text>
               </View>
-              <Pressable onPress={() => setImportWeek(null)} hitSlop={10}>
+              <Pressable onPress={closeImport} hitSlop={10}>
                 <Text style={{ fontSize: 13, color: lr.muted }}>关闭</Text>
               </Pressable>
             </View>
@@ -388,15 +297,27 @@ export function MonthWeekProjectsEditor({
                   treeMap={importTreeMap}
                   lr={lr}
                   emptyText="没有可引入的项目"
-                  actionLabel="引入"
+                  actionVisual="pick"
+                  actionLabel={(project) => resolveProjectImportLabel(project)}
                   actionBusyId={importBusyId}
-                  onAction={(item) => {
-                    const full = importCandidates.find((p) => p.id === item.id);
-                    if (full) void attachProject(full);
-                  }}
-                  onPressProject={(item) =>
-                    router.push({ pathname: '/edit-project', params: { id: item.id } })
+                  isProjectActionDisabled={isProjectImportDisabled}
+                  isProjectActionSelected={isProjectImportSelected}
+                  onAction={(item) => onImportAction(item.id)}
+                  onPressProject={(item) => openProject(item.id)}
+                  taskActionLabel="引入"
+                  taskActionBusyId={importBusyId}
+                  isTaskActionDisabled={(task, project) =>
+                    isTaskImportDisabled(task, project.id)
                   }
+                  isTaskActionSelected={(task, project) =>
+                    isTaskImportSelected(task, project.id)
+                  }
+                  resolveTaskActionLabel={(task, project) =>
+                    resolveTaskImportLabel(task, project.id)
+                  }
+                  onActionTask={onImportTaskAction}
+                  onPressTask={(task) => openTask(task.id)}
+                  defaultExpandProjects
                 />
               )}
             </ScrollView>
@@ -426,6 +347,12 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 8,
   },
+  weekFoldHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 28,
+  },
   weekTitle: {
     fontSize: 13,
     fontWeight: '700',
@@ -452,18 +379,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  projRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  modalRoot: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
+  modalRoot: { flex: 1, justifyContent: 'flex-end' },  backdrop: {
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(20,32,26,0.32)',
   },
   sheet: {

@@ -1,8 +1,8 @@
 import { FinanceDeeplinkLoading } from '@/components/finance/finance-deeplink-loading';
-import { scheduleConsumeAutoLedger } from '@/lib/auto-ledger-runner';
-import { acknowledgeInboxSources } from '@/lib/repositories/notifications/notification-inbox';
-import { prepareShortcutHandoffLaunchIntent } from '@/lib/shortcut-auto-ledger-handoff';
-import { notifyShortcutHandoffConsume } from '@/lib/shortcut-auto-ledger-route-bridge';
+import { scheduleConsumeAutoLedger } from '@/hooks/bridges/auto-ledger-runner';
+import { acknowledgeInboxSources } from '@/hooks/bridges/repositories/notifications/notification-inbox';
+import { prepareShortcutHandoffLaunchIntent } from '@/hooks/bridges/shortcut-auto-ledger-handoff';
+import { notifyShortcutHandoffConsume } from '@/lib/finance/shortcut-auto-ledger-route-bridge';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 

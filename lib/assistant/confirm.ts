@@ -500,7 +500,7 @@ export async function executeAssistantConfirm(
         await deps.assignFrog(plan.taskId, plan.assignYmd);
         return { ok: true, plan };
       }
-      const { assignFrogForDay } = await import('@/lib/frog-candidates-api');
+      const { assignFrogForDay } = await import('@/lib/tasks/frog-candidates-api');
       await assignFrogForDay({ kind: 'task', id: plan.taskId, assignYmd: plan.assignYmd });
       return { ok: true, plan };
     }

@@ -1,9 +1,9 @@
 /**
  * 「我的 · 更多」底部菜单：对齐设计稿 Sheet 弹簧上滑 + 行级联。
  */
-import { FoldRiseIn, FOLD_MOTION_EASE, FOLD_MOTION_SPRING, useFoldMotionGate } from '@/components/review/fold-motion';
+import { FoldRiseIn, FOLD_MOTION_EASE, FOLD_MOTION_SPRING, useFoldMotionGate } from '@/hooks/fold-motion';
 import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
-import { foldFonts, useFoldTheme } from '@/constants/review-fold-theme';
+import { foldFonts } from '@/constants/review-fold-theme';
 import { getMinTouchTarget } from '@/constants/design-tokens';
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 const MIN_TOUCH = getMinTouchTarget(Platform.OS);
 

@@ -194,12 +194,13 @@ function main(): void {
     }) === 'KEEP_PENDING',
   );
 
-  console.log('\n--- Bootstrap overlay（不做 A/B/C）---\n');
+  console.log('\n--- Bootstrap overlay（服务端快照覆盖缓存；pending 不因缺 pk 被删）---\n');
   check('无本地行 → 写入快照', shouldSkipSnapshotRow(false, null) === false);
   check('synced → 覆盖快照', shouldSkipSnapshotRow(true, 'synced') === false);
-  check('pending_create → 整行不动', shouldSkipSnapshotRow(true, 'pending_create') === true);
-  check('pending_update → 整行不动', shouldSkipSnapshotRow(true, 'pending_update') === true);
-  check('pending_delete → 整行不动', shouldSkipSnapshotRow(true, 'pending_delete') === true);
+  // 契约：bootstrap 快照一律覆盖本地缓存，不再因 pending_* 跳过（见 sync-apply-core 注释）
+  check('pending_create → 快照仍覆盖', shouldSkipSnapshotRow(true, 'pending_create') === false);
+  check('pending_update → 快照仍覆盖', shouldSkipSnapshotRow(true, 'pending_update') === false);
+  check('pending_delete → 快照仍覆盖', shouldSkipSnapshotRow(true, 'pending_delete') === false);
   check('synced 且快照无 pk → 删', shouldDeleteSyncedAbsent('synced', false) === true);
   check('synced 且快照有 pk → 不删', shouldDeleteSyncedAbsent('synced', true) === false);
   check('pending 且快照无 pk → 不删', shouldDeleteSyncedAbsent('pending_create', false) === false);

@@ -1,3 +1,7 @@
+/**
+ * 课表 placements / 轴设置本地读写。
+ * 2.H.1：名是 store、实为 repository（数据层）；跨任务日历/青蛙/通知，经 schedule-service / entity-writes 调用。
+ */
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import { getDatabase, type SyncStatus } from '@/lib/database.native';
 import {
@@ -33,7 +37,7 @@ function markScheduleDirty(): void {
   markCloudSqliteTableDirty('schedule_placements');
   markCloudSqliteTableDirty('schedule_week_axis_snapshot');
   // 入格/移格/改轴后立刻重同步课程表占用提醒 + iOS 桌面组件
-  void import('@/lib/notification-center')
+  void import('@/lib/notifications/notification-center')
     .then(({ resyncAppNotificationsAfterPreferenceChange }) =>
       resyncAppNotificationsAfterPreferenceChange(),
     )
@@ -107,7 +111,7 @@ export async function saveScheduleAxisSettingsLocal(
   const normalized = normalizeAxisSettings(next);
   const payload: ScheduleAxisSettings = { ...normalized, updatedAt: sqlNow() };
   await setAppSetting(SCHEDULE_AXIS_SETTING_KEY, payload);
-  void import('@/lib/notification-center')
+  void import('@/lib/notifications/notification-center')
     .then(({ resyncAppNotificationsAfterPreferenceChange }) =>
       resyncAppNotificationsAfterPreferenceChange(),
     )

@@ -41,6 +41,7 @@ export type AssignSortableItem = {
   done: boolean;
   overdue: boolean;
   priority: number;
+  /** 布局残缺事件可能缺 title；比较侧会按空串兜底 */
   title: string;
   /** 习惯 / 主体 id，习惯组内稳定序 */
   id?: string | null;
@@ -56,6 +57,11 @@ export type AssignSortableItem = {
 
 function safeUpdatedDesc(a: string | null | undefined, b: string | null | undefined): number {
   return compareDatetimeDesc(a, b);
+}
+
+/** 标题可能缺省（布局测试 / 残缺事件）；禁止对 undefined 调 localeCompare */
+function compareTitleZh(a: string | null | undefined, b: string | null | undefined): number {
+  return String(a ?? '').localeCompare(String(b ?? ''), 'zh');
 }
 
 function compareDueAscNullLast(a: number | null | undefined, b: number | null | undefined): number {
@@ -77,7 +83,7 @@ function compareWithinProject(a: AssignSortableItem, b: AssignSortableItem): num
   if (ra !== rb) return rb - ra;
   const byUpdated = safeUpdatedDesc(a.updatedAt, b.updatedAt);
   if (byUpdated !== 0) return byUpdated;
-  const byTitle = a.title.localeCompare(b.title, 'zh');
+  const byTitle = compareTitleZh(a.title, b.title);
   if (byTitle !== 0) return byTitle;
   return (a.startMins ?? 0) - (b.startMins ?? 0);
 }
@@ -93,7 +99,7 @@ function compareWithinTask(a: AssignSortableItem, b: AssignSortableItem): number
   if (byDue !== 0) return byDue;
   const byUpdated = safeUpdatedDesc(a.updatedAt, b.updatedAt);
   if (byUpdated !== 0) return byUpdated;
-  const byTitle = a.title.localeCompare(b.title, 'zh');
+  const byTitle = compareTitleZh(a.title, b.title);
   if (byTitle !== 0) return byTitle;
   return (a.startMins ?? 0) - (b.startMins ?? 0);
 }
@@ -110,7 +116,7 @@ function compareWithinTodo(a: AssignSortableItem, b: AssignSortableItem): number
   if (ra !== rb) return rb - ra;
   const byUpdated = safeUpdatedDesc(a.updatedAt, b.updatedAt);
   if (byUpdated !== 0) return byUpdated;
-  const byTitle = a.title.localeCompare(b.title, 'zh');
+  const byTitle = compareTitleZh(a.title, b.title);
   if (byTitle !== 0) return byTitle;
   return (a.startMins ?? 0) - (b.startMins ?? 0);
 }
@@ -124,7 +130,7 @@ function compareWithinHabit(a: AssignSortableItem, b: AssignSortableItem): numbe
     const byId = idA.localeCompare(idB);
     if (byId !== 0) return byId;
   }
-  const byTitle = a.title.localeCompare(b.title, 'zh');
+  const byTitle = compareTitleZh(a.title, b.title);
   if (byTitle !== 0) return byTitle;
   return (a.startMins ?? 0) - (b.startMins ?? 0);
 }
@@ -140,7 +146,7 @@ function compareWithinKind(a: AssignSortableItem, b: AssignSortableItem): number
     case 'habit':
       return compareWithinHabit(a, b);
     default:
-      return a.title.localeCompare(b.title, 'zh');
+      return compareTitleZh(a.title, b.title);
   }
 }
 

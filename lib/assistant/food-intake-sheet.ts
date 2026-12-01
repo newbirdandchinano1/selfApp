@@ -2,7 +2,7 @@
  * 全局饮食预览 Sheet 启动（镜像 openFinanceSheet）。
  * 由根布局挂载的 GlobalFoodIntakeSheet 订阅。
  */
-import type { FoodTextIntakeJson } from '@/lib/ai-types';
+import type { FoodTextIntakeJson } from '@/lib/assistant/ai-types';
 
 export type FoodIntakeSheetLaunchIntent = {
   seedAiDraft: FoodTextIntakeJson;

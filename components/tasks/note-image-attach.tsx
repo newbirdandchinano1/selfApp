@@ -1,8 +1,8 @@
-import { NOTE_IMAGE_MAX_COUNT } from '@/lib/note-image-extra';
+import { NOTE_IMAGE_MAX_COUNT } from '@/lib/memo/note-image-extra';
 import {
   pickNoteImagesFromLibrary,
   resolveStoredImageDisplayUri,
-} from '@/lib/note-images';
+} from '@/hooks/bridges/note-images';
 import { toast } from '@/lib/app-feedback';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';

@@ -24,22 +24,22 @@ import {
 import { isAllDayByWorkCoverage } from '@/lib/schedule/timeline/from-placement';
 import type { SchedulePlacementRow } from '@/lib/schedule/types';
 import { ymdForWeekday } from '@/lib/schedule/week';
-import { getFrogAssignedDates, isFrogAssignedOn } from '@/lib/frog-assignment';
+import { getFrogAssignedDates, isFrogAssignedOn } from '@/lib/tasks/frog-assignment';
 import {
   getFrogSessionAbandonedOn,
   isFrogAbandonedOn,
   isFrogDoneForToday,
-} from '@/lib/long-term-task';
+} from '@/lib/tasks/long-term-task';
 import type { ProjectRow } from '@/lib/repositories/projects/project.types';
-import { isStandaloneTodoTask } from '@/lib/standalone-todo-task';
-import { isTaskOverdueForList } from '@/lib/standalone-todo-visibility';
-import { isHabitVisibleOnCalendarDay } from '@/lib/tasks-calendar-data';
-import type { TasksDayBoundary } from '@/lib/tasks-logical-day';
+import { isStandaloneTodoTask } from '@/lib/tasks/standalone-todo-task';
+import { isTaskOverdueForList } from '@/lib/tasks/standalone-todo-visibility';
+import { isHabitVisibleOnCalendarDay } from '@/lib/tasks/tasks-calendar-data';
+import type { TasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 import {
   getRepeatDoneOnYmd,
   isTaskRepeatDueOnLogicalDay,
   parseTaskRepeatSchedule,
-} from '@/lib/task-repeat-rollover';
+} from '@/lib/tasks/task-repeat-rollover';
 import {
   isTaskActiveStatus,
   isTaskShelvedStatus,

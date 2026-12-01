@@ -4,7 +4,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { Platform } from 'react-native';
 
-import { readClipboardImageForAutoLedger } from '@/lib/auto-ledger-clipboard';
+import { readClipboardImageForAutoLedger } from '@/lib/finance/auto-ledger-clipboard';
 
 export type AssistantClipboardPayload = {
   text?: string;

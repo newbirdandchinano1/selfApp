@@ -2,73 +2,27 @@ import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-/** 便利贴上的墨水色 — 对齐健康页 ink。纸始终是浅色，深色模式也不改成白字。 */
-export const MEMO_INK = '#1E2A24';
-export const MEMO_INK_SOFT = '#4E5A54';
-export const MEMO_RULE = 'rgba(30,57,50,0.1)';
-export const MEMO_WASH = 'rgba(30,57,50,0.08)';
-
-/**
- * 便利贴纸色：奶油 / sage / 琥珀浅洗，贴近健康页品牌，避免彩虹与牛皮纸棕。
- * 按 id 哈希取色，列表与详情一致且跨会话稳定。
- */
-const MEMO_STICKY_PAPERS = [
-  '#E4EDE7',
-  '#F3EBD8',
-  '#DDE6DF',
-  '#EFE6D4',
-  '#E8F0EB',
-  '#F5EFE0',
-  '#E2E9E4',
-  '#F0E8D6',
-] as const;
-
-/** 同一条备忘在本次打开里保持同一张纸色，列表和详情共用。 */
-const paperByMemoId = new Map<string, string>();
-
-function stickyPaperIndex(id: string): number {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 33 + id.charCodeAt(i)) >>> 0;
-  }
-  return hash % MEMO_STICKY_PAPERS.length;
-}
-
-export function memoPaperColor(id: string): string {
-  const cached = paperByMemoId.get(id);
-  if (cached) return cached;
-  const paper = MEMO_STICKY_PAPERS[stickyPaperIndex(id)]!;
-  paperByMemoId.set(id, paper);
-  return paper;
-}
-
-export function shiftPaper(hex: string, amount: number): string {
-  const raw = hex.replace('#', '');
-  const n = parseInt(raw, 16);
-  const channel = (shift: number) => Math.max(0, Math.min(255, shift + amount)).toString(16).padStart(2, '0');
-  return `#${channel((n >> 16) & 255)}${channel((n >> 8) & 255)}${channel(n & 255)}`;
-}
-
-/** 整页阅读纸。列表便利贴可略有色相，铺开后溶入健康页奶油纸。 */
-const PAGE_CREAM = '#F5F3E8';
-
-function mixToward(hex: string, target: string, amount: number): string {
-  const parse = (value: string) => {
-    const n = parseInt(value.replace('#', ''), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255] as const;
-  };
-  const from = parse(hex);
-  const to = parse(target);
-  const channel = (index: number) =>
-    Math.round(from[index] + (to[index] - from[index]) * amount)
-      .toString(16)
-      .padStart(2, '0');
-  return `#${channel(0)}${channel(1)}${channel(2)}`;
-}
-
-export function memoPagePaper(sticky: string): string {
-  return mixToward(sticky, PAGE_CREAM, 0.82);
-}
+export {
+  MEMO_INK,
+  MEMO_INK_SOFT,
+  MEMO_RULE,
+  MEMO_WASH,
+  memoInk,
+  memoInkSoft,
+  memoPagePaper,
+  memoPaperColor,
+  memoRule,
+  memoSkeletonPapers,
+  memoWash,
+  shiftPaper,
+} from '@/hooks/memo/memo-paper-tokens';
+import { useAppTheme } from '@/hooks/use-app-theme';
+import {
+  memoPagePaper,
+  memoPaperColor,
+  memoRule,
+  shiftPaper,
+} from '@/hooks/memo/memo-paper-tokens';
 
 /** 从正面看的图钉：钉头压在纸上，下面留一个钉孔阴影。 */
 export function Thumbtack({ large }: { large: boolean }) {
@@ -145,8 +99,10 @@ export function MemoPaperPage({
   stretch?: boolean;
   paddingBottom?: number;
 }) {
-  const paper = memoPagePaper(memoPaperColor(memoId));
-  const edge = shiftPaper(paper, -14);
+  const { isDark } = useAppTheme();
+  const paper = memoPagePaper(memoPaperColor(memoId, isDark), isDark);
+  const edge = shiftPaper(paper, isDark ? 14 : -14);
+  const ruleColor = memoRule(isDark);
   const [height, setHeight] = useState(0);
   const lineCount = Math.min(640, Math.max(12, Math.ceil(Math.max(0, height - RULE_START) / RULE_GAP)));
 
@@ -165,10 +121,16 @@ export function MemoPaperPage({
           stretch && styles.stretch,
           { backgroundColor: paper, borderBottomColor: edge, minHeight, paddingBottom, elevation: clip ? 2 : 0 },
         ]}>
-        <View pointerEvents="none" style={styles.sheen} />
+        <View
+          pointerEvents="none"
+          style={[styles.sheen, isDark ? styles.sheenDark : null]}
+        />
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           {Array.from({ length: lineCount }).map((_, index) => (
-            <View key={index} style={[styles.rule, { top: RULE_START + index * RULE_GAP }]} />
+            <View
+              key={index}
+              style={[styles.rule, { top: RULE_START + index * RULE_GAP, backgroundColor: ruleColor }]}
+            />
           ))}
         </View>
         {children}
@@ -221,12 +183,14 @@ const styles = StyleSheet.create({
     height: 12,
     backgroundColor: 'rgba(255,255,255,0.28)',
   },
+  sheenDark: {
+    backgroundColor: 'rgba(242,238,228,0.06)',
+  },
   rule: {
     position: 'absolute',
     left: 18,
     right: 28,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: MEMO_RULE,
   },
   curl: {
     position: 'absolute',

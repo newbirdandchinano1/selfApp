@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/colors';
-import { api } from '../api/client';
+import { uploadZlogImage } from '@/hooks/zlog/zlog-entity-writes';
 import { useAppStore } from '../store/AppStore';
 import { useToast } from '../components/Toast';
 import { GradientCover } from '../components/GradientCover';
@@ -66,7 +66,7 @@ export default function ComposeMomentScreen() {
     try {
       const uploaded: PickedImage[] = [];
       for (const asset of result.assets) {
-        const data = await api.uploadImage(asset.uri);
+        const data = await uploadZlogImage(asset.uri);
         uploaded.push({ url: data.url, local: asset.uri });
       }
       setImages((prev) => [...prev, ...uploaded]);

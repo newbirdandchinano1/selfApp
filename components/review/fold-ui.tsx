@@ -5,15 +5,15 @@ import {
   type FoldPalette,
 } from '@/constants/review-fold-theme';
 import { useWeatherAwareFoldTheme as useFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
-import { reviewContentToPlainDisplay } from '@/lib/review-journal-format';
+import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import {
   REVIEW_BUILTIN_MODULE_KEYS,
   builtinReviewDimensionId,
   type ReviewBuiltinModuleKey,
-} from '@/lib/repositories/insights/review-template-defaults';
+} from '@/hooks/bridges/repositories/insights/review-template-defaults';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import type { ReviewFieldValues } from '@/lib/repositories/insights/review-journal-body';
-import { FoldRiseIn } from '@/components/review/fold-motion';
+import { FoldRiseIn } from '@/hooks/fold-motion';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {

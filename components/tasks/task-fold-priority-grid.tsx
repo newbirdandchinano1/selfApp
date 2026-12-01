@@ -5,16 +5,17 @@
 import {
   FOLD_MOTION_EASE,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
+} from '@/hooks/fold-motion';
 import type { TaskPriorityKey } from '@/components/composer';
-import { TaskFoldMotion, useTaskFoldTheme } from '@/constants/task-fold-theme';
+import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import {
   isNonUrgentPriorityKey,
   NON_URGENT_PRIORITY_LOCK_HINT,
-} from '@/lib/due-soon-priority-bump';
+} from '@/hooks/bridges/due-soon-priority-bump';
 import { toast } from '@/lib/app-feedback';
 import React from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 const CELLS: {
   key: TaskPriorityKey;

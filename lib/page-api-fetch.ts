@@ -1,9 +1,13 @@
 /**
  * 领域 page-api 统一拉取模板（服务器权威）。
  * 直连服务器：必须打网，成功后灌缓存；失败直接抛错，禁止回退本地当成功。
+ *
+ * 通用 opts / 来源标记类型见 `page-api-types.ts`（3.B.1）；本文件再导出以保持兼容。
  */
 import { withApiTableSyncLock } from '@/lib/api-read';
 import { syncApiReadResultToLocal } from '@/lib/api-read-local-sync';
+
+export type { PageApiFetchOpts, PageApiSourceMeta } from '@/lib/page-api-types';
 
 export type PageFetchOpts = {
   signal?: AbortSignal;

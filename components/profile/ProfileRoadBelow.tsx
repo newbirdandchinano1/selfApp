@@ -7,7 +7,7 @@ import { lifeRoadType } from '@/constants/life-road-theme';
 import { useWeatherAwareLifeRoadTheme } from '@/hooks/use-weather-aware-fold-theme';
 import { currentCalendarYear } from '@/lib/life-road/life-road-limits';
 import type { LifeRoadNodeStatus } from '@/lib/life-road/life-road-node-model';
-import type { ProfileRoadHub } from '@/lib/profile-hub-stats';
+import type { ProfileRoadHub } from '@/lib/profile/profile-hub-stats';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 

@@ -111,4 +111,14 @@ const base = (partial) => ({
   assert.equal(ASSIGN_DISPLAY_KIND_LABEL.frog, '任务');
 }
 
+// 空 / 缺 title 不得抛（布局残缺事件）
+{
+  const a = base({ kind: 'frog', title: undefined, id: 'a' });
+  const b = base({ kind: 'frog', title: null, id: 'b' });
+  assert.equal(typeof compareAssignedScheduleItems(a, b), 'number');
+  const unknownA = { ...base({ title: undefined }), kind: 'ghost' };
+  const unknownB = { ...base({ title: undefined }), kind: 'ghost' };
+  assert.equal(typeof compareAssignedScheduleItems(unknownA, unknownB), 'number');
+}
+
 console.log('ok: assign-kind-sort');

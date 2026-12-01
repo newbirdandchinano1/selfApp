@@ -3,8 +3,8 @@ import { sortBySortOrderAsc, sortByUpdatedDesc } from '@/lib/api-read-helpers';
 import {
   clampPriorityForDeadline,
   resolveProjectDueYmdForPriority,
-} from '@/lib/due-soon-priority-bump';
-import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks-logical-day';
+} from '@/lib/tasks/due-soon-priority-bump';
+import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks/tasks-logical-day';
 import { getDatabase } from '../../database.native';
 import { INBOX_PROJECT_CATEGORY_ID } from './constants';
 import type {
@@ -228,7 +228,7 @@ export async function updateProject(id: string, input: UpdateProjectInput) {
     throw new Error('项目保存失败，请返回列表刷新后重试');
   }
   if (input.status !== undefined && input.status !== current.status) {
-    void import('@/lib/notification-center')
+    void import('@/lib/notifications/notification-center')
       .then(({ resyncAppNotificationsAfterPreferenceChange }) =>
         resyncAppNotificationsAfterPreferenceChange(),
       )
@@ -395,4 +395,30 @@ export async function deleteProjectCategory(id: string) {
   if ((result.changes ?? 0) === 0) {
     throw new Error('分类删除失败，请返回列表刷新后重试');
   }
+}
+
+/** 已挂到月目标的活跃/暂停项目（供 profile 道路 hub 组树） */
+export async function listActiveProjectsLinkedToMonthGoals(): Promise<
+  { id: string; name: string; status: string; life_month_goal_id: string }[]
+> {
+  const db = await getDatabase();
+  if (!db) return [];
+  const linked = await db.getAllAsync<{
+    id: string;
+    name: string;
+    status: string;
+    life_month_goal_id: string;
+  }>(
+    `SELECT id, name, status, life_month_goal_id FROM projects
+     WHERE life_month_goal_id IS NOT NULL
+       AND life_month_goal_id != ''
+       AND sync_status != 'pending_delete'
+       AND status IN ('active', 'paused')`,
+  );
+  return (linked ?? []).map((p) => ({
+    id: String(p.id),
+    name: String(p.name),
+    status: String(p.status),
+    life_month_goal_id: String(p.life_month_goal_id),
+  }));
 }

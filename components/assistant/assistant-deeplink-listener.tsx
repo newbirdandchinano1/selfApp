@@ -2,15 +2,15 @@
  * P3：助手 / Widget 深链监听。
  * Widget 只深链打开 App；进 App 后再开助手；不在此调 LLM 热路径以外的写库。
  */
-import { openGlobalAssistant } from '@/lib/assistant/host-controller';
-import { readClipboardForAssistant } from '@/lib/assistant/clipboard';
+import { openGlobalAssistant } from '@/hooks/bridges/assistant/host-controller';
+import { readClipboardForAssistant } from '@/hooks/bridges/assistant/clipboard';
 import { parseAssistantDeepLink } from '@/lib/assistant/deeplink';
 import {
   clearShortcutAssistantArtifacts,
   consumeShortcutAssistantClipboardMarker,
   consumeShortcutAssistantPendingImage,
   getShortcutAssistantHandoffKey,
-} from '@/lib/assistant/shortcut-handoff';
+} from '@/hooks/bridges/assistant/shortcut-handoff';
 import { toast } from '@/lib/app-feedback';
 import * as Linking from 'expo-linking';
 import { useRootNavigationState, useRouter } from 'expo-router';

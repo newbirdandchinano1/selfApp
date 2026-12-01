@@ -1,15 +1,15 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import type { RecipeScaleRewriteJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { getRecipePalette } from '@/lib/recipe-theme';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
 import {
   RECIPE_NOTES_MAX,
   RECIPE_TITLE_MAX,
   updateRecipe,
   type RecipeIngredient,
   type RecipeItem,
-} from '@/lib/recipes';
-import { scaleOrRewriteRecipe } from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/recipes';
+import { scaleOrRewriteRecipe } from '@/hooks/bridges/zhipu-image-parse';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import {

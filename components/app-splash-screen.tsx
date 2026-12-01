@@ -93,9 +93,12 @@ export function AppSplashScreen({
 
     const elapsed = Date.now() - mountTimeRef.current;
     const wait = Math.max(0, MIN_SPLASH_MS - elapsed);
+    let cancelled = false;
+    let settleRaf1 = 0;
+    let settleRaf2 = 0;
 
-    const timer = setTimeout(() => {
-      if (!motionReady || hasFinishedRef.current) return;
+    const finishSplash = () => {
+      if (cancelled || hasFinishedRef.current) return;
       hasFinishedRef.current = true;
       hideNativeSplash();
       if (reduceMotion) {
@@ -109,14 +112,30 @@ export function AppSplashScreen({
         duration: FADE_OUT_MS,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
-      }).start(() => {
+      }).start(({ finished }) => {
+        if (cancelled && !finished) return;
         hideNativeSplash();
         setVisible(false);
         onFinish();
       });
+    };
+
+    // 主树刚挂在开屏下方时，先等两帧让骨架/首屏 paint，再淡出，避免露黑/白底
+    const timer = setTimeout(() => {
+      if (cancelled || !motionReady || hasFinishedRef.current) return;
+      settleRaf1 = requestAnimationFrame(() => {
+        settleRaf2 = requestAnimationFrame(() => {
+          finishSplash();
+        });
+      });
     }, wait);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (settleRaf1) cancelAnimationFrame(settleRaf1);
+      if (settleRaf2) cancelAnimationFrame(settleRaf2);
+    };
   }, [exitReady, motionReady, onFinish, reduceMotion, shellOpacity]);
 
   if (!visible) return null;

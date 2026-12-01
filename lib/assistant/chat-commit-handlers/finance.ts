@@ -138,7 +138,7 @@ export async function commitFinanceTxn(
       draftString(draft, 'account_name') || draftString(draft, 'payment_account_label');
     if (accountHint) {
       const { resolveFinanceAccountForAutoLedgerWithDefaults } = await import(
-        '@/lib/finance-account-match'
+        '@/lib/finance/finance-account-match'
       );
       const candidates = accounts.map(a => ({ id: a.id, name: a.name, account_no: a.account_no }));
       const matched = resolveFinanceAccountForAutoLedgerWithDefaults(candidates, {
@@ -212,7 +212,7 @@ export async function commitFinanceTxn(
   const { formatWallClockDatetimeLocal } = await import('@/lib/api-mysql-datetime');
   const { makeTimestampEntityId } = await import('@/lib/entity-id');
   const { resolveFinanceAccountForAutoLedgerWithDefaults } = await import(
-    '@/lib/finance-account-match'
+    '@/lib/finance/finance-account-match'
   );
   const {
     buildExpenseCategories,
@@ -220,7 +220,7 @@ export async function commitFinanceTxn(
     pickSheetCategoryForParsed,
   } = await import('@/lib/finance-transaction-sheet/helpers');
   const { loadFinanceLastUsedAccountId, sanitizeFinanceLastUsedAccountId } = await import(
-    '@/lib/finance-last-used-account'
+    '@/lib/finance/finance-last-used-account'
   );
   const {
     createFinanceTransaction,
@@ -322,7 +322,7 @@ export async function commitFinanceTransfer(
 
   const { formatWallClockDatetimeLocal } = await import('@/lib/api-mysql-datetime');
   const { makeTimestampEntityId } = await import('@/lib/entity-id');
-  const { resolveFinanceAccountForAutoLedger } = await import('@/lib/finance-account-match');
+  const { resolveFinanceAccountForAutoLedger } = await import('@/lib/finance/finance-account-match');
   const { createFinanceTransferTransactions, getFinanceAccountsWithBalance } = await import(
     '@/lib/repositories/finance/finance'
   );
@@ -389,16 +389,16 @@ export async function commitFinanceScheduled(
       : '');
 
   const { resolveFinanceAccountForAutoLedgerWithDefaults } = await import(
-    '@/lib/finance-account-match'
+    '@/lib/finance/finance-account-match'
   );
   const { loadFinanceLastUsedAccountId, sanitizeFinanceLastUsedAccountId } = await import(
-    '@/lib/finance-last-used-account'
+    '@/lib/finance/finance-last-used-account'
   );
   const {
     getScheduledFinanceExpenseById,
     loadScheduledFinanceExpenses,
     upsertScheduledFinanceExpense,
-  } = await import('@/lib/finance-scheduled-expense');
+  } = await import('@/lib/finance/finance-scheduled-expense');
   const { getFinanceAccountsWithBalance } = await import('@/lib/repositories/finance/finance');
   const { normalizeScheduledExpenseRepeatStorage } = await import('@/lib/schedule/repeat');
 
@@ -544,7 +544,7 @@ export async function commitFinanceBudget(
     loadMonthBudgetSettings,
     persistBudgetRefreshDay,
     persistMonthBudgetSettings,
-  } = await import('@/lib/finance-monthly-budget');
+  } = await import('@/lib/finance/finance-monthly-budget');
 
   const clearMonth =
     draft.clear === true ||
@@ -639,7 +639,7 @@ export async function commitFinanceSavingsGoal(
     clearFinanceSavingsGoal,
     persistFinanceSavingsGoal,
     FINANCE_SAVINGS_GOAL_MAX_AMOUNT,
-  } = await import('@/lib/finance-savings-goal');
+  } = await import('@/lib/finance/finance-savings-goal');
 
   const clear =
     draft.clear === true ||
@@ -688,6 +688,15 @@ function ymdPlusDays(ymd: string, days: number): string {
 export async function commitFinanceAccount(
   draft: Record<string, unknown>,
 ): Promise<ChatCommitHandlerResult> {
+  let existingId =
+    draftString(draft, 'account_id') ||
+    (draftString(draft, 'id')?.startsWith('fa_') ? draftString(draft, 'id') : '');
+  const nameHint = draftString(draft, 'name');
+  // 空草稿：先 incomplete，再动态 import（避免 Node 测拉到 RN）
+  if (!existingId && !nameHint) {
+    return fail('incomplete_draft', '缺少账户名称');
+  }
+
   const { makeTimestampEntityId } = await import('@/lib/entity-id');
   const {
     createFinanceAccount,
@@ -699,10 +708,6 @@ export async function commitFinanceAccount(
     mergeFinanceAccountHideFromHome,
   } = await import('@/lib/repositories/finance/finance-account-extra');
 
-  let existingId =
-    draftString(draft, 'account_id') ||
-    (draftString(draft, 'id')?.startsWith('fa_') ? draftString(draft, 'id') : '');
-  const nameHint = draftString(draft, 'name');
   let currentExtra: string | null = null;
   let currentName = nameHint;
 
@@ -1038,7 +1043,7 @@ export async function commitFinanceScheduledDelete(
     deleteScheduledFinanceExpense,
     getScheduledFinanceExpenseById,
     loadScheduledFinanceExpenses,
-  } = await import('@/lib/finance-scheduled-expense');
+  } = await import('@/lib/finance/finance-scheduled-expense');
 
   let label = nameHint;
   if (!sid && nameHint) {

@@ -10,7 +10,15 @@
 import { Platform, type TextStyle } from 'react-native';
 
 import { appFonts, face } from '@/constants/app-fonts';
-import { useAppTheme } from '@/hooks/use-app-theme';
+import {
+  BRAND_AMBER_DARK,
+  BRAND_INK2_DARK,
+  BRAND_INK_DARK,
+  BRAND_MUTED_DARK,
+  BRAND_PAPER_DARK,
+  BRAND_PINE_DARK,
+  BRAND_WHITE,
+} from '@/constants/brand-shared';
 
 export const WARDROBE_LIGHT = {
   paper: '#F3EFE6',
@@ -18,7 +26,7 @@ export const WARDROBE_LIGHT = {
   paper3: '#E1D8C7',
   card: '#FBF8F1',
   card2: '#FFFCF5',
-  white: '#FFFDF8',
+  white: BRAND_WHITE,
   ink: '#1D2A24',
   ink2: '#46564D',
   ink3: '#627269',
@@ -65,18 +73,18 @@ export const WARDROBE_LIGHT = {
 export type WardrobePalette = { readonly [K in keyof typeof WARDROBE_LIGHT]: string };
 
 export const WARDROBE_DARK: WardrobePalette = {
-  paper: '#121A16',
+  paper: BRAND_PAPER_DARK,
   paper2: '#1A2320',
   paper3: '#222B26',
   card: '#1B2420',
   card2: '#1F2A25',
-  white: '#FFFDF8',
-  ink: '#F2EEE4',
-  ink2: '#C6D0C9',
+  white: BRAND_WHITE,
+  ink: BRAND_INK_DARK,
+  ink2: BRAND_INK2_DARK,
   ink3: '#9AABA2',
-  muted: '#8A968F',
+  muted: BRAND_MUTED_DARK,
   muted2: '#6F7A73',
-  pine: '#A9C7B9',
+  pine: BRAND_PINE_DARK,
   pine2: '#8DB5A3',
   pine3: '#6D9482',
   pine4: '#3D6B58',
@@ -85,7 +93,7 @@ export const WARDROBE_DARK: WardrobePalette = {
   sage: '#8CAD9C',
   sage2: 'rgba(140,173,156,0.22)',
   sage3: 'rgba(140,173,156,0.32)',
-  amber: '#E0B072',
+  amber: BRAND_AMBER_DARK,
   amber2: 'rgba(224,176,114,0.18)',
   amber3: '#E6B878',
   clay: '#E08B6D',
@@ -98,7 +106,7 @@ export const WARDROBE_DARK: WardrobePalette = {
   line3: 'rgba(230,221,206,0.08)',
   onPine: '#F7F2E5',
   screenTop: '#141C18',
-  screenMid: '#121A16',
+  screenMid: BRAND_PAPER_DARK,
   screenBot: '#0F1613',
   weekCard0: '#2E594A',
   weekCard1: '#1C3A30',
@@ -114,17 +122,6 @@ export const WARDROBE_DARK: WardrobePalette = {
 
 /** 浅色别名；新代码请用 `useWardrobeTheme().w` */
 export const WARDROBE = WARDROBE_LIGHT;
-
-export function useWardrobeTheme(): {
-  w: WardrobePalette;
-  isDark: boolean;
-} {
-  const { isDark } = useAppTheme();
-  return {
-    w: isDark ? WARDROBE_DARK : WARDROBE_LIGHT,
-    isDark,
-  };
-}
 
 /** 全局字族别名（兼容衣橱既有引用） */
 export const wardrobeFonts = appFonts;

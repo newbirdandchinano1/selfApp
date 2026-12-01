@@ -33,7 +33,7 @@ export async function commitFoodIntake(
     return fail('incomplete_draft', '请至少填写一项摄入量（水分/蛋白/碳水/热量）');
   }
 
-  const { getResolvedGlobalIntakeTargets } = await import('@/lib/global-intake-targets');
+  const { getResolvedGlobalIntakeTargets } = await import('@/lib/home/global-intake-targets');
   const { formatYmd } = await import('@/lib/date');
   const {
     createHealthRecord,
@@ -229,7 +229,7 @@ export async function commitIntakeTargets(
     setGlobalCarbohydrateTargetG,
     setGlobalCaloriesTargetKcal,
     getResolvedGlobalIntakeTargets,
-  } = await import('@/lib/global-intake-targets');
+  } = await import('@/lib/home/global-intake-targets');
 
   const parts: string[] = [];
   if (hydration != null && hydration >= 0) {

@@ -1,0 +1,92 @@
+import { StyleSheet } from 'react-native';
+
+/**
+ * 完成热力页共享样式（热力卡 + 日明细卡）。
+ * 颜色/字体随主题的部分在使用处内联覆盖，这里只存静态布局。
+ */
+export const completionHeatmapStyles = StyleSheet.create({
+  root: { flex: 1 },
+  scroll: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 28 },
+  card: {
+    borderRadius: 15,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  htop: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginBottom: 6 },
+  htopTitle: { fontSize: 14, fontWeight: '700' },
+  htopSub: { fontSize: 11, marginTop: 2 },
+  super: { alignItems: 'flex-end' },
+  superNum: { fontSize: 18, fontWeight: '700' },
+  superLabel: { fontSize: 10, marginTop: 1 },
+  hmap: {
+    flexDirection: 'row',
+    alignSelf: 'stretch',
+  },
+  hlegend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginTop: 6,
+  },
+  legendText: { fontSize: 10 },
+  swatch: { width: 8, height: 8, borderRadius: 1.5 },
+  selectedday: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: 8,
+    marginTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  selDate: { fontSize: 16, fontWeight: '600' },
+  selMeta: { fontSize: 11 },
+  chips: { marginLeft: 'auto', flexDirection: 'row', gap: 3 },
+  chip: {
+    fontSize: 10,
+    fontWeight: '700',
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  hdr: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 2,
+  },
+  hdrTitle: { fontSize: 13, fontWeight: '800', flexShrink: 0 },
+  hdrMeta: { fontSize: 10, flexShrink: 1 },
+  hdrLine: { flex: 1, height: StyleSheet.hairlineWidth, minWidth: 8 },
+  hdrGo: { fontSize: 11, fontWeight: '600', flexShrink: 0, marginLeft: 'auto' },
+  empty: { fontSize: 12, paddingVertical: 6 },
+  histrow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 5,
+    paddingHorizontal: 2,
+  },
+  hi: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(232,239,217,0.55)',
+  },
+  hc2: { flex: 1, minWidth: 0 },
+  histTitle: { fontSize: 12, fontWeight: '700' },
+  histMeta: { fontSize: 10, marginTop: 1 },
+  ht2: { fontSize: 10, fontVariant: ['tabular-nums'] },
+  hintline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingTop: 8,
+    paddingBottom: 2,
+  },
+  hintText: { fontSize: 11 },
+});

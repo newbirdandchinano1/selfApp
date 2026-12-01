@@ -6,15 +6,17 @@ import {
   FoldRiseIn,
   FOLD_MOTION_EASE,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
-import { useFinanceFoldTheme } from '@/constants/finance-fold-theme';
+} from '@/hooks/fold-motion';
+import { CASH_FLOW_ICON_TONES } from '@/constants/cash-flow-ui';
+import { useFinanceFoldTheme } from '@/hooks/use-finance-fold-theme';
+
 import type { CashFlowMetrics, CategorizedHolding } from '@/lib/cash-flow/cash-flow-metrics';
 import {
   computeNetWorthTotal,
   computeTotalAssets,
   computeTotalLiabilitiesAbs,
-} from '@/lib/finance-net-worth';
-import { getFinanceAccountsWithBalance } from '@/lib/repositories/finance/finance';
+} from '@/hooks/bridges/finance-net-worth';
+import { loadFinanceAccountsWithBalanceForLedger } from '@/hooks/finance/cash-flow-entity-writes';
 import type { FinanceAccountBalanceRow } from '@/lib/repositories/finance/finance.types';
 import type { CashFlowState } from '@/lib/repositories/cash-flow/cash-flow.types';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -157,7 +159,7 @@ export function CashFlowFoldLedger({
 
   useEffect(() => {
     let cancelled = false;
-    void getFinanceAccountsWithBalance({ cacheOnly: true })
+    void loadFinanceAccountsWithBalanceForLedger({ cacheOnly: true })
       .then((rowsAcc) => {
         if (cancelled) return;
         setRealAccounts(rowsAcc);
@@ -391,7 +393,7 @@ export function CashFlowFoldLedger({
       <FoldRiseIn animate={animate} index={nextRise()} fromY={11}>
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: ff.line, paddingVertical: 10 }]}>
           <View style={styles.alignHead}>
-            <View style={[styles.alignIcon, { backgroundColor: isDark ? ff.sage2 : '#E8EFE8' }]}>
+            <View style={[styles.alignIcon, { backgroundColor: isDark ? ff.sage2 : CASH_FLOW_ICON_TONES.pineBg }]}>
               <MaterialIcons name="verified-user" size={14} color={isDark ? ff.sage : '#4C6B59'} />
             </View>
             <View style={{ flex: 1 }}>

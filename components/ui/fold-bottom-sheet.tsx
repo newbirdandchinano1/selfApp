@@ -6,8 +6,8 @@ import {
   FOLD_MOTION_EASE,
   FOLD_MOTION_SPRING,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
-import { TaskFoldMotion, useTaskFoldTheme } from '@/constants/task-fold-theme';
+} from '@/hooks/fold-motion';
+import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import React from 'react';
 import {
   Animated,
@@ -22,6 +22,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 const DEFAULT_SLIDE_PX = 520;
 

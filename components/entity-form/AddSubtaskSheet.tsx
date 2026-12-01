@@ -7,29 +7,29 @@ import {
   FOLD_MOTION_SPRING,
   FoldRiseIn,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
+} from '@/hooks/fold-motion';
 import {
   taskPriorityKeyToNumber,
   taskPriorityToKey,
   type TaskPriorityKey,
 } from '@/components/composer';
-import { TaskFoldMotion, useTaskFoldTheme } from '@/constants/task-fold-theme';
+import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import {
   bumpNonUrgentToUrgentPriority,
   isNonUrgentPriorityKey,
   NON_URGENT_PRIORITY_LOCK_HINT,
   shouldLockNonUrgentPriority,
-} from '@/lib/due-soon-priority-bump';
+} from '@/hooks/bridges/due-soon-priority-bump';
 import {
   dueDateFromScheduleMeta,
   parseDateLimitParam,
   parseDefaultScheduleParam,
   resolveInheritedDefaultSchedule,
   type DateLimitYmd,
-} from '@/lib/schedule-inherit';
-import type { PickedScheduleMeta } from '@/lib/schedule-picker-bridge';
-import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks-logical-day';
+} from '@/hooks/bridges/schedule-inherit';
+import type { PickedScheduleMeta } from '@/lib/tasks/schedule-picker-bridge';
+import { getDayBoundarySync, getLogicalLocalYmd } from '@/hooks/bridges/tasks-logical-day';
 import { toast } from '@/lib/app-feedback';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
@@ -47,6 +47,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 import { useComposerSchedule } from './use-composer-schedule';
 import { clampTitle, ENTITY_TITLE_MAX, validateRequiredTitle } from './validation';

@@ -1,18 +1,14 @@
-import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
-import { toast } from '@/lib/app-feedback';
-import { useFinanceFoldTheme } from '@/constants/finance-fold-theme';
+
 import {
-  loadCashFlowState,
-  persistCashFlowState,
-} from '@/lib/repositories/cash-flow/cash-flow';
-import { CASH_FLOW_EMPTY_STATE } from '@/lib/repositories/cash-flow/cash-flow.defaults';
-import {
-  calculateCashFlowMetrics,
-  type CashFlowMetrics,
-} from '@/lib/cash-flow/cash-flow-metrics';
+  parseCashFlowSectionSlug,
+  useCashFlowProviderModel,
+  useCashFlowShellModel,
+  type CashFlowActiveTab,
+  type CashFlowProviderModel,
+  CASH_FLOW_SECTION_SLUGS,
+} from '@/hooks/finance/use-cash-flow-screen';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -22,76 +18,18 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { CashFlowState } from '@/lib/repositories/cash-flow/cash-flow.types';
 import { CASH_FLOW_DASH_BG, CashFlowFoldDashboard } from './cash-flow-fold-dashboard';
 import { CashFlowFoldDetail, type CashFlowDetailTab } from './cash-flow-fold-detail';
 import { CashFlowFoldEntry } from './cash-flow-fold-entry';
 import { CashFlowFoldLedger } from './cash-flow-fold-ledger';
 import { CashFlowFoldSimulator } from './cash-flow-fold-simulator';
+import { useFinanceFoldTheme } from '@/hooks/use-finance-fold-theme';
 
-type ActiveTab =
-  | 'dashboard'
-  | 'entry'
-  | 'ledger'
-  | 'simulator'
-  | 'detail_active'
-  | 'detail_passive'
-  | 'detail_asset'
-  | 'detail_liability'
-  | 'detail_expense';
+export type ActiveTab = CashFlowActiveTab;
 
-type Metrics = CashFlowMetrics;
+export { CASH_FLOW_SECTION_SLUGS, parseCashFlowSectionSlug };
 
-const VIEW_TITLES: Record<Exclude<ActiveTab, 'dashboard'>, string> = {
-  entry: '记一笔现金流',
-  ledger: '资产负债台账',
-  simulator: '决策模拟',
-  detail_active: '主动收入明细',
-  detail_passive: '被动收入明细',
-  detail_asset: '资产明细',
-  detail_liability: '负债明细',
-  detail_expense: '流出明细',
-};
-
-const VIEW_SUBTITLES: Partial<Record<Exclude<ActiveTab, 'dashboard'>, string>> = {
-  entry: 'CASHFLOW · NEW ENTRY',
-  ledger: 'BALANCE SHEET · FREEDOM',
-  simulator: 'WHAT IF · BUY A HOME',
-  detail_active: 'CASHFLOW · ACTIVE',
-  detail_passive: 'CASHFLOW · PASSIVE',
-  detail_asset: 'CASHFLOW · ASSETS',
-  detail_liability: 'CASHFLOW · LIABILITY',
-  detail_expense: 'CASHFLOW · EXPENSE',
-};
-
-/** URL 段（嵌套路由）；物理返回 = pop 子屏，不再靠 JS 拦返回键 */
-export const CASH_FLOW_SECTION_SLUGS: Record<Exclude<ActiveTab, 'dashboard'>, string> = {
-  entry: 'entry',
-  ledger: 'ledger',
-  simulator: 'simulator',
-  detail_active: 'detail-active',
-  detail_passive: 'detail-passive',
-  detail_asset: 'detail-asset',
-  detail_liability: 'detail-liability',
-  detail_expense: 'detail-expense',
-};
-
-export function parseCashFlowSectionSlug(slug: string | undefined): Exclude<ActiveTab, 'dashboard'> | null {
-  if (!slug || typeof slug !== 'string') return null;
-  const pairs = Object.entries(CASH_FLOW_SECTION_SLUGS) as [Exclude<ActiveTab, 'dashboard'>, string][];
-  const hit = pairs.find(([, s]) => s === slug);
-  return hit ? hit[0] : null;
-}
-
-type CashFlowContextValue = {
-  state: CashFlowState;
-  setState: React.Dispatch<React.SetStateAction<CashFlowState>>;
-  hydrated: boolean;
-  metrics: Metrics;
-  showToast: (message: string, type?: 'success' | 'warning') => void;
-};
-
-const CashFlowContext = React.createContext<CashFlowContextValue | null>(null);
+const CashFlowContext = React.createContext<CashFlowProviderModel | null>(null);
 
 function useCashFlowContext() {
   const v = React.useContext(CashFlowContext);
@@ -100,60 +38,25 @@ function useCashFlowContext() {
 }
 
 export function CashFlowProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<CashFlowState>(CASH_FLOW_EMPTY_STATE);
-  const [hydrated, setHydrated] = useState(false);
-  const skipNextPersist = useRef(true);
-
-  const metrics = useMemo(() => calculateCashFlowMetrics(state), [state]);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const loaded = await loadCashFlowState();
-        if (!cancelled) setState(loaded);
-      } catch (e) {
-        console.error(e);
-        if (!cancelled) setState(CASH_FLOW_EMPTY_STATE);
-      } finally {
-        if (!cancelled) setHydrated(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    if (skipNextPersist.current) {
-      skipNextPersist.current = false;
-      return;
-    }
-    const t = setTimeout(() => {
-      persistCashFlowState(state).catch((err) => console.error(err));
-    }, 450);
-    return () => clearTimeout(t);
-  }, [state, hydrated]);
-
-  const showToast = useCallback((message: string, type: 'success' | 'warning' = 'success') => {
-    if (type === 'warning') toast.warn(message);
-    else toast.success(message);
-  }, []);
-
-  const value = useMemo<CashFlowContextValue>(
-    () => ({ state, setState, hydrated, metrics, showToast }),
-    [state, hydrated, metrics, showToast]
-  );
-
-  return <CashFlowContext.Provider value={value}>{children}</CashFlowContext.Provider>;
+  const model = useCashFlowProviderModel();
+  return <CashFlowContext.Provider value={model}>{children}</CashFlowContext.Provider>;
 }
 
 export function CashFlowShell({ route }: { route: ActiveTab }) {
-  const router = useRouter();
   const { state, setState, hydrated, metrics, showToast } = useCashFlowContext();
   const insets = useSafeAreaInsets();
   const { ff, isDark, fonts: ffFonts } = useFinanceFoldTheme();
+  const {
+    financeInsightsRefresh,
+    reloadCashFlow,
+    refreshControl,
+    bindSimSave,
+    simSaveRef,
+    navigateToSection,
+    headerTitle,
+    headerSub,
+    router,
+  } = useCashFlowShellModel(route, setState);
 
   const isDash = route === 'dashboard';
   const bg = isDash ? CASH_FLOW_DASH_BG : ff.paper;
@@ -161,37 +64,6 @@ export function CashFlowShell({ route }: { route: ActiveTab }) {
   const subtle = isDash ? '#9FB5A8' : ff.muted;
   const border = isDash ? 'rgba(235,219,189,0.12)' : ff.line;
   const headerScrim = isDash ? 'rgba(23,43,36,0.96)' : isDark ? 'rgba(23,43,36,0.94)' : 'rgba(243,238,228,0.94)';
-
-  const [financeInsightsRefresh, setFinanceInsightsRefresh] = React.useState(0);
-  const simSaveRef = React.useRef<(() => void) | null>(null);
-  const bindSimSave = React.useCallback((handler: () => void) => {
-    simSaveRef.current = handler;
-  }, []);
-
-  const reloadCashFlow = React.useCallback(async () => {
-    const loaded = await loadCashFlowState();
-    setState(loaded);
-    setFinanceInsightsRefresh((t) => t + 1);
-  }, [setState]);
-
-  const { refreshControl } = usePullToRefresh(reloadCashFlow);
-
-  const headerTitle =
-    route === 'dashboard' ? '现金流' : VIEW_TITLES[route as Exclude<ActiveTab, 'dashboard'>];
-  const headerSub =
-    route === 'dashboard'
-      ? `FREEDOM MODEL · ${new Date().getFullYear()}.${String(new Date().getMonth() + 1).padStart(2, '0')}`
-      : VIEW_SUBTITLES[route as Exclude<ActiveTab, 'dashboard'>] ?? null;
-
-  const navigateToSection = useCallback(
-    (tab: Exclude<ActiveTab, 'dashboard'>) => {
-      router.push({
-        pathname: '/cash-flow/[section]',
-        params: { section: CASH_FLOW_SECTION_SLUGS[tab] },
-      });
-    },
-    [router],
-  );
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: bg }]} edges={['left', 'right']}>

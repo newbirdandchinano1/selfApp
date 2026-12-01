@@ -2,8 +2,8 @@ import React from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { PullRefreshScrollView } from '@/components/pull-refresh-scroll-view';
-import { ScreenLoadingShell } from '@/components/screen-loading-shell';
+import { PullRefreshScrollView } from '@/components/ui/pull-refresh-scroll-view';
+import { ScreenLoadingShell } from '@/components/ui/screen-loading-shell';
 import { Layout, Spacing } from '@/constants/design-tokens';
 import { useAppTheme } from '@/hooks/use-app-theme';
 

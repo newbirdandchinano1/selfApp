@@ -2,24 +2,22 @@ import { WishBoardItemForm } from '@/components/wish-board/wish-board-item-form'
 import type { WishBoxPalette, WishBoxShadowSet } from '@/constants/wish-box-ui';
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { getHabits } from '@/lib/repositories/habits/habit';
-import type { HabitRow } from '@/lib/repositories/habits/habit.types';
-import { getProjects } from '@/lib/repositories/projects/project';
-import type { ProjectRow } from '@/lib/repositories/projects/project.types';
-import { getTasks } from '@/lib/repositories/tasks/task';
-import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import {
-  loadWishBoardCurrentNetWorth,
-  parseWishBoardRedeemConditions,
-  type WishBoardRedeemConditions,
-} from '@/lib/repositories/wish-board/wish-board-redeem-conditions';
-import {
+  getPointsBalance,
   getWishBoardItemById,
+  loadWishBoardCurrentNetWorth,
+  loadWishBoardHabits,
+  loadWishBoardProjects,
+  loadWishBoardTasks,
+  parseWishBoardRedeemConditions,
   updateWishBoardItem,
-} from '@/lib/repositories/wish-board/wish-board';
+  type WishBoardRedeemConditions,
+} from '@/hooks/wish-board/wish-board-entity-writes';
+import type { HabitRow } from '@/lib/repositories/habits/habit.types';
+import type { ProjectRow } from '@/lib/repositories/projects/project.types';
+import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import type { WishBoardWishType } from '@/lib/repositories/wish-board/wish-board.types';
-import { getPointsBalance } from '@/lib/repositories/points/points';
-import { forgetUnusedWishUploads } from '@/lib/wish-images';
+import { forgetUnusedWishUploads } from '@/hooks/bridges/wish-images';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -61,9 +59,9 @@ export default function EditWishBoardItemScreen() {
           await Promise.all([
             getWishBoardItemById(id),
             getPointsBalance(),
-            getProjects(),
-            getTasks(),
-            getHabits(),
+            loadWishBoardProjects(),
+            loadWishBoardTasks(),
+            loadWishBoardHabits(),
             loadWishBoardCurrentNetWorth(),
           ]);
         if (cancelled) return;

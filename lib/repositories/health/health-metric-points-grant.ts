@@ -4,7 +4,7 @@ import {
   listIntakeRewardMetricKeys,
   type HealthMetricKey,
   type HealthMetricPointsSettings,
-} from '@/lib/health-metric-points-settings';
+} from '@/lib/home/health-metric-points-settings';
 import { enqueuePointsAdjust } from '@/lib/points-adjust-queue';
 import { normalizeRewardPoints, roundPoints } from '@/lib/reward-points';
 import {

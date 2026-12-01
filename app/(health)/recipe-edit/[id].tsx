@@ -22,17 +22,17 @@ import {
   updateRecipe,
   type RecipeCategory,
   type RecipeIngredient,
-} from '@/lib/recipes';
+} from '@/hooks/bridges/recipes';
 import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
-import { loadRecipeCategoryMeta, sortCategoriesByMeta } from '@/lib/recipe-category-meta';
-import { getRecipePalette } from '@/lib/recipe-theme';
+import { loadRecipeCategoryMeta, sortCategoriesByMeta } from '@/hooks/bridges/recipe-category-meta';
+import { getRecipePalette } from '@/lib/home/recipe-theme';
 import {
   parseRecipeFromImage,
   parseRecipeFromText,
   type RecipeParseDraft,
-} from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/zhipu-image-parse';
 import { MaterialIcons } from '@expo/vector-icons';
-import { StoredImage } from '@/components/stored-image';
+import { StoredImage } from '@/components/ui/stored-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';

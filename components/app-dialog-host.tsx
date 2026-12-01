@@ -10,8 +10,8 @@ import {
   FOLD_MOTION_EASE,
   FOLD_MOTION_SPRING,
   useFoldMotionGate,
-} from '@/components/review/fold-motion';
-import { foldFonts, useFoldTheme } from '@/constants/review-fold-theme';
+} from '@/hooks/fold-motion';
+import { foldFonts } from '@/constants/review-fold-theme';
 import {
   resolveAppDialog,
   resolveAppDialogAction,
@@ -30,6 +30,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 const ENTER_MS = 340;
 const EXIT_MS = 200;

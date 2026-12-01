@@ -1,4 +1,4 @@
-import { useHealthHomeTheme } from '@/constants/health-home-theme';
+
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHealthHomeTheme } from '@/hooks/use-health-home-theme';
 
 export type HealthIntakeDeletePreview = {
   title: string;

@@ -1,11 +1,11 @@
 import { getDatabase } from '@/lib/database';
-import { emitNotificationInboxChanged } from '@/lib/notification-inbox-events';
-import { moduleTabForNotificationCategory } from '@/lib/notification-inbox-mapping';
+import { emitNotificationInboxChanged } from '@/lib/notifications/notification-inbox-events';
+import { moduleTabForNotificationCategory } from '@/lib/notifications/notification-inbox-mapping';
 import {
   NOTIFICATION_INBOX_MAX_ROWS,
   NOTIFICATION_INBOX_READ_RETENTION_DAYS,
   pickInboxIdsToPrune,
-} from '@/lib/notification-inbox-prune';
+} from '@/lib/notifications/notification-inbox-prune';
 import {
   aggregateUnreadSourceSnapshot,
   emptyUnreadSourceSnapshot,
@@ -13,8 +13,8 @@ import {
   type InboxSourceAnchor,
   type InboxSourceEntityRef,
   type UnreadSourceSnapshot,
-} from '@/lib/notification-inbox-source';
-import { stripReminderAccessorySuffix } from '@/lib/notification-strong-reminder';
+} from '@/lib/notifications/notification-inbox-source';
+import { stripReminderAccessorySuffix } from '@/lib/notifications/notification-strong-reminder';
 import { newMutationId } from '@/lib/sync-write-meta';
 
 import type {
@@ -39,7 +39,7 @@ export {
   NOTIFICATION_INBOX_MAX_ROWS,
   NOTIFICATION_INBOX_READ_RETENTION_DAYS,
   pickInboxIdsToPrune,
-} from '@/lib/notification-inbox-prune';
+} from '@/lib/notifications/notification-inbox-prune';
 
 type InboxDbRow = {
   id: string;

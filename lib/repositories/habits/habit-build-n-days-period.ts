@@ -3,8 +3,8 @@
  * 与周期配额 getTaskHabitTasksViewState.hiddenOnViewDay 对齐：
  * 本周期目标在查看日之前已达成 → 当日及之后本周期格子不再显示；下周期刷新再入格。
  */
-import { addDaysToLogicalYmd } from '@/lib/tasks-logical-day';
-import { startOfWeekMonday } from '@/lib/tasks-global-heatmap';
+import { addDaysToLogicalYmd } from '@/lib/tasks/tasks-logical-day';
+import { startOfWeekMonday } from '@/lib/tasks/tasks-global-heatmap';
 import { isHabitDayGoalMet, parseHabitDailyGoal } from './habit-goal';
 import { parseHabitKind } from './habit-kind';
 

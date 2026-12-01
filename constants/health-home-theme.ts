@@ -3,7 +3,16 @@
  * 亦为 App 品牌色基准（全局 Palette / 菜谱模块同源）；财务等折页可另用 fold 令牌。
  */
 import { appFonts } from '@/constants/app-fonts';
-import { useAppTheme } from '@/hooks/use-app-theme';
+import {
+  BRAND_AMBER_DARK,
+  BRAND_INK2_DARK,
+  BRAND_INK_DARK,
+  BRAND_MUTED_DARK,
+  BRAND_NUTRIENT_ACCENTS,
+  BRAND_PAPER_DARK,
+  BRAND_PINE_DARK,
+  BRAND_SAGE,
+} from '@/constants/brand-shared';
 
 export const HEALTH_HOME_LIGHT = {
   paper: '#F5F3E8',
@@ -17,7 +26,7 @@ export const HEALTH_HOME_LIGHT = {
   pine: '#1E3932',
   pineSoft: '#2D463F',
   onPine: '#F7F5EC',
-  sage: '#7FA695',
+  sage: BRAND_SAGE,
   sageSoft: '#DDE6DF',
   amber: '#E0B35A',
   line: 'rgba(30, 57, 50, 0.09)',
@@ -32,20 +41,20 @@ export const HEALTH_HOME_LIGHT = {
 export type HealthHomePalette = { readonly [K in keyof typeof HEALTH_HOME_LIGHT]: string };
 
 export const HEALTH_HOME_DARK: HealthHomePalette = {
-  paper: '#121A16',
+  paper: BRAND_PAPER_DARK,
   paperAlt: '#1A2320',
   card: '#1B2420',
   cardMuted: 'rgba(148, 163, 152, 0.1)',
-  ink: '#F2EEE4',
-  inkSoft: '#C6D0C9',
-  muted: '#8A968F',
+  ink: BRAND_INK_DARK,
+  inkSoft: BRAND_INK2_DARK,
+  muted: BRAND_MUTED_DARK,
   faint: '#6F7A73',
-  pine: '#A9C7B9',
+  pine: BRAND_PINE_DARK,
   pineSoft: '#2F5A4C',
   onPine: '#F7F2E7',
-  sage: '#7FA695',
+  sage: BRAND_SAGE,
   sageSoft: 'rgba(127, 166, 149, 0.22)',
-  amber: '#E0B072',
+  amber: BRAND_AMBER_DARK,
   line: 'rgba(230, 221, 206, 0.12)',
   lineStrong: 'rgba(230, 221, 206, 0.22)',
   track: 'rgba(230, 221, 206, 0.14)',
@@ -55,13 +64,8 @@ export const HEALTH_HOME_DARK: HealthHomePalette = {
   aiTagText: '#C6D8CE',
 };
 
-/** 与设计稿一致的营养素色（功能语义，非全局主色） */
-export const HealthHomeNutrientAccents = {
-  hydration: '#4F8FA8',
-  protein: '#C47852',
-  carbohydrate: '#C4A04A',
-  calories: '#5F8A6E',
-} as const;
+/** 营养素色单源 → brand-shared（与 design-tokens.HealthNutrientAccents 同源） */
+export const HealthHomeNutrientAccents = BRAND_NUTRIENT_ACCENTS;
 
 export const healthHomeFonts = {
   serif: appFonts.serif,
@@ -70,18 +74,3 @@ export const healthHomeFonts = {
   mono: appFonts.mono,
   monoBold: appFonts.monoBold,
 } as const;
-
-export function useHealthHomeTheme(): {
-  hh: HealthHomePalette;
-  isDark: boolean;
-  fonts: typeof healthHomeFonts;
-  nutrients: typeof HealthHomeNutrientAccents;
-} {
-  const { isDark } = useAppTheme();
-  return {
-    hh: isDark ? HEALTH_HOME_DARK : HEALTH_HOME_LIGHT,
-    isDark,
-    fonts: healthHomeFonts,
-    nutrients: HealthHomeNutrientAccents,
-  };
-}

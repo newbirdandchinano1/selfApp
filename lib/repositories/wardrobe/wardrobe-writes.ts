@@ -30,7 +30,7 @@ import { upsertPageRows } from '@/lib/page-api-fetch';
 import {
   normalizeWardrobeRowForLocal,
   WARDROBE_DEFAULT_CLOSET_ID,
-} from '@/lib/repositories/wardrobe/wardrobe';
+} from './wardrobe-normalize';
 
 function asRecord(row: unknown): Record<string, unknown> {
   if (row && typeof row === 'object') return row as Record<string, unknown>;

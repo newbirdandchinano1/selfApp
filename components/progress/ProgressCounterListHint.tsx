@@ -5,7 +5,7 @@ import { FoldProgressBar } from '@/components/tasks/fold-progress-bar';
 import {
   evaluateProgressCounters,
   type ProgressCountersEvaluation,
-} from '@/lib/repositories/progress/progress-counters';
+} from '@/hooks/bridges/repositories/progress/progress-counters';
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 

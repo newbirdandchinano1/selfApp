@@ -1,0 +1,459 @@
+/** 日 / 周 / 月维度详情屏纯展示（1.F.2c）：导航（顶栏 + 维度 Tab）、编辑器（栏目卡片）、历史（昨日对照 + 工具栏 + 保存条）+ 改写/语音弹层。数据与回调来自 useReviewDimensionDetail。 */
+import { ReviewActionFeedStrip, isReviewActionFeedDimension } from '@/components/review/review-action-feed';
+import { ReviewAiAnalysisPanel } from '@/components/review/review-ai-analysis-panel';
+import { ReviewRewriteSheet } from '@/components/review/review-ai-p1-sheets';
+import { ReviewVoiceDraftSheet } from '@/components/review/review-ai-p2-sheets';
+import { ReviewFieldEditor } from '@/components/review/review-field-editor';
+import { FoldIconButton, FoldPillButton, foldDimensionGlyph, foldFonts, useFoldTheme } from '@/components/review/fold-ui';
+import { ReviewDimensionSkeleton } from '@/components/skeletons/review';
+import { Spacing } from '@/constants/design-tokens';
+import type { ReviewDimensionDetailModel } from '@/hooks/review/use-review-dimension-detail';
+import {
+  emptyReviewFieldModel,
+  reviewContentToPlainDisplay,
+} from '@/lib/review/review-journal-format';
+import { DEFAULT_EDITOR_STATE, fieldModelsToValues } from '@/hooks/review/review-dimension-detail-helpers';
+import { styles } from '@/screens/review/review-dimension-detail.styles';
+import { MaterialIcons } from '@expo/vector-icons';
+import React, { useMemo } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
+  const insets = useSafeAreaInsets();
+  const { fold, isDark } = useFoldTheme();
+
+  const {
+    scope,
+    periodYmd,
+    showSkeleton,
+    saving,
+    savedFlash,
+    canEdit,
+    invalidParams,
+    fallbackTitle,
+    headerTitle,
+    headerSubtitle,
+    template,
+    dimension,
+    dimensionId,
+    periodLabel,
+    fieldModels,
+    activeColumnId,
+    editorStateByColumn,
+    controlledSelectionByColumn,
+    yesterdayRows,
+    actionFeedOpenItems,
+    factsTextByColumn,
+    insertFactsLabel,
+    draftBusyColumnId,
+    wordCount,
+    meta,
+    aiBusy,
+    rewriteOpen,
+    rewriteBusy,
+    rewriteError,
+    rewriteMode,
+    rewriteDraft,
+    voiceOpen,
+    voiceBusy,
+    voiceError,
+    voiceText,
+    goBack,
+    persist,
+    openDimension,
+    commitFieldModel,
+    setActiveColumnId,
+    onEditorStateChange,
+    onClearControlledSelection,
+    applyToolbarAction,
+    insertTimeIntoColumn,
+    insertFactsIntoColumn,
+    runAiDraftForColumn,
+    openRewriteSheet,
+    runRewrite,
+    setRewriteMode,
+    acceptRewrite,
+    closeRewrite,
+    openVoiceDraft,
+    runVoiceDraft,
+    setVoiceText,
+    closeVoice,
+    runAi,
+  } = model;
+
+  const fields = useMemo(() => fieldModelsToValues(fieldModels), [fieldModels]);
+
+  const activeColumn = dimension?.columns.find(c => c.id === activeColumnId) ?? dimension?.columns[0] ?? null;
+  const activeEditorState = activeColumnId ? editorStateByColumn[activeColumnId] ?? DEFAULT_EDITOR_STATE : DEFAULT_EDITOR_STATE;
+  const activeFieldModel = activeColumnId ? fieldModels[activeColumnId] ?? emptyReviewFieldModel() : emptyReviewFieldModel();
+  const activeTextBlock = activeFieldModel.blocks[activeEditorState.blockIndex];
+  const activeTextModel = activeTextBlock?.kind === 'text' ? activeTextBlock.model : null;
+
+  if (invalidParams) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: fold.paper }]}>
+        <View style={styles.invalidBar}>
+          <FoldIconButton icon="arrow-back" onPress={goBack} accessibilityLabel="返回" />
+          <Text style={[styles.invalidTitle, { color: fold.ink, fontFamily: foldFonts.serif }]}>{fallbackTitle}</Text>
+          <View style={{ width: 34 }} />
+        </View>
+        <View style={styles.centered}>
+          <Text style={{ color: fold.muted }}>无效参数</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: fold.paper }]} edges={['left', 'right']}>
+      <View style={[styles.appbar, { paddingTop: insets.top + 4, borderBottomColor: fold.line }]}>
+        <View style={styles.appbarSide}>
+          <FoldIconButton icon="arrow-back" onPress={goBack} accessibilityLabel="返回" />
+        </View>
+        <View style={styles.appbarCenter}>
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+            style={[styles.appbarTitle, { color: fold.ink, fontFamily: foldFonts.serif }]}>
+            {headerTitle}
+          </Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.appbarSub, { color: fold.muted }]}>
+            {headerSubtitle}
+          </Text>
+        </View>
+        <View style={[styles.appbarSide, styles.appbarSideRight]}>
+          {canEdit ? <FoldIconButton icon="auto-awesome" onPress={openRewriteSheet} accessibilityLabel="AI 改写" /> : null}
+          <FoldPillButton
+            label={saving ? '保存中' : '保存'}
+            variant="solid"
+            onPress={() => void persist({ force: true })}
+            disabled={!canEdit || saving}
+          />
+        </View>
+      </View>
+
+      {template.length > 0 ? (
+        <View style={styles.pillBar}>
+          <ScrollView horizontal style={styles.pillScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillRow}>
+            {template.map(dimItem => {
+              const active = dimItem.id === dimensionId;
+              return (
+                <Pressable
+                  key={dimItem.id}
+                  onPress={() => openDimension(dimItem.id)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  style={[
+                    styles.dimPill,
+                    {
+                      backgroundColor: active ? fold.pineButton : fold.cardSoft,
+                      borderColor: active ? fold.pineButton : fold.line,
+                    },
+                  ]}>
+                  <Text style={[styles.dimPillText, { color: active ? fold.onPineButton : fold.muted }]} maxFontSizeMultiplier={1.25}>
+                    {foldDimensionGlyph(dimItem.id)} {dimItem.title}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {showSkeleton ? (
+        <ReviewDimensionSkeleton />
+      ) : (
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={8}>
+          <View style={styles.screenBody}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={[styles.scroll, { paddingBottom: Spacing['6xl'] + 132 + Math.max(insets.bottom, Spacing.lg) }]}>
+              <View style={styles.contextRow}>
+                <View style={styles.contextLeft}>
+                  <View style={[styles.contextDot, { backgroundColor: canEdit ? fold.sage : fold.faint }]} />
+                  <Text maxFontSizeMultiplier={1.3} style={[styles.contextText, { color: fold.muted }]}>
+                    {canEdit ? '可编辑 · 今日 · 自动保存已开启' : '只读 · 当前周期不可编辑'}
+                  </Text>
+                </View>
+                <Text maxFontSizeMultiplier={1.3} style={[styles.contextText, { color: fold.faint }]}>
+                  字数 {wordCount}
+                </Text>
+              </View>
+
+              {dimension ? (
+                <View style={styles.fieldList}>
+                  {dimension.columns.map((col, index) => {
+                    const model = fieldModels[col.id] ?? emptyReviewFieldModel();
+                    const active = activeColumnId === col.id;
+                    const editorState = editorStateByColumn[col.id] ?? DEFAULT_EDITOR_STATE;
+                    return (
+                      <View
+                        key={col.id}
+                        style={[styles.fieldCard, { backgroundColor: fold.card, borderColor: active ? fold.sage : fold.line }]}>
+                        <View style={styles.fieldHead}>
+                          <View style={[styles.fieldIndex, { backgroundColor: fold.paper2 }]}>
+                            <Text style={[styles.fieldIndexText, { color: fold.muted }]}>{String(index + 1).padStart(2, '0')}</Text>
+                          </View>
+                          <Text style={[styles.fieldTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
+                            {col.title}
+                          </Text>
+                          <View style={styles.fieldTools}>
+                            {canEdit && factsTextByColumn[col.id] ? (
+                              <FoldIconButton
+                                icon="bolt"
+                                size={26}
+                                onPress={() => {
+                                  setActiveColumnId(col.id);
+                                  insertFactsIntoColumn(col.id);
+                                }}
+                                accessibilityLabel={insertFactsLabel}
+                              />
+                            ) : null}
+                            {canEdit ? (
+                              draftBusyColumnId === col.id ? (
+                                <View style={styles.draftBusy}>
+                                  <ActivityIndicator size="small" color={fold.pine} />
+                                </View>
+                              ) : (
+                                <FoldIconButton
+                                  icon="auto-awesome"
+                                  size={26}
+                                  onPress={() => {
+                                    if (draftBusyColumnId != null) return;
+                                    setActiveColumnId(col.id);
+                                    void runAiDraftForColumn(col.id);
+                                  }}
+                                  accessibilityLabel="AI 起草本栏"
+                                />
+                              )
+                            ) : null}
+                            {canEdit ? (
+                              <FoldIconButton icon="mic" size={26} onPress={() => openVoiceDraft(col.id)} accessibilityLabel="语音记一笔" />
+                            ) : null}
+                            <FoldIconButton
+                              icon="schedule"
+                              size={26}
+                              onPress={() => {
+                                setActiveColumnId(col.id);
+                                void insertTimeIntoColumn(col.id);
+                              }}
+                              accessibilityLabel="插入时间"
+                            />
+                          </View>
+                        </View>
+                        <ReviewFieldEditor
+                          model={model}
+                          onChange={nextModel => commitFieldModel(col.id, nextModel)}
+                          editorState={editorState}
+                          onEditorStateChange={state => onEditorStateChange(col.id, state)}
+                          controlledSelection={controlledSelectionByColumn[col.id]}
+                          onClearControlledSelection={() => onClearControlledSelection(col.id)}
+                          placeholder={col.placeholder || '开始记录…'}
+                          editable={canEdit}
+                          textColor={fold.ink2}
+                          placeholderColor={fold.faint}
+                          caretColor={fold.pine}
+                          backgroundColor="transparent"
+                          containerStyle={styles.editor}
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+
+              {dimension && isReviewActionFeedDimension(dimension.id) ? (
+                <ReviewActionFeedStrip
+                  dimensionId={dimension.id}
+                  hint={dimension.columns.map(c => reviewContentToPlainDisplay(fields[c.id] ?? '').trim()).find(Boolean) ?? ''}
+                  bodyText={dimension.columns
+                    .map(c => reviewContentToPlainDisplay(fields[c.id] ?? '').trim())
+                    .filter(Boolean)
+                    .join('\n\n')}
+                  scope={scope}
+                  periodLabel={periodLabel || periodYmd}
+                  openItems={actionFeedOpenItems}
+                />
+              ) : null}
+
+              {yesterdayRows.length > 0 ? (
+                <View style={[styles.yesterdayCard, { backgroundColor: fold.card, borderColor: fold.line }]}>
+                  <View style={styles.yesterdayHead}>
+                    <Text style={[styles.fieldTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
+                      <Text style={{ color: fold.faint }}>↺ </Text>昨日对照
+                    </Text>
+                    <Text style={[styles.yesterdayHint, { color: fold.faint }]}>只读 · 昨日</Text>
+                  </View>
+                  <View style={styles.yesterdayGrid}>
+                    {yesterdayRows.map(row => {
+                      const delta = row.current - row.prev;
+                      return (
+                        <View key={row.label} style={[styles.yesterdayCell, { backgroundColor: fold.paper2 }]}>
+                          <Text style={[styles.yesterdayValue, { color: fold.pine, fontFamily: foldFonts.mono }]} numberOfLines={1}>
+                            {row.current}
+                            {delta !== 0 ? (
+                              <Text style={{ color: delta > 0 ? fold.amber : fold.sage }}>
+                                {' '}
+                                {delta > 0 ? '+' : ''}
+                                {delta}
+                              </Text>
+                            ) : null}
+                          </Text>
+                          <Text style={[styles.yesterdayLabel, { color: fold.muted }]}>{row.label}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+
+              <View style={styles.hintRow}>
+                <MaterialIcons name="image" size={10} color={fold.faint} />
+                <Text style={[styles.hintText, { color: fold.faint }]}>图片块可点击右上角删除 · 每栏撤销 50 步</Text>
+              </View>
+
+              {scope === 'monthly' ? (
+                <View style={styles.aiPanelWrap}>
+                  <ReviewAiAnalysisPanel
+                    text={meta.ai_analysis}
+                    busy={aiBusy}
+                    canRun={canEdit}
+                    onAnalyze={() => void runAi()}
+                    disabledReason={!canEdit ? '未来月份不可生成分析' : undefined}
+                  />
+                </View>
+              ) : null}
+            </ScrollView>
+
+            <View style={styles.toolbarArea}>
+              <View
+                style={[
+                  styles.toolbarWrap,
+                  {
+                    backgroundColor: fold.pineButton,
+                    shadowColor: isDark ? '#000000' : '#32362B',
+                    paddingBottom: Math.max(insets.bottom, Spacing.lg),
+                  },
+                ]}>
+                <View style={styles.toolbarRow}>
+                  <ToolButton
+                    label="字号"
+                    icon="format-size"
+                    color={fold.onPineButton}
+                    onPress={() => void applyToolbarAction('font')}
+                    disabled={!canEdit || !activeColumn || !activeTextModel}
+                    highlight
+                  />
+                  <ToolButton
+                    label="待办"
+                    icon="check-box-outline-blank"
+                    color={fold.onPineButton}
+                    onPress={() => void applyToolbarAction('todo')}
+                    disabled={!canEdit || !activeColumn || !activeTextModel}
+                  />
+                  <ToolButton
+                    label="图片"
+                    icon="image"
+                    color={fold.onPineButton}
+                    onPress={() => void applyToolbarAction('image')}
+                    disabled={!canEdit || !activeColumn}
+                  />
+                  <ToolButton
+                    label="时间"
+                    icon="schedule"
+                    color={fold.onPineButton}
+                    onPress={() => void applyToolbarAction('time')}
+                    disabled={!canEdit || !activeColumn || !activeTextModel}
+                  />
+                  <View style={[styles.toolbarSep, { backgroundColor: 'rgba(255,255,255,0.15)' }]} />
+                  <ToolButton
+                    label="撤销"
+                    icon="undo"
+                    color={fold.onPineButton}
+                    onPress={() => void applyToolbarAction('undo')}
+                    disabled={!canEdit || !activeColumn}
+                  />
+                  <ToolButton
+                    label="重做"
+                    icon="redo"
+                    color={fold.onPineButton}
+                    onPress={() => void applyToolbarAction('redo')}
+                    disabled={!canEdit || !activeColumn}
+                  />
+                </View>
+                <View style={styles.saveBar}>
+                  <View
+                    style={[
+                      styles.saveDot,
+                      { backgroundColor: saving ? fold.amber : savedFlash ? fold.sage : 'rgba(255,255,255,0.35)' },
+                    ]}
+                  />
+                  <Text style={[styles.saveText, { color: 'rgba(246,241,230,0.72)' }]}>
+                    {saving ? '保存中…' : savedFlash ? '已自动保存 · 刚刚' : '自动保存已开启'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      )}
+
+      <ReviewRewriteSheet
+        visible={rewriteOpen}
+        loading={rewriteBusy}
+        error={rewriteError}
+        mode={rewriteMode}
+        draft={rewriteDraft}
+        onClose={closeRewrite}
+        onPickMode={setRewriteMode}
+        onGenerate={() => void runRewrite()}
+        onAccept={acceptRewrite}
+      />
+
+      <ReviewVoiceDraftSheet
+        visible={voiceOpen}
+        loading={voiceBusy}
+        error={voiceError}
+        value={voiceText}
+        onChangeText={setVoiceText}
+        onClose={closeVoice}
+        onSubmit={() => void runVoiceDraft()}
+      />
+    </SafeAreaView>
+  );
+}
+
+function ToolButton({
+  label,
+  icon,
+  color,
+  onPress,
+  disabled,
+  highlight,
+}: {
+  label: string;
+  icon: React.ComponentProps<typeof MaterialIcons>['name'];
+  color: string;
+  onPress: () => void;
+  disabled: boolean;
+  highlight?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.toolBtn,
+        highlight ? styles.toolBtnActive : null,
+        { opacity: disabled ? 0.35 : pressed ? 0.7 : 1 },
+      ]}>
+      <MaterialIcons name={icon} size={17} color={color} />
+      <Text style={[styles.toolBtnText, { color }]}>{label}</Text>
+    </Pressable>
+  );
+}

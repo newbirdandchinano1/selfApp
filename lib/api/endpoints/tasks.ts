@@ -8,7 +8,7 @@ import type {
   TasksCalendarDayResponse,
   TasksCalendarGridResponse,
   TasksCalendarResponse,
-} from '@/lib/tasks-calendar-data';
+} from '@/lib/tasks/tasks-calendar-data';
 
 export type FrogCandidateApiItem = {
   kind: 'task' | 'project';

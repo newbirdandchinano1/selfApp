@@ -19,7 +19,7 @@ export type WeeklyReviewJournalRow = {
   extra_data: string | null;
 };
 
-import type { ReviewFieldValues } from './review-journal-body';
+import type { ReviewFieldValues } from './review-field-values';
 
 export type UpsertWeeklyReviewJournalInput = {
   week_start_ymd: string;

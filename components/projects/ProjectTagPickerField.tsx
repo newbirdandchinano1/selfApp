@@ -3,7 +3,7 @@ import {
   useFoldBottomSheetRequestClose,
 } from '@/components/ui/fold-bottom-sheet';
 import type { ProjectTagRow, TagDomain } from '@/lib/repositories/projects/project-tag.types';
-import { filterTagsByDomain, normalizeTagDomain } from '@/lib/repositories/tags/tag';
+import { filterTagsByDomain, normalizeTagDomain } from '@/hooks/bridges/repositories/tags/tag';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';

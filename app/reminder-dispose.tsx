@@ -4,18 +4,18 @@
 
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import type { NotificationCategoryId } from '@/lib/notification-catalog';
+import type { NotificationCategoryId } from '@/lib/notifications/notification-catalog';
 import {
   navigateByNotificationType,
   resyncReminderAfterAcknowledge,
-} from '@/lib/notification-navigate';
-import { markReadByDedupeKey } from '@/lib/repositories/notifications/notification-inbox';
+} from '@/hooks/bridges/notification-navigate';
+import { markReadByDedupeKey } from '@/hooks/bridges/repositories/notifications/notification-inbox';
 import {
   acknowledgeStrongReminder,
   parseStrongReminderPayload,
   snoozeStrongReminder,
   STRONG_SNOOZE_MINUTES,
-} from '@/lib/notification-strong-reminder';
+} from '@/hooks/bridges/notification-strong-reminder';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';

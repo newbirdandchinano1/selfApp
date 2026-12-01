@@ -125,7 +125,7 @@ export async function commitSchedulePlacement(
 
   // 与 App 入格一致：写占用 + 指派青蛙（alsoAssignFrog）
   if (startMinutes != null && endMinutes != null && endMinutes > startMinutes) {
-    const { placeFrogOnScheduleAt } = await import('@/lib/schedule-service');
+    const { placeFrogOnScheduleAt } = await import('@/lib/tasks/schedule-service');
     const row = await placeFrogOnScheduleAt({
       weekStartYmd,
       weekday,
@@ -140,7 +140,7 @@ export async function commitSchedulePlacement(
     return ok(row.id, `已将日程放到 ${ymd}`);
   }
 
-  const { placeFrogOnSchedule } = await import('@/lib/schedule-service');
+  const { placeFrogOnSchedule } = await import('@/lib/tasks/schedule-service');
   const row = await placeFrogOnSchedule({
     weekStartYmd,
     weekday,

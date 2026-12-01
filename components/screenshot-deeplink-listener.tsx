@@ -1,12 +1,12 @@
-import { setFinanceSheetLaunchIntent } from '@/lib/finance-transaction-sheet/controller';
+import { setFinanceSheetLaunchIntent } from '@/hooks/bridges/finance-transaction-sheet/controller';
 import {
   abandonStaleShortcutHandoff,
   getShortcutHandoffKey,
   peekShortcutHandoffKind,
   prepareShortcutHandoffLaunchIntent,
-} from '@/lib/shortcut-auto-ledger-handoff';
-import { scheduleConsumeAutoLedger } from '@/lib/auto-ledger-runner';
-import { notifyShortcutHandoffConsume } from '@/lib/shortcut-auto-ledger-route-bridge';
+} from '@/hooks/bridges/shortcut-auto-ledger-handoff';
+import { scheduleConsumeAutoLedger } from '@/hooks/bridges/auto-ledger-runner';
+import { notifyShortcutHandoffConsume } from '@/lib/finance/shortcut-auto-ledger-route-bridge';
 import * as Linking from 'expo-linking';
 import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';

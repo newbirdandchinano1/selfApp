@@ -2,15 +2,15 @@
  * 「AI 组一套」：库内单品组合草稿 → 拼图 seedItemIds（确认后才保存搭配）。
  */
 import type { WardrobeItem, WardrobeOutfit } from '@/components/wardrobe/data';
-import { useWardrobeTheme, wardrobeFonts, type WardrobePalette } from '@/constants/wardrobe-theme';
+import { wardrobeFonts, type WardrobePalette } from '@/constants/wardrobe-theme';
 import type { WardrobeSuggestOutfitJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import {
   buildWardrobeItemAiSummaries,
   buildWardrobeOutfitAiSummaries,
   seasonHintFromFilter,
-} from '@/lib/wardrobe-ai-context';
-import { suggestWardrobeOutfit } from '@/lib/zhipu-image-parse';
+} from '@/hooks/bridges/wardrobe-ai-context';
+import { suggestWardrobeOutfit } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,6 +23,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
 
 export type AiSuggestOutfitSheetProps = {
   visible: boolean;

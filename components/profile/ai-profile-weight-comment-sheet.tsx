@@ -1,10 +1,10 @@
 /**
  * 我的页「体重趋势短评」：只读展示 + 非诊疗提示。
  */
-import { foldFonts, useFoldTheme } from '@/constants/review-fold-theme';
+import { foldFonts } from '@/constants/review-fold-theme';
 import type { ProfileWeightCommentJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { analyzeProfileWeightComment } from '@/lib/zhipu-image-parse';
+import { analyzeProfileWeightComment } from '@/hooks/bridges/zhipu-image-parse';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 export type AiProfileWeightCommentSheetProps = {
   visible: boolean;

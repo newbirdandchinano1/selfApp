@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import type { CashFlowState, Holding } from '@/lib/repositories/cash-flow/cash-flow.types';
 
 export type CategorizedHolding = Holding & { netCashflow: number; isAsset: boolean };
@@ -17,10 +18,6 @@ export type CashFlowMetrics = {
   totalAssetsValue: number;
   totalLiabilitiesValue: number;
 };
-
-function formatMoney(value: number) {
-  return `¥${value.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-}
 
 export function calculateCashFlowMetrics(state: CashFlowState): CashFlowMetrics {
   const activeIncome = state.incomes
