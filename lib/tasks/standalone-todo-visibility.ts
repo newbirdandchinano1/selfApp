@@ -12,7 +12,7 @@ import {
   isTaskRepeatDueOnLogicalDay,
   parseTaskRepeatSchedule,
   type TaskRepeatSchedule,
-} from '@/lib/tasks/task-repeat-rollover';
+} from '@/lib/tasks/task-repeat-schedule';
 import type { TasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import {

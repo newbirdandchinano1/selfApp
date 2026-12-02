@@ -39,7 +39,7 @@ import {
   getRepeatDoneOnYmd,
   isTaskRepeatDueOnLogicalDay,
   parseTaskRepeatSchedule,
-} from '@/lib/tasks/task-repeat-rollover';
+} from '@/lib/tasks/task-repeat-schedule';
 import {
   isTaskActiveStatus,
   isTaskShelvedStatus,

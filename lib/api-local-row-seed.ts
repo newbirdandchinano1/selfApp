@@ -249,6 +249,23 @@ async function sanitizeHealthRecordRowForLocalSeed(
     const ymd = next.record_date.slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(ymd)) next.record_date = ymd;
   }
+  // 与本地 schema 对齐：服务端可能仍带 sodium / target_sodium
+  if (next.sodium != null) {
+    const cal = Number(next.calories);
+    const sod = Number(next.sodium);
+    if ((!Number.isFinite(cal) || cal === 0) && Number.isFinite(sod)) {
+      next.calories = sod;
+    }
+    delete next.sodium;
+  }
+  if (next.target_sodium != null) {
+    const cal = Number(next.target_calories);
+    const sod = Number(next.target_sodium);
+    if ((!Number.isFinite(cal) || cal === 0) && Number.isFinite(sod)) {
+      next.target_calories = sod;
+    }
+    delete next.target_sodium;
+  }
   return next;
 }
 

@@ -1,7 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { DB_VERSION } from './constants';
 import { ensureColumn } from './migrate-util';
-import { ensureProjectToTaskCategoryMirrorTriggers } from '@/lib/repositories/tasks/task-category-mirror';
 
 /**
  * 云恢复或历史数据漂移后，清理无法满足外键的孤儿行/字段。
@@ -1239,6 +1238,9 @@ export async function migrateDropDeletedAtAndVersionColumns(db: SQLiteDatabase):
     }
 
     await db.execAsync('DROP INDEX IF EXISTS idx_habit_check_ins_deleted_at');
+    const { ensureProjectToTaskCategoryMirrorTriggers } = await import(
+      '@/lib/repositories/tasks/task-category-mirror'
+    );
     await ensureProjectToTaskCategoryMirrorTriggers(db);
 
     await db.runAsync('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [

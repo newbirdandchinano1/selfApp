@@ -1,6 +1,7 @@
 import { apiRequest } from '@/lib/api/http';
 import type { ApiRequestPriority } from '@/lib/api-request-queue';
 import { readAppMeta, writeAppMeta } from '@/lib/api-local-bootstrap';
+import { sqliteBindingFromJson } from '@/lib/cloud-sql-sync-util';
 import { getDatabase } from '@/lib/database.native';
 import { allowAlignCursor, allowBootstrapDone } from '@/lib/sync-apply-core';
 import { setSyncChangeCursor } from '@/lib/sync-cursor';
@@ -209,20 +210,66 @@ async function fetchSnapshotPage(
   });
 }
 
+/** 组内多表并发拉网，但同一 SQLite 连接上事务必须串行，否则 BEGIN 嵌套失败 */
+let snapshotTxnTail: Promise<void> = Promise.resolve();
+
 async function withDbTransaction(fn: () => Promise<void>): Promise<void> {
-  const db = await getDatabase();
-  await db.execAsync('BEGIN IMMEDIATE');
+  const prev = snapshotTxnTail;
+  let release!: () => void;
+  snapshotTxnTail = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await prev.catch(() => {});
   try {
-    await fn();
-    await db.execAsync('COMMIT');
-  } catch (e) {
+    const db = await getDatabase();
+    await db.execAsync('BEGIN IMMEDIATE');
     try {
-      await db.execAsync('ROLLBACK');
-    } catch {
-      /* ignore */
+      await fn();
+      await db.execAsync('COMMIT');
+    } catch (e) {
+      try {
+        await db.execAsync('ROLLBACK');
+      } catch {
+        /* ignore */
+      }
+      throw e;
     }
-    throw e;
+  } finally {
+    release();
   }
+}
+
+/**
+ * 服务端 health_records 已 drop user_id（单用户）；本地仍保留 NOT NULL + FK。
+ * 灌库时补 default，避免 NOT NULL constraint failed。
+ * 另：服务端仍可能下发旧列 sodium；本地 schema 已迁到 calories。
+ */
+function remapHealthRecordSnapshotRow(
+  row: Record<string, unknown>,
+  colSet: Set<string>,
+): Record<string, unknown> {
+  const next = { ...row };
+  if (colSet.has('user_id')) {
+    const uid = typeof next.user_id === 'string' ? next.user_id.trim() : '';
+    if (!uid) next.user_id = 'default';
+  }
+  if (colSet.has('calories') && !colSet.has('sodium') && next.sodium != null) {
+    const cal = Number(next.calories);
+    const sod = Number(next.sodium);
+    if ((!Number.isFinite(cal) || cal === 0) && Number.isFinite(sod)) {
+      next.calories = sod;
+    }
+    delete next.sodium;
+  }
+  if (colSet.has('target_calories') && !colSet.has('target_sodium') && next.target_sodium != null) {
+    const cal = Number(next.target_calories);
+    const sod = Number(next.target_sodium);
+    if ((!Number.isFinite(cal) || cal === 0) && Number.isFinite(sod)) {
+      next.target_calories = sod;
+    }
+    delete next.target_sodium;
+  }
+  return next;
 }
 
 /** Phase 4：同表一批 upsert 进事务；deleteSyncedAbsent 在整表拉完后单独调用 */
@@ -239,13 +286,21 @@ async function applySnapshotRows(
   await withDbTransaction(async () => {
     for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
       const chunk = rows.slice(i, i + UPSERT_CHUNK);
-      for (const row of chunk) {
+      for (const raw of chunk) {
+        const row = table === 'health_records' ? remapHealthRecordSnapshotRow(raw, colSet) : raw;
         const pk = String(row[pkCol] ?? row.id ?? '');
         if (!pk) continue;
-        const keys = Object.keys(row).filter((k) => k !== 'sync_status' && k !== 'last_pushed_mutation_id');
+        // 只写本地已有列，避免服务端多字段（如 sodium）导致 SQLite "no column named …"
+        const keys = Object.keys(row).filter(
+          (k) =>
+            k !== 'sync_status' &&
+            k !== 'last_pushed_mutation_id' &&
+            colSet.has(k),
+        );
         if (!keys.includes(pkCol)) continue;
         const placeholders = keys.map(() => '?').join(',');
-        const vals = keys.map((k) => row[k] ?? null);
+        // MySQL JSON 列经 mysql2 常为 object；SQLite 只接受标量，须 stringify
+        const vals = keys.map((k) => sqliteBindingFromJson(row[k]));
         const updates = keys.filter((k) => k !== pkCol).map((k) => `\`${k}\`=excluded.\`${k}\``).join(',');
         const extra =
           `, \`sync_status\`='synced'` +
@@ -460,6 +515,9 @@ export async function runBootstrapGate(opts?: BootstrapOptions): Promise<boolean
         onCoreReady: opts?.onCoreReady,
       });
       if (ok) return alignCursorThenPull(Math.floor(cursor0 as number));
+      await setPhase('failed');
+      console.warn('[sync-bootstrap] snapshot 灌库失败，已中止 bootstrap');
+      return false;
     }
     // B1：不再回退到裸 GET /pages/tasks 危险大包（服务端默认 410）。
     // 无 snapshot-meta 时失败，需升级后端以提供 /sync/snapshot-*。

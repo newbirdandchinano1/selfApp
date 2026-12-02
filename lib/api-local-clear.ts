@@ -90,6 +90,8 @@ async function resetLocalReadCachesAfterClear(): Promise<void> {
 
   const { resetBootstrapCache } = await import('@/lib/sync-bootstrap');
   await resetBootstrapCache();
+  const { resetTasksBootstrapV2ServerProbe } = await import('@/lib/tasks/tasks-bootstrap-v2-api');
+  resetTasksBootstrapV2ServerProbe();
   await writeAppMeta(REST_INITIAL_SYNC_META_KEY, '');
 
   markProcessColdStart();

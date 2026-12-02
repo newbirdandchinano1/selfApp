@@ -27,6 +27,10 @@ function prepareHealthIntakeBody(row: Record<string, unknown>): Record<string, u
   delete out.target_sodium;
   delete out.target_carbohydrate;
   delete out.target_calories;
+  // 本地 calories ↔ 服务端仍保留的 sodium 列：上传时双写，避免旧聚合只读 sodium 丢热量
+  if (out.calories != null && out.sodium == null) {
+    out.sodium = out.calories;
+  }
   return out;
 }
 

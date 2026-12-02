@@ -125,7 +125,9 @@ export async function applyEntityIdRemapToLocalDatabase(remap: Map<string, strin
     await applyRemapToSqliteDb(db, remap);
   } finally {
     try {
-      const { ensureProjectToTaskCategoryMirrorTriggers } = await import('@/lib/database');
+      const { ensureProjectToTaskCategoryMirrorTriggers } = await import(
+        '@/lib/repositories/tasks/task-category-mirror'
+      );
       await ensureProjectToTaskCategoryMirrorTriggers(db);
     } catch {
       /* ignore */

@@ -1,7 +1,6 @@
 import { ensureApiLoggedIn } from '@/lib/api-client';
 import { writeAppMeta } from '@/lib/api-local-bootstrap';
 import { withSilentApiLoading } from '@/lib/api-loading-tracker';
-import { fetchApiTableAll } from '@/lib/api-read';
 import {
   beginCloudSqliteDirtyIgnoreBatch,
   endCloudSqliteDirtyIgnoreBatch,
@@ -73,6 +72,8 @@ export async function syncPageScopeFromApi(
     throwIfAborted(signal);
     try {
       const tablesSynced = await withSilentApiLoading(async () => {
+        // 动态 import 打断 api-read → page-api-session → api-page-sync → api-read 环
+        const { fetchApiTableAll } = await import('@/lib/api-read');
         await ensureApiLoggedIn({ signal });
         for (const table of ordered) {
           throwIfAborted(signal);

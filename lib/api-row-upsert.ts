@@ -1,5 +1,6 @@
 export {
   ApiRowUploadSkippedError,
+  applyPushOccConflict,
   upsertRowToApi,
   rowPrimaryKeyValue,
 } from '@/lib/api-row-upsert-core';

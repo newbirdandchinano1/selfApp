@@ -12,6 +12,7 @@ import {
 } from '@/lib/sync-write-meta';
 import {
   ApiRowUploadSkippedError,
+  applyPushOccConflict,
   rowPrimaryKeyValue,
   upsertProjectCategoriesReferencedByProjects,
   upsertFinanceAccountsReferencedByTransactions,
@@ -504,7 +505,9 @@ async function pushApiDirtyTablesIfNeeded(opts?: {
   apiPushInFlight = true;
   try {
     // Fast Refresh 不会重跑 initDatabase；推送前必须换掉会 UNIQUE 崩的旧镜像触发器
-    const { ensureProjectToTaskCategoryMirrorTriggers } = await import('@/lib/database');
+    const { ensureProjectToTaskCategoryMirrorTriggers } = await import(
+      '@/lib/repositories/tasks/task-category-mirror'
+    );
     await ensureProjectToTaskCategoryMirrorTriggers(db);
 
     const { insertOrder, rowsByTable } = await collectPendingDataForApiPush(dirtyList);
@@ -673,6 +676,11 @@ async function pushApiDirtyTablesIfNeeded(opts?: {
             pkColsByTable,
             fkRefsByTable,
           });
+          // OCC 已按服务端 rebase，勿再用上传快照 markLocalRowsSynced
+          if (action === 'occ') {
+            if (__DEV__) console.log(`[api incremental] ${table} occ`, rowPrimaryKeyValue(uploadRow, pkCols));
+            continue;
+          }
           uploadedRows.push(uploadRow);
           uploadedCount += 1;
           const pk = rowPrimaryKeyValue(uploadRow, pkCols);
@@ -761,8 +769,18 @@ async function pushApiDirtyTablesIfNeeded(opts?: {
             }
             continue;
           }
-          // OCC：单行隔离，不打断同批其它 pending（1-A 任务冲刷不得被习惯 409 拖死）
+          // OCC：单行 rebase 后继续同批其它 pending（1-A 任务冲刷不得被习惯 409 拖死）
           if (isSyncOccConflictApiError(e)) {
+            const pkNow = rowPrimaryKeyValue(uploadRow, pkCols);
+            if (pkNow) {
+              try {
+                await applyPushOccConflict(table, pkNow, e);
+              } catch (rebaseErr) {
+                if (__DEV__) {
+                  console.warn('[api incremental] OCC rebase 失败', table, pkNow, rebaseErr);
+                }
+              }
+            }
             leftoverReasons.push(`${table}: ${e instanceof Error ? e.message : '版本冲突'}`);
             if (__DEV__) console.warn('[api incremental] OCC 已隔离', table, e.message);
             continue;

@@ -2,7 +2,7 @@
 import { mergePreservedForeignKeysIntoPatch } from '@/lib/api-fk-preserve';
 import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import { readLocalRowForWrite } from '@/lib/api-local-row';
-import { updateTask } from '@/lib/repositories/tasks/task';
+import { updateTask } from '@/lib/repositories/tasks/task-writes';
 import type { UpdateTaskInput } from '@/lib/repositories/tasks/task.types';
 import { ensureTaskCategoryMirrorLocally } from '@/lib/repositories/tasks/task-category-mirror';
 

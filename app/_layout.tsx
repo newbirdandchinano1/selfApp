@@ -508,64 +508,64 @@ function RootLayoutInner() {
               name="(tabs)"
               options={{ contentStyle: { backgroundColor: 'transparent' } }}
             />
-            <Stack.Screen name="add-task" />
-            <Stack.Screen name="add-standalone-todo" />
+            <Stack.Screen name="(tasks)/add-task" />
+            <Stack.Screen name="(tasks)/add-standalone-todo" />
             <Stack.Screen
-              name="edit-task"
+              name="(tasks)/edit-task"
               options={{ gestureEnabled: false, headerBackButtonMenuEnabled: false }}
             />
-            <Stack.Screen name="add-project" />
-            <Stack.Screen name="pick-parent-task" />
-            <Stack.Screen name="add-account" />
-            <Stack.Screen name="account-detail" />
-            <Stack.Screen name="assets" />
+            <Stack.Screen name="(tasks)/add-project" />
+            <Stack.Screen name="(tasks)/pick-parent-task" />
+            <Stack.Screen name="(finance)/add-account" />
+            <Stack.Screen name="(finance)/account-detail" />
+            <Stack.Screen name="(finance)/assets" />
             <Stack.Screen
-              name="task/[id]"
+              name="(tasks)/task/[id]"
               options={{ gestureEnabled: false, headerBackButtonMenuEnabled: false }}
             />
-            <Stack.Screen name="intake-history" />
-            <Stack.Screen name="health-analysis" />
-            <Stack.Screen name="finance-calendar" />
-            <Stack.Screen name="finance-stats" />
-            <Stack.Screen name="finance-stats-detail" />
-            <Stack.Screen name="scheduled-expenses" />
-            <Stack.Screen name="add-scheduled-expense" />
-            <Stack.Screen name="tasks-calendar" />
-            <Stack.Screen name="completion-heatmap" />
-            <Stack.Screen name="tasks-overview" />
-            <Stack.Screen name="edit-finance-transaction/[id]" />
-            <Stack.Screen name="cash-flow" />
-            <Stack.Screen name="schedule-picker" />
-            <Stack.Screen name="edit-profile" />
-            <Stack.Screen name="quick-add-edit" />
-            <Stack.Screen name="task-settings" />
-            <Stack.Screen name="habit-detail" />
-            <Stack.Screen name="habit-manage" />
-            <Stack.Screen name="habit-context" />
-            <Stack.Screen name="add-habit" />
-            <Stack.Screen name="add-item" />
-            <Stack.Screen name="points-ledger" />
-            <Stack.Screen name="project-completion-logs" />
-            <Stack.Screen name="project-completion-log/[id]" />
-            <Stack.Screen name="wish-board" />
-            <Stack.Screen name="wish-board/[id]" />
-            <Stack.Screen name="wish-board-footprints" />
-            <Stack.Screen name="wish-board-redeemed" />
-            <Stack.Screen name="add-wish-board-item" />
-            <Stack.Screen name="edit-wish-board-item/[id]" />
-            <Stack.Screen name="life-road" />
-            <Stack.Screen name="edit-life-direction" />
-            <Stack.Screen name="edit-life-road-node/[id]" />
-            <Stack.Screen name="edit-life-road-acceptance" />
-            <Stack.Screen name="add-life-bet" />
-            <Stack.Screen name="edit-life-bet/[id]" />
-            <Stack.Screen name="memo-list" />
-            <Stack.Screen name="memo-view/[id]" />
-            <Stack.Screen name="memo-edit/[id]" />
-            <Stack.Screen name="messages" />
-            <Stack.Screen name="notification-center" />
-            <Stack.Screen name="notification-center-scheduled" />
-            <Stack.Screen name="notification-channel/[id]" />
+            <Stack.Screen name="(health)/intake-history" />
+            <Stack.Screen name="(health)/health-analysis" />
+            <Stack.Screen name="(finance)/finance-calendar" />
+            <Stack.Screen name="(finance)/finance-stats" />
+            <Stack.Screen name="(finance)/finance-stats-detail" />
+            <Stack.Screen name="(finance)/scheduled-expenses" />
+            <Stack.Screen name="(finance)/add-scheduled-expense" />
+            <Stack.Screen name="(tasks)/tasks-calendar" />
+            <Stack.Screen name="(tasks)/completion-heatmap" />
+            <Stack.Screen name="(tasks)/tasks-overview" />
+            <Stack.Screen name="(finance)/edit-finance-transaction/[id]" />
+            <Stack.Screen name="(finance)/cash-flow" />
+            <Stack.Screen name="(tasks)/schedule-picker" />
+            <Stack.Screen name="(profile)/edit-profile" />
+            <Stack.Screen name="(tasks)/quick-add-edit" />
+            <Stack.Screen name="(tasks)/task-settings" />
+            <Stack.Screen name="(tasks)/habit-detail" />
+            <Stack.Screen name="(tasks)/habit-manage" />
+            <Stack.Screen name="(tasks)/habit-context" />
+            <Stack.Screen name="(tasks)/add-habit" />
+            <Stack.Screen name="(health)/add-item" />
+            <Stack.Screen name="(profile)/points-ledger" />
+            <Stack.Screen name="(profile)/project-completion-logs" />
+            <Stack.Screen name="(profile)/project-completion-log/[id]" />
+            <Stack.Screen name="(profile)/wish-board" />
+            <Stack.Screen name="(profile)/wish-board/[id]" />
+            <Stack.Screen name="(profile)/wish-board-footprints" />
+            <Stack.Screen name="(profile)/wish-board-redeemed" />
+            <Stack.Screen name="(profile)/add-wish-board-item" />
+            <Stack.Screen name="(profile)/edit-wish-board-item/[id]" />
+            <Stack.Screen name="(profile)/life-road" />
+            <Stack.Screen name="(profile)/edit-life-direction" />
+            <Stack.Screen name="(profile)/edit-life-road-node/[id]" />
+            <Stack.Screen name="(profile)/edit-life-road-acceptance" />
+            <Stack.Screen name="(profile)/add-life-bet" />
+            <Stack.Screen name="(profile)/edit-life-bet/[id]" />
+            <Stack.Screen name="(profile)/memo-list" />
+            <Stack.Screen name="(profile)/memo-view/[id]" />
+            <Stack.Screen name="(profile)/memo-edit/[id]" />
+            <Stack.Screen name="(profile)/messages" />
+            <Stack.Screen name="(profile)/notification-center" />
+            <Stack.Screen name="(profile)/notification-center-scheduled" />
+            <Stack.Screen name="(profile)/notification-channel/[id]" />
             <Stack.Screen
               name="reminder-dispose"
               options={{
@@ -574,29 +574,29 @@ function RootLayoutInner() {
                 gestureEnabled: true,
               }}
             />
-            <Stack.Screen name="weekly-review" />
-            <Stack.Screen name="weekly-review-form" />
-            <Stack.Screen name="weekly-review/[weekStartYmd]/[dimensionId]" />
-            <Stack.Screen name="monthly-review/[monthStartYmd]/[dimensionId]" />
-            <Stack.Screen name="daily-review" />
-            <Stack.Screen name="daily-review/[ymd]" />
-            <Stack.Screen name="daily-review/[ymd]/[dimensionId]" />
-            <Stack.Screen name="review-settings" />
-            <Stack.Screen name="review-calendar" />
-            <Stack.Screen name="review-template-settings" />
-            <Stack.Screen name="my-recipes" />
-            <Stack.Screen name="my-wardrobe" />
-            <Stack.Screen name="blog" />
-            <Stack.Screen name="recipe-view/[id]" />
-            <Stack.Screen name="recipe-edit/[id]" />
-            <Stack.Screen name="recipe-categories" />
-            <Stack.Screen name="recipe-basket" />
-            <Stack.Screen name="weather-location" options={{ headerShown: false }} />
-            <Stack.Screen name="horoscope-detail" options={{ headerShown: false }} />
-            <Stack.Screen name="category-sort" />
-            <Stack.Screen name="project-tags" />
-            <Stack.Screen name="screenshot" />
-            <Stack.Screen name="auto-ledger" />
+            <Stack.Screen name="(review)/weekly-review" />
+            <Stack.Screen name="(review)/weekly-review-form" />
+            <Stack.Screen name="(review)/weekly-review/[weekStartYmd]/[dimensionId]" />
+            <Stack.Screen name="(review)/monthly-review/[monthStartYmd]/[dimensionId]" />
+            <Stack.Screen name="(review)/daily-review" />
+            <Stack.Screen name="(review)/daily-review/[ymd]" />
+            <Stack.Screen name="(review)/daily-review/[ymd]/[dimensionId]" />
+            <Stack.Screen name="(review)/review-settings" />
+            <Stack.Screen name="(review)/review-calendar" />
+            <Stack.Screen name="(review)/review-template-settings" />
+            <Stack.Screen name="(health)/my-recipes" />
+            <Stack.Screen name="(profile)/my-wardrobe" />
+            <Stack.Screen name="(profile)/blog" />
+            <Stack.Screen name="(health)/recipe-view/[id]" />
+            <Stack.Screen name="(health)/recipe-edit/[id]" />
+            <Stack.Screen name="(health)/recipe-categories" />
+            <Stack.Screen name="(health)/recipe-basket" />
+            <Stack.Screen name="(profile)/weather-location" options={{ headerShown: false }} />
+            <Stack.Screen name="(profile)/horoscope-detail" options={{ headerShown: false }} />
+            <Stack.Screen name="(tasks)/category-sort" />
+            <Stack.Screen name="(tasks)/project-tags" />
+            <Stack.Screen name="(finance)/screenshot" />
+            <Stack.Screen name="(finance)/auto-ledger" />
             <Stack.Screen name="assistant" options={{ headerShown: false, animation: 'slide_from_right' }} />
           </Stack>
             </ApiLoadingShell>

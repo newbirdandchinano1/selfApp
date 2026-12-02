@@ -13,7 +13,7 @@ import {
   ymdFromDatetime,
 } from '@/lib/api-read-helpers';
 import { isYmdInRange } from '@/lib/date';
-import { taskHasRepeatingSchedule } from '@/lib/tasks/task-repeat-rollover';
+import { taskHasRepeatingSchedule } from '@/lib/tasks/task-repeat-schedule';
 import { getDatabase } from '../../database.native';
 import type { TaskRow } from './task.types';
 import { loadAllTasks } from './task-local';

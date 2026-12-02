@@ -4,7 +4,7 @@ import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import { readApiTable } from '@/lib/api-read';
 import { compareDatetimeDesc, isYmdInRange, matchesOverviewScope, ymdFromDatetime } from '@/lib/api-read-helpers';
-import { taskHasRepeatingSchedule } from '@/lib/tasks/task-repeat-rollover';
+import { taskHasRepeatingSchedule } from '@/lib/tasks/task-repeat-schedule';
 import { getDatabase } from '../../database.native';
 
 export type TaskExecutionEventAction = 'completed' | 'reopened';

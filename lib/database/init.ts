@@ -1,6 +1,5 @@
 import { enableCloudSqliteMutationTrackingOnDatabase } from '@/lib/cloud-sql-dirty-track';
 import { INBOX_PROJECT_CATEGORY_ID, INBOX_PROJECT_CATEGORY_NAME } from '@/lib/repositories/projects/constants';
-import { ensureProjectToTaskCategoryMirrorTriggers } from '@/lib/repositories/tasks/task-category-mirror';
 import { getDatabase } from './connection';
 import { DB_VERSION } from './constants';
 import { ensureColumn } from './migrate-util';
@@ -41,6 +40,9 @@ export async function initDatabase() {
   // 旧触发器用 INSERT OR REPLACE；Expo SQLite 在嵌套语句里会 UNIQUE constraint failed，
   // 而下方 inbox 种子的 UPDATE 会立刻打到 UPDATE 触发器，导致整段 initDatabase 失败（iPad 旧库尤甚）。
   try {
+    const { ensureProjectToTaskCategoryMirrorTriggers } = await import(
+      '@/lib/repositories/tasks/task-category-mirror'
+    );
     await ensureProjectToTaskCategoryMirrorTriggers(db);
   } catch (e) {
     console.warn('启动时重建 project_categories → task_categories 触发器失败', e);
@@ -282,6 +284,9 @@ export async function initDatabase() {
   }
   // 必须在吞掉镜像失败之后仍重建触发器，否则设备上会一直留着会 UNIQUE 崩的旧触发器
   try {
+    const { ensureProjectToTaskCategoryMirrorTriggers } = await import(
+      '@/lib/repositories/tasks/task-category-mirror'
+    );
     await ensureProjectToTaskCategoryMirrorTriggers(db);
   } catch (e) {
     console.warn('重建 project_categories → task_categories 触发器失败', e);

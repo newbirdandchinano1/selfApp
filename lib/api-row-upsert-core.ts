@@ -170,16 +170,24 @@ async function upsertHabitCheckInRowToApi(
   localPk: string | null,
   signal?: AbortSignal,
   status?: string,
-): Promise<'created' | 'updated'> {
-  // pending_update / synced：云端大概率已有行，先 PUT 避免必败 POST→409 刷屏
+): Promise<'created' | 'updated' | 'occ'> {
+  // pending_update / synced / 曾上云：云端大概率已有行，先 PUT 避免必败 POST→409 刷屏
+  const serverRevNum = Number(payload.server_rev ?? payload.serverRev ?? 0);
+  const hasPushedMutation =
+    String(payload.last_pushed_mutation_id ?? '').trim().length > 0;
   const preferPut =
-    Boolean(localPk) && (status === 'pending_update' || status === 'synced');
+    Boolean(localPk) &&
+    (status === 'pending_update' ||
+      status === 'synced' ||
+      (Number.isFinite(serverRevNum) && serverRevNum > 0) ||
+      hasPushedMutation);
 
   if (preferPut && localPk) {
     try {
       await apiUpdateRecord('habit_check_ins', localPk, payload, { signal });
       return 'updated';
     } catch (updateErr) {
+      if (await applyPushOccConflict('habit_check_ins', localPk, updateErr)) return 'occ';
       if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
         throw updateErr;
       }
@@ -191,6 +199,9 @@ async function upsertHabitCheckInRowToApi(
     await apiCreateRecord('habit_check_ins', payload, { signal });
     return 'created';
   } catch (createErr) {
+    if (localPk && (await applyPushOccConflict('habit_check_ins', localPk, createErr))) {
+      return 'occ';
+    }
     if (!isDuplicateRecordApiError(createErr)) throw createErr;
     if (!localPk) throw createErr;
 
@@ -198,6 +209,7 @@ async function upsertHabitCheckInRowToApi(
       await apiUpdateRecord('habit_check_ins', localPk, payload, { signal });
       return 'updated';
     } catch (updateErr) {
+      if (await applyPushOccConflict('habit_check_ins', localPk, updateErr)) return 'occ';
       if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
         throw updateErr;
       }
@@ -210,9 +222,14 @@ async function upsertHabitCheckInRowToApi(
     const serverId = await findApiHabitCheckInIdByNaturalKey(habitId, recordDateYmd, signal);
     if (!serverId) throw createErr;
 
-    await apiUpdateRecord('habit_check_ins', serverId, payload, { signal });
-    await realignLocalHabitCheckInId(localPk, serverId);
-    return 'updated';
+    try {
+      await apiUpdateRecord('habit_check_ins', serverId, payload, { signal });
+      await realignLocalHabitCheckInId(localPk, serverId);
+      return 'updated';
+    } catch (realignUpdateErr) {
+      if (await applyPushOccConflict('habit_check_ins', serverId, realignUpdateErr)) return 'occ';
+      throw realignUpdateErr;
+    }
   }
 }
 
@@ -255,7 +272,12 @@ async function stampLastPushedMutation(
   }
 }
 
-async function applyPushOccConflict(table: string, pk: string, err: unknown): Promise<boolean> {
+/** Push 遇 OCC：按 2.4.1 决策 rebase/ack；供 upsert 与 flush 外层兜底共用 */
+export async function applyPushOccConflict(
+  table: string,
+  pk: string,
+  err: unknown,
+): Promise<boolean> {
   if (!isSyncOccConflictApiError(err)) return false;
   const payload = occPayloadOf(err);
   const { applyOneEvent, decide, readLocalRowState } = await import('@/lib/sync-apply');
@@ -443,9 +465,31 @@ export async function upsertRowToApi(
         throw updateErr;
       }
     };
-    if (status === 'pending_update') {
-      return doUpdate();
+
+    // 云端大概率已有行时先 PUT，避免必败 POST→409 刷屏与多余往返
+    // （pending_update / synced / 曾拿到 server_rev 或 last_pushed_mutation_id）
+    const serverRevNum = Number(send.server_rev ?? send.serverRev ?? payload.server_rev ?? 0);
+    const hasPushedMutation = String(
+      send.last_pushed_mutation_id ?? payload.last_pushed_mutation_id ?? '',
+    ).trim().length > 0;
+    const preferPut =
+      Boolean(pk) &&
+      (status === 'pending_update' ||
+        status === 'synced' ||
+        (Number.isFinite(serverRevNum) && serverRevNum > 0) ||
+        hasPushedMutation);
+
+    if (preferPut) {
+      try {
+        return await doUpdate();
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        // 云端无此 id：回落 POST 创建
+      }
     }
+
     try {
       await apiCreateRecord(table, send, { signal: opts?.signal });
       return 'created';

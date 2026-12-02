@@ -9,6 +9,3 @@ export { getDatabase, clearDatabasePromise } from './connection';
 export { initDatabase } from './init';
 export { resetDatabase, getSchemaVersion } from './lifecycle';
 export { ensureColumn } from './migrate-util';
-
-// 兼容：旧代码从 @/lib/database 取触发器
-export { ensureProjectToTaskCategoryMirrorTriggers } from '@/lib/repositories/tasks/task-category-mirror';

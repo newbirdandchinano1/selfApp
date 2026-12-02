@@ -100,6 +100,29 @@ export function normalizeDomainFieldsForLocalRow(
   colNames: string[],
   table?: string,
 ): void {
+  if (table === 'health_records') {
+    // 服务端历史列 sodium → 本地 calories（本地已无 sodium 列）
+    if (colNames.includes('calories') && !colNames.includes('sodium') && out.sodium != null) {
+      const cal = Number(out.calories);
+      const sod = Number(out.sodium);
+      if ((!Number.isFinite(cal) || cal === 0) && Number.isFinite(sod)) {
+        out.calories = sod;
+      }
+      delete out.sodium;
+    }
+    if (
+      colNames.includes('target_calories') &&
+      !colNames.includes('target_sodium') &&
+      out.target_sodium != null
+    ) {
+      const cal = Number(out.target_calories);
+      const sod = Number(out.target_sodium);
+      if ((!Number.isFinite(cal) || cal === 0) && Number.isFinite(sod)) {
+        out.target_calories = sod;
+      }
+      delete out.target_sodium;
+    }
+  }
   if (table === 'tags' && colNames.includes('domain')) {
     const raw = out.domain;
     if (raw === 'memo' || raw === 'task') {

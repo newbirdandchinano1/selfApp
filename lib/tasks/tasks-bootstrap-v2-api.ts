@@ -48,6 +48,14 @@ export function isTasksBootstrapV2ClientEnabled(): boolean {
   return envFlagOn(process.env.EXPO_PUBLIC_TASKS_BOOTSTRAP_V2_ENABLED, true);
 }
 
+/** 进程内：服务端未开 / 不可用时跳过后续探测，避免每进任务页打一次 404 */
+let bootstrapV2ServerUnavailable = false;
+
+/** 登出或切环境时可清；测试也可调用 */
+export function resetTasksBootstrapV2ServerProbe(): void {
+  bootstrapV2ServerUnavailable = false;
+}
+
 export type TasksBootstrapV2Bundle = {
   core: TasksPageCoreData;
   projectsList: ProjectsListData;
@@ -130,6 +138,7 @@ export async function fetchTasksBootstrapV2Bundle(opts: {
   signal?: AbortSignal;
 }): Promise<TasksBootstrapV2Bundle | null> {
   if (!isTasksBootstrapV2ClientEnabled()) return null;
+  if (bootstrapV2ServerUnavailable && !opts.forceRefresh) return null;
   if (shouldSkipPageNetwork({ forceLocal: opts.forceLocal, forceRefresh: opts.forceRefresh })) {
     return null;
   }
@@ -240,7 +249,10 @@ export async function fetchTasksBootstrapV2Bundle(opts: {
   } catch (e) {
     if (isAbortError(e)) throw e;
     if (e instanceof ApiRequestError && (e.httpStatus === 404 || e.httpStatus === 410)) {
-      console.warn('[tasks-bootstrap-v2] 未启用或不可用，回退分批加载', e.message);
+      bootstrapV2ServerUnavailable = true;
+      if (typeof __DEV__ !== 'undefined' && __DEV__) {
+        console.debug('[tasks-bootstrap-v2] 未启用或不可用，回退分批加载', e.message);
+      }
       return null;
     }
     if (opts.serverFallback === false) throw e;

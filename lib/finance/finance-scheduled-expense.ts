@@ -12,7 +12,7 @@ import {
   scheduledExpenseStorageToTaskRepeat,
   type ScheduledExpenseRepeatStorage,
 } from '@/lib/schedule/repeat';
-import type { TaskRepeatSchedule } from '@/lib/tasks/task-repeat-rollover';
+import type { TaskRepeatSchedule } from '@/lib/tasks/task-repeat-schedule';
 import { getDatabase, type SyncStatus } from '@/lib/database.native';
 
 /** @deprecated 使用 ScheduledExpenseRepeatStorage；DB 字段仍为英文枚举 */

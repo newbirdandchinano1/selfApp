@@ -8,7 +8,7 @@ import {
   isTaskRepeatDueOnLogicalDay,
   type TaskRepeatOption,
   type TaskRepeatSchedule,
-} from '@/lib/tasks/task-repeat-rollover';
+} from '@/lib/tasks/task-repeat-schedule';
 
 export { normalizeMonthlyDays, normalizeWeeklyDays } from '@/lib/schedule/repeat-days';
 

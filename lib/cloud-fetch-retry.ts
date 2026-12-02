@@ -196,33 +196,37 @@ export async function fetchWithTimeoutAndRetry(
         continue;
       }
 
+      const method = String(init.method ?? 'GET').toUpperCase();
       const isExpectedAppSettingsMiss =
         res.status === 404 && /\/app_settings\//i.test(path);
+      // 本地有引用、服务端尚无的账户：GET 404 是 ensure/upsert 预期路径（与 http.ts 对齐）
+      const isExpectedFinanceAccountMiss =
+        res.status === 404 && /\/finance_accounts\//i.test(path);
+      // 后端 TASKS_BOOTSTRAP_V2_ENABLED 未开时探针 404，客户端自动回退分批加载
+      const isExpectedBootstrapV2Miss =
+        res.status === 404 && /\/pages\/tasks\/bootstrap-v2(?:\?|$)/i.test(path);
+      // upsert 先 POST 再 PUT：id 已存在时的 409 是预期冲突，勿当 response_error 刷屏
+      const isExpectedUpsertDuplicate = res.status === 409 && method === 'POST';
+      const isExpectedMiss =
+        isExpectedAppSettingsMiss ||
+        isExpectedFinanceAccountMiss ||
+        isExpectedBootstrapV2Miss;
       // 根路径 / health 探测常因 RTT ≥500ms 误报 slow；单独抬阈值
       const isHealthRootProbe =
         path === '/' ||
         path.startsWith('/?') ||
         path === '/health' ||
         path.startsWith('/health?');
-      const slowThresholdMs =
-        isHealthRootProbe ? Math.max(DEV_SLOW_REQUEST_MS, 3000) : DEV_SLOW_REQUEST_MS;
-      if (
-        (!isExpectedAppSettingsMiss && res.status >= 400) ||
-        durationMs >= slowThresholdMs
-      ) {
-        // app_settings 404 = 可选键从未写入，降级为 debug，避免与真故障同级 WARN
-        if (isExpectedAppSettingsMiss) {
-          if (isDevPerfLogEnabled()) {
-            console.debug('[cloud-fetch]', 'app_settings_miss', {
-              path,
-              attempt,
-              maxAttempts,
-              durationMs,
-              status: res.status,
-            });
-          }
-        } else {
-          logCloudFetch(res.status >= 400 ? 'response_error' : 'slow', {
+      // AI 推理接口常需数秒，500ms 阈值会误报；抬到 15s
+      const isAiInferencePath = /\/api\/v1\/ai\//i.test(path);
+      const slowThresholdMs = isHealthRootProbe
+        ? Math.max(DEV_SLOW_REQUEST_MS, 3000)
+        : isAiInferencePath
+          ? Math.max(DEV_SLOW_REQUEST_MS, 15_000)
+          : DEV_SLOW_REQUEST_MS;
+      if (isExpectedMiss) {
+        if (isDevPerfLogEnabled()) {
+          console.debug('[cloud-fetch]', 'expected_miss', {
             path,
             attempt,
             maxAttempts,
@@ -230,6 +234,24 @@ export async function fetchWithTimeoutAndRetry(
             status: res.status,
           });
         }
+      } else if (isExpectedUpsertDuplicate) {
+        if (isDevPerfLogEnabled()) {
+          console.debug('[cloud-fetch]', 'upsert_duplicate', {
+            path,
+            attempt,
+            maxAttempts,
+            durationMs,
+            status: res.status,
+          });
+        }
+      } else if (res.status >= 400 || durationMs >= slowThresholdMs) {
+        logCloudFetch(res.status >= 400 ? 'response_error' : 'slow', {
+          path,
+          attempt,
+          maxAttempts,
+          durationMs,
+          status: res.status,
+        });
       } else if (attempt > 1) {
         logCloudFetch('recovered', {
           path,
