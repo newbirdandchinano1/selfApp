@@ -13,8 +13,8 @@ import {
   canSaveEditNode,
   clampEditNodeNote,
   clampEditNodeTitle,
-  editNodeFooterHint,
   editNodeItemNoun,
+  buildEditNodeBaseline,
   emptyEditNodeBaseline,
   isEditNodeDirty,
   mergeAcceptanceItems,
@@ -27,10 +27,14 @@ import {
   type EditNodeFormSnapshot,
   type EditNodeRouteParams,
 } from '@/hooks/life-road/edit-life-road-node-form';
-import type { LifeRoadAcceptanceItem } from '@/lib/life-road/life-road-acceptance';
+import {
+  parentLinkModeForKind,
+  type LifeRoadAcceptanceItem,
+  type LifeRoadAcceptanceParentLinkMode,
+} from '@/lib/life-road/life-road-acceptance';
 import {
   weekGoalFingerprint,
-  type LifeRoadWeekGoalEntry,
+  type LifeRoadWeekGoalsMap,
 } from '@/lib/life-road/life-road-weeks';
 import type {
   LifeRoadNodeKind,
@@ -49,7 +53,7 @@ export type UseEditLifeRoadNodeFormResult = {
   note: string;
   status: LifeRoadNodeStatus;
   acceptance: LifeRoadAcceptanceItem[];
-  weekGoals: Record<string, LifeRoadWeekGoalEntry>;
+  weekGoals: LifeRoadWeekGoalsMap;
   extraDataBase: string | null;
   nodeId: string | null;
   setNodeId: (id: string | null) => void;
@@ -58,6 +62,9 @@ export type UseEditLifeRoadNodeFormResult = {
   noteLen: number;
   itemNoun: string;
   slotLabel: string;
+  /** 季/月：指派来源层 */
+  parentLinkMode: LifeRoadAcceptanceParentLinkMode;
+  /** @deprecated 旧槽位连接 */
   linkMode: 'quarter' | 'month' | null;
   linkMonthOptions: number[];
   showQuarterNav: boolean;
@@ -66,7 +73,6 @@ export type UseEditLifeRoadNodeFormResult = {
   acceptanceCount: number;
   dirty: boolean;
   canSave: (saving: boolean, loading: boolean) => boolean;
-  footerHint: (saving: boolean, loading: boolean) => string;
   acceptAiOpen: boolean;
   updateAiOpen: boolean;
   setAcceptAiOpen: (open: boolean) => void;
@@ -74,7 +80,7 @@ export type UseEditLifeRoadNodeFormResult = {
   onChangeTitle: (text: string) => void;
   onChangeNote: (text: string) => void;
   onChangeStatus: (status: LifeRoadNodeStatus) => void;
-  onChangeWeekGoals: (next: Record<string, LifeRoadWeekGoalEntry>) => void;
+  onChangeWeekGoals: (next: LifeRoadWeekGoalsMap) => void;
   onChangeAcceptance: (items: LifeRoadAcceptanceItem[]) => void;
   onApplyAccept: (items: LifeRoadAcceptanceItem[]) => void;
   onApplyNodeUpdate: (patch: AiLifeRoadNodeUpdateApply) => void;
@@ -83,6 +89,8 @@ export type UseEditLifeRoadNodeFormResult = {
     snapshot: EditNodeFormSnapshot;
     baseline: EditNodeFormBaseline;
   }) => void;
+  /** 落库成功后对齐 baseline，清 dirty */
+  markClean: () => void;
 };
 
 export function useEditLifeRoadNodeForm(
@@ -113,9 +121,7 @@ export function useEditLifeRoadNodeForm(
   const [note, setNote] = useState('');
   const [status, setStatus] = useState<LifeRoadNodeStatus>('on_track');
   const [acceptance, setAcceptance] = useState<LifeRoadAcceptanceItem[]>([]);
-  const [weekGoals, setWeekGoals] = useState<Record<string, LifeRoadWeekGoalEntry>>(
-    {},
-  );
+  const [weekGoals, setWeekGoals] = useState<LifeRoadWeekGoalsMap>({});
   const [extraDataBase, setExtraDataBase] = useState<string | null>(null);
   const [nodeId, setNodeId] = useState<string | null>(parsed.initialNodeId);
   const [acceptAiOpen, setAcceptAiOpen] = useState(false);
@@ -146,6 +152,12 @@ export function useEditLifeRoadNodeForm(
     },
     [],
   );
+
+  const markClean = useCallback(() => {
+    setBaseline(
+      buildEditNodeBaseline(title, note, status, acceptance, weekGoals),
+    );
+  }, [acceptance, note, status, title, weekGoals]);
 
   const acceptanceKey = useMemo(
     () => acceptanceFingerprint(acceptance),
@@ -217,12 +229,6 @@ export function useEditLifeRoadNodeForm(
     [dirty, isNew, title],
   );
 
-  const footerHint = useCallback(
-    (saving: boolean, loading: boolean) =>
-      editNodeFooterHint(isNew, canSave(saving, loading)),
-    [canSave, isNew],
-  );
-
   return {
     isNew,
     parentId,
@@ -243,6 +249,7 @@ export function useEditLifeRoadNodeForm(
     noteLen: [...note].length,
     itemNoun: editNodeItemNoun(kind),
     slotLabel,
+    parentLinkMode: parentLinkModeForKind(kind),
     linkMode: resolveEditNodeLinkMode(kind),
     linkMonthOptions,
     showQuarterNav: showEditNodeQuarterNav(kind, calendarYear, quarter),
@@ -251,7 +258,6 @@ export function useEditLifeRoadNodeForm(
     acceptanceCount,
     dirty,
     canSave,
-    footerHint,
     acceptAiOpen,
     updateAiOpen,
     setAcceptAiOpen,
@@ -264,5 +270,6 @@ export function useEditLifeRoadNodeForm(
     onApplyAccept,
     onApplyNodeUpdate,
     applyHydrated,
+    markClean,
   };
 }

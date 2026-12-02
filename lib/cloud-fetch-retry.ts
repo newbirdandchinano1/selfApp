@@ -205,8 +205,10 @@ export async function fetchWithTimeoutAndRetry(
       // 后端 TASKS_BOOTSTRAP_V2_ENABLED 未开时探针 404，客户端自动回退分批加载
       const isExpectedBootstrapV2Miss =
         res.status === 404 && /\/pages\/tasks\/bootstrap-v2(?:\?|$)/i.test(path);
-      // upsert 先 POST 再 PUT：id 已存在时的 409 是预期冲突，勿当 response_error 刷屏
-      const isExpectedUpsertDuplicate = res.status === 409 && method === 'POST';
+      // POST 409：upsert 先建后改；PUT/PATCH 409：OCC rebase —— 均属预期，勿当 response_error 刷屏
+      const isExpectedUpsertDuplicate =
+        res.status === 409 &&
+        (method === 'POST' || method === 'PUT' || method === 'PATCH');
       const isExpectedMiss =
         isExpectedAppSettingsMiss ||
         isExpectedFinanceAccountMiss ||

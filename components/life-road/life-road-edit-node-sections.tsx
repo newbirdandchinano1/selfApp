@@ -12,10 +12,12 @@ import { FoldRiseIn } from '@/hooks/fold-motion';
 import type { LifeRoadPalette } from '@/constants/life-road-theme';
 import {
   flattenAcceptanceItems,
+  lifeRoadAcceptanceLayout,
   type LifeRoadAcceptanceItem,
   type LifeRoadAcceptancePriority,
 } from '@/lib/life-road/life-road-acceptance';
-import type { LifeRoadWeekGoalEntry } from '@/lib/life-road/life-road-weeks';
+import type { LifeRoadNodeKind } from '@/lib/life-road/life-road-node-model';
+import type { LifeRoadWeekGoalsMap } from '@/lib/life-road/life-road-weeks';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -61,8 +63,10 @@ export type LifeRoadEditNodeMonthSectionProps = {
   calendarYear: number;
   month: number;
   monthNodeId: string | null;
-  weekGoals: Record<string, LifeRoadWeekGoalEntry>;
-  onChangeWeekGoals: (next: Record<string, LifeRoadWeekGoalEntry>) => void;
+  weekGoals: LifeRoadWeekGoalsMap;
+  onChangeWeekGoals: (next: LifeRoadWeekGoalsMap) => void;
+  monthAcceptance: LifeRoadAcceptanceItem[];
+  monthAcceptanceLineageLayers?: LifeRoadAcceptanceItem[][];
   projects: MonthWeekProjectRef[];
   onProjectsChanged: () => void;
 };
@@ -76,6 +80,8 @@ export function LifeRoadEditNodeMonthSection({
   monthNodeId,
   weekGoals,
   onChangeWeekGoals,
+  monthAcceptance,
+  monthAcceptanceLineageLayers = [],
   projects,
   onProjectsChanged,
 }: LifeRoadEditNodeMonthSectionProps) {
@@ -94,6 +100,8 @@ export function LifeRoadEditNodeMonthSection({
           monthNodeId={monthNodeId}
           weekGoals={weekGoals}
           onChangeWeekGoals={onChangeWeekGoals}
+          monthAcceptance={monthAcceptance}
+          monthAcceptanceLineageLayers={monthAcceptanceLineageLayers}
           projects={projects}
           onProjectsChanged={onProjectsChanged}
           lr={lr}
@@ -106,23 +114,27 @@ export function LifeRoadEditNodeMonthSection({
 export type LifeRoadEditNodeLegacyAcceptanceProps = {
   lr: LifeRoadPalette;
   motionOn: boolean;
+  kind: LifeRoadNodeKind;
   acceptance: LifeRoadAcceptanceItem[];
   itemNoun: '目标' | '任务';
   titleReady: boolean;
   onPressAi: () => void;
-  onPressQuadrant: (priority: LifeRoadAcceptancePriority) => void;
+  onPressPriority: (priority: LifeRoadAcceptancePriority) => void;
 };
 
 export function LifeRoadEditNodeLegacyAcceptance({
   lr,
   motionOn,
+  kind,
   acceptance,
   itemNoun,
   titleReady,
   onPressAi,
-  onPressQuadrant,
+  onPressPriority,
 }: LifeRoadEditNodeLegacyAcceptanceProps) {
   const count = flattenAcceptanceItems(acceptance).length;
+  const layout = lifeRoadAcceptanceLayout(kind);
+  const hint = '从上至下按 P0–P3 分层，点某一层编辑';
   return (
     <FoldRiseIn animate={motionOn} index={3} fromY={10}>
       <View style={[styles.legacyWrap, { borderColor: lr.line, backgroundColor: lr.card }]}>
@@ -147,9 +159,7 @@ export function LifeRoadEditNodeLegacyAcceptance({
               marginBottom: 8,
               gap: 12,
             }}>
-            <Text style={{ fontSize: 10, color: lr.muted, flex: 1 }}>
-              点象限框编辑对应列表
-            </Text>
+            <Text style={{ fontSize: 10, color: lr.muted, flex: 1 }}>{hint}</Text>
             <Pressable
               onPress={onPressAi}
               disabled={!titleReady}
@@ -168,7 +178,8 @@ export function LifeRoadEditNodeLegacyAcceptance({
           </View>
           <AcceptanceChecklistEditor
             items={acceptance}
-            onPressQuadrant={onPressQuadrant}
+            layout={layout}
+            onPressPriority={onPressPriority}
             itemNoun={itemNoun}
             ink2={lr.ink2}
             ink3={lr.ink3}

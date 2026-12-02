@@ -7,7 +7,6 @@ import { foldFonts } from '@/constants/review-fold-theme';
 import { useWeatherAwareFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 const MIN_TOUCH = getMinTouchTarget(Platform.OS);
 
@@ -95,10 +94,11 @@ export function ProfileHeroPane({
   totalCount,
   zodiacLabel,
   animate,
-  toolBtnBg = 'rgba(255,252,245,0.62)',
+  toolBtnBg,
   onEdit,
 }: ProfileHeroPaneProps) {
-  const { fold } = useFoldTheme();
+  const { fold, isDark } = useWeatherAwareFoldTheme();
+  const idleBg = toolBtnBg ?? (isDark ? fold.cardSoft : 'rgba(255,252,245,0.62)');
   return (
     <View style={styles.hero}>
       <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="编辑资料">
@@ -133,7 +133,7 @@ export function ProfileHeroPane({
           styles.pillBtn,
           {
             borderColor: fold.line2,
-            backgroundColor: pressed ? fold.paper2 : 'rgba(255,252,245,0.62)',
+            backgroundColor: pressed ? fold.paper2 : idleBg,
             minHeight: Math.max(28, MIN_TOUCH * 0.7),
           },
         ]}>

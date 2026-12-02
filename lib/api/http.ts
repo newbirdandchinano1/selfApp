@@ -172,13 +172,14 @@ export async function apiRequest<T = unknown>(
 
     const { parsed, text } = await parseResponseBody(res);
     // Phase 0：DEV 慢请求 / 错误带 duration，便于和 [cloud-fetch] 对照（不刷成功快路径）
-    // POST 409 = upsert 先建后改的预期冲突（上层 isDuplicateRecordApiError → PUT），勿 WARN 刷屏
+    // POST 409 = upsert 先建后改；PUT/PATCH 409 = OCC rebase（上层 applyPushOccConflict），勿 WARN 刷屏
     const isExpectedEmpty =
       (res.status === 404 &&
         (normalizedPath.includes('/app_settings/') ||
           normalizedPath.includes('/finance_accounts/') ||
           /\/pages\/tasks\/bootstrap-v2(?:\?|$)/.test(normalizedPath))) ||
-      (res.status === 409 && method === 'POST');
+      (res.status === 409 &&
+        (method === 'POST' || method === 'PUT' || method === 'PATCH'));
     if (
       __DEV__ &&
       !isExpectedEmpty &&

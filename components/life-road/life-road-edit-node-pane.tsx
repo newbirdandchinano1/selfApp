@@ -15,7 +15,8 @@ import type {
   LifeRoadAcceptanceItem,
   LifeRoadAcceptancePriority,
 } from '@/lib/life-road/life-road-acceptance';
-import type { LifeRoadWeekGoalEntry } from '@/lib/life-road/life-road-weeks';
+import type { LifeRoadNodeKind } from '@/lib/life-road/life-road-node-model';
+import type { LifeRoadWeekGoalsMap } from '@/lib/life-road/life-road-weeks';
 import React from 'react';
 import { ScrollView } from 'react-native';
 
@@ -32,15 +33,17 @@ export type LifeRoadEditNodePaneProps = {
   calendarYear: number | null;
   month: number | null | undefined;
   monthNodeId: string | null;
-  weekGoals: Record<string, LifeRoadWeekGoalEntry>;
+  weekGoals: LifeRoadWeekGoalsMap;
   monthProjects: MonthWeekProjectRef[];
+  kind: LifeRoadNodeKind;
   acceptance: LifeRoadAcceptanceItem[];
+  monthAcceptanceLineageLayers?: LifeRoadAcceptanceItem[][];
   itemNoun: '目标' | '任务';
   onChangeTitle: (text: string) => void;
   onChangeNote: (text: string) => void;
   onPressAiUpdate: () => void;
   onPressQuarterNav: () => void;
-  onChangeWeekGoals: (next: Record<string, LifeRoadWeekGoalEntry>) => void;
+  onChangeWeekGoals: (next: LifeRoadWeekGoalsMap) => void;
   onProjectsChanged: () => void;
   onPressAcceptAi: () => void;
   onPressEditAcceptance: (priority: LifeRoadAcceptancePriority) => void;
@@ -61,7 +64,9 @@ export function LifeRoadEditNodePane({
   monthNodeId,
   weekGoals,
   monthProjects,
+  kind,
   acceptance,
+  monthAcceptanceLineageLayers = [],
   itemNoun,
   onChangeTitle,
   onChangeNote,
@@ -92,11 +97,12 @@ export function LifeRoadEditNodePane({
       <LifeRoadEditNodeLegacyAcceptance
         lr={lr}
         motionOn={motionOn}
+        kind={kind}
         acceptance={acceptance}
         itemNoun={itemNoun}
         titleReady={Boolean(title.trim())}
         onPressAi={onPressAcceptAi}
-        onPressQuadrant={onPressEditAcceptance}
+        onPressPriority={onPressEditAcceptance}
       />
 
       <LifeRoadEditNodeAiHero
@@ -123,6 +129,8 @@ export function LifeRoadEditNodePane({
           monthNodeId={monthNodeId}
           weekGoals={weekGoals}
           onChangeWeekGoals={onChangeWeekGoals}
+          monthAcceptance={acceptance}
+          monthAcceptanceLineageLayers={monthAcceptanceLineageLayers}
           projects={monthProjects}
           onProjectsChanged={onProjectsChanged}
         />

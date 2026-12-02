@@ -7,7 +7,7 @@ import { foldFonts } from '@/constants/review-fold-theme';
 import type { ProfileWeekRhythm } from '@/lib/profile/profile-hub-stats';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFoldTheme } from '@/hooks/use-fold-theme';
+import { useWeatherAwareFoldTheme as useFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
 
 export type ProfileWeekRhythmPaneProps = {
   weekRange: string;

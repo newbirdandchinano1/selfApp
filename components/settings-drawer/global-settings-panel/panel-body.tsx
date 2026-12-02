@@ -1,3 +1,4 @@
+import { ProfilePointsPane } from '@/components/profile';
 import { AppInput } from '@/components/ui/app-input';
 import { MotionPressable } from '@/components/ui/motion-pressable';
 import { Motion } from '@/constants/design-tokens';
@@ -47,6 +48,14 @@ export type GlobalSettingsPanelBodyProps = {
   fold: FoldPalette;
   isDark: boolean;
   go: (href: string | { pathname: string; params?: Record<string, string> }) => void;
+  incentive: {
+    pointsBalance: number;
+    redeemableCount: number;
+    weekEarned: number;
+    weekSpent: number;
+    wishLine: string;
+    animate: boolean;
+  };
   onSectionLayout: (section: SettingsSection, y: number) => void;
   isNight: boolean;
   onNightModeSwitch: (enabled: boolean) => void;
@@ -94,6 +103,7 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
     fold,
     isDark,
     go,
+    incentive,
     onSectionLayout,
     isNight,
     onNightModeSwitch,
@@ -170,17 +180,20 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
                 hint="本地备忘 · 离线保存；支持标题与正文，左滑可转待办或删除"
                 onPress={() => go('/memo-list')}
                 palette={palette}
-                showDivider
               />
-              <NavRow
-                icon="favorite"
-                tone="clay"
-                title="心愿板"
-                hint="查看积分余额，用积分兑换心愿；支持新增与列表管理"
-                onPress={() => go('/wish-board')}
-                palette={palette}
-                showDivider
+            </GroupCard>
+            <View style={{ marginBottom: 10 }}>
+              <ProfilePointsPane
+                pointsBalance={incentive.pointsBalance}
+                redeemableCount={incentive.redeemableCount}
+                weekEarned={incentive.weekEarned}
+                weekSpent={incentive.weekSpent}
+                wishLine={incentive.wishLine}
+                animate={incentive.animate}
+                onOpenWishBoard={() => go('/wish-board')}
               />
+            </View>
+            <GroupCard palette={palette}>
               <NavRow
                 icon="notifications-none"
                 tone="sage"

@@ -99,6 +99,8 @@ const params = useLocalSearchParams<{
   /** 从月编辑页「按周新建项目」预填归属 */
   life_month_goal_id?: string | string[];
   life_week_key?: string | string[];
+  /** 挂到具体周目标条目 */
+  life_week_goal_id?: string | string[];
   /** @deprecated 旧验收叶子预填，忽略 */
   life_acceptance_id?: string | string[];
 }>();
@@ -146,8 +148,14 @@ const routeWeekKey = React.useMemo(() => {
   const s = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw[0] : '';
   return (s ?? '').trim() || null;
 }, [params.life_week_key]);
+const routeWeekGoalId = React.useMemo(() => {
+  const raw = params.life_week_goal_id;
+  const s = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw[0] : '';
+  return (s ?? '').trim() || null;
+}, [params.life_week_goal_id]);
 const [selectedMonthGoalId, setSelectedMonthGoalId] = React.useState<string | null>(routeMonthGoalId);
 const [selectedWeekKey, setSelectedWeekKey] = React.useState<string | null>(routeWeekKey);
+const [selectedWeekGoalId, setSelectedWeekGoalId] = React.useState<string | null>(routeWeekGoalId);
 const [monthGoals, setMonthGoals] = React.useState<LifeRoadNodeRow[]>([]);
 const [monthGoalsLoading, setMonthGoalsLoading] = React.useState(true);
 const monthGoalPrefillBanner = React.useMemo(() => {
@@ -354,7 +362,11 @@ const createProjectRecord = React.useCallback(async () => {
     const withLongTerm = mergeLongTermProjectIntoExtraData(JSON.stringify(extra), isLongTermProject);
     const withReward = mergeRewardPointsIntoExtraData(withLongTerm, normalizeRewardPoints(rewardPointsText));
     const withIcon = mergeIconIntoExtraData(withReward, entityIcon, DEFAULT_PROJECT_ICON);
-    const withRoadAcceptance = mergeLifeWeekKeyIntoExtraData(withIcon, selectedMonthGoalId ? selectedWeekKey : null);
+    const withRoadAcceptance = mergeLifeWeekKeyIntoExtraData(
+      withIcon,
+      selectedMonthGoalId ? selectedWeekKey : null,
+      selectedMonthGoalId && selectedWeekKey ? selectedWeekGoalId : null,
+    );
     let withAcceptance = mergeAcceptanceChecklistIntoExtraData(withRoadAcceptance, checklist) ?? withRoadAcceptance;
     let nextNoteImages = isLongTermProject ? [] : [...noteImageUris];
     if (nextNoteImages.length > 0) {
@@ -419,7 +431,7 @@ const createProjectRecord = React.useCallback(async () => {
   } finally {
     setCreating(false);
   }
-}, [allProjects, progressHabitBindings, progressCounters, logicalTodayYmd, creating, deadlineText, entityIcon, initialTasks, acceptanceItems, isLongTermProject, notes, noteImageUris, selectedWeekKey, notifyAncestorsDataChanged, playTitleShake, prerequisiteProjectIds, priority, rewardPointsText, router, scheduleMeta, selectedCategoryId, selectedMonthGoalId, title]);
+}, [allProjects, progressHabitBindings, progressCounters, logicalTodayYmd, creating, deadlineText, entityIcon, initialTasks, acceptanceItems, isLongTermProject, notes, noteImageUris, selectedWeekKey, selectedWeekGoalId, notifyAncestorsDataChanged, playTitleShake, prerequisiteProjectIds, priority, rewardPointsText, router, scheduleMeta, selectedCategoryId, selectedMonthGoalId, title]);
 const priorityShort = formatPriorityShort(taskPriorityKeyToNumber(priority));
 const draftInitialTitleRef = React.useRef(draftInitialTitle);
 draftInitialTitleRef.current = draftInitialTitle;
@@ -549,6 +561,7 @@ const titleShakeX = titleShake.interpolate({
     setSelectedCategoryId,
     setSelectedMonthGoalId,
     setSelectedWeekKey,
+    setSelectedWeekGoalId,
     setTitle,
     startAddInitialTask,
     tf,

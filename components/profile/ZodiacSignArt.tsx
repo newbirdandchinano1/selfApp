@@ -2,6 +2,7 @@
  * 星座徽章插画：符号 + 星点环 + 场景色洗底。
  * 符号用几何 Path（非 Unicode Text），避免 Android 上文字突破圆形裁切。
  */
+import { useAppTheme } from '@/hooks/use-app-theme';
 import { resolveZodiacVisual, type ZodiacCode, type ZodiacVisual } from '@/lib/zodiac-visuals';
 import React, { memo } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
@@ -18,7 +19,7 @@ type Props = {
   zodiacLabel: string;
   size?: number;
   style?: StyleProp<ViewStyle>;
-  /** 覆盖解析结果（详情页可直接传） */
+  /** 覆盖解析结果（详情页可直接传；须已按主题解析） */
   visual?: ZodiacVisual;
 };
 
@@ -41,7 +42,8 @@ const ZODIAC_PATHS: Record<ZodiacCode, string> = {
 };
 
 function ZodiacSignArtInner({ zodiacLabel, size = 72, style, visual }: Props) {
-  const z = visual ?? resolveZodiacVisual(zodiacLabel);
+  const { isDark } = useAppTheme();
+  const z = visual ?? resolveZodiacVisual(zodiacLabel, isDark ? 'dark' : 'light');
   const r = size / 2;
   const ring = r - 3;
   const stroke = Math.max(1.4, size * 0.028);
@@ -49,7 +51,7 @@ function ZodiacSignArtInner({ zodiacLabel, size = 72, style, visual }: Props) {
   const iconBox = size * 0.42;
   const iconOrigin = (size - iconBox) / 2;
   const scale = iconBox / 24;
-  const gradId = `zg-${z.code}-${Math.round(size)}`;
+  const gradId = `zg-${z.code}-${Math.round(size)}-${isDark ? 'd' : 'l'}`;
 
   return (
     <View
@@ -66,7 +68,7 @@ function ZodiacSignArtInner({ zodiacLabel, size = 72, style, visual }: Props) {
         <Defs>
           <LinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={z.wash} />
-            <Stop offset="1" stopColor="#FFFCF5" />
+            <Stop offset="1" stopColor={z.highlight} />
           </LinearGradient>
         </Defs>
         <Circle cx={r} cy={r} r={r} fill={`url(#${gradId})`} />

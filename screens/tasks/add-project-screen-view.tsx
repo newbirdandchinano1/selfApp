@@ -179,6 +179,7 @@ export function AddProjectScreenView(model: AddProjectScreenModel) {
     setSelectedCategoryId,
     setSelectedMonthGoalId,
     setSelectedWeekKey,
+    setSelectedWeekGoalId,
     setTitle,
     startAddInitialTask,
     tf,
@@ -208,6 +209,8 @@ export function AddProjectScreenView(model: AddProjectScreenModel) {
           <AddProjectMonthGoalPane animate={foldAnimate} foldCardBg={foldCardBg} foldCardBorder={foldCardBorder} selectedMonthGoalId={selectedMonthGoalId} selectedWeekKey={selectedWeekKey} monthGoals={monthGoals} monthGoalsLoading={monthGoalsLoading} onChangeRoad={value => {
         setSelectedMonthGoalId(value?.monthGoalId ?? null);
         setSelectedWeekKey(value?.weekKey ?? null);
+        // 手改周栏时丢掉预填的周目标条目（仅路由新建保留）
+        setSelectedWeekGoalId(null);
       }} prefillBanner={monthGoalPrefillBanner} faint={tf.faint} />
 
           <AddProjectCreateAfterPane animate={foldAnimate} index={5} text="自动生成「收集箱项目」？不会。先加任务，再把叶子任务指派为青蛙；有子任务后项目本身不能再当青蛙实体。" faint={tf.muted} ink2={tf.ink2} />

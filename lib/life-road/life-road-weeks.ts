@@ -4,7 +4,10 @@
  * 2. 范围：只落在本月 [1 … 月末]，禁止跨月
  * 3. 覆盖：从 1 号扫到月末；被月初/月末截断的残段各自成一周
  * 存于 life_road_nodes.extra_data.week_goals。
+ * 每周可有多条周目标：各条先指派自月达标，再起本周名；项目挂在具体周目标条目上。
  */
+import { makeTimestampEntityId } from '@/lib/entity-id';
+
 export const LIFE_ROAD_WEEK_GOALS_KEY = 'week_goals';
 export const LIFE_ROAD_WEEK_GOAL_TEXT_MAX = 120;
 
@@ -19,10 +22,17 @@ export type LifeRoadWeekSlot = {
   label: string;
 };
 
+/** 某一周下的一条周目标（可多条） */
 export type LifeRoadWeekGoalEntry = {
+  id: string;
   text: string;
   done: boolean;
+  /** 指派自本月达标清单任意条目 */
+  link_item_id?: string | null;
 };
+
+/** weekKey → 该周多条周目标 */
+export type LifeRoadWeekGoalsMap = Record<string, LifeRoadWeekGoalEntry[]>;
 
 const WEEK_ORDINALS = ['一', '二', '三', '四', '五', '六'] as const;
 
@@ -98,29 +108,68 @@ function parseExtraObject(raw: string | null | undefined): Record<string, unknow
   return {};
 }
 
-/** 读取周目标文案 map：weekKey → entry */
+export function createWeekGoalEntry(
+  text: string,
+  opts?: { link_item_id?: string | null; done?: boolean },
+): LifeRoadWeekGoalEntry {
+  const entry: LifeRoadWeekGoalEntry = {
+    id: makeTimestampEntityId('lwg_', 6),
+    text: [...text.trim()].slice(0, LIFE_ROAD_WEEK_GOAL_TEXT_MAX).join(''),
+    done: Boolean(opts?.done),
+  };
+  const linkId = opts?.link_item_id?.trim().slice(0, 36);
+  if (linkId) entry.link_item_id = linkId;
+  return entry;
+}
+
+function normalizeWeekGoalEntry(raw: unknown): LifeRoadWeekGoalEntry | null {
+  if (typeof raw === 'string') {
+    const text = raw.trim().slice(0, LIFE_ROAD_WEEK_GOAL_TEXT_MAX);
+    if (!text) return null;
+    return createWeekGoalEntry(text);
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  const text = String(row.text ?? '')
+    .trim()
+    .slice(0, LIFE_ROAD_WEEK_GOAL_TEXT_MAX);
+  if (!text) return null;
+  const idRaw = String(row.id ?? '').trim().slice(0, 36);
+  const linkRaw = String(row.link_item_id ?? '').trim().slice(0, 36);
+  const entry: LifeRoadWeekGoalEntry = {
+    id: idRaw || makeTimestampEntityId('lwg_', 6),
+    text,
+    done: Boolean(row.done),
+  };
+  if (linkRaw) entry.link_item_id = linkRaw;
+  return entry;
+}
+
+/**
+ * 读取周目标：weekKey → 条目数组。
+ * 兼容旧单对象 / 纯字符串。
+ */
 export function parseWeekGoals(
   extraData: string | null | undefined,
-): Record<string, LifeRoadWeekGoalEntry> {
+): LifeRoadWeekGoalsMap {
   const obj = parseExtraObject(extraData);
   const raw = obj[LIFE_ROAD_WEEK_GOALS_KEY];
-  const out: Record<string, LifeRoadWeekGoalEntry> = {};
+  const out: LifeRoadWeekGoalsMap = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
     const weekKey = key.trim();
     if (!weekKey) continue;
-    if (typeof val === 'string') {
-      const text = val.trim().slice(0, LIFE_ROAD_WEEK_GOAL_TEXT_MAX);
-      if (text) out[weekKey] = { text, done: false };
-      continue;
+    const items: LifeRoadWeekGoalEntry[] = [];
+    if (Array.isArray(val)) {
+      for (const row of val) {
+        const n = normalizeWeekGoalEntry(row);
+        if (n) items.push(n);
+      }
+    } else {
+      const n = normalizeWeekGoalEntry(val);
+      if (n) items.push(n);
     }
-    if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
-    const row = val as Record<string, unknown>;
-    const text = String(row.text ?? '')
-      .trim()
-      .slice(0, LIFE_ROAD_WEEK_GOAL_TEXT_MAX);
-    if (!text) continue;
-    out[weekKey] = { text, done: Boolean(row.done) };
+    if (items.length) out[weekKey] = items;
   }
   return out;
 }
@@ -128,15 +177,30 @@ export function parseWeekGoals(
 /** 写回周目标；空 map 时删除键 */
 export function writeWeekGoals(
   extraData: string | null | undefined,
-  goals: Record<string, LifeRoadWeekGoalEntry>,
+  goals: LifeRoadWeekGoalsMap,
 ): string | null {
   const obj = parseExtraObject(extraData);
-  const cleaned: Record<string, { text: string; done: boolean }> = {};
-  for (const [key, entry] of Object.entries(goals)) {
+  const cleaned: Record<string, Record<string, unknown>[]> = {};
+  for (const [key, list] of Object.entries(goals)) {
     const weekKey = key.trim();
-    const text = (entry?.text ?? '').trim().slice(0, LIFE_ROAD_WEEK_GOAL_TEXT_MAX);
-    if (!weekKey || !text) continue;
-    cleaned[weekKey] = { text, done: Boolean(entry?.done) };
+    if (!weekKey || !Array.isArray(list)) continue;
+    const rows: Record<string, unknown>[] = [];
+    for (const entry of list) {
+      const text = (entry?.text ?? '').trim().slice(0, LIFE_ROAD_WEEK_GOAL_TEXT_MAX);
+      if (!text) continue;
+      const id = String(entry?.id ?? '')
+        .trim()
+        .slice(0, 36);
+      const row: Record<string, unknown> = {
+        id: id || makeTimestampEntityId('lwg_', 6),
+        text,
+        done: Boolean(entry?.done),
+      };
+      const linkId = entry?.link_item_id?.trim().slice(0, 36);
+      if (linkId) row.link_item_id = linkId;
+      rows.push(row);
+    }
+    if (rows.length) cleaned[weekKey] = rows;
   }
   if (Object.keys(cleaned).length === 0) {
     delete obj[LIFE_ROAD_WEEK_GOALS_KEY];
@@ -147,13 +211,105 @@ export function writeWeekGoals(
   return JSON.stringify(obj);
 }
 
-export function weekGoalFingerprint(
-  goals: Record<string, LifeRoadWeekGoalEntry>,
-): string {
+export function weekGoalFingerprint(goals: LifeRoadWeekGoalsMap): string {
   return Object.keys(goals)
     .sort()
-    .map((k) => `${k}:${goals[k]?.done ? 1 : 0}:${(goals[k]?.text ?? '').trim()}`)
+    .map((k) => {
+      const items = goals[k] ?? [];
+      return `${k}:[${items
+        .map(
+          (it) =>
+            `${it.id}:${it.done ? 1 : 0}:${(it.text ?? '').trim()}:li${it.link_item_id ?? ''}`,
+        )
+        .join(',')}]`;
+    })
     .join('|');
+}
+
+export function weekGoalsOf(
+  goals: LifeRoadWeekGoalsMap,
+  weekKey: string,
+): LifeRoadWeekGoalEntry[] {
+  return goals[weekKey] ?? [];
+}
+
+/** 替换某一周的周目标列表；空则删掉该周 key */
+export function replaceWeekGoalsForKey(
+  goals: LifeRoadWeekGoalsMap,
+  weekKey: string,
+  list: LifeRoadWeekGoalEntry[],
+): LifeRoadWeekGoalsMap {
+  const key = weekKey.trim();
+  if (!key) return goals;
+  const next = { ...goals };
+  if (list.length === 0) delete next[key];
+  else next[key] = list;
+  return next;
+}
+
+/** 追加一条周目标（指派自月达标 + 本周名） */
+export function appendWeekGoal(
+  goals: LifeRoadWeekGoalsMap,
+  weekKey: string,
+  input: { text: string; linkItemId: string; done?: boolean },
+): LifeRoadWeekGoalsMap {
+  const entry = createWeekGoalEntry(input.text, {
+    link_item_id: input.linkItemId,
+    done: input.done,
+  });
+  return replaceWeekGoalsForKey(goals, weekKey, [
+    ...weekGoalsOf(goals, weekKey),
+    entry,
+  ]);
+}
+
+/** 更新指定 id 的周目标；找不到则原样返回 */
+export function patchWeekGoal(
+  goals: LifeRoadWeekGoalsMap,
+  weekKey: string,
+  goalId: string,
+  patch: Partial<Pick<LifeRoadWeekGoalEntry, 'text' | 'done' | 'link_item_id'>>,
+): LifeRoadWeekGoalsMap {
+  const id = goalId.trim();
+  if (!id) return goals;
+  const list = weekGoalsOf(goals, weekKey);
+  const idx = list.findIndex((g) => g.id === id);
+  if (idx < 0) return goals;
+  const prev = list[idx];
+  const nextEntry: LifeRoadWeekGoalEntry = {
+    ...prev,
+    ...patch,
+    id: prev.id,
+    text:
+      patch.text !== undefined
+        ? [...String(patch.text).trim()].slice(0, LIFE_ROAD_WEEK_GOAL_TEXT_MAX).join('')
+        : prev.text,
+  };
+  if (!nextEntry.text.trim()) {
+    return replaceWeekGoalsForKey(
+      goals,
+      weekKey,
+      list.filter((g) => g.id !== id),
+    );
+  }
+  const nextList = [...list];
+  nextList[idx] = nextEntry;
+  return replaceWeekGoalsForKey(goals, weekKey, nextList);
+}
+
+/** 删除指定 id 的周目标 */
+export function removeWeekGoal(
+  goals: LifeRoadWeekGoalsMap,
+  weekKey: string,
+  goalId: string,
+): LifeRoadWeekGoalsMap {
+  const id = goalId.trim();
+  if (!id) return goals;
+  return replaceWeekGoalsForKey(
+    goals,
+    weekKey,
+    weekGoalsOf(goals, weekKey).filter((g) => g.id !== id),
+  );
 }
 
 /** 本地日历今日 YYYY-MM-DD */

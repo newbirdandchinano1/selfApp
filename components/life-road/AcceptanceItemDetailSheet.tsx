@@ -1,5 +1,6 @@
 /**
- * 达标清单条目详情：四象限优先级 / 连接季月 / 子标准（不挤在主列表里）。
+ * 达标清单条目详情：四象限优先级 / 子标准（不挤在主列表里）。
+ * 上层指派在创建时完成（AcceptanceAssignFromParentSheet）；此处只读展示。
  */
 import {
   LIFE_ROAD_ACCEPTANCE_MAX_DEPTH,
@@ -11,14 +12,16 @@ import {
   acceptanceLinkLabel,
   addChildAcceptance,
   createAcceptanceItem,
+  findAcceptanceById,
   flattenAcceptanceItems,
+  parentLinkSectionTitle,
   removeAcceptanceById,
   updateAcceptanceById,
   type LifeRoadAcceptanceItem,
+  type LifeRoadAcceptanceParentLinkMode,
   type LifeRoadAcceptancePriority,
   type LifeRoadItemNoun,
 } from '@/lib/life-road/life-road-acceptance';
-import { monthLabel, quarterLabel } from '@/lib/life-road/life-road-node-model';
 import React, { useState } from 'react';
 import {
   Modal,
@@ -44,6 +47,7 @@ const PRIORITY_MATRIX: {
   { key: 'p4', row: 'later', col: 'casual' },
 ];
 
+/** @deprecated 旧季/月槽；新用 parentLinkMode */
 export type AcceptanceLinkMode = 'quarter' | 'month' | null;
 
 export type AcceptanceItemDetailSheetProps = {
@@ -53,8 +57,14 @@ export type AcceptanceItemDetailSheetProps = {
   onChange: (next: LifeRoadAcceptanceItem[]) => void;
   onClose: () => void;
   itemNoun: LifeRoadItemNoun;
-  linkMode: AcceptanceLinkMode;
-  linkMonthOptions: number[];
+  /** 季←年 / 月←季；年节点为 null */
+  parentLinkMode?: LifeRoadAcceptanceParentLinkMode;
+  /** 上层达标清单整树 */
+  parentItems?: LifeRoadAcceptanceItem[];
+  /** @deprecated */
+  linkMode?: AcceptanceLinkMode;
+  /** @deprecated */
+  linkMonthOptions?: number[];
   allowChildren: boolean;
   /** 单象限编辑页关掉「移到其他象限」 */
   showPriorityMatrix?: boolean;
@@ -95,8 +105,8 @@ export function AcceptanceItemDetailSheet({
   onChange,
   onClose,
   itemNoun,
-  linkMode,
-  linkMonthOptions,
+  parentLinkMode = null,
+  parentItems = [],
   allowChildren,
   showPriorityMatrix = true,
   ink,
@@ -122,7 +132,12 @@ export function AcceptanceItemDetailSheet({
   const children = item.children ?? [];
   const canNest = allowChildren && LIFE_ROAD_ACCEPTANCE_MAX_DEPTH >= 2;
   const total = flattenAcceptanceItems(roots).length;
-  const linkLabel = acceptanceLinkLabel(item);
+  const linkLabel = acceptanceLinkLabel(item, parentItems);
+  const parentSection = parentLinkSectionTitle(parentLinkMode);
+  const linkedParent =
+    item.link_item_id && parentItems.length
+      ? findAcceptanceById(parentItems, item.link_item_id)
+      : null;
 
   const addChild = () => {
     const text = childDraft.trim();
@@ -240,91 +255,24 @@ export function AcceptanceItemDetailSheet({
               </>
             ) : null}
 
-            {linkMode === 'quarter' ? (
+            {parentSection ? (
               <>
                 <Text style={[styles.sectionLabel, { color: muted2, marginTop: 16 }]}>
-                  连接季度
+                  {parentSection}
                 </Text>
-                <View style={styles.chipRow}>
-                  {([1, 2, 3, 4] as const).map((q) => {
-                    const on = item.link_quarter === q;
-                    return (
-                      <Pressable
-                        key={q}
-                        onPress={() =>
-                          onChange(
-                            updateAcceptanceById(roots, item.id, {
-                              link_quarter: on ? null : q,
-                              link_month: null,
-                            }),
-                          )
-                        }
-                        style={[
-                          styles.chip,
-                          {
-                            borderColor: on ? pine : line,
-                            backgroundColor: on ? chipOn : chipIdle,
-                          },
-                        ]}>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: on ? '700' : '500',
-                            color: on ? pine : muted,
-                          }}>
-                          {quarterLabel(q)}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                <View
+                  style={[
+                    styles.parentReadonly,
+                    { borderColor: line, backgroundColor: inputBg },
+                  ]}>
+                  <Text style={{ fontSize: 12, color: muted2 }}>归属上层（创建时绑定）</Text>
+                  <Text
+                    style={{ fontSize: 14, fontWeight: '600', color: ink3, marginTop: 4 }}
+                    numberOfLines={3}>
+                    {linkedParent?.text.trim() ||
+                      (linkLabel ? linkLabel.replace(/^→\s*/, '') : '未绑定')}
+                  </Text>
                 </View>
-                <Text style={{ fontSize: 11, color: muted2, marginTop: 6 }}>
-                  {linkLabel ?? '未连接'}
-                </Text>
-              </>
-            ) : null}
-
-            {linkMode === 'month' ? (
-              <>
-                <Text style={[styles.sectionLabel, { color: muted2, marginTop: 16 }]}>
-                  连接月份
-                </Text>
-                <View style={styles.chipRow}>
-                  {(linkMonthOptions.length ? linkMonthOptions : [1, 2, 3]).map((m) => {
-                    const on = item.link_month === m;
-                    return (
-                      <Pressable
-                        key={m}
-                        onPress={() =>
-                          onChange(
-                            updateAcceptanceById(roots, item.id, {
-                              link_month: on ? null : m,
-                              link_quarter: null,
-                            }),
-                          )
-                        }
-                        style={[
-                          styles.chip,
-                          {
-                            borderColor: on ? pine : line,
-                            backgroundColor: on ? chipOn : chipIdle,
-                          },
-                        ]}>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: on ? '700' : '500',
-                            color: on ? pine : muted,
-                          }}>
-                          {monthLabel(m)}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Text style={{ fontSize: 11, color: muted2, marginTop: 6 }}>
-                  {linkLabel ?? '未连接'}
-                </Text>
               </>
             ) : null}
 
@@ -523,18 +471,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 2,
   },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    minWidth: 52,
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+  parentReadonly: {
     borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   childRow: {
     flexDirection: 'row',

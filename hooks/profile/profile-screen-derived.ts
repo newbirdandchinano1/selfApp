@@ -9,14 +9,6 @@ import { formatPoints } from '@/lib/reward-points';
 
 const EMPTY = '—';
 
-export const PROFILE_QUICK_TOOL_KEYS = [
-  'memo-list',
-  'my-recipes',
-  'blog',
-  'project-completion-logs',
-  'points-ledger',
-] as const;
-
 export type ProfileBodyDisplay = {
   displayName: string;
   hasRealName: boolean;
@@ -50,8 +42,8 @@ export function buildProfileBodyDisplay(
   return { displayName, hasRealName, heightText, weightText, ageText, bmiText };
 }
 
-/** 心愿激励一行 */
-export function buildProfileWishLine(hub: ProfileHubStats | null): string {
+/** 心愿激励一行（只读 wish 进度，hub 或激励卡快照都可传入） */
+export function buildProfileWishLine(hub: { wish: ProfileHubStats['wish'] } | null): string {
   if (!hub?.wish.nearestWishTitle) return '去心愿板添加一个目标';
   if (hub.wish.canRedeemNearest) return `可兑换「${hub.wish.nearestWishTitle}」`;
   return `离「${hub.wish.nearestWishTitle}」还差 ${formatPoints(hub.wish.pointsNeeded)} 分 · 最近可兑换心愿`;
@@ -151,10 +143,4 @@ export function buildProfileMoreMenuDescriptors(
       href: { pathname: '/messages', params: { tab: 'settings' } },
     },
   ];
-}
-
-/** 常用工具 = 更多菜单子集 */
-export function filterProfileQuickTools<T extends { key: string }>(items: T[]): T[] {
-  const keys = new Set<string>(PROFILE_QUICK_TOOL_KEYS);
-  return items.filter((item) => keys.has(item.key));
 }

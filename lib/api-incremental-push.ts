@@ -139,6 +139,29 @@ async function markLocalRowsSynced(
         );
         continue;
       }
+      const revRaw = row.server_rev ?? row.serverRev;
+      const rev =
+        revRaw == null || revRaw === ''
+          ? null
+          : Number.isFinite(Number(revRaw))
+            ? Math.max(0, Math.trunc(Number(revRaw)))
+            : null;
+      if (rev != null) {
+        try {
+          await db.runAsync(
+            `UPDATE ${quoteIdent(table)}
+             SET sync_status = 'synced',
+                 server_rev = ?,
+                 mutation_id = NULL,
+                 last_pushed_mutation_id = NULL
+             WHERE ${quoteIdent(pkCol)} = ?`,
+            [rev, pk],
+          );
+          continue;
+        } catch {
+          /* 缺 OCC 列时回落 */
+        }
+      }
       await db.runAsync(
         `UPDATE ${quoteIdent(table)} SET sync_status = 'synced' WHERE ${quoteIdent(pkCol)} = ?`,
         [pk],

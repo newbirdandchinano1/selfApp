@@ -33,6 +33,7 @@ import { AppState, Platform } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
 import type { SettingsSection } from '@/contexts/settings-drawer-context';
 import { useSettingsDrawer } from '@/contexts/settings-drawer-context';
+import { useProfileIncentiveCard } from '@/hooks/profile/use-profile-incentive-card';
 import { useFoldTheme } from '@/hooks/use-fold-theme';
 import {
   CLOUD_BACKUP_PRESS_DEBOUNCE_MS,
@@ -53,6 +54,7 @@ export function useGlobalSettingsPanel({
 }: GlobalSettingsPanelProps) {
   const router = useRouter();
   const { close: closeSettingsDrawer } = useSettingsDrawer();
+  const incentive = useProfileIncentiveCard();
   const { preference, colorScheme, setPreference } = useThemePreference();
   const { palette, fold, isDark } = useFoldTheme();
   const isNight = colorScheme === 'dark';
@@ -429,6 +431,7 @@ export function useGlobalSettingsPanel({
     fold,
     isDark,
     go,
+    incentive,
     onSectionLayout,
     isNight,
     onNightModeSwitch,

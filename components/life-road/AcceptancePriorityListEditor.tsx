@@ -1,5 +1,6 @@
 /**
  * 单象限达标清单专用编辑 UI（任务树列表，非四象限框体）。
+ * 有上层时：先指派上层条目，再为本层起名创建；无上层（年）才自由添加。
  */
 import {
   LIFE_ROAD_ACCEPTANCE_MAX_DEPTH,
@@ -11,9 +12,11 @@ import {
   createAcceptanceItem,
   findAcceptanceById,
   flattenAcceptanceItems,
+  parentLinkSectionTitle,
   removeAcceptanceById,
   updateAcceptanceById,
   type LifeRoadAcceptanceItem,
+  type LifeRoadAcceptanceParentLinkMode,
   type LifeRoadAcceptancePriority,
   type LifeRoadItemNoun,
 } from '@/lib/life-road/life-road-acceptance';
@@ -27,18 +30,18 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import {
-  AcceptanceItemDetailSheet,
-  type AcceptanceLinkMode,
-} from './AcceptanceItemDetailSheet';
+import { AcceptanceAssignFromParentSheet } from './AcceptanceAssignFromParentSheet';
+import { AcceptanceItemDetailSheet } from './AcceptanceItemDetailSheet';
 
 export type AcceptancePriorityListEditorProps = {
   priority: LifeRoadAcceptancePriority;
   items: LifeRoadAcceptanceItem[];
   onChange: (next: LifeRoadAcceptanceItem[]) => void;
   itemNoun?: LifeRoadItemNoun;
-  linkMode?: AcceptanceLinkMode;
-  linkMonthOptions?: number[];
+  parentLinkMode?: LifeRoadAcceptanceParentLinkMode;
+  parentItems?: LifeRoadAcceptanceItem[];
+  /** 再上一层溯源（如月←季时传年清单） */
+  lineageLayers?: LifeRoadAcceptanceItem[][];
   allowChildren?: boolean;
   ink: string;
   ink3: string;
@@ -90,7 +93,8 @@ type RowProps = {
   onChange: (next: LifeRoadAcceptanceItem[]) => void;
   onOpenDetail: (id: string) => void;
   itemNoun: LifeRoadItemNoun;
-  showMeta: boolean;
+  showDetail: boolean;
+  parentItems: LifeRoadAcceptanceItem[];
   ink3: string;
   muted: string;
   muted2: string;
@@ -110,7 +114,8 @@ function TreeRow({
   onChange,
   onOpenDetail,
   itemNoun,
-  showMeta,
+  showDetail,
+  parentItems,
   ink3,
   muted,
   muted2,
@@ -124,7 +129,7 @@ function TreeRow({
 }: RowProps) {
   const children = item.children ?? [];
   const childCount = children.length;
-  const linkLabel = acceptanceLinkLabel(item);
+  const linkLabel = acceptanceLinkLabel(item, parentItems);
   const padLeft = 4 + depth * 16;
 
   return (
@@ -165,16 +170,18 @@ function TreeRow({
             },
           ]}
         />
-        {depth === 0 && showMeta ? (
+        {depth === 0 && linkLabel ? (
+          <Text
+            style={[styles.linkHint, { color: muted2, borderColor: line, backgroundColor: chipIdle }]}
+            numberOfLines={1}>
+            {linkLabel}
+          </Text>
+        ) : null}
+        {depth === 0 && showDetail ? (
           <Pressable
             onPress={() => onOpenDetail(item.id)}
             hitSlop={4}
             style={[styles.metaChip, { borderColor: line, backgroundColor: chipIdle }]}>
-            {linkLabel ? (
-              <Text style={{ fontSize: 10, color: muted2 }} numberOfLines={1}>
-                {linkLabel}
-              </Text>
-            ) : null}
             <Text style={{ fontSize: 10, color: muted2 }}>
               {childCount > 0 ? `子 ${childCount}` : '设置'}
             </Text>
@@ -199,7 +206,8 @@ function TreeRow({
           onChange={onChange}
           onOpenDetail={onOpenDetail}
           itemNoun={itemNoun}
-          showMeta={showMeta}
+          showDetail={showDetail}
+          parentItems={parentItems}
           ink3={ink3}
           muted={muted}
           muted2={muted2}
@@ -221,8 +229,9 @@ export function AcceptancePriorityListEditor({
   items,
   onChange,
   itemNoun = '目标',
-  linkMode = null,
-  linkMonthOptions = [],
+  parentLinkMode = null,
+  parentItems = [],
+  lineageLayers = [],
   allowChildren = false,
   ink,
   ink3,
@@ -241,27 +250,39 @@ export function AcceptancePriorityListEditor({
 }: AcceptancePriorityListEditorProps) {
   const [draft, setDraft] = useState('');
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [assignOpen, setAssignOpen] = useState(false);
   const total = flattenAcceptanceItems(items).length;
   const detailItem = useMemo(
     () => (detailId ? findAcceptanceById(items, detailId) : null),
     [detailId, items],
   );
   const canNest = allowChildren && LIFE_ROAD_ACCEPTANCE_MAX_DEPTH >= 2;
-  const showMeta = Boolean(linkMode) || canNest;
+  /** 设置仅用于子标准等；指派在「从上层创建」完成 */
+  const showDetail = canNest;
   const canAdd = total < LIFE_ROAD_ACCEPTANCE_MAX_ITEMS;
+  const assignFromParent = parentLinkMode != null;
+  const assignTitle = parentLinkSectionTitle(parentLinkMode) ?? '从上层指派';
 
-  const addRoot = () => {
-    if (!canAdd) return;
+  const addRootFree = () => {
+    if (!canAdd || assignFromParent) return;
     const text = draft.trim();
     if (!text) return;
     onChange([
       ...items,
       createAcceptanceItem(
-        text.slice(0, LIFE_ROAD_ACCEPTANCE_TEXT_MAX),
+        [...text].slice(0, LIFE_ROAD_ACCEPTANCE_TEXT_MAX).join(''),
         priority,
       ),
     ]);
     setDraft('');
+  };
+
+  const addRootFromParent = (input: { linkItemId: string; text: string }) => {
+    if (!canAdd) return;
+    onChange([
+      ...items,
+      createAcceptanceItem(input.text, priority, { link_item_id: input.linkItemId }),
+    ]);
   };
 
   return (
@@ -283,7 +304,9 @@ export function AcceptancePriorityListEditor({
       <View style={[styles.listCard, { borderColor: line, backgroundColor: card }]}>
         {items.length === 0 ? (
           <Text style={[styles.empty, { color: faint }]}>
-            暂无。在下方添加本象限的{itemNoun}。
+            {assignFromParent
+              ? `暂无。先从上层指派，再为本层起名。`
+              : `暂无。在下方添加本象限的${itemNoun}。`}
           </Text>
         ) : (
           items.map((item) => (
@@ -295,7 +318,8 @@ export function AcceptancePriorityListEditor({
               onChange={onChange}
               onOpenDetail={setDetailId}
               itemNoun={itemNoun}
-              showMeta={showMeta}
+              showDetail={showDetail}
+              parentItems={parentItems}
               ink3={ink3}
               muted={muted}
               muted2={muted2}
@@ -310,7 +334,27 @@ export function AcceptancePriorityListEditor({
           ))
         )}
 
-        {canAdd ? (
+        {canAdd && assignFromParent && parentLinkMode ? (
+          <Pressable
+            onPress={() => setAssignOpen(true)}
+            style={({ pressed }) => [
+              styles.assignBtn,
+              {
+                borderColor: pine,
+                backgroundColor: chipOn,
+                opacity: pressed ? 0.9 : 1,
+              },
+            ]}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: pine }}>
+              + {assignTitle}
+            </Text>
+            <Text style={{ fontSize: 11, color: muted2, marginTop: 2 }}>
+              先选上层条目，再起本层名字
+            </Text>
+          </Pressable>
+        ) : null}
+
+        {canAdd && !assignFromParent ? (
           <View style={styles.addRow}>
             <TextInput
               value={draft}
@@ -318,7 +362,7 @@ export function AcceptancePriorityListEditor({
               maxLength={LIFE_ROAD_ACCEPTANCE_TEXT_MAX}
               placeholder={`加一条${itemNoun}`}
               placeholderTextColor={muted2}
-              onSubmitEditing={addRoot}
+              onSubmitEditing={addRootFree}
               returnKeyType="done"
               style={[
                 styles.addInput,
@@ -326,7 +370,7 @@ export function AcceptancePriorityListEditor({
               ]}
             />
             <Pressable
-              onPress={addRoot}
+              onPress={addRootFree}
               disabled={!draft.trim()}
               style={({ pressed }) => [
                 styles.addBtn,
@@ -338,19 +382,41 @@ export function AcceptancePriorityListEditor({
               <Text style={{ color: onRoad, fontSize: 18, fontWeight: '600' }}>+</Text>
             </Pressable>
           </View>
-        ) : (
+        ) : null}
+
+        {!canAdd ? (
           <Text style={{ fontSize: 11, color: faint, marginTop: 8 }}>
             已达上限 {LIFE_ROAD_ACCEPTANCE_MAX_ITEMS} 条
           </Text>
-        )}
+        ) : null}
       </View>
 
-      {showMeta ? (
-        <Text style={{ fontSize: 10, color: muted2 }}>
-          点「设置」可改{linkMode ? '连接' : ''}
-          {linkMode && canNest ? '/' : ''}
-          {canNest ? '子标准' : ''}
-        </Text>
+      {showDetail ? (
+        <Text style={{ fontSize: 10, color: muted2 }}>点「设置」可改子标准</Text>
+      ) : null}
+
+      {assignFromParent && parentLinkMode ? (
+        <AcceptanceAssignFromParentSheet
+          visible={assignOpen}
+          onClose={() => setAssignOpen(false)}
+          onConfirm={addRootFromParent}
+          parentLinkMode={parentLinkMode}
+          parentItems={parentItems}
+          lineageLayers={lineageLayers}
+          itemNoun={itemNoun}
+          ink={ink}
+          ink3={ink3}
+          muted={muted}
+          muted2={muted2}
+          faint={faint}
+          line={line}
+          pine={pine}
+          onRoad={onRoad}
+          card={card}
+          chipIdle={chipIdle}
+          chipOn={chipOn}
+          inputBg={inputBg}
+        />
       ) : null}
 
       <AcceptanceItemDetailSheet
@@ -360,8 +426,8 @@ export function AcceptancePriorityListEditor({
         onChange={onChange}
         onClose={() => setDetailId(null)}
         itemNoun={itemNoun}
-        linkMode={linkMode}
-        linkMonthOptions={linkMonthOptions}
+        parentLinkMode={parentLinkMode}
+        parentItems={parentItems}
         allowChildren={allowChildren}
         showPriorityMatrix={false}
         ink={ink}
@@ -427,6 +493,15 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     paddingVertical: 2,
   },
+  linkHint: {
+    maxWidth: 72,
+    fontSize: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
   metaChip: {
     minWidth: 36,
     maxWidth: 72,
@@ -444,6 +519,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     opacity: 0.55,
+  },
+  assignBtn: {
+    marginTop: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    alignItems: 'flex-start',
   },
   addRow: {
     flexDirection: 'row',

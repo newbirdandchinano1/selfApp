@@ -1,5 +1,5 @@
 /**
- * 我的页 · 积分兑换卡（1.E.1）：当前积分、本周收支、去心愿板入口。纯展示。
+ * 激励与心愿卡：当前积分、本周收支、去心愿板入口。纯展示（侧边栏个人管理）。
  */
 import { AppIcon } from '@/components/ui/app-icon';
 import { FoldCountUpText } from '@/hooks/fold-motion';

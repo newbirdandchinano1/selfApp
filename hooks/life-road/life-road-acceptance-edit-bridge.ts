@@ -5,10 +5,12 @@
 import {
   replaceAcceptancePriorityLayer,
   type LifeRoadAcceptanceItem,
+  type LifeRoadAcceptanceParentLinkMode,
   type LifeRoadAcceptancePriority,
   type LifeRoadItemNoun,
 } from '@/lib/life-road/life-road-acceptance';
 
+/** @deprecated 旧季/月槽连接；新会话用 parentLinkMode */
 export type LifeRoadAcceptanceLinkMode = 'quarter' | 'month' | null;
 
 export type LifeRoadAcceptanceEditSession = {
@@ -19,8 +21,15 @@ export type LifeRoadAcceptanceEditSession = {
   /** 全量，完成时按 priority 合并回写 */
   allItems: LifeRoadAcceptanceItem[];
   itemNoun: LifeRoadItemNoun;
-  linkMode: LifeRoadAcceptanceLinkMode;
-  linkMonthOptions: number[];
+  /** 指派来源：季←年 / 月←季；年节点为 null */
+  parentLinkMode: LifeRoadAcceptanceParentLinkMode;
+  /** 上层达标清单整树（任意一层可被指派） */
+  parentItems: LifeRoadAcceptanceItem[];
+  /** 再上一层（如月指派季时传年清单），供弹窗小字溯源 */
+  lineageLayers?: LifeRoadAcceptanceItem[][];
+  /** @deprecated 兼容旧调用方 */
+  linkMode?: LifeRoadAcceptanceLinkMode;
+  linkMonthOptions?: number[];
   allowChildren: boolean;
 };
 
@@ -32,7 +41,10 @@ export function openLifeRoadAcceptanceEdit(session: LifeRoadAcceptanceEditSessio
     ...session,
     layerItems: session.layerItems,
     allItems: session.allItems,
-    linkMonthOptions: [...session.linkMonthOptions],
+    parentItems: session.parentItems ?? [],
+    lineageLayers: session.lineageLayers ?? [],
+    parentLinkMode: session.parentLinkMode ?? null,
+    linkMonthOptions: [...(session.linkMonthOptions ?? [])],
   };
   result = null;
 }

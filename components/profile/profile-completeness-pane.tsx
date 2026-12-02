@@ -52,7 +52,7 @@ export function ProfileCompletenessPane({
             const chip = fillChips.find((c) => c.key === primaryNudgeChip);
             onEdit(chip?.tab ?? 'basic');
           }}
-          style={styles.nudgeBanner}>
+          style={[styles.nudgeBanner, { backgroundColor: fold.sage2 }]}>
           <Text style={[styles.nudgeReason, { color: fold.ink2 }]}>
             {completenessNudge.reason}
           </Text>
@@ -137,7 +137,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderRadius: 10,
-    backgroundColor: 'rgba(234,243,236,0.72)',
     gap: 4,
   },
   nudgeReason: { fontSize: 12, lineHeight: 18, fontWeight: '600' },

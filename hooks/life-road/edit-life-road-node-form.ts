@@ -16,7 +16,7 @@ import {
   parseWeekGoals,
   weekGoalFingerprint,
   writeWeekGoals,
-  type LifeRoadWeekGoalEntry,
+  type LifeRoadWeekGoalsMap,
 } from '@/lib/life-road/life-road-weeks';
 import {
   LIFE_ROAD_NOTE_MAX,
@@ -46,7 +46,7 @@ export type EditNodeFormSnapshot = {
   note: string;
   status: LifeRoadNodeStatus;
   acceptance: LifeRoadAcceptanceItem[];
-  weekGoals: Record<string, LifeRoadWeekGoalEntry>;
+  weekGoals: LifeRoadWeekGoalsMap;
   extraDataBase: string | null;
   kind: LifeRoadNodeKind;
   calendarYear: number | null;
@@ -78,7 +78,7 @@ export function acceptanceFingerprint(items: LifeRoadAcceptanceItem[]): string {
   return flattenAcceptanceItems(items)
     .map(
       (it) =>
-        `${it.id}:${it.done ? 1 : 0}:${it.priority ?? 'p1'}:${it.text.trim()}:q${it.link_quarter ?? ''}:m${it.link_month ?? ''}`,
+        `${it.id}:${it.done ? 1 : 0}:${it.priority ?? 'p1'}:${it.text.trim()}:li${it.link_item_id ?? ''}:q${it.link_quarter ?? ''}:m${it.link_month ?? ''}`,
     )
     .join('|');
 }
@@ -98,7 +98,7 @@ export function buildEditNodeBaseline(
   note: string,
   status: LifeRoadNodeStatus,
   acceptance: LifeRoadAcceptanceItem[],
-  weekGoals: Record<string, LifeRoadWeekGoalEntry>,
+  weekGoals: LifeRoadWeekGoalsMap,
 ): EditNodeFormBaseline {
   return {
     title,
@@ -189,23 +189,20 @@ export function canSaveEditNode(input: {
   title: string;
   saving: boolean;
   loading: boolean;
-  isNew: boolean;
+  /** @deprecated 保留入参兼容；是否可存只看 dirty */
+  isNew?: boolean;
   dirty: boolean;
 }): boolean {
+  // 必须 dirty：新建首次保存后 markClean，避免 isNew 一直为 true 导致自动保存死循环
   return (
     Boolean(input.title.trim()) &&
     !input.saving &&
     !input.loading &&
-    (input.isNew || input.dirty)
+    input.dirty
   );
 }
 
-export function editNodeFooterHint(isNew: boolean, canSave: boolean): string {
-  if (isNew) return '标题非空才可创建节点';
-  if (canSave) return '有改动 · 保存后返回';
-  return '标题非空 · 有改动才可保存';
-}
-
+/** @deprecated 旧槽位连接；新指派见 parentLinkModeForKind */
 export function resolveEditNodeLinkMode(
   kind: LifeRoadNodeKind,
 ): 'quarter' | 'month' | null {
@@ -248,7 +245,7 @@ export function clampEditNodeNote(text: string): string {
 export function buildEditNodeExtraData(
   extraDataBase: string | null,
   acceptance: LifeRoadAcceptanceItem[],
-  weekGoals: Record<string, LifeRoadWeekGoalEntry>,
+  weekGoals: LifeRoadWeekGoalsMap,
   kind: LifeRoadNodeKind,
 ): string | null {
   let extra_data = writeAcceptanceCriteria(extraDataBase, acceptance);

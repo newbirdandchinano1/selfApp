@@ -13,7 +13,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useFoldTheme } from '@/hooks/use-fold-theme';
+import { useWeatherAwareFoldTheme as useFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
 
 type WeightPoint = { ymd: string; weight_kg: number };
 

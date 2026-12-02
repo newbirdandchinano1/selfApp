@@ -1,7 +1,7 @@
 /**
  * 道路节点编辑业务 Hook（2.D.2 / 2.D.3）：只编排 form + persist + 导航。
  * 表单态 → use-edit-life-road-node-form；加载/保存/删除 → edit-life-road-node-persist。
- * 无 JSX；跨页规则在 lib/life-road/life-road-screen-rules。
+ * 默认保存：脏数据防抖落库 + 任意离开（顶栏/手势/系统返回）前再落一次；无底栏保存按钮。
  */
 import type { MonthWeekProjectRef } from '@/components/life-road/MonthWeekProjectsEditor';
 import type { AiLifeRoadNodeUpdateApply } from '@/components/profile/ai-life-road-node-update-sheet';
@@ -14,6 +14,7 @@ import {
   loadEditLifeRoadNode,
   loadEditNodeDirectionBody,
   loadEditNodeMonthProjects,
+  loadEditNodeAcceptanceLineage,
   saveEditLifeRoadNode,
 } from '@/hooks/life-road/edit-life-road-node-persist';
 import {
@@ -25,6 +26,7 @@ import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
 import {
   groupAcceptanceByPriority,
   type LifeRoadAcceptanceItem,
+  type LifeRoadAcceptanceParentLinkMode,
   type LifeRoadAcceptancePriority,
 } from '@/lib/life-road/life-road-acceptance';
 import {
@@ -32,11 +34,18 @@ import {
   type LifeRoadNodeKind,
   type LifeRoadNodeStatus,
 } from '@/lib/life-road/life-road-node-model';
-import type { LifeRoadWeekGoalEntry } from '@/lib/life-road/life-road-weeks';
+import type { LifeRoadWeekGoalsMap } from '@/lib/life-road/life-road-weeks';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useIsFocused,
+  useNavigation,
+  usePreventRemove,
+} from 'expo-router/react-navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLifeRoadTheme } from '@/hooks/use-life-road-theme';
+
+const AUTOSAVE_DEBOUNCE_MS = 700;
 
 const PAGE_KEY = 'edit-life-road-node';
 
@@ -60,15 +69,16 @@ export type EditLifeRoadNodeScreenModel = {
   calendarYear: number | null;
   month: number | null | undefined;
   nodeId: string | null;
-  weekGoals: Record<string, LifeRoadWeekGoalEntry>;
+  weekGoals: LifeRoadWeekGoalsMap;
   monthProjects: MonthWeekProjectRef[];
   acceptance: LifeRoadAcceptanceItem[];
+  /** 周目标指派：月条目的季/年溯源层 */
+  monthAssignLineageLayers: LifeRoadAcceptanceItem[][];
   itemNoun: string;
+  parentLinkMode: LifeRoadAcceptanceParentLinkMode;
   linkMode: 'quarter' | 'month' | null;
   linkMonthOptions: number[];
   directionBody: string;
-  footerHint: string;
-  canSave: boolean;
   acceptAiOpen: boolean;
   updateAiOpen: boolean;
   acceptanceTexts: string[];
@@ -79,12 +89,11 @@ export type EditLifeRoadNodeScreenModel = {
   onChangeNote: (text: string) => void;
   onPressAiUpdate: () => void;
   onPressQuarterNav: () => void;
-  onChangeWeekGoals: (next: Record<string, LifeRoadWeekGoalEntry>) => void;
+  onChangeWeekGoals: (next: LifeRoadWeekGoalsMap) => void;
   onProjectsChanged: () => void;
   onChangeAcceptance: (items: LifeRoadAcceptanceItem[]) => void;
   onPressAcceptAi: () => void;
   onPressEditAcceptance: (priority: LifeRoadAcceptancePriority) => void;
-  onSave: () => void;
   setAcceptAiOpen: (open: boolean) => void;
   setUpdateAiOpen: (open: boolean) => void;
   onApplyAccept: (items: LifeRoadAcceptanceItem[]) => void;
@@ -94,10 +103,13 @@ export type EditLifeRoadNodeScreenModel = {
 export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
   useWardrobeFonts();
   const router = useRouter();
+  const navigation = useNavigation();
+  const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { lr } = useLifeRoadTheme();
   const { animate: motionOn } = useFoldMotionGate();
   const { wrapLoad, notifyAncestorsDataChanged } = usePageApiSync(PAGE_KEY);
+  const skipRemoveGuardRef = useRef(false);
   const rawParams = useLocalSearchParams<{
     id: string;
     kind?: string;
@@ -129,6 +141,12 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
   const form = useEditLifeRoadNodeForm(routeParams);
 
   const [monthProjects, setMonthProjects] = useState<MonthWeekProjectRef[]>([]);
+  const [parentAcceptance, setParentAcceptance] = useState<LifeRoadAcceptanceItem[]>(
+    [],
+  );
+  const [grandparentAcceptance, setGrandparentAcceptance] = useState<
+    LifeRoadAcceptanceItem[]
+  >([]);
   const [loading, setLoading] = useState(!form.isNew);
   const [saving, setSaving] = useState(false);
   const [directionBody, setDirectionBody] = useState('');
@@ -137,12 +155,43 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
     setMonthProjects(await loadEditNodeMonthProjects(monthId));
   }, []);
 
+  const reloadParentAcceptance = useCallback(async () => {
+    const next = await loadEditNodeAcceptanceLineage({
+      kind: form.kind,
+      calendarYear: form.calendarYear,
+      quarter: form.quarter,
+      month: form.month,
+    });
+    setParentAcceptance(next.parentAcceptance);
+    setGrandparentAcceptance(next.grandparentAcceptance);
+  }, [form.kind, form.calendarYear, form.quarter, form.month]);
+
+  const acceptanceLineageLayers = useMemo(() => {
+    const layers: LifeRoadAcceptanceItem[][] = [];
+    if (parentAcceptance.length) layers.push(parentAcceptance);
+    if (grandparentAcceptance.length) layers.push(grandparentAcceptance);
+    return layers;
+  }, [grandparentAcceptance, parentAcceptance]);
+
+  /** 周目标指派自月：月条目的上层=季、上上层=年 */
+  const monthAssignLineageLayers = useMemo(() => {
+    if (form.kind !== 'month') return [] as LifeRoadAcceptanceItem[][];
+    return acceptanceLineageLayers;
+  }, [acceptanceLineageLayers, form.kind]);
+
   useFocusEffect(
     useCallback(() => {
+      skipRemoveGuardRef.current = false;
       void reloadMonthProjects(form.nodeId);
+      void reloadParentAcceptance();
       const edited = consumeLifeRoadAcceptanceEditResult();
       if (edited) form.onChangeAcceptance(edited);
-    }, [form.nodeId, form.onChangeAcceptance, reloadMonthProjects]),
+    }, [
+      form.nodeId,
+      form.onChangeAcceptance,
+      reloadMonthProjects,
+      reloadParentAcceptance,
+    ]),
   );
 
   const onPressEditAcceptance = useCallback(
@@ -153,6 +202,11 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
         layerItems,
         allItems: form.acceptance,
         itemNoun: form.itemNoun as '目标' | '任务',
+        parentLinkMode: form.parentLinkMode,
+        parentItems: parentAcceptance,
+        lineageLayers: grandparentAcceptance.length
+          ? [grandparentAcceptance]
+          : [],
         linkMode: form.linkMode,
         linkMonthOptions: form.linkMonthOptions,
         allowChildren: form.kind === 'month',
@@ -162,9 +216,12 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
     [
       form.acceptance,
       form.itemNoun,
+      form.parentLinkMode,
       form.linkMode,
       form.linkMonthOptions,
       form.kind,
+      parentAcceptance,
+      grandparentAcceptance,
       router,
     ],
   );
@@ -179,9 +236,6 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
       cancelled = true;
     };
   }, []);
-
-  const canSave = form.canSave(saving, loading);
-  const footerHint = form.footerHint(saving, loading);
 
   useEffect(() => {
     if (form.isNew) return;
@@ -217,15 +271,19 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
   }, [form.isNew, form.applyHydrated, routeParams.id, reloadMonthProjects, router, wrapLoad]);
 
-  const onSave = useCallback(async () => {
-    if (!form.title.trim()) {
-      toast.warn('先写标题');
-      return;
+  /** 有可存改动时落库；成功返回 true。空标题且脏 → 拦截；无脏直接放行。 */
+  const persistIfNeeded = useCallback(async (): Promise<boolean> => {
+    if (!form.canSave(saving, loading)) {
+      if (form.dirty && !form.title.trim()) {
+        toast.warn('先写标题');
+        return false;
+      }
+      return true;
     }
     setSaving(true);
     try {
       const result = await saveEditLifeRoadNode({
-        isNew: form.isNew,
+        isNew: form.isNew || !form.nodeId,
         nodeId: form.nodeId,
         kind: form.kind,
         title: form.title,
@@ -245,16 +303,53 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
             ? result.error.message
             : toUserMessage(result.error, '保存失败');
         toast.error(msg);
-        return;
+        return false;
       }
       form.setNodeId(result.node.id);
-      toast.success(result.created ? '已创建' : '已保存');
+      form.markClean();
       notifyAncestorsDataChanged();
-      router.back();
+      return true;
     } finally {
       setSaving(false);
     }
-  }, [form, router, notifyAncestorsDataChanged]);
+  }, [form, loading, saving, notifyAncestorsDataChanged]);
+
+  const persistRef = useRef(persistIfNeeded);
+  persistRef.current = persistIfNeeded;
+
+  // 脏数据防抖自动落库（周目标/标题等改完不用先点返回）
+  useEffect(() => {
+    if (loading || saving || !form.dirty || !form.title.trim()) return;
+    const timer = setTimeout(() => {
+      void persistRef.current();
+    }, AUTOSAVE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [
+    form.dirty,
+    form.title,
+    form.note,
+    form.status,
+    form.acceptance,
+    form.weekGoals,
+    loading,
+    saving,
+  ]);
+
+  const preventRemove =
+    isFocused &&
+    form.dirty &&
+    !loading &&
+    !saving &&
+    !skipRemoveGuardRef.current;
+
+  usePreventRemove(preventRemove, ({ data }) => {
+    void (async () => {
+      const ok = await persistRef.current();
+      if (!ok) return;
+      skipRemoveGuardRef.current = true;
+      navigation.dispatch(data.action);
+    })();
+  });
 
   const onDelete = useCallback(() => {
     if (!form.nodeId) return;
@@ -266,11 +361,13 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
         onPress: () => {
           void (async () => {
             try {
+              skipRemoveGuardRef.current = true;
               await deleteEditLifeRoadNode(form.nodeId!);
               notifyAncestorsDataChanged();
               toast.success('已删除');
               router.back();
             } catch (e) {
+              skipRemoveGuardRef.current = false;
               toast.error(toUserMessage(e, '删除失败'));
             }
           })();
@@ -279,7 +376,15 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
     ]);
   }, [form.nodeId, form.title, form.slotLabel, router, notifyAncestorsDataChanged]);
 
-  const onBack = useCallback(() => router.back(), [router]);
+  const onBack = useCallback(() => {
+    if (saving) return;
+    void (async () => {
+      const ok = await persistRef.current();
+      if (!ok) return;
+      skipRemoveGuardRef.current = true;
+      router.back();
+    })();
+  }, [saving, router]);
   const onPressQuarterNav = useCallback(() => {
     router.push({ pathname: '/life-road', params: { mode: 'panorama' } });
   }, [router]);
@@ -310,12 +415,12 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
     weekGoals: form.weekGoals,
     monthProjects,
     acceptance: form.acceptance,
+    monthAssignLineageLayers,
     itemNoun: form.itemNoun,
+    parentLinkMode: form.parentLinkMode,
     linkMode: form.linkMode,
     linkMonthOptions: form.linkMonthOptions,
     directionBody,
-    footerHint,
-    canSave,
     acceptAiOpen: form.acceptAiOpen,
     updateAiOpen: form.updateAiOpen,
     acceptanceTexts: form.acceptanceTexts,
@@ -331,7 +436,6 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
     onChangeAcceptance: form.onChangeAcceptance,
     onPressAcceptAi: () => form.setAcceptAiOpen(true),
     onPressEditAcceptance,
-    onSave: () => void onSave(),
     setAcceptAiOpen: form.setAcceptAiOpen,
     setUpdateAiOpen: form.setUpdateAiOpen,
     onApplyAccept: form.onApplyAccept,

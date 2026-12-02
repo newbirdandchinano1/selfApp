@@ -6,6 +6,7 @@
 export { MonthGoalPickerField } from './MonthGoalPickerField';
 export { ProjectRoadLinkBar } from './ProjectRoadLinkBar';
 export { AcceptanceChecklistEditor } from './AcceptanceChecklistEditor';
+export { AcceptanceAssignFromParentSheet } from './AcceptanceAssignFromParentSheet';
 export { AcceptancePriorityListEditor } from './AcceptancePriorityListEditor';
 export { MonthWeekProjectsEditor } from './MonthWeekProjectsEditor';
 export type { MonthWeekProjectRef } from './MonthWeekProjectsEditor';

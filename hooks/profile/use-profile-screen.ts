@@ -67,7 +67,6 @@ export type ProfileScreenModel = {
   primaryNudgeChip: string | null;
   completenessNudge: ProfileCompletenessNudgeJson | null;
   moreItems: ProfileMoreMenuItem[];
-  quickTools: ProfileMoreMenuItem[];
   weekRange: string;
   weightDeltaLabel: string;
   archive: ProfileHubStats['archive'] | null;
@@ -81,7 +80,6 @@ export type ProfileScreenModel = {
   openEdit: (tab?: string) => void;
   openWishBoard: () => void;
   openLifeRoad: () => void;
-  openLifeRoadPanorama: () => void;
   openEditDirection: () => void;
   retryHub: () => void;
   onOpenMessages: () => void;
@@ -98,11 +96,12 @@ export function useProfileScreen(): ProfileScreenModel {
   const { width: windowWidth } = useWindowDimensions();
   const { fold, pageBackground, atmosphereActive, isDark } = useFoldTheme();
   const { animate: motionOn } = useFoldMotionGate();
-  const toolBtnBg = atmosphereActive
-    ? isDark
-      ? fold.cardSoft
-      : fold.card
-    : 'rgba(255,252,245,0.62)';
+  // 夜间一律深色软卡；日间氛围用实底卡，无氛围保留半透明奶油
+  const toolBtnBg = isDark
+    ? fold.cardSoft
+    : atmosphereActive
+      ? fold.card
+      : 'rgba(255,252,245,0.62)';
 
   const load = useProfileScreenLoad();
   const actions = useProfileScreenActions({
@@ -197,7 +196,6 @@ export function useProfileScreen(): ProfileScreenModel {
     primaryNudgeChip: actions.primaryNudgeChip,
     completenessNudge: actions.completenessNudge,
     moreItems: actions.moreItems,
-    quickTools: actions.quickTools,
     weekRange,
     weightDeltaLabel,
     archive,
@@ -211,7 +209,6 @@ export function useProfileScreen(): ProfileScreenModel {
     openEdit: actions.openEdit,
     openWishBoard: actions.openWishBoard,
     openLifeRoad: actions.openLifeRoad,
-    openLifeRoadPanorama: actions.openLifeRoadPanorama,
     openEditDirection: actions.openEditDirection,
     retryHub: actions.retryHub,
     onOpenMessages: actions.onOpenMessages,

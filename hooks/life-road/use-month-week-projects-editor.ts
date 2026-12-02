@@ -1,18 +1,26 @@
 /**
  * 月编辑 · 周目标 / 引入项目与任务：读写与编排。MonthWeekProjectsEditor 壳只渲染。
+ * 同一日历周可有多条独立周目标；项目/任务挂到具体 weekGoalId。
  */
 import type { RoadProjectTreeItem } from '@/components/life-road/RoadProjectTaskTreeList';
 import type { LifeRoadPalette } from '@/constants/life-road-theme';
 import { toast, toUserMessage } from '@/lib/app-feedback';
+import type { LifeRoadAcceptanceItem } from '@/lib/life-road/life-road-acceptance';
 import {
+  appendWeekGoal,
   findWeekContainingYmd,
   lifeRoadTodayYmd,
   listWeeksInMonth,
+  patchWeekGoal,
+  removeWeekGoal,
+  weekGoalsOf,
   type LifeRoadWeekGoalEntry,
+  type LifeRoadWeekGoalsMap,
   type LifeRoadWeekSlot,
 } from '@/lib/life-road/life-road-weeks';
 import {
   mergeLifeWeekKeyIntoExtraData,
+  parseLifeWeekGoalId,
   parseLifeWeekKey,
 } from '@/hooks/bridges/life-road/project-road-link';
 import {
@@ -46,6 +54,8 @@ export type MonthWeekProjectRef = {
   name: string;
   status: string;
   weekKey: string | null;
+  /** 挂到的周目标条目 id；旧数据可空 */
+  weekGoalId: string | null;
 };
 
 export type MonthWeekTaskRef = {
@@ -55,6 +65,7 @@ export type MonthWeekTaskRef = {
   projectId: string;
   projectName: string;
   weekKey: string;
+  weekGoalId: string | null;
   dueDate: string | null;
   parentTaskId: string | null;
   parentTitle: string | null;
@@ -62,13 +73,27 @@ export type MonthWeekTaskRef = {
   childCount: number;
 };
 
+export type MonthWeekImportTarget = {
+  week: LifeRoadWeekSlot;
+  weekGoalId: string;
+  weekGoalText: string;
+};
+
+export type MonthWeekAssignTarget = {
+  weekKey: string;
+  /** null = 新增一条；有值 = 重新指派该条 */
+  goalId: string | null;
+};
+
 export type UseMonthWeekProjectsEditorParams = {
   calendarYear: number;
   month: number;
   /** 已保存的月节点 id；新建未保存时为 null */
   monthNodeId: string | null;
-  weekGoals: Record<string, LifeRoadWeekGoalEntry>;
-  onChangeWeekGoals: (next: Record<string, LifeRoadWeekGoalEntry>) => void;
+  weekGoals: LifeRoadWeekGoalsMap;
+  onChangeWeekGoals: (next: LifeRoadWeekGoalsMap) => void;
+  /** 本月达标清单（周目标指派来源） */
+  monthAcceptance?: LifeRoadAcceptanceItem[];
   projects: MonthWeekProjectRef[];
   onProjectsChanged: () => void;
   lr: LifeRoadPalette;
@@ -80,6 +105,7 @@ export function useMonthWeekProjectsEditor({
   monthNodeId,
   weekGoals,
   onChangeWeekGoals,
+  monthAcceptance = [],
   projects,
   onProjectsChanged,
   lr,
@@ -104,6 +130,8 @@ export function useMonthWeekProjectsEditor({
   const [linkedTasks, setLinkedTasks] = useState<MonthWeekTaskRef[]>([]);
   /** 本月挂载项目的任务树（周栏展示用） */
   const [mountedTreeMap, setMountedTreeMap] = useState<Record<string, TaskTreeNode[]>>({});
+  const [assignTarget, setAssignTarget] = useState<MonthWeekAssignTarget | null>(null);
+  const [importTarget, setImportTarget] = useState<MonthWeekImportTarget | null>(null);
 
   useEffect(() => {
     setExpandedWeekKey(defaultExpandedKey);
@@ -159,6 +187,7 @@ export function useMonthWeekProjectsEditor({
           projectId,
           projectName: project.name,
           weekKey,
+          weekGoalId: parseLifeWeekGoalId(t.extra_data),
           dueDate: t.due_date?.trim() || null,
           parentTaskId,
           parentTitle: parent?.title?.trim() || null,
@@ -184,7 +213,6 @@ export function useMonthWeekProjectsEditor({
     setExpandedWeekKey((prev) => (prev === weekKey ? null : weekKey));
   }, []);
 
-  const [importWeek, setImportWeek] = useState<LifeRoadWeekSlot | null>(null);
   const [importCandidates, setImportCandidates] = useState<ProjectRow[]>([]);
   const [importCategories, setImportCategories] = useState<ProjectCategoryRow[]>([]);
   const [importTreeMap, setImportTreeMap] = useState<Record<string, TaskTreeNode[]>>({});
@@ -226,13 +254,19 @@ export function useMonthWeekProjectsEditor({
   }, [monthNodeId]);
 
   const openCreate = useCallback(
-    (week: LifeRoadWeekSlot) => {
+    (week: LifeRoadWeekSlot, weekGoalId: string) => {
       if (!ensureSaved()) return;
+      const gid = weekGoalId.trim();
+      if (!gid) {
+        toast.warn('请先创建本周目标，再挂项目');
+        return;
+      }
       router.push({
         pathname: '/add-project',
         params: {
           life_month_goal_id: monthNodeId!,
           life_week_key: week.weekKey,
+          life_week_goal_id: gid,
         },
       });
     },
@@ -240,13 +274,21 @@ export function useMonthWeekProjectsEditor({
   );
 
   const openImport = useCallback(
-    async (week: LifeRoadWeekSlot) => {
+    async (week: LifeRoadWeekSlot, goal: LifeRoadWeekGoalEntry) => {
       if (!ensureSaved()) return;
-      setImportWeek(week);
+      const gid = goal.id?.trim();
+      if (!gid) {
+        toast.warn('请先创建本周目标，再挂项目');
+        return;
+      }
+      setImportTarget({
+        week,
+        weekGoalId: gid,
+        weekGoalText: goal.text?.trim() || '本周目标',
+      });
       setImportLoading(true);
       try {
         const [all, categories] = await Promise.all([getProjects(), getProjectCategories()]);
-        // 保留已挂本周的项目，便于再引入其下任务 / 子任务
         const candidates = (all ?? []).filter(
           (p) =>
             p.status !== 'cancelled' &&
@@ -258,7 +300,7 @@ export function useMonthWeekProjectsEditor({
         setImportTreeMap(treeMap);
       } catch (e) {
         toast.error(toUserMessage(e, '加载项目失败'));
-        setImportWeek(null);
+        setImportTarget(null);
       } finally {
         setImportLoading(false);
       }
@@ -266,14 +308,17 @@ export function useMonthWeekProjectsEditor({
     [ensureSaved],
   );
 
+  const importWeekKey = importTarget?.week.weekKey ?? null;
+  const importWeekGoalId = importTarget?.weekGoalId ?? null;
+
   const importTreeItems = useMemo((): RoadProjectTreeItem[] => {
     return importCandidates.map((p) => {
       const weekKey = parseLifeWeekKey(p.extra_data);
-      const onThisWeek = importWeek != null && weekKey === importWeek.weekKey;
+      const onThisWeek = importWeekKey != null && weekKey === importWeekKey;
       const tree = importTreeMap[p.id] ?? [];
       const hasPinnedTasks =
-        importWeek != null &&
-        getWeekProjectImportBlockReason(p.extra_data, tree, importWeek.weekKey) ===
+        importWeekKey != null &&
+        getWeekProjectImportBlockReason(p.extra_data, tree, importWeekKey) ===
           'tasks';
       return {
         id: p.id,
@@ -290,16 +335,16 @@ export function useMonthWeekProjectsEditor({
               : null,
       };
     });
-  }, [importCandidates, importTreeMap, importWeek]);
+  }, [importCandidates, importTreeMap, importWeekKey]);
 
   const attachProject = useCallback(
     async (project: ProjectRow) => {
-      if (!importWeek || !monthNodeId) return;
+      if (!importTarget || !monthNodeId || !importWeekKey || !importWeekGoalId) return;
       const tree = importTreeMap[project.id] ?? [];
       const block = getWeekProjectImportBlockReason(
         project.extra_data,
         tree,
-        importWeek.weekKey,
+        importWeekKey,
       );
       if (block) {
         toast.warn(weekProjectImportBlockMessage(block));
@@ -307,9 +352,14 @@ export function useMonthWeekProjectsEditor({
       }
       setImportBusyId(project.id);
       try {
+        const nextExtra = mergeLifeWeekKeyIntoExtraData(
+          project.extra_data,
+          importWeekKey,
+          importWeekGoalId,
+        );
         await updateProject(project.id, {
           life_month_goal_id: monthNodeId,
-          extra_data: mergeLifeWeekKeyIntoExtraData(project.extra_data, importWeek.weekKey),
+          extra_data: nextExtra,
         });
         toast.success(`已引入项目「${project.name}」`);
         onProjectsChanged();
@@ -319,10 +369,7 @@ export function useMonthWeekProjectsEditor({
               ? {
                   ...p,
                   life_month_goal_id: monthNodeId,
-                  extra_data: mergeLifeWeekKeyIntoExtraData(
-                    p.extra_data,
-                    importWeek.weekKey,
-                  ),
+                  extra_data: nextExtra,
                 }
               : p,
           ),
@@ -333,18 +380,25 @@ export function useMonthWeekProjectsEditor({
         setImportBusyId(null);
       }
     },
-    [importTreeMap, importWeek, monthNodeId, onProjectsChanged],
+    [
+      importTarget,
+      importTreeMap,
+      importWeekGoalId,
+      importWeekKey,
+      monthNodeId,
+      onProjectsChanged,
+    ],
   );
 
   const attachTask = useCallback(
     async (task: TaskTreeNode, projectItem: RoadProjectTreeItem) => {
-      if (!importWeek || !monthNodeId) return;
+      if (!importTarget || !monthNodeId || !importWeekKey || !importWeekGoalId) return;
       const project = importCandidates.find((p) => p.id === projectItem.id);
       if (!project) return;
       const tree = importTreeMap[project.id] ?? [];
       const projectPinnedToWeek =
-        parseLifeWeekKey(project.extra_data) === importWeek.weekKey;
-      const block = getWeekTaskImportBlockReason(task, tree, importWeek.weekKey, {
+        parseLifeWeekKey(project.extra_data) === importWeekKey;
+      const block = getWeekTaskImportBlockReason(task, tree, importWeekKey, {
         projectPinnedToWeek,
       });
       if (block) {
@@ -365,8 +419,13 @@ export function useMonthWeekProjectsEditor({
             ),
           );
         }
+        const nextExtra = mergeLifeWeekKeyIntoExtraData(
+          task.extra_data,
+          importWeekKey,
+          importWeekGoalId,
+        );
         await updateTask(task.id, {
-          extra_data: mergeLifeWeekKeyIntoExtraData(task.extra_data, importWeek.weekKey),
+          extra_data: nextExtra,
         });
         toast.success(`已引入「${task.title?.trim() || '任务'}」`);
         onProjectsChanged();
@@ -376,13 +435,7 @@ export function useMonthWeekProjectsEditor({
           const patchTree = (nodes: TaskTreeNode[]): TaskTreeNode[] =>
             nodes.map((n) =>
               n.id === task.id
-                ? {
-                    ...n,
-                    extra_data: mergeLifeWeekKeyIntoExtraData(
-                      n.extra_data,
-                      importWeek.weekKey,
-                    ),
-                  }
+                ? { ...n, extra_data: nextExtra }
                 : { ...n, children: patchTree(n.children ?? []) },
             );
           return { ...prev, [project.id]: patchTree(tree) };
@@ -395,8 +448,10 @@ export function useMonthWeekProjectsEditor({
     },
     [
       importCandidates,
+      importTarget,
       importTreeMap,
-      importWeek,
+      importWeekGoalId,
+      importWeekKey,
       monthNodeId,
       onProjectsChanged,
       reloadMountedLists,
@@ -438,24 +493,56 @@ export function useMonthWeekProjectsEditor({
     [reloadMountedLists],
   );
 
-  const setWeekText = useCallback(
-    (weekKey: string, text: string) => {
-      const next = { ...weekGoals };
-      const trimmed = text.trim();
-      if (!trimmed) {
-        delete next[weekKey];
-      } else {
-        next[weekKey] = {
-          text,
-          done: weekGoals[weekKey]?.done ?? false,
-        };
-      }
-      onChangeWeekGoals(next);
+  const setWeekGoalText = useCallback(
+    (weekKey: string, goalId: string, text: string) => {
+      onChangeWeekGoals(patchWeekGoal(weekGoals, weekKey, goalId, { text }));
     },
     [onChangeWeekGoals, weekGoals],
   );
 
-  const closeImport = useCallback(() => setImportWeek(null), []);
+  /** 新增一条，或重新指派已有条目的月达标 + 本周名 */
+  const confirmAssignFromMonth = useCallback(
+    (input: { linkItemId: string; text: string }) => {
+      if (!assignTarget) return;
+      const { weekKey, goalId } = assignTarget;
+      if (goalId) {
+        onChangeWeekGoals(
+          patchWeekGoal(weekGoals, weekKey, goalId, {
+            text: input.text,
+            link_item_id: input.linkItemId,
+          }),
+        );
+      } else {
+        onChangeWeekGoals(
+          appendWeekGoal(weekGoals, weekKey, {
+            text: input.text,
+            linkItemId: input.linkItemId,
+          }),
+        );
+      }
+      setAssignTarget(null);
+    },
+    [assignTarget, onChangeWeekGoals, weekGoals],
+  );
+
+  const clearWeekGoalEntry = useCallback(
+    (weekKey: string, goalId: string) => {
+      onChangeWeekGoals(removeWeekGoal(weekGoals, weekKey, goalId));
+    },
+    [onChangeWeekGoals, weekGoals],
+  );
+
+  const openAssignNew = useCallback((weekKey: string) => {
+    setAssignTarget({ weekKey, goalId: null });
+  }, []);
+
+  const openAssignRe = useCallback((weekKey: string, goalId: string) => {
+    setAssignTarget({ weekKey, goalId });
+  }, []);
+
+  const closeAssign = useCallback(() => setAssignTarget(null), []);
+
+  const closeImport = useCallback(() => setImportTarget(null), []);
 
   const openProject = useCallback(
     (id: string) => {
@@ -488,16 +575,16 @@ export function useMonthWeekProjectsEditor({
 
   const resolveProjectImportBlock = useCallback(
     (project: RoadProjectTreeItem) => {
-      if (!importWeek) return null;
+      if (!importWeekKey) return null;
       const full = importCandidates.find((p) => p.id === project.id);
       const tree = importTreeMap[project.id] ?? [];
       return getWeekProjectImportBlockReason(
         full?.extra_data,
         tree,
-        importWeek.weekKey,
+        importWeekKey,
       );
     },
-    [importCandidates, importTreeMap, importWeek],
+    [importCandidates, importTreeMap, importWeekKey],
   );
 
   const isProjectImportDisabled = useCallback(
@@ -518,16 +605,16 @@ export function useMonthWeekProjectsEditor({
 
   const resolveTaskImportBlock = useCallback(
     (task: TaskTreeNode, projectId: string) => {
-      if (!importWeek) return null;
+      if (!importWeekKey) return null;
       const tree = importTreeMap[projectId] ?? [];
       const full = importCandidates.find((p) => p.id === projectId);
       const projectPinnedToWeek =
-        parseLifeWeekKey(full?.extra_data) === importWeek.weekKey;
-      return getWeekTaskImportBlockReason(task, tree, importWeek.weekKey, {
+        parseLifeWeekKey(full?.extra_data) === importWeekKey;
+      return getWeekTaskImportBlockReason(task, tree, importWeekKey, {
         projectPinnedToWeek,
       });
     },
-    [importCandidates, importTreeMap, importWeek],
+    [importCandidates, importTreeMap, importWeekKey],
   );
 
   const isTaskImportDisabled = useCallback(
@@ -554,27 +641,61 @@ export function useMonthWeekProjectsEditor({
     setUnassignedOpen((v) => !v);
   }, []);
 
+  const goalsForWeek = useCallback(
+    (weekKey: string) => weekGoalsOf(weekGoals, weekKey),
+    [weekGoals],
+  );
+
+  const mountedForGoal = useCallback(
+    (weekKey: string, goalId: string) => {
+      const weekProjects = projectsByWeek.map.get(weekKey) ?? [];
+      const weekTasks = tasksByWeek.get(weekKey) ?? [];
+      return {
+        projects: weekProjects.filter((p) => (p.weekGoalId ?? '') === goalId),
+        tasks: weekTasks.filter((t) => (t.weekGoalId ?? '') === goalId),
+      };
+    },
+    [projectsByWeek.map, tasksByWeek],
+  );
+
+  /** 已分周但未挂到（或挂到已删除）具体周目标的旧数据 */
+  const orphanMountedForWeek = useCallback(
+    (weekKey: string) => {
+      const goals = weekGoalsOf(weekGoals, weekKey);
+      const ids = new Set(goals.map((g) => g.id));
+      const weekProjects = projectsByWeek.map.get(weekKey) ?? [];
+      const weekTasks = tasksByWeek.get(weekKey) ?? [];
+      return {
+        projects: weekProjects.filter((p) => !p.weekGoalId || !ids.has(p.weekGoalId)),
+        tasks: weekTasks.filter((t) => !t.weekGoalId || !ids.has(t.weekGoalId)),
+      };
+    },
+    [projectsByWeek.map, tasksByWeek, weekGoals],
+  );
+
   useEffect(() => {
-    if (!importWeek) {
+    if (!importTarget) {
       setImportCandidates([]);
       setImportCategories([]);
       setImportTreeMap({});
       setImportBusyId(null);
     }
-  }, [importWeek]);
+  }, [importTarget]);
 
   return {
     lr,
     insets,
     weeks,
     weekGoals,
+    monthAcceptance,
     currentWeekKey,
     expandedWeekKey,
     unassignedOpen,
     projectsByWeek,
     tasksByWeek,
     mountedTreeMap,
-    importWeek,
+    assignTarget,
+    importTarget,
     importCategories,
     importTreeMap,
     importTreeItems,
@@ -589,7 +710,15 @@ export function useMonthWeekProjectsEditor({
     openTask,
     detachProject,
     detachTask,
-    setWeekText,
+    setWeekGoalText,
+    confirmAssignFromMonth,
+    clearWeekGoalEntry,
+    openAssignNew,
+    openAssignRe,
+    closeAssign,
+    goalsForWeek,
+    mountedForGoal,
+    orphanMountedForWeek,
     onImportAction,
     onImportTaskAction,
     isProjectImportDisabled,
@@ -600,3 +729,4 @@ export function useMonthWeekProjectsEditor({
     resolveTaskImportLabel,
   };
 }
+

@@ -21,7 +21,10 @@ import {
   type RoadQuarterSlot,
   type RoadYearBranch,
 } from '@/lib/life-road/life-road-tree';
-import { parseLifeWeekKey } from '@/lib/life-road/project-road-link';
+import {
+  parseLifeWeekGoalId,
+  parseLifeWeekKey,
+} from '@/lib/life-road/project-road-link';
 import {
   loadCurrentMonthWeekTasks,
   type RoadWeekTaskItem,
@@ -315,6 +318,7 @@ export async function loadMonthLinkedProjects(
       name: String(p.name),
       status: String(p.status),
       weekKey: parseLifeWeekKey(p.extra_data),
+      weekGoalId: parseLifeWeekGoalId(p.extra_data),
     }));
   } catch {
     return [];

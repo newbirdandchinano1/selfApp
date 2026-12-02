@@ -20,6 +20,10 @@ Expo Router + React Native 自我管理应用（健康 / 任务 / 财务 / 复�
 
 **夜间模式**：衣橱令牌分 `WARDROBE_LIGHT` / `WARDROBE_DARK`，经 `useWardrobeTheme()` 随全局 `useAppTheme` 切换（同财务 / 复盘折页）。各衣橱组件用 `createStyles(w)` 工厂接入；`pine` 作标题强调（夜间变浅），FAB / Dock / 选中 chip / 主按钮实心底用 `pineSolid`，玻璃底用 `glass` / `glassStrong` / `glassBorder`，遮罩用 `dim`。空分类卡在夜间改用 `card2` / `pine`，避免 pastel 底刺眼。设计稿 `衣橱-UI重构.html` 同步 `data-theme` 色板，右上角 DAY/NIGHT 可切换。
 
+**我的 · 星座运势**：`lib/zodiac-visuals` 日/夜分色（对齐天气视觉）；`ProfileHoroscopeCard` / `ZodiacSignArt` / 运势详情随 `isDark` 换洗底与 accent，夜间不再用奶油 wash 发白。
+
+**我的页夜间**：顶栏/编辑按钮 `toolBtnBg`、资料完善 nudge、更多菜单关闭钮与分隔线、本周节奏/身体卡、洞察与体重短评 Sheet 均跟 fold 深色令牌，避免残留奶油白底。
+
 **近期 UI 对齐**：Hero「今天穿什么?」琥珀斜体问号（半角 + Georgia / Android skew，避免顶裁切）；搭配 / 我的页「自己」「衣橱」斜体 + 琥珀底划（`page-title-ital.tsx`，各端 skew 模拟）；周历下方常驻预留 tip 槽位，避免 tip 盖住「本周穿搭」卡。
 
 **Tab 连点**：`wardrobe-screen` 用切换代数 + 停掉上一轮 `Animated` 再开新过渡，完成时强制 `enterX/enterOp` 归位，避免快速切换卡在 `translateX:26`（整体偏右、左侧空白）；设计稿 `衣橱-UI重构.html` 同步修了 leaving 定时器竞态与 `.active` 优先级。

@@ -272,6 +272,62 @@ async function stampLastPushedMutation(
   }
 }
 
+function extractServerRevFromPushResult(result: unknown): number | null {
+  if (!result || typeof result !== 'object') return null;
+  const row = result as Record<string, unknown>;
+  const raw = row.server_rev ?? row.serverRev;
+  if (raw == null || raw === '') return null;
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(0, Math.trunc(n));
+}
+
+/**
+ * 推送 2xx 后立刻把本地 server_rev / sync_status 与响应对齐。
+ * 若只 mark synced、不抬 server_rev，下次 expected_rev 仍旧 → PUT 409 死循环。
+ */
+async function ackLocalRowAfterPushSuccess(
+  table: string,
+  pkCol: string,
+  pk: string,
+  result: unknown,
+): Promise<void> {
+  const serverRev = extractServerRevFromPushResult(result);
+  const { getDatabase } = await import('@/lib/database');
+  const { beginCloudSqliteDirtyIgnoreBatch, endCloudSqliteDirtyIgnoreBatch } = await import(
+    '@/lib/cloud-sql-dirty-track'
+  );
+  const db = await getDatabase();
+  if (!db) return;
+  beginCloudSqliteDirtyIgnoreBatch();
+  try {
+    if (serverRev != null) {
+      try {
+        await db.runAsync(
+          `UPDATE \`${table}\`
+           SET sync_status = 'synced',
+               server_rev = ?,
+               mutation_id = NULL,
+               last_pushed_mutation_id = NULL
+           WHERE \`${pkCol}\` = ?`,
+          [serverRev, pk],
+        );
+        return;
+      } catch {
+        /* 缺 OCC 列时回落只标 synced */
+      }
+    }
+    await db.runAsync(
+      `UPDATE \`${table}\` SET sync_status = 'synced' WHERE \`${pkCol}\` = ?`,
+      [pk],
+    );
+  } catch {
+    /* 表无 sync_status 时忽略 */
+  } finally {
+    endCloudSqliteDirtyIgnoreBatch();
+  }
+}
+
 /** Push 遇 OCC：按 2.4.1 决策 rebase/ack；供 upsert 与 flush 外层兜底共用 */
 export async function applyPushOccConflict(
   table: string,
@@ -291,7 +347,11 @@ export async function applyPushOccConflict(
     row: payload?.row ?? null,
   };
   const local = await readLocalRowState(table, pk);
-  const decision = decide(local, event);
+  let decision = decide(local, event);
+  // Push 409：本地 server_rev 虚高时 decide 会 IGNORE，pending 永不收敛 → 强制对齐服务端
+  if (decision === 'IGNORE' && (event.row || event.op === 'delete')) {
+    decision = 'SERVER_WINS';
+  }
   await applyOneEvent(table, pk, event, decision);
   return true;
 }
@@ -457,20 +517,30 @@ export async function upsertRowToApi(
     const doUpdate = async (): Promise<'updated' | 'occ'> => {
       if (!pk) throw new ApiRowUploadSkippedError(table, null, '待更新行缺少主键');
       try {
-        await apiUpdateRecord(table, pk, send, { signal: opts?.signal });
+        const updated = await apiUpdateRecord(table, pk, send, { signal: opts?.signal });
+        await ackLocalRowAfterPushSuccess(table, pkCol, pk, updated);
         return 'updated';
       } catch (updateErr) {
         if (isSyncOccConflictApiError(updateErr)) {
           const conflict = occPayloadOf(updateErr);
-          const serverRev = conflict?.serverRev;
-          if (typeof serverRev === 'number' && Number.isFinite(serverRev)) {
+          const serverRevRaw = conflict?.serverRev;
+          const serverRev =
+            typeof serverRevRaw === 'number'
+              ? serverRevRaw
+              : serverRevRaw != null && serverRevRaw !== ''
+                ? Number(serverRevRaw)
+                : NaN;
+          if (Number.isFinite(serverRev)) {
             try {
               const retryBody = attachPushOccFields({
                 ...send,
                 expected_rev: serverRev,
                 expectedRev: serverRev,
               });
-              await apiUpdateRecord(table, pk, retryBody, { signal: opts?.signal });
+              const updated = await apiUpdateRecord(table, pk, retryBody, {
+                signal: opts?.signal,
+              });
+              await ackLocalRowAfterPushSuccess(table, pkCol, pk, updated);
               return 'updated';
             } catch (retryErr) {
               if (await applyPushOccConflict(table, pk, retryErr)) return 'occ';
@@ -515,7 +585,8 @@ export async function upsertRowToApi(
     }
 
     try {
-      await apiCreateRecord(table, send, { signal: opts?.signal });
+      const created = await apiCreateRecord(table, send, { signal: opts?.signal });
+      if (pk) await ackLocalRowAfterPushSuccess(table, pkCol, pk, created);
       return 'created';
     } catch (e) {
       if (await applyPushOccConflict(table, pk ?? '', e)) return 'occ';

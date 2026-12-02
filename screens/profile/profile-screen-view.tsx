@@ -8,10 +8,7 @@ import { ProfileCompletenessPane } from '@/components/profile/profile-completene
 import { ProfileHeroPane } from '@/components/profile/profile-hero-pane';
 import { ProfileHoroscopeCard } from '@/components/profile/ProfileHoroscopeCard';
 import { ProfileMoreSheet } from '@/components/profile/ProfileMoreSheet';
-import { ProfilePointsPane } from '@/components/profile/profile-points-pane';
-import { ProfileRoadBelow } from '@/components/profile/ProfileRoadBelow';
 import { ProfileRoadCard } from '@/components/profile/ProfileRoadCard';
-import { ProfileToolsPane } from '@/components/profile/profile-tools-pane';
 import { ProfileWeekRhythmPane } from '@/components/profile/profile-week-rhythm-pane';
 import { ProfileWeatherCard } from '@/components/profile/ProfileWeatherCard';
 import { FoldRiseIn } from '@/hooks/fold-motion';
@@ -138,21 +135,8 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
           />
         </FoldRiseIn>
 
-        {/* 激励与心愿 */}
-        <FoldRiseIn animate={state.motionOn} index={4} staggerMs={45} fromY={10}>
-          <ProfilePointsPane
-            pointsBalance={state.pointsBalance}
-            redeemableCount={state.hub?.wish.redeemableCount ?? 0}
-            weekEarned={state.hub?.wish.weekEarned ?? 0}
-            weekSpent={state.hub?.wish.weekSpent ?? 0}
-            wishLine={state.wishLine}
-            animate={state.motionOn}
-            onOpenWishBoard={state.openWishBoard}
-          />
-        </FoldRiseIn>
-
         {/* 人生方向 */}
-        <FoldRiseIn animate={state.motionOn} index={5} staggerMs={45} fromY={12}>
+        <FoldRiseIn animate={state.motionOn} index={4} staggerMs={45} fromY={12}>
           <ProfileRoadCard
             road={state.hub?.road}
             loading={state.hub == null}
@@ -161,16 +145,9 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
             onWriteDirection={state.openEditDirection}
           />
         </FoldRiseIn>
-        <FoldRiseIn animate={state.motionOn} index={6} staggerMs={45} fromY={10}>
-          <ProfileRoadBelow
-            road={state.hub?.road}
-            animate={state.motionOn}
-            onOpen={state.openLifeRoadPanorama}
-          />
-        </FoldRiseIn>
 
         {/* 身体与档案 */}
-        <FoldRiseIn animate={state.motionOn} index={7} staggerMs={45} fromY={10}>
+        <FoldRiseIn animate={state.motionOn} index={5} staggerMs={45} fromY={10}>
           <ProfileBodyPane
             heightText={state.heightText}
             weightText={state.weightText}
@@ -188,21 +165,12 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
           />
         </FoldRiseIn>
 
-        {/* 常用工具 */}
-        <FoldRiseIn animate={state.motionOn} index={8} staggerMs={45} fromY={10}>
-          <ProfileToolsPane
-            tools={state.quickTools}
-            animate={state.motionOn}
-            onOpenMore={() => state.setMoreOpen(true)}
-          />
-        </FoldRiseIn>
-
         {/* 环境与运势 */}
-        <FoldRiseIn animate={state.motionOn} index={9} staggerMs={45} fromY={10}>
+        <FoldRiseIn animate={state.motionOn} index={6} staggerMs={45} fromY={10}>
           <ProfileWeatherCard refreshToken={state.externalRefreshToken} />
         </FoldRiseIn>
         {state.hub?.zodiacLabel ? (
-          <FoldRiseIn animate={state.motionOn} index={10} staggerMs={45} fromY={12}>
+          <FoldRiseIn animate={state.motionOn} index={7} staggerMs={45} fromY={12}>
             <ProfileHoroscopeCard
               zodiacLabel={state.hub.zodiacLabel}
               refreshToken={state.externalRefreshToken}

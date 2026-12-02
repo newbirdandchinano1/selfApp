@@ -122,7 +122,7 @@ export function ProfileMoreSheet({ visible, items, onClose }: Props) {
                 styles.closeBtn,
                 {
                   borderColor: fold.line,
-                  backgroundColor: pressed ? fold.paper2 : 'rgba(255,252,245,0.65)',
+                  backgroundColor: pressed ? fold.paper2 : fold.cardSoft,
                   minWidth: MIN_TOUCH,
                   minHeight: MIN_TOUCH,
                 },
@@ -151,7 +151,7 @@ export function ProfileMoreSheet({ visible, items, onClose }: Props) {
                 style={({ pressed }) => [
                   styles.row,
                   {
-                    borderTopColor: index === 0 ? 'transparent' : 'rgba(230,221,206,0.62)',
+                    borderTopColor: index === 0 ? 'transparent' : fold.line,
                     borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
                     backgroundColor: pressed ? fold.paper2 : 'transparent',
                     minHeight: Math.max(MIN_TOUCH, 52),

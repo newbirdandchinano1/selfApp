@@ -14,15 +14,24 @@ import {
 import {
   loadLifeDirectionLocal,
   loadLifeRoadNodeById,
+  loadLifeRoadNodes,
   writeLifeRoadNodeCreate,
   writeLifeRoadNodeDelete,
   writeLifeRoadNodeUpdate,
 } from '@/hooks/life-road/life-road-entity-writes';
 import { loadMonthLinkedProjects } from '@/hooks/life-road/life-road-road-aggregation';
 import type { MonthWeekProjectRef } from '@/components/life-road/MonthWeekProjectsEditor';
-import type { LifeRoadAcceptanceItem } from '@/lib/life-road/life-road-acceptance';
-import type { LifeRoadWeekGoalEntry } from '@/lib/life-road/life-road-weeks';
-import type { LifeRoadNodeKind, LifeRoadNodeStatus } from '@/lib/life-road/life-road-node-model';
+import {
+  parseAcceptanceCriteria,
+  parentLinkModeForKind,
+  type LifeRoadAcceptanceItem,
+} from '@/lib/life-road/life-road-acceptance';
+import type { LifeRoadWeekGoalsMap } from '@/lib/life-road/life-road-weeks';
+import {
+  monthToQuarter,
+  type LifeRoadNodeKind,
+  type LifeRoadNodeStatus,
+} from '@/lib/life-road/life-road-node-model';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 
 export type LoadEditNodeResult =
@@ -54,6 +63,95 @@ export async function loadEditNodeMonthProjects(
   return loadMonthLinkedProjects(monthId);
 }
 
+function findActiveYearNode(
+  nodes: LifeRoadNodeRow[],
+  calendarYear: number,
+): LifeRoadNodeRow | undefined {
+  return nodes.find(
+    (n) =>
+      n.kind === 'year' &&
+      n.calendar_year === calendarYear &&
+      n.status !== 'dropped',
+  );
+}
+
+function findActiveQuarterNode(
+  nodes: LifeRoadNodeRow[],
+  calendarYear: number,
+  quarter: number,
+): LifeRoadNodeRow | undefined {
+  return nodes.find(
+    (n) =>
+      n.kind === 'quarter' &&
+      n.calendar_year === calendarYear &&
+      n.quarter === quarter &&
+      n.status !== 'dropped',
+  );
+}
+
+/**
+ * 加载上层 + 上上层达标清单（月→季+年；季→年）。
+ * 槽位不存在或无清单 → 对应数组为空。
+ */
+export async function loadEditNodeAcceptanceLineage(input: {
+  kind: LifeRoadNodeKind;
+  calendarYear: number | null;
+  quarter: number | null | undefined;
+  month: number | null | undefined;
+}): Promise<{
+  parentAcceptance: LifeRoadAcceptanceItem[];
+  grandparentAcceptance: LifeRoadAcceptanceItem[];
+}> {
+  const empty = { parentAcceptance: [], grandparentAcceptance: [] };
+  const mode = parentLinkModeForKind(input.kind);
+  if (!mode || input.calendarYear == null) return empty;
+  try {
+    const nodes = await loadLifeRoadNodes({ serverFallback: true });
+    const year = input.calendarYear;
+    if (mode === 'year') {
+      // 编辑季：上层=年，无上上层
+      const parent = findActiveYearNode(nodes, year);
+      return {
+        parentAcceptance: parent
+          ? parseAcceptanceCriteria(parent.extra_data)
+          : [],
+        grandparentAcceptance: [],
+      };
+    }
+    // 编辑月：上层=季，上上层=年
+    const q =
+      input.quarter != null
+        ? Number(input.quarter)
+        : input.month != null
+          ? monthToQuarter(Number(input.month))
+          : null;
+    if (q == null) return empty;
+    const quarterNode = findActiveQuarterNode(nodes, year, q);
+    const yearNode = findActiveYearNode(nodes, year);
+    return {
+      parentAcceptance: quarterNode
+        ? parseAcceptanceCriteria(quarterNode.extra_data)
+        : [],
+      grandparentAcceptance: yearNode
+        ? parseAcceptanceCriteria(yearNode.extra_data)
+        : [],
+    };
+  } catch {
+    return empty;
+  }
+}
+
+/** @deprecated 请用 loadEditNodeAcceptanceLineage */
+export async function loadEditNodeParentAcceptance(input: {
+  kind: LifeRoadNodeKind;
+  calendarYear: number | null;
+  quarter: number | null | undefined;
+  month: number | null | undefined;
+}): Promise<LifeRoadAcceptanceItem[]> {
+  const { parentAcceptance } = await loadEditNodeAcceptanceLineage(input);
+  return parentAcceptance;
+}
+
 export type SaveEditNodeInput = {
   isNew: boolean;
   nodeId: string | null;
@@ -62,7 +160,7 @@ export type SaveEditNodeInput = {
   note: string;
   status: LifeRoadNodeStatus;
   acceptance: LifeRoadAcceptanceItem[];
-  weekGoals: Record<string, LifeRoadWeekGoalEntry>;
+  weekGoals: LifeRoadWeekGoalsMap;
   extraDataBase: string | null;
   calendarYear: number | null;
   quarter: number | null | undefined;

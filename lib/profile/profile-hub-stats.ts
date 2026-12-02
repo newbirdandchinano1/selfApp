@@ -23,7 +23,6 @@ import { listDailyReviewsBetween } from '@/lib/repositories/insights/daily-revie
 import { getWeeklyReviewJournalByWeek } from '@/lib/repositories/insights/weekly-review-journal';
 import { getCurrentWeekRange } from '@/lib/repositories/insights/weekly-review';
 import { listWeightLogsLastNDays } from '@/lib/repositories/health/weight-log';
-import type { LifeRoadNodeStatus } from '@/lib/life-road/life-road-node-model';
 import { getLifeDirectionLocal } from '@/lib/repositories/life-road/life-direction';
 import { getLifeRoadNodesLocal } from '@/lib/repositories/life-road/life-road-node';
 import { getPointsEarnedAndSpentBetween } from '@/lib/repositories/points/points';
@@ -119,10 +118,8 @@ export type ProfileRoadHub = {
   yearNodeCount: number;
   /** 今年已抵达节点数 */
   arrivedCount: number;
-  /** 有内容的月（1–12），供节奏轨点亮 */
+  /** 有内容的月（1–12），供道路卡空态判断 */
   monthsWithContent: number[];
-  /** 当年各月节点状态（有节点才有 key），供节律条按状态着色 */
-  monthStatuses: Partial<Record<number, LifeRoadNodeStatus>>;
   /** 读缓存失败时非空；UI 显示错误+重试，不编造清单 */
   error: string | null;
 };
@@ -162,7 +159,6 @@ const EMPTY_ROAD: ProfileRoadHub = {
   yearNodeCount: 0,
   arrivedCount: 0,
   monthsWithContent: [],
-  monthStatuses: {},
   error: null,
 };
 
@@ -198,10 +194,6 @@ async function loadRoadHub(): Promise<ProfileRoadHub> {
     const monthsWithContent = yearMonths
       .filter((m) => Boolean(m.node?.title?.trim()) || m.projects.length > 0)
       .map((m) => m.month);
-    const monthStatuses: Partial<Record<number, LifeRoadNodeStatus>> = {};
-    for (const m of yearMonths) {
-      if (m.node?.status) monthStatuses[m.month] = m.node.status;
-    }
     return {
       direction: direction?.body?.trim() || null,
       yearFocus: focus?.title ?? resolveYearFocusLine(model),
@@ -214,7 +206,6 @@ async function loadRoadHub(): Promise<ProfileRoadHub> {
       yearNodeCount: yearScoped.length,
       arrivedCount: yearScoped.filter((n) => n.status === 'arrived').length,
       monthsWithContent,
-      monthStatuses,
       error: null,
     };
   } catch (e) {
@@ -358,6 +349,34 @@ function formatMd(ymd: string): string {
   return `${m}.${String(d).padStart(2, '0')}`;
 }
 
+/** 激励卡：最近可兑换心愿、可兑件数、本周积分收支。与 hub.wish 同一套算法。 */
+export async function loadProfileWishProgress(pointsBalance: number): Promise<ProfileWishProgress> {
+  const { startYmd, endYmd } = getCurrentWeekRange();
+  const [wishItems, weekPoints] = await Promise.all([
+    listWishBoardItems().catch(() => []),
+    getPointsEarnedAndSpentBetween(startYmd, endYmd),
+  ]);
+  const activeWishes = (wishItems ?? []).filter((w) => w.status === 'active');
+  const priced = activeWishes
+    .map((w) => ({ title: w.title.trim() || '未命名心愿', cost: roundPoints(w.cost_points) }))
+    .filter((w) => w.cost > 0)
+    .sort((a, b) => a.cost - b.cost);
+  const nearest = priced[0] ?? null;
+  const balance = roundPoints(pointsBalance);
+  const nearestCost = nearest?.cost ?? 0;
+  const pointsNeeded = nearest ? Math.max(0, roundPoints(nearestCost - balance)) : 0;
+  return {
+    nearestWishTitle: nearest?.title ?? null,
+    nearestWishCost: nearestCost,
+    pointsBalance: balance,
+    pointsNeeded,
+    canRedeemNearest: Boolean(nearest && pointsNeeded <= 0),
+    redeemableCount: priced.filter((w) => w.cost <= balance).length,
+    weekEarned: weekPoints.earned,
+    weekSpent: weekPoints.spent,
+  };
+}
+
 export function formatWeekRangeLabel(startYmd: string, endYmd: string): string {
   return `${formatMd(startYmd)} – ${formatMd(endYmd)}`;
 }
@@ -378,8 +397,7 @@ export async function loadProfileHubStats(
   const lastWeekEnd = addDaysYmd(startYmd, -1);
 
   const [
-    wishItems,
-    weekPoints,
+    wish,
     weightLogs,
     dailyReviews,
     weeklyJournal,
@@ -389,8 +407,7 @@ export async function loadProfileHubStats(
     road,
     menuCounts,
   ] = await Promise.all([
-    listWishBoardItems().catch(() => []),
-    getPointsEarnedAndSpentBetween(startYmd, endYmd),
+    loadProfileWishProgress(pointsBalance),
     listWeightLogsLastNDays(30, todayYmd).catch(() => []),
     listDailyReviewsBetween(startYmd, endYmd).catch(() => []),
     getWeeklyReviewJournalByWeek(startYmd).catch(() => null),
@@ -400,17 +417,6 @@ export async function loadProfileHubStats(
     loadRoadHub(),
     loadMenuCounts(),
   ]);
-
-  const activeWishes = (wishItems ?? []).filter((w) => w.status === 'active');
-  const priced = activeWishes
-    .map((w) => ({ title: w.title.trim() || '未命名心愿', cost: roundPoints(w.cost_points) }))
-    .filter((w) => w.cost > 0)
-    .sort((a, b) => a.cost - b.cost);
-  const nearest = priced[0] ?? null;
-  const balance = roundPoints(pointsBalance);
-  const nearestCost = nearest?.cost ?? 0;
-  const pointsNeeded = nearest ? Math.max(0, roundPoints(nearestCost - balance)) : 0;
-  const redeemableCount = priced.filter((w) => w.cost <= balance).length;
 
   const expectedSlots = Math.max(1, habitMeta.habits * daysElapsedInclusive);
   const habitRate = Math.min(100, Math.round((habitMeta.checkIns / expectedSlots) * 100));
@@ -460,16 +466,7 @@ export async function loadProfileHubStats(
     completenessPercent: totalCount === 0 ? 0 : Math.round((filledCount / totalCount) * 100),
     missingCount: totalCount - filledCount,
     zodiacLabel: zodiacLabelFromBirthday(user?.birthday),
-    wish: {
-      nearestWishTitle: nearest?.title ?? null,
-      nearestWishCost: nearestCost,
-      pointsBalance: balance,
-      pointsNeeded,
-      canRedeemNearest: Boolean(nearest && pointsNeeded <= 0),
-      redeemableCount,
-      weekEarned: weekPoints.earned,
-      weekSpent: weekPoints.spent,
-    },
+    wish,
     week: {
       weekStartYmd: startYmd,
       weekEndYmd: endYmd,

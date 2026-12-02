@@ -51,7 +51,7 @@ export function AiWeekRhythmInsightsSheet({
 }: AiWeekRhythmInsightsSheetProps) {
   const insets = useSafeAreaInsets();
   const { fold } = useFoldTheme();
-  const styles = useMemo(() => createStyles(fold.pine), [fold.pine]);
+  const styles = useMemo(() => createStyles(fold), [fold]);
 
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<ProfileWeekRhythmInsightsJson | null>(null);
@@ -160,7 +160,7 @@ export function AiWeekRhythmInsightsSheet({
   );
 }
 
-function createStyles(accent: string) {
+function createStyles(fold: ReturnType<typeof useFoldTheme>['fold']) {
   return StyleSheet.create({
     backdrop: {
       flex: 1,
@@ -169,7 +169,7 @@ function createStyles(accent: string) {
     },
     sheet: {
       maxHeight: '88%',
-      backgroundColor: '#FFFCF5',
+      backgroundColor: fold.card,
       borderTopLeftRadius: 18,
       borderTopRightRadius: 18,
       paddingHorizontal: 16,
@@ -180,7 +180,7 @@ function createStyles(accent: string) {
       width: 36,
       height: 4,
       borderRadius: 2,
-      backgroundColor: '#D8CDBB',
+      backgroundColor: fold.line2,
       marginBottom: 10,
     },
     head: {
@@ -189,47 +189,47 @@ function createStyles(accent: string) {
       justifyContent: 'space-between',
       marginBottom: 4,
     },
-    title: { fontSize: 20, fontWeight: '800', color: '#2F3B32' },
-    close: { fontSize: 14, color: '#7C897E', fontWeight: '600' },
-    sub: { fontSize: 12, color: '#8A968C', marginBottom: 10 },
+    title: { fontSize: 20, fontWeight: '800', color: fold.ink },
+    close: { fontSize: 14, color: fold.muted, fontWeight: '600' },
+    sub: { fontSize: 12, color: fold.faint, marginBottom: 10 },
     body: { flexGrow: 0 },
     bodyContent: { paddingBottom: 12, gap: 10 },
     loadingBox: { alignItems: 'center', paddingVertical: 28, gap: 10 },
-    loadingText: { fontSize: 13, color: '#8A968C' },
+    loadingText: { fontSize: 13, color: fold.faint },
     suggestion: {
       fontSize: 14,
       fontWeight: '700',
-      color: accent,
+      color: fold.pine,
       lineHeight: 20,
     },
     card: {
       padding: 12,
       borderRadius: 10,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: '#E0D6C4',
-      backgroundColor: '#FFF',
+      borderColor: fold.line,
+      backgroundColor: fold.paper2,
       gap: 4,
     },
-    cardTitle: { fontSize: 14, fontWeight: '800', color: '#2F3B32' },
-    cardBody: { fontSize: 13, color: '#536155', lineHeight: 19 },
+    cardTitle: { fontSize: 14, fontWeight: '800', color: fold.ink },
+    cardBody: { fontSize: 13, color: fold.ink2, lineHeight: 19 },
     focusRow: {
       paddingVertical: 10,
       paddingHorizontal: 10,
       borderRadius: 10,
-      backgroundColor: '#F4F8F2',
+      backgroundColor: fold.sage2,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: accent,
+      borderColor: fold.pine,
     },
-    focusText: { fontSize: 14, fontWeight: '700', color: '#2F3B32' },
+    focusText: { fontSize: 14, fontWeight: '700', color: fold.ink },
     ghostBtn: {
       marginTop: 8,
       paddingVertical: 12,
       borderRadius: 10,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: '#C9D0C6',
+      borderColor: fold.line2,
       alignItems: 'center',
     },
-    ghostText: { fontSize: 14, fontWeight: '700', color: '#536155' },
+    ghostText: { fontSize: 14, fontWeight: '700', color: fold.ink2 },
     btnDisabled: { opacity: 0.55 },
   });
 }

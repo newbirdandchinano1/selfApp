@@ -28,8 +28,9 @@ export function EditLifeRoadAcceptanceScreenView({
   quadrantLabel,
   items,
   itemNoun,
-  linkMode,
-  linkMonthOptions,
+  parentLinkMode,
+  parentItems,
+  lineageLayers,
   allowChildren,
   onChangeItems,
   onBack,
@@ -101,8 +102,9 @@ export function EditLifeRoadAcceptanceScreenView({
               items={items}
               onChange={onChangeItems}
               itemNoun={itemNoun}
-              linkMode={linkMode}
-              linkMonthOptions={linkMonthOptions}
+              parentLinkMode={parentLinkMode}
+              parentItems={parentItems}
+              lineageLayers={lineageLayers}
               allowChildren={allowChildren}
               ink={lr.ink}
               ink3={lr.ink3}

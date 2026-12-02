@@ -1,5 +1,5 @@
 /**
- * 道路节点编辑：顶栏 / 底栏 / FormCard 壳（纯展示）。
+ * 道路节点编辑：顶栏 / FormCard 壳（纯展示）。自动保存，无底栏保存按钮。
  */
 import { lifeRoadEditNodeStyles as styles } from '@/components/life-road/life-road-edit-node.styles';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -77,61 +77,6 @@ export function LifeRoadEditNodeAppBar({
       ) : (
         <View style={{ width: 28 }} />
       )}
-    </View>
-  );
-}
-
-export type LifeRoadEditNodeFooterProps = {
-  lr: LifeRoadPalette;
-  paddingBottom: number;
-  footerHint: string;
-  canSave: boolean;
-  saving: boolean;
-  isNew: boolean;
-  onSave: () => void;
-};
-
-export function LifeRoadEditNodeFooter({
-  lr,
-  paddingBottom,
-  footerHint,
-  canSave,
-  saving,
-  isNew,
-  onSave,
-}: LifeRoadEditNodeFooterProps) {
-  return (
-    <View
-      style={[
-        styles.formFooter,
-        {
-          paddingBottom,
-          backgroundColor: lr.card,
-          borderTopColor: lr.line,
-        },
-      ]}>
-      <Text style={[styles.footerHint, { color: lr.sage }]} numberOfLines={2}>
-        {footerHint}
-      </Text>
-      <Pressable
-        onPress={onSave}
-        disabled={!canSave}
-        style={({ pressed }) => [
-          styles.btnSave,
-          {
-            backgroundColor: canSave ? lr.ink : lr.paper2,
-            opacity: pressed && canSave ? 0.92 : 1,
-          },
-        ]}>
-        <Text
-          style={{
-            fontSize: 12,
-            fontWeight: '600',
-            color: canSave ? lr.onRoad : lr.muted,
-          }}>
-          {saving ? '保存中…' : isNew ? '创建节点' : '保存节点'}
-        </Text>
-      </Pressable>
     </View>
   );
 }

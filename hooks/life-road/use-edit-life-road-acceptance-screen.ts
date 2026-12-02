@@ -14,6 +14,7 @@ import {
   LIFE_ROAD_ACCEPTANCE_PRIORITY_LABELS,
   LIFE_ROAD_ACCEPTANCE_PRIORITY_QUADRANT,
   type LifeRoadAcceptanceItem,
+  type LifeRoadAcceptanceParentLinkMode,
   type LifeRoadAcceptancePriority,
   type LifeRoadItemNoun,
 } from '@/lib/life-road/life-road-acceptance';
@@ -32,6 +33,9 @@ export type EditLifeRoadAcceptanceScreenModel = {
   quadrantLabel: string;
   items: LifeRoadAcceptanceItem[];
   itemNoun: LifeRoadItemNoun;
+  parentLinkMode: LifeRoadAcceptanceParentLinkMode;
+  parentItems: LifeRoadAcceptanceItem[];
+  lineageLayers: LifeRoadAcceptanceItem[][];
   linkMode: LifeRoadAcceptanceLinkMode;
   linkMonthOptions: number[];
   allowChildren: boolean;
@@ -54,6 +58,9 @@ export function useEditLifeRoadAcceptanceScreen(): EditLifeRoadAcceptanceScreenM
   const allItems = initial?.allItems ?? [];
   const priority: LifeRoadAcceptancePriority = initial?.priority ?? 'p1';
   const itemNoun = initial?.itemNoun ?? '目标';
+  const parentLinkMode = initial?.parentLinkMode ?? null;
+  const parentItems = initial?.parentItems ?? [];
+  const lineageLayers = initial?.lineageLayers ?? [];
   const linkMode = initial?.linkMode ?? null;
   const linkMonthOptions = initial?.linkMonthOptions ?? [];
   const allowChildren = initial?.allowChildren ?? false;
@@ -78,6 +85,9 @@ export function useEditLifeRoadAcceptanceScreen(): EditLifeRoadAcceptanceScreenM
     quadrantLabel: LIFE_ROAD_ACCEPTANCE_PRIORITY_QUADRANT[priority],
     items,
     itemNoun,
+    parentLinkMode,
+    parentItems,
+    lineageLayers,
     linkMode,
     linkMonthOptions,
     allowChildren,

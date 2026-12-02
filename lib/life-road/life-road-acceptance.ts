@@ -1,8 +1,10 @@
 /**
  * 道路节点清单：存于 life_road_nodes.extra_data.acceptance_criteria。
  * 年 / 季 =「目标」；月 =「任务」。
- * 优先级对齐任务域艾森豪威尔四象限（P1–P4）；年可连季、季可连月；
- * 月可嵌套子任务（任务树）；叶子后可快速建项目。不进任务日历 / 积分 / 截止日期。
+ * 年/季/月：从上至下按 P0–P3 分层列表（旧月四象限数据 P4 仍可读）。
+ * 层层指派：季条目可 `link_item_id` 指向年清单任意一层；月条目指向季清单任意一层。
+ * 下层可自命名，语义挂上层；旧 `link_quarter` / `link_month` 仅兼容读。
+ * 月可嵌套子任务；叶子后可快速建项目。不进任务日历 / 积分 / 截止日期。
  */
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import {
@@ -17,25 +19,46 @@ export const LIFE_ROAD_ACCEPTANCE_MAX_ITEMS = 40;
 export const LIFE_ROAD_ACCEPTANCE_TEXT_MAX = 80;
 export const LIFE_ROAD_ACCEPTANCE_MAX_DEPTH = 3;
 
-/** P1 紧急重要 → P4 不紧急不重要（与任务四象限同序） */
-export const LIFE_ROAD_ACCEPTANCE_PRIORITIES = ['p1', 'p2', 'p3', 'p4'] as const;
+/** 全量优先级并集：列表主用 P0–P3；P4 兼容旧月四象限数据 */
+export const LIFE_ROAD_ACCEPTANCE_PRIORITIES = ['p0', 'p1', 'p2', 'p3', 'p4'] as const;
 export type LifeRoadAcceptancePriority = (typeof LIFE_ROAD_ACCEPTANCE_PRIORITIES)[number];
+
+/** 列表分层：P0 最高 → P3（年/季/月共用） */
+export const LIFE_ROAD_ACCEPTANCE_LIST_PRIORITIES = ['p0', 'p1', 'p2', 'p3'] as const;
+export type LifeRoadAcceptanceListPriority =
+  (typeof LIFE_ROAD_ACCEPTANCE_LIST_PRIORITIES)[number];
+
+/** @deprecated 旧月四象限格子；布局已统一为列表 */
+export const LIFE_ROAD_ACCEPTANCE_QUADRANT_PRIORITIES = ['p1', 'p2', 'p3', 'p4'] as const;
+export type LifeRoadAcceptanceQuadrantPriority =
+  (typeof LIFE_ROAD_ACCEPTANCE_QUADRANT_PRIORITIES)[number];
+
+/** 预览布局：年/季/月均为纵向分层列表 */
+export type LifeRoadAcceptanceLayout = 'priority-list' | 'quadrant';
+
+export function lifeRoadAcceptanceLayout(
+  _kind?: LifeRoadNodeKind,
+): LifeRoadAcceptanceLayout {
+  return 'priority-list';
+}
 
 export const LIFE_ROAD_ACCEPTANCE_PRIORITY_LABELS: Record<
   LifeRoadAcceptancePriority,
   string
 > = {
+  p0: 'P0',
   p1: 'P1',
   p2: 'P2',
   p3: 'P3',
   p4: 'P4',
 };
 
-/** 四象限完整文案 */
+/** 优先级完整文案（列表分层 / 四象限共用） */
 export const LIFE_ROAD_ACCEPTANCE_PRIORITY_QUADRANT: Record<
   LifeRoadAcceptancePriority,
   string
 > = {
+  p0: '最高优先',
   p1: '紧急重要',
   p2: '紧急不重要',
   p3: '不紧急重要',
@@ -46,6 +69,7 @@ export const LIFE_ROAD_ACCEPTANCE_PRIORITY_HINTS: Record<
   LifeRoadAcceptancePriority,
   string
 > = {
+  p0: '必须达成',
   p1: '立刻做',
   p2: '尽快处理',
   p3: '计划安排',
@@ -63,15 +87,48 @@ export type LifeRoadAcceptanceItem = {
   id: string;
   text: string;
   done: boolean;
-  /** 顶层所属四象限：P1–P4，缺省 p1（兼容旧 p0→p1） */
+  /** 顶层优先级：列表分层常用 P0–P3 */
   priority: LifeRoadAcceptancePriority;
-  /** 年节点目标 → 连接的季 1–4 */
+  /**
+   * 指向上一层达标清单中的任意条目 id（季→年、月→季）。
+   * 本层 `text` 可另取名；语义归属靠此引用。
+   */
+  link_item_id?: string | null;
+  /** @deprecated 兼容旧数据：年条目 → 季槽 1–4 */
   link_quarter?: 1 | 2 | 3 | 4 | null;
-  /** 季节点目标 → 连接的月 1–12 */
+  /** @deprecated 兼容旧数据：季条目 → 月槽 1–12 */
   link_month?: number | null;
   /** 子任务（仅月节点嵌套，对齐项目子任务） */
   children?: LifeRoadAcceptanceItem[];
 };
+
+/** 下层编辑时：指派来源（年/季/月清单；周目标用 month） */
+export type LifeRoadAcceptanceParentLinkMode = 'year' | 'quarter' | 'month' | null;
+
+export function parentLinkModeForKind(
+  kind: LifeRoadNodeKind,
+): LifeRoadAcceptanceParentLinkMode {
+  if (kind === 'quarter') return 'year';
+  if (kind === 'month') return 'quarter';
+  return null;
+}
+
+export function parentLinkNoun(
+  mode: LifeRoadAcceptanceParentLinkMode,
+): LifeRoadItemNoun | null {
+  if (mode === 'year' || mode === 'quarter') return '目标';
+  if (mode === 'month') return '任务';
+  return null;
+}
+
+export function parentLinkSectionTitle(
+  mode: LifeRoadAcceptanceParentLinkMode,
+): string | null {
+  if (mode === 'year') return '指派自年目标';
+  if (mode === 'quarter') return '指派自季目标';
+  if (mode === 'month') return '指派自月达标';
+  return null;
+}
 
 function unicodeLen(text: string): number {
   return [...text].length;
@@ -104,15 +161,23 @@ function parseLinkMonth(raw: unknown): number | null {
   return n;
 }
 
-function parsePriority(raw: unknown): LifeRoadAcceptancePriority {
+function parseLinkItemId(raw: unknown): string | null {
+  if (raw == null || raw === '') return null;
+  const id = String(raw).trim();
+  if (!id) return null;
+  return id.slice(0, 36);
+}
+
+/** 兼容数字 0–4、大小写、脏数据；未知一律 p1（避免 group[priority] 为 undefined） */
+export function parsePriority(raw: unknown): LifeRoadAcceptancePriority {
   const s = String(raw ?? '')
     .trim()
     .toLowerCase();
-  // 旧版 p0（最高）→ P1；其余按四象限落位
-  if (s === 'p0' || s === '0') return 'p1';
+  if (s === 'p0' || s === '0') return 'p0';
   if (s === 'p2' || s === '2') return 'p2';
   if (s === 'p3' || s === '3') return 'p3';
   if (s === 'p4' || s === '4') return 'p4';
+  if (s === 'p1' || s === '1') return 'p1';
   return 'p1';
 }
 
@@ -127,6 +192,7 @@ function normalizeItem(
   if (!text) return null;
   const idRaw = String(o.id ?? '').trim();
   const id = idRaw || makeTimestampEntityId('lac_', 6);
+  const link_item_id = parseLinkItemId(o.link_item_id);
   const link_quarter = parseLinkQuarter(o.link_quarter);
   const link_month = parseLinkMonth(o.link_month);
   const childrenRaw = Array.isArray(o.children) ? o.children : [];
@@ -143,6 +209,7 @@ function normalizeItem(
     priority: depth === 1 ? parsePriority(o.priority) : 'p1',
     children,
   };
+  if (link_item_id != null) item.link_item_id = link_item_id;
   if (link_quarter != null) item.link_quarter = link_quarter;
   if (link_month != null) item.link_month = link_month;
   return item;
@@ -166,34 +233,40 @@ export function parseAcceptanceCriteria(
 export function createAcceptanceItem(
   text = '',
   priority: LifeRoadAcceptancePriority = 'p1',
+  opts?: { link_item_id?: string | null },
 ): LifeRoadAcceptanceItem {
-  return {
+  const item: LifeRoadAcceptanceItem = {
     id: makeTimestampEntityId('lac_', 6),
     text,
     done: false,
-    priority,
+    priority: parsePriority(priority),
     children: [],
   };
+  const linkId = opts?.link_item_id?.trim();
+  if (linkId) item.link_item_id = linkId.slice(0, 36);
+  return item;
 }
 
-/** 顶层按 P1 → P4 分组（仅 depth=1；子项仍挂在父下；列表默认按任务树顺序展示） */
+/** 顶层按优先级分组（仅 depth=1；子项仍挂在父下） */
 export function groupAcceptanceByPriority(
   items: LifeRoadAcceptanceItem[],
 ): Record<LifeRoadAcceptancePriority, LifeRoadAcceptanceItem[]> {
   const groups: Record<LifeRoadAcceptancePriority, LifeRoadAcceptanceItem[]> = {
+    p0: [],
     p1: [],
     p2: [],
     p3: [],
     p4: [],
   };
   for (const it of items) {
-    groups[it.priority ?? 'p1'].push(it);
+    // 勿用 ??：priority 为数字 0 时不会回落，groups[0] 为 undefined 会崩
+    groups[parsePriority(it.priority)].push(it);
   }
   return groups;
 }
 
-	/** 用某象限新列表替换全量中的该优先级根项（子树随根项一起） */
-	export function replaceAcceptancePriorityLayer(
+/** 用某优先级新列表替换全量中的该层根项（子树随根项一起） */
+export function replaceAcceptancePriorityLayer(
   all: LifeRoadAcceptanceItem[],
   priority: LifeRoadAcceptancePriority,
   layer: LifeRoadAcceptanceItem[],
@@ -206,7 +279,7 @@ export function groupAcceptanceByPriority(
   const out: LifeRoadAcceptanceItem[] = [];
   let inserted = false;
   for (const it of all) {
-    if ((it.priority ?? 'p1') === priority) {
+    if (parsePriority(it.priority) === priority) {
       if (!inserted) {
         out.push(...nextLayer);
         inserted = true;
@@ -276,7 +349,12 @@ export function updateAcceptanceById(
   patch: Partial<
     Pick<
       LifeRoadAcceptanceItem,
-      'text' | 'done' | 'priority' | 'link_quarter' | 'link_month'
+      | 'text'
+      | 'done'
+      | 'priority'
+      | 'link_item_id'
+      | 'link_quarter'
+      | 'link_month'
     >
   >,
 ): LifeRoadAcceptanceItem[] {
@@ -323,10 +401,16 @@ function serializeItem(it: LifeRoadAcceptanceItem): Record<string, unknown> {
     id: it.id,
     text: it.text,
     done: it.done,
-    priority: it.priority ?? 'p1',
+    priority: parsePriority(it.priority),
   };
-  if (it.link_quarter != null) row.link_quarter = it.link_quarter;
-  if (it.link_month != null) row.link_month = it.link_month;
+  if (it.link_item_id != null && String(it.link_item_id).trim()) {
+    row.link_item_id = String(it.link_item_id).trim().slice(0, 36);
+  }
+  // 旧槽位字段：有 link_item_id 时不再写出，避免双语义；无新字段时保留兼容读
+  if (!row.link_item_id) {
+    if (it.link_quarter != null) row.link_quarter = it.link_quarter;
+    if (it.link_month != null) row.link_month = it.link_month;
+  }
   const kids = (it.children ?? [])
     .map(serializeItem)
     .filter((c) => String(c.text ?? '').trim());
@@ -399,9 +483,89 @@ export function acceptanceMetaLabel(
   return `${noun} ${done}/${total}`;
 }
 
-/** 导图 / 编辑侧展示：→ Q2 / → 3月 */
-export function acceptanceLinkLabel(item: LifeRoadAcceptanceItem): string | null {
+/**
+ * 导图 / 编辑侧展示指派标签。
+ * 优先 `link_item_id`（可传上层树解析文案）；否则回退旧季/月槽。
+ */
+export function acceptanceLinkLabel(
+  item: LifeRoadAcceptanceItem,
+  parentItems?: LifeRoadAcceptanceItem[],
+): string | null {
+  const linkId = item.link_item_id?.trim();
+  if (linkId) {
+    if (parentItems?.length) {
+      const parent = findAcceptanceById(parentItems, linkId);
+      if (parent) {
+        const t = parent.text.trim();
+        const short = [...t].slice(0, 12).join('');
+        return `→ ${short}${[...t].length > 12 ? '…' : ''}`;
+      }
+      return '→ 已断链';
+    }
+    return '→ 上层';
+  }
   if (item.link_quarter != null) return `→ ${quarterLabel(item.link_quarter)}`;
   if (item.link_month != null) return `→ ${monthLabel(item.link_month)}`;
   return null;
+}
+
+function shortenAcceptanceText(text: string, maxLen: number): string {
+  const t = text.trim() || '未命名';
+  const chars = [...t];
+  if (chars.length <= maxLen) return t;
+  return `${chars.slice(0, maxLen).join('')}…`;
+}
+
+/**
+ * 沿 link_item_id 向上解析文案链。
+ * `lineageLayers[0]` = 本条的直接上层树，`[1]` = 再上一层，以此类推。
+ */
+export function acceptanceAncestorLabels(
+  item: LifeRoadAcceptanceItem,
+  lineageLayers: LifeRoadAcceptanceItem[][],
+  maxLen = 14,
+): string[] {
+  const labels: string[] = [];
+  let current: LifeRoadAcceptanceItem | null = item;
+  for (let i = 0; i < lineageLayers.length; i += 1) {
+    const layer = lineageLayers[i] ?? [];
+    const linkId = current?.link_item_id?.trim();
+    if (!linkId) {
+      if (i === 0 && current) {
+        if (current.link_quarter != null) {
+          labels.push(quarterLabel(current.link_quarter));
+        } else if (current.link_month != null) {
+          labels.push(monthLabel(current.link_month));
+        }
+      }
+      break;
+    }
+    if (!layer.length) {
+      labels.push('已断链');
+      break;
+    }
+    const parent = findAcceptanceById(layer, linkId);
+    if (!parent) {
+      labels.push('已断链');
+      break;
+    }
+    labels.push(shortenAcceptanceText(parent.text, maxLen));
+    current = parent;
+  }
+  return labels;
+}
+
+/** 展平上层树供选择器：带 depth，便于缩进 */
+export function flattenAcceptanceForPicker(
+  items: LifeRoadAcceptanceItem[],
+): { item: LifeRoadAcceptanceItem; depth: number }[] {
+  const rows: { item: LifeRoadAcceptanceItem; depth: number }[] = [];
+  const walk = (list: LifeRoadAcceptanceItem[], depth: number) => {
+    for (const n of list) {
+      rows.push({ item: n, depth });
+      if (n.children?.length) walk(n.children, depth + 1);
+    }
+  };
+  walk(items, 0);
+  return rows;
 }

@@ -1,11 +1,8 @@
 /**
- * 道路节点编辑纯展示（1.D.4）：顶栏/表单/底栏 + AI 弹层。
- * 数据与回调来自 useEditLifeRoadNodeScreen。
+ * 道路节点编辑纯展示（1.D.4）：顶栏/表单 + AI 弹层。
+ * 默认自动保存（防抖 + 离开前落库）；无底栏保存按钮。数据与回调来自 useEditLifeRoadNodeScreen。
  */
-import {
-  LifeRoadEditNodeAppBar,
-  LifeRoadEditNodeFooter,
-} from '@/components/life-road/life-road-edit-node-chrome';
+import { LifeRoadEditNodeAppBar } from '@/components/life-road/life-road-edit-node-chrome';
 import { LifeRoadEditNodePane } from '@/components/life-road/life-road-edit-node-pane';
 import { lifeRoadEditNodeStyles as styles } from '@/components/life-road/life-road-edit-node.styles';
 import { AiLifeRoadAcceptanceSheet } from '@/components/profile/ai-life-road-acceptance-sheet';
@@ -25,7 +22,6 @@ export function EditLifeRoadNodeScreenView({
   insetsBottom,
   isNew,
   loading,
-  saving,
   title,
   note,
   status,
@@ -41,10 +37,9 @@ export function EditLifeRoadNodeScreenView({
   weekGoals,
   monthProjects,
   acceptance,
+  monthAssignLineageLayers,
   itemNoun,
   directionBody,
-  footerHint,
-  canSave,
   acceptAiOpen,
   updateAiOpen,
   acceptanceTexts,
@@ -59,7 +54,6 @@ export function EditLifeRoadNodeScreenView({
   onProjectsChanged,
   onPressAcceptAi,
   onPressEditAcceptance,
-  onSave,
   setAcceptAiOpen,
   setUpdateAiOpen,
   onApplyAccept,
@@ -91,7 +85,7 @@ export function EditLifeRoadNodeScreenView({
           <LifeRoadEditNodePane
             lr={lr}
             motionOn={motionOn}
-            paddingBottom={Math.max(insetsBottom, 16) + 110}
+            paddingBottom={Math.max(insetsBottom, 16) + 24}
             title={title}
             note={note}
             titleLen={titleLen}
@@ -103,7 +97,9 @@ export function EditLifeRoadNodeScreenView({
             monthNodeId={nodeId}
             weekGoals={weekGoals}
             monthProjects={monthProjects}
+            kind={kind}
             acceptance={acceptance}
+            monthAcceptanceLineageLayers={monthAssignLineageLayers}
             itemNoun={itemNoun as '目标' | '任务'}
             onChangeTitle={onChangeTitle}
             onChangeNote={onChangeNote}
@@ -113,16 +109,6 @@ export function EditLifeRoadNodeScreenView({
             onProjectsChanged={onProjectsChanged}
             onPressAcceptAi={onPressAcceptAi}
             onPressEditAcceptance={onPressEditAcceptance}
-          />
-
-          <LifeRoadEditNodeFooter
-            lr={lr}
-            paddingBottom={Math.max(insetsBottom, 16)}
-            footerHint={footerHint}
-            canSave={canSave}
-            saving={saving}
-            isNew={isNew}
-            onSave={onSave}
           />
         </KeyboardAvoidingView>
       )}

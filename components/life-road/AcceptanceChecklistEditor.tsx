@@ -1,14 +1,18 @@
 /**
- * 道路清单四象限框体：只读展示；点某一格进入该象限的专用编辑页。
+ * 道路达标清单预览：年/季/月均为从上至下 P0–P3 分层列表。
+ * 点某一层 → 进入该优先级专用编辑页。
  */
 import {
+  LIFE_ROAD_ACCEPTANCE_LIST_PRIORITIES,
   LIFE_ROAD_ACCEPTANCE_PRIORITY_HINTS,
   LIFE_ROAD_ACCEPTANCE_PRIORITY_LABELS,
   LIFE_ROAD_ACCEPTANCE_PRIORITY_QUADRANT,
+  LIFE_ROAD_ACCEPTANCE_QUADRANT_PRIORITIES,
   acceptanceLinkLabel,
   flattenAcceptanceItems,
   groupAcceptanceByPriority,
   type LifeRoadAcceptanceItem,
+  type LifeRoadAcceptanceLayout,
   type LifeRoadAcceptancePriority,
   type LifeRoadItemNoun,
 } from '@/lib/life-road/life-road-acceptance';
@@ -18,8 +22,10 @@ import Svg, { Path } from 'react-native-svg';
 
 export type AcceptanceChecklistEditorProps = {
   items: LifeRoadAcceptanceItem[];
-  /** 点某一象限框 → 编辑该列表 */
-  onPressQuadrant: (priority: LifeRoadAcceptancePriority) => void;
+  /** 点某一优先级层 → 编辑该列表 */
+  onPressPriority: (priority: LifeRoadAcceptancePriority) => void;
+  /** 默认 priority-list；quadrant 仅兼容旧调用 */
+  layout?: LifeRoadAcceptanceLayout;
   itemNoun?: LifeRoadItemNoun;
   ink2: string;
   ink3: string;
@@ -35,7 +41,7 @@ export type AcceptanceChecklistEditorProps = {
 };
 
 const QUADRANT_LAYOUT: {
-  key: LifeRoadAcceptancePriority;
+  key: (typeof LIFE_ROAD_ACCEPTANCE_QUADRANT_PRIORITIES)[number];
   row: 'urgent' | 'later';
   col: 'important' | 'casual';
 }[] = [
@@ -129,9 +135,94 @@ function PreviewRow({
   );
 }
 
+function PriorityLayerCard({
+  priority,
+  layer,
+  previewLimit,
+  onPress,
+  ink3,
+  muted,
+  muted2,
+  faint,
+  line,
+  pine,
+  onRoad,
+  card,
+  checkEmpty,
+}: {
+  priority: LifeRoadAcceptancePriority;
+  layer: LifeRoadAcceptanceItem[];
+  previewLimit: number;
+  onPress: () => void;
+  ink3: string;
+  muted: string;
+  muted2: string;
+  faint: string;
+  line: string;
+  pine: string;
+  onRoad: string;
+  card: string;
+  checkEmpty: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`编辑${LIFE_ROAD_ACCEPTANCE_PRIORITY_LABELS[priority]} ${LIFE_ROAD_ACCEPTANCE_PRIORITY_QUADRANT[priority]}`}
+      style={({ pressed }) => [
+        styles.layer,
+        {
+          borderColor: line,
+          backgroundColor: card,
+          opacity: pressed ? 0.92 : 1,
+        },
+      ]}>
+      <View style={[styles.layerHead, { borderBottomColor: line }]}>
+        <Text style={[styles.cellP, { color: pine }]}>
+          {LIFE_ROAD_ACCEPTANCE_PRIORITY_LABELS[priority]}
+        </Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.cellTitle, { color: ink3 }]} numberOfLines={1}>
+            {LIFE_ROAD_ACCEPTANCE_PRIORITY_QUADRANT[priority]}
+          </Text>
+          <Text style={{ fontSize: 9, color: muted2 }} numberOfLines={1}>
+            {LIFE_ROAD_ACCEPTANCE_PRIORITY_HINTS[priority]} · {layer.length}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.layerBody}>
+        {layer.length === 0 ? (
+          <Text style={[styles.cellEmpty, { color: faint }]}>点此编辑</Text>
+        ) : (
+          layer.slice(0, previewLimit).map((item) => (
+            <PreviewRow
+              key={item.id}
+              item={item}
+              depth={0}
+              ink3={ink3}
+              muted={muted}
+              muted2={muted2}
+              line={line}
+              pine={pine}
+              onRoad={onRoad}
+              checkEmpty={checkEmpty}
+            />
+          ))
+        )}
+        {layer.length > previewLimit ? (
+          <Text style={{ fontSize: 9, color: muted2, paddingHorizontal: 4 }}>
+            还有 {layer.length - previewLimit} 条…
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
 export function AcceptanceChecklistEditor({
   items,
-  onPressQuadrant,
+  onPressPriority,
+  layout = 'priority-list',
   itemNoun = '目标',
   ink2,
   ink3,
@@ -148,6 +239,61 @@ export function AcceptanceChecklistEditor({
   const groups = useMemo(() => groupAcceptanceByPriority(items), [items]);
   const total = flattenAcceptanceItems(items).length;
 
+  if (layout === 'priority-list') {
+    const orphanP4 = groups.p4;
+    return (
+      <View style={styles.wrap}>
+        <View style={[styles.listBoard, { borderColor: line, backgroundColor: inputBg }]}>
+          {LIFE_ROAD_ACCEPTANCE_LIST_PRIORITIES.map((priority) => (
+            <PriorityLayerCard
+              key={priority}
+              priority={priority}
+              layer={groups[priority]}
+              previewLimit={5}
+              onPress={() => onPressPriority(priority)}
+              ink3={ink3}
+              muted={muted}
+              muted2={muted2}
+              faint={faint}
+              line={line}
+              pine={pine}
+              onRoad={onRoad}
+              card={card}
+              checkEmpty={checkEmpty}
+            />
+          ))}
+        </View>
+        {orphanP4.length > 0 ? (
+          <PriorityLayerCard
+            priority="p4"
+            layer={orphanP4}
+            previewLimit={5}
+            onPress={() => onPressPriority('p4')}
+            ink3={ink3}
+            muted={muted}
+            muted2={muted2}
+            faint={faint}
+            line={line}
+            pine={pine}
+            onRoad={onRoad}
+            card={card}
+            checkEmpty={checkEmpty}
+          />
+        ) : null}
+        <Text style={{ fontSize: 10, color: muted2 }}>
+          {total > 0
+            ? `从上至下按 P0–P3 分层 · 点某一层编辑 · 共 ${total} 条${itemNoun}`
+            : `从上至下按 P0–P3 分层 · 点某一层开始写${itemNoun}`}
+        </Text>
+        {items.length === 0 ? (
+          <Text style={[styles.empty, { color: ink2 }]}>
+            按 P0–P3 分层列表编辑达标项。
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
+
   const renderCell = (row: 'urgent' | 'later', col: 'important' | 'casual') => {
     const cell = QUADRANT_LAYOUT.find((c) => c.row === row && c.col === col);
     if (!cell) return null;
@@ -155,7 +301,7 @@ export function AcceptanceChecklistEditor({
     return (
       <Pressable
         key={cell.key}
-        onPress={() => onPressQuadrant(cell.key)}
+        onPress={() => onPressPriority(cell.key)}
         accessibilityRole="button"
         accessibilityLabel={`编辑${LIFE_ROAD_ACCEPTANCE_PRIORITY_LABELS[cell.key]} ${LIFE_ROAD_ACCEPTANCE_PRIORITY_QUADRANT[cell.key]}`}
         style={({ pressed }) => [
@@ -208,8 +354,27 @@ export function AcceptanceChecklistEditor({
     );
   };
 
+  const orphanP0 = groups.p0;
+
   return (
     <View style={styles.wrap}>
+      {orphanP0.length > 0 ? (
+        <PriorityLayerCard
+          priority="p0"
+          layer={orphanP0}
+          previewLimit={4}
+          onPress={() => onPressPriority('p0')}
+          ink3={ink3}
+          muted={muted}
+          muted2={muted2}
+          faint={faint}
+          line={line}
+          pine={pine}
+          onRoad={onRoad}
+          card={card}
+          checkEmpty={checkEmpty}
+        />
+      ) : null}
       <View style={[styles.board, { borderColor: line, backgroundColor: inputBg }]}>
         <View style={styles.gridRow}>
           {renderCell('urgent', 'important')}
@@ -236,6 +401,12 @@ export function AcceptanceChecklistEditor({
 
 const styles = StyleSheet.create({
   wrap: { gap: 4, marginTop: 2 },
+  listBoard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    padding: 8,
+    gap: 6,
+  },
   board: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 14,
@@ -246,6 +417,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: 6,
+  },
+  layer: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 11,
+    overflow: 'hidden',
+  },
+  layerHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  layerBody: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    minHeight: 36,
   },
   cell: {
     flex: 1,

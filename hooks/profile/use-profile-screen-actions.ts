@@ -1,14 +1,11 @@
 /**
- * 我的页交互动作（2.E.1 / 2.E.2）：导航、Sheet 显隐、完善度 nudge、更多菜单/快捷工具。
+ * 我的页交互动作（2.E.1 / 2.E.2）：导航、Sheet 显隐、完善度 nudge、更多菜单。
  * 文案/菜单描述经 profile-screen-derived；nudge 经 profile-page-aggregation。
  * 无 repository / page-api / zhipu 直连；主 Hook 只接线。
  */
 import type { ProfileMoreMenuItem } from '@/components/profile/ProfileMoreSheet';
 import { fetchProfileCompletenessNudge } from '@/hooks/profile/profile-page-aggregation';
-import {
-  buildProfileMoreMenuDescriptors,
-  filterProfileQuickTools,
-} from '@/hooks/profile/profile-screen-derived';
+import { buildProfileMoreMenuDescriptors } from '@/hooks/profile/profile-screen-derived';
 import type {
   ProfileCompletenessNudgeJson,
   ProfileWeekRhythmOpenHint,
@@ -43,10 +40,6 @@ export function useProfileScreenActions(params: UseProfileScreenActionsParams) {
   );
   const openWishBoard = useCallback(() => router.push('/wish-board'), [router]);
   const openLifeRoad = useCallback(() => router.push('/life-road'), [router]);
-  const openLifeRoadPanorama = useCallback(
-    () => router.push({ pathname: '/life-road', params: { mode: 'panorama' } }),
-    [router],
-  );
   const openEditDirection = useCallback(
     () => router.push('/edit-life-direction'),
     [router],
@@ -118,8 +111,6 @@ export function useProfileScreenActions(params: UseProfileScreenActionsParams) {
     }));
   }, [hub, router]);
 
-  const quickTools = useMemo(() => filterProfileQuickTools(moreItems), [moreItems]);
-
   const onOpenHint = useCallback(
     (hint: ProfileWeekRhythmOpenHint) => {
       if (hint === 'tasks') router.push('/(tabs)/tasks');
@@ -151,11 +142,9 @@ export function useProfileScreenActions(params: UseProfileScreenActionsParams) {
     primaryNudgeChip,
     completenessNudge,
     moreItems,
-    quickTools,
     openEdit,
     openWishBoard,
     openLifeRoad,
-    openLifeRoadPanorama,
     openEditDirection,
     retryHub,
     onOpenMessages,

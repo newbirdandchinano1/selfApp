@@ -130,9 +130,12 @@ type Props = {
 };
 
 export function ProfileHoroscopeCard({ zodiacLabel, refreshToken = 0 }: Props) {
-  const { fold } = useFoldTheme();
+  const { fold, isDark } = useFoldTheme();
   const router = useRouter();
-  const zodiac = useMemo(() => resolveZodiacVisual(zodiacLabel), [zodiacLabel]);
+  const zodiac = useMemo(
+    () => resolveZodiacVisual(zodiacLabel, isDark ? 'dark' : 'light'),
+    [isDark, zodiacLabel],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [day, setDay] = useState<ExternalHoroscopeDayLike | null>(null);
@@ -197,7 +200,7 @@ export function ProfileHoroscopeCard({ zodiacLabel, refreshToken = 0 }: Props) {
       ]}>
       <View
         pointerEvents="none"
-        style={[styles.wash, { backgroundColor: zodiac.wash, opacity: 0.55 }]}
+        style={[styles.wash, { backgroundColor: zodiac.wash, opacity: isDark ? 0.72 : 0.55 }]}
       />
 
       <View style={styles.header}>

@@ -20,14 +20,17 @@ export type HoroscopeDetailScreenModel = ReturnType<typeof useHoroscopeDetailScr
 export function useHoroscopeDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { fold } = useFoldTheme();
+  const { fold, isDark } = useFoldTheme();
   const params = useLocalSearchParams<{ star?: string }>();
   const star = useMemo(() => {
     const raw = params.star;
     const v = Array.isArray(raw) ? raw[0] : raw;
     return (v ?? '').trim();
   }, [params.star]);
-  const zodiac = useMemo(() => resolveZodiacVisual(star), [star]);
+  const zodiac = useMemo(
+    () => resolveZodiacVisual(star, isDark ? 'dark' : 'light'),
+    [isDark, star],
+  );
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
