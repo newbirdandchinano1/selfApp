@@ -121,8 +121,9 @@ function foldPage(events: SyncChangeEvent[]): SyncChangeEvent[] {
     ['tasks', 6],
     ['habits', 7],
     ['tags', 8],
-    ['health_records', 9],
-    ['finance_transactions', 10],
+    ['tag_links', 9],
+    ['health_records', 10],
+    ['finance_transactions', 11],
   ]);
   return [...m.values()].sort((a, b) => {
     const oa = PARENT_FIRST.get(a.table) ?? 10;

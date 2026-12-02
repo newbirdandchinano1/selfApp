@@ -135,6 +135,11 @@ export async function applyOneEvent(table: string, pk: string, event: PullEvent,
       await db.runAsync(`DELETE FROM \`${table}\` WHERE \`${pkCol}\` = ?`, [pk]);
       return;
     }
+    // 服务端软删残留可能以 upsert + sync_status=pending_delete 到达：本地按删除处理
+    if (event.row && String(event.row.sync_status ?? '') === 'pending_delete') {
+      await db.runAsync(`DELETE FROM \`${table}\` WHERE \`${pkCol}\` = ?`, [pk]);
+      return;
+    }
     if (event.row) {
       await upsertRowFromServer(db, table, pkCol, cols, event.row, event.serverRev ?? 0);
     } else if (decision === 'APPLY_SERVER') {
@@ -186,6 +191,7 @@ async function upsertRowFromServer(db: any, table: string, pkCol: string, cols: 
       );
       if (!hit) {
         if (notNull.has(fkCol)) {
+          // 父未到齐：跳过本行（保留本地已有行）；pending_delete 已在 applyOneEvent 按删除处理
           if (__DEV__) {
             console.warn(
               `[sync-apply] skip ${table}: missing NOT NULL parent ${parentTable}=${String(fkVal)}`,

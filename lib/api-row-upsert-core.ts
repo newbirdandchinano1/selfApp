@@ -368,6 +368,29 @@ function ensureFinanceAccountIdOnUploadBody(
   return out;
 }
 
+/** tag_links.tag_id 为 NOT NULL；拒绝空值，避免服务端 Column 'tag_id' cannot be null 死循环重试 */
+function ensureTagLinkTagIdOnUploadBody(
+  table: string,
+  row: Record<string, unknown>,
+  pk: string | null,
+): Record<string, unknown> {
+  if (table !== 'tag_links') return row;
+  const fromSnake = row.tag_id;
+  const fromCamel = row.tagId;
+  const tagId =
+    fromSnake != null && fromSnake !== ''
+      ? String(fromSnake).trim()
+      : fromCamel != null && fromCamel !== ''
+        ? String(fromCamel).trim()
+        : '';
+  if (!tagId) {
+    throw new Error(`tag_id 缺失，无法同步到服务器（表 tag_links，id: ${pk ?? 'unknown'}）`);
+  }
+  const out: Record<string, unknown> = { ...row, tag_id: tagId };
+  delete out.tagId;
+  return out;
+}
+
 export async function upsertRowToApi(
   table: string,
   row: Record<string, unknown>,
@@ -387,6 +410,7 @@ export async function upsertRowToApi(
   }
   const pk = rowPrimaryKeyValue(body, pkCols);
   body = ensureFinanceAccountIdOnUploadBody(table, body, pk);
+  body = ensureTagLinkTagIdOnUploadBody(table, body, pk);
   const pkCol = pkCols[0] ?? 'id';
   const mutationId = parseMutationId(body.mutation_id ?? body.mutationId);
   const occBody = attachPushOccFields(body);

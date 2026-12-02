@@ -28,6 +28,8 @@ export const UPLOAD_PRESERVE_FK: ReadonlyArray<{ table: string } & ForeignKeyRef
   { table: 'finance_scheduled_expenses', fromColumn: 'flow_category_id', parentTable: 'finance_flow_categories' },
   { table: 'recipe_items', fromColumn: 'category_id', parentTable: 'recipe_categories' },
   { table: 'habit_check_ins', fromColumn: 'habit_id', parentTable: 'habits' },
+  /** 标签关联 tag_id 为 NOT NULL；勿因本批只上传了部分 tags 就把已存在标签的引用置空 */
+  { table: 'tag_links', fromColumn: 'tag_id', parentTable: 'tags' },
 ];
 
 export function preserveLocalForeignKeysOnEmptyApi(

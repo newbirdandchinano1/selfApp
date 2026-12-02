@@ -84,7 +84,7 @@ export function isNonRetryableDomainPushReject(err: unknown): boolean {
   }
   // 未带 httpStatus 的包装错误：匹配常见财务/账本不变量文案
   return (
-    /余额不能为|负债类账户|资产类账户金额|负债类账户金额|amount 必须|账户不存在|流水分类不存在|transaction_type 仅支持/.test(
+    /余额不能为|负债类账户|资产类账户金额|负债类账户金额|amount 必须|账户不存在|流水分类不存在|transaction_type 仅支持|account_id 缺失|tag_id 缺失|必填字段不能为空|cannot be null/.test(
       message,
     )
   );
