@@ -54,11 +54,11 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-check('D3 timeout 契约（与 A2 同灰度）', () => {
-  assert.equal(PAGE_API_TIMEOUTS_MS.core, 5_000);
-  assert.equal(PAGE_API_TIMEOUTS_MS.projects, 5_000);
-  assert.equal(PAGE_API_TIMEOUTS_MS.habits, 3_000);
-  assert.equal(PAGE_API_TIMEOUTS_MS.heatmap, 8_000);
+check('Phase 1 timeout 契约（瘦 SQL 前统一 12s）', () => {
+  assert.equal(PAGE_API_TIMEOUTS_MS.core, 12_000);
+  assert.equal(PAGE_API_TIMEOUTS_MS.projects, 12_000);
+  assert.equal(PAGE_API_TIMEOUTS_MS.habits, 12_000);
+  assert.equal(PAGE_API_TIMEOUTS_MS.heatmap, 12_000);
   assert.equal(PAGE_API_TIMEOUTS_MS.backgroundSync, 20_000);
   assert.equal(TASKS_PAGE_MAX_CONCURRENCY, 3);
 });
@@ -88,6 +88,13 @@ check('首屏不再阻塞 await syncTasksTableFromApi（源码门禁）', () => 
   assert.match(coreSrc, /全表 sync 不阻塞 core/);
   assert.match(loadSrc, /fetchTasksBootstrapV2Bundle/);
   assert.match(loadSrc, /后台 tasks sync|syncTasksTableFromApi/);
+});
+
+check('Phase 1：任务首屏无二次 gate，且不 await habits/points', () => {
+  const loadSrc = readFileSync(join(root, 'hooks/tasks/use-tasks-screen-load.ts'), 'utf8');
+  assert.equal(loadSrc.includes('createConcurrencyGate'), false);
+  assert.equal(/await Promise\.all\(\[\s*habitsPromise/.test(loadSrc), false);
+  assert.match(loadSrc, /P3：habits \/ points 不阻塞/);
 });
 
 check('错误分类：timeout vs abort / 429 / 503', () => {

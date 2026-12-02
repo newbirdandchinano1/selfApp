@@ -6,7 +6,8 @@
  */
 
 const MAX_IN_FLIGHT = 6;
-const RESERVED_READ_SLOTS = 2;
+/** 与 lib/api-request-queue.ts Phase 3 对齐：有读时写最多占 2 */
+const RESERVED_READ_SLOTS = 4;
 const MAX_WAITING = 64;
 
 let inFlight = 0;

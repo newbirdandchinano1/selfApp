@@ -1,5 +1,7 @@
 /**
- * 阶段 D2：任务页请求调度 —— 有限并发、复用 in-flight、AbortSignal 合并。
+ * 任务页请求调度：AbortSignal 合并、in-flight 复用。
+ * Phase 1：页内 createConcurrencyGate 已从首屏路径移除；并发只走全局 api-request-queue。
+ * createConcurrencyGate 仍保留供脚本自测。
  */
 import { throwIfAborted } from '@/lib/cloud-fetch-retry';
 import { TASKS_PAGE_MAX_CONCURRENCY } from '@/lib/tasks/tasks-page-module-loading';

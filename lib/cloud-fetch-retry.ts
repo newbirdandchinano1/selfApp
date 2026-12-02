@@ -1,15 +1,52 @@
 /**
  * Cloud API 调用的网络层：超时、指数退避重试、AbortSignal（进入后台中止）。
+ *
+ * Phase 0：DEV 下仅对超时 / 429 / 503 / 重试与慢请求打轻量日志（path、status、attempt、durationMs）。
  */
 
-const DEFAULT_MAX_ATTEMPTS = 4;
+/** Phase 1：常规默认总 attempt ≤ 3；AI 等长请求由调用方覆盖 */
+const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_BASE_DELAY_MS = 500;
-const DEFAULT_MAX_DELAY_MS = 12_000;
+/** page 路径短退避；长请求可显式传更大 maxDelayMs */
+const DEFAULT_MAX_DELAY_MS = 3_000;
 /**
- * 阶段 A 与后端限流同灰度：默认单次超时从 ~90s 收到 15s。
- * 页面核心/habits/heatmap/同步等在各自 endpoint 覆盖为方案值。
+ * 默认单次超时 15s；页面 core/habits/heatmap 等由 PAGE_API_TIMEOUTS_MS 覆盖。
  */
 const DEFAULT_PER_ATTEMPT_TIMEOUT_MS = 15_000;
+/** DEV 慢请求日志阈值，避免刷屏 */
+const DEV_SLOW_REQUEST_MS = 500;
+
+function shortPath(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.pathname}${u.search}`;
+  } catch {
+    const q = url.indexOf('?');
+    const bare = q >= 0 ? url.slice(0, q) : url;
+    const slash = bare.indexOf('/', bare.indexOf('://') >= 0 ? bare.indexOf('://') + 3 : 0);
+    return (slash >= 0 ? bare.slice(slash) : bare).slice(0, 160);
+  }
+}
+
+function isDevPerfLogEnabled(): boolean {
+  return typeof __DEV__ !== 'undefined' && __DEV__;
+}
+
+function logCloudFetch(
+  event: string,
+  detail: {
+    path: string;
+    attempt: number;
+    maxAttempts: number;
+    durationMs: number;
+    status?: number;
+    waitMs?: number;
+    reason?: string;
+  },
+): void {
+  if (!isDevPerfLogEnabled()) return;
+  console.warn('[cloud-fetch]', event, detail);
+}
 
 export function isAbortError(e: unknown): boolean {
   if (typeof DOMException !== 'undefined' && e instanceof DOMException && e.name === 'AbortError') return true;
@@ -85,11 +122,17 @@ export type CloudFetchRetryOptions = {
   baseDelayMs?: number;
   maxDelayMs?: number;
   perAttemptTimeoutMs?: number;
+  /**
+   * 单次 perAttempt 超时是否可重试。
+   * 写请求应传 false（非幂等写禁止因超时自动重试）。
+   * 429/503 等状态码重试不受此开关影响。
+   */
+  retryOnTimeout?: boolean;
 };
 
 /**
  * 带单次请求超时与可重试状态/网络错误的 fetch。
- * 不重试 4xx（除 408/429 等）与 2xx；429 会尊重 `Retry-After`（秒）上限 120s。
+ * 不重试 4xx（除 408/429 等）与 2xx；429/503 会尊重 `Retry-After`（秒）上限 120s。
  */
 export async function fetchWithTimeoutAndRetry(
   url: string,
@@ -100,7 +143,10 @@ export async function fetchWithTimeoutAndRetry(
   const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
   const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
   const perAttemptTimeoutMs = options.perAttemptTimeoutMs ?? DEFAULT_PER_ATTEMPT_TIMEOUT_MS;
+  const retryOnTimeout = options.retryOnTimeout !== false;
   const outerSignal = options.signal;
+  const path = shortPath(url);
+  const totalStarted = Date.now();
 
   let lastError: unknown;
 
@@ -114,6 +160,7 @@ export async function fetchWithTimeoutAndRetry(
       outerSignal.addEventListener('abort', onOuterAbort);
     }
     const timeoutId = setTimeout(() => combined.abort(), perAttemptTimeoutMs);
+    const attemptStarted = Date.now();
 
     try {
       const res = await fetch(url, {
@@ -122,6 +169,7 @@ export async function fetchWithTimeoutAndRetry(
       });
       clearTimeout(timeoutId);
       if (outerSignal) outerSignal.removeEventListener('abort', onOuterAbort);
+      const durationMs = Date.now() - attemptStarted;
 
       if (isRetryableHttpStatus(res.status) && attempt < maxAttempts) {
         let retryAfterMs = 0;
@@ -136,20 +184,79 @@ export async function fetchWithTimeoutAndRetry(
         }
         await res.text().catch(() => '');
         const wait = Math.max(retryAfterMs, clampDelay(baseDelayMs, attempt, maxDelayMs));
+        logCloudFetch(res.status === 429 || res.status === 503 ? 'retry_backoff' : 'retry_http', {
+          path,
+          attempt,
+          maxAttempts,
+          durationMs,
+          status: res.status,
+          waitMs: wait,
+        });
         await sleep(wait, outerSignal);
         continue;
+      }
+
+      const isExpectedAppSettingsMiss =
+        res.status === 404 && /\/app_settings\//i.test(path);
+      // 根路径 / health 探测常因 RTT ≥500ms 误报 slow；单独抬阈值
+      const isHealthRootProbe =
+        path === '/' ||
+        path.startsWith('/?') ||
+        path === '/health' ||
+        path.startsWith('/health?');
+      const slowThresholdMs =
+        isHealthRootProbe ? Math.max(DEV_SLOW_REQUEST_MS, 3000) : DEV_SLOW_REQUEST_MS;
+      if (
+        (!isExpectedAppSettingsMiss && res.status >= 400) ||
+        durationMs >= slowThresholdMs
+      ) {
+        // app_settings 404 = 可选键从未写入，降级为 debug，避免与真故障同级 WARN
+        if (isExpectedAppSettingsMiss) {
+          if (isDevPerfLogEnabled()) {
+            console.debug('[cloud-fetch]', 'app_settings_miss', {
+              path,
+              attempt,
+              maxAttempts,
+              durationMs,
+              status: res.status,
+            });
+          }
+        } else {
+          logCloudFetch(res.status >= 400 ? 'response_error' : 'slow', {
+            path,
+            attempt,
+            maxAttempts,
+            durationMs,
+            status: res.status,
+          });
+        }
+      } else if (attempt > 1) {
+        logCloudFetch('recovered', {
+          path,
+          attempt,
+          maxAttempts,
+          durationMs: Date.now() - totalStarted,
+          status: res.status,
+        });
       }
 
       return res;
     } catch (e) {
       clearTimeout(timeoutId);
       if (outerSignal) outerSignal.removeEventListener('abort', onOuterAbort);
+      const durationMs = Date.now() - attemptStarted;
 
       if (isAbortError(e)) {
         if (outerSignal?.aborted) throw new DOMException('Aborted', 'AbortError');
-        /* 单次超时：视为可重试 */
         lastError = e;
-        if (attempt >= maxAttempts) {
+        logCloudFetch('timeout', {
+          path,
+          attempt,
+          maxAttempts,
+          durationMs,
+          reason: `perAttemptTimeoutMs=${perAttemptTimeoutMs}`,
+        });
+        if (!retryOnTimeout || attempt >= maxAttempts) {
           throw e;
         }
         const wait = clampDelay(baseDelayMs, attempt, maxDelayMs);
@@ -160,6 +267,14 @@ export async function fetchWithTimeoutAndRetry(
       if (isTransientNetworkFailure(e) && attempt < maxAttempts) {
         lastError = e;
         const wait = clampDelay(baseDelayMs, attempt, maxDelayMs);
+        logCloudFetch('retry_network', {
+          path,
+          attempt,
+          maxAttempts,
+          durationMs,
+          waitMs: wait,
+          reason: e instanceof Error ? e.message : String(e),
+        });
         await sleep(wait, outerSignal);
         continue;
       }

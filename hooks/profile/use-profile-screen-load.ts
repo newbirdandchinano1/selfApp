@@ -12,6 +12,7 @@ import { useLocalQuery } from '@/hooks/use-local-query';
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
 import { usePageFocusReload } from '@/hooks/use-page-focus-reload';
 import { listUiRefreshTables } from '@/lib/page-api-scope';
+import { markTabHomeUiLoadEnd, markTabHomeUiLoadStart } from '@/lib/page-api-ui-load-timing';
 import { subscribePointsBalanceChanged } from '@/lib/points-balance-events';
 import type { ProfileHubStats } from '@/lib/profile/profile-hub-stats';
 import type { UserRow } from '@/lib/repositories/users/user.types';
@@ -47,6 +48,7 @@ export function useProfileScreenLoad() {
 
   const reloadPage = useCallback(
     async (forceRefresh = false) => {
+      markTabHomeUiLoadStart(PROFILE_PAGE_API_KEY, { forceRefresh });
       try {
         await wrapLoad(async () => {
           await Promise.all([
@@ -69,6 +71,8 @@ export function useProfileScreenLoad() {
         if (forceRefresh) setExternalRefreshToken((n) => n + 1);
       } catch {
         // ignore
+      } finally {
+        markTabHomeUiLoadEnd(PROFILE_PAGE_API_KEY);
       }
     },
     [wrapLoad, loadHub],

@@ -5,6 +5,7 @@
 import {
   loadDefaultHomeUser,
   loadHomeHealthSliceForUser,
+  peekHomeHealthSliceForUser,
   formatLocalYmd,
   pickHealthRecordsForYmd,
   sumHealthRecordsDayTotals,
@@ -15,6 +16,7 @@ import { usePageFocusReload } from '@/hooks/use-page-focus-reload';
 import { ensureDailyAiIntakeTargetsForToday, type DailyAiIntakeTargetsRow } from '@/lib/home/daily-intake-ai-targets';
 import { getHealthIntakeReminderStatusSummary } from '@/lib/home/health-intake-reminder-notifications';
 import { listUiRefreshTables } from '@/lib/page-api-scope';
+import { markTabHomeUiLoadEnd, markTabHomeUiLoadStart } from '@/lib/page-api-ui-load-timing';
 import { clearPageLoadedInSession, shouldSkipPageFocusApiRefresh } from '@/lib/page-api-session';
 import type { HealthIntakeDayTotals, HealthRecordRow } from '@/lib/repositories/health/health.types';
 import type { HomeHealthSlice } from '@/lib/repositories/health/health';
@@ -120,6 +122,25 @@ export function useHomeHealthReload(deps: UseHomeHealthReloadDeps) {
 
   const reload = React.useCallback(
     async (forceRefresh = false): Promise<false | HomeHealthReloadResult> => {
+      // 骨架占位：用本地 peek（非权威）。权威数据仍走下方 REST。
+      try {
+        const interim = await peekHomeHealthSliceForUser(
+          'default',
+          weekAnchorDate,
+          selectedDate,
+        );
+        const interimEmpty = interim.week.length === 0 && interim.prevWeek.length === 0;
+        if (!interimEmpty) {
+          applySlice(interim);
+          everLoadedHealthRef.current = true;
+          setInitialHealthLoadPending(false);
+          markTabHomeUiLoadEnd(HOME_PAGE_API_KEY);
+          setForceFailureSkeleton(false);
+        }
+      } catch (e) {
+        if (__DEV__) console.warn('[health] 本地 peek 失败，继续 REST', e);
+      }
+
       const currentUser = await loadDefaultHomeUser();
       setUser(currentUser);
       if (!currentUser?.id) {
@@ -131,6 +152,7 @@ export function useHomeHealthReload(deps: UseHomeHealthReloadDeps) {
       let healthLoaded = false;
       let sliceEmpty = true;
       try {
+        // 后端优先：REST 结果覆盖占位
         const slice = await loadHomeHealthSliceForUser(
           currentUser.id,
           weekAnchorDate,
@@ -139,28 +161,13 @@ export function useHomeHealthReload(deps: UseHomeHealthReloadDeps) {
         applySlice(slice);
         sliceEmpty = slice.week.length === 0 && slice.prevWeek.length === 0;
         healthLoaded = true;
+        everLoadedHealthRef.current = true;
+        setInitialHealthLoadPending(false);
+        markTabHomeUiLoadEnd(HOME_PAGE_API_KEY);
+        setForceFailureSkeleton(false);
       } catch (fallbackError) {
-        console.warn('健康数据本地回退失败', fallbackError);
+        console.warn('健康数据加载失败', fallbackError);
         return false;
-      }
-
-      // 下拉刷新只同步摄入/快捷卡片；AI 日目标仅在进入页面时更新，避免刷新 spinner 长时间卡住
-      if (!forceRefresh) {
-        setDailyAiLoading(true);
-        try {
-          const r = await ensureDailyAiIntakeTargetsForToday({
-            user: currentUser,
-            todayYmd: calendarTodayYmd,
-            healthRecordsSkipFetch: healthLoaded,
-          });
-          if (r.status === 'cached' || r.status === 'fresh') {
-            setDailyAiTargets(r.row);
-          } else {
-            setDailyAiTargets(null);
-          }
-        } finally {
-          setDailyAiLoading(false);
-        }
       }
 
       try {
@@ -172,6 +179,30 @@ export function useHomeHealthReload(deps: UseHomeHealthReloadDeps) {
         setQuickAddCatalog(catalog);
       } catch (e) {
         console.warn('加载快捷卡片失败，保留当前展示', e);
+      }
+
+      // AI 日目标不堵首屏：仅进入页时后台刷新；下拉刷新跳过
+      if (!forceRefresh) {
+        setDailyAiLoading(true);
+        void ensureDailyAiIntakeTargetsForToday({
+          user: currentUser,
+          todayYmd: calendarTodayYmd,
+          healthRecordsSkipFetch: healthLoaded,
+        })
+          .then((r) => {
+            if (r.status === 'cached' || r.status === 'fresh') {
+              setDailyAiTargets(r.row);
+            } else {
+              setDailyAiTargets(null);
+            }
+          })
+          .catch((e) => {
+            console.warn('AI 日目标后台刷新失败', e);
+            setDailyAiTargets(null);
+          })
+          .finally(() => {
+            setDailyAiLoading(false);
+          });
       }
 
       return { sliceEmpty };
@@ -191,6 +222,7 @@ export function useHomeHealthReload(deps: UseHomeHealthReloadDeps) {
   const reloadPage = React.useCallback(
     async (forceRefresh = false) => {
       if (forceRefresh) setPageLoadRetrying(true);
+      markTabHomeUiLoadStart(HOME_PAGE_API_KEY, { forceRefresh });
       try {
         const result = await wrapLoad(async () => reload(forceRefresh), forceRefresh);
         const fnResult = result.fnResult as false | HomeHealthReloadResult | undefined;
@@ -198,6 +230,7 @@ export function useHomeHealthReload(deps: UseHomeHealthReloadDeps) {
         if (!result.ok || fnResult === false) {
           setPageLoadError('云端数据加载失败');
           setInitialHealthLoadPending(false);
+          markTabHomeUiLoadEnd(HOME_PAGE_API_KEY);
           setForceFailureSkeleton(!everLoadedHealthRef.current);
           return;
         }
@@ -212,14 +245,17 @@ export function useHomeHealthReload(deps: UseHomeHealthReloadDeps) {
           setLastSyncedAt(new Date());
         }
         setInitialHealthLoadPending(false);
+        markTabHomeUiLoadEnd(HOME_PAGE_API_KEY);
 
         // 本地空库：走 SyncManager bootstrap/pull，禁止页面 REST 冒充同步
         if (!forceRefresh && !result.restFailed && fnResult?.sliceEmpty && !emptyLocalEscalatedRef.current) {
           emptyLocalEscalatedRef.current = true;
           clearPageLoadedInSession(HOME_PAGE_API_KEY);
           const { refreshFromUser } = await import('@/lib/sync-manager');
-          await refreshFromUser();
-          await reloadPage(false);
+          // 不 await：空库升级同步在后台跑，避免再堵骨架
+          void refreshFromUser()
+            .then(() => reloadPage(false))
+            .catch((e) => console.warn('空库升级同步失败', e));
         }
       } finally {
         if (forceRefresh) setPageLoadRetrying(false);

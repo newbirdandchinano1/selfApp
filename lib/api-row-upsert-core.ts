@@ -169,8 +169,24 @@ async function upsertHabitCheckInRowToApi(
   payload: Record<string, unknown>,
   localPk: string | null,
   signal?: AbortSignal,
-  _status?: string,
+  status?: string,
 ): Promise<'created' | 'updated'> {
+  // pending_update / synced：云端大概率已有行，先 PUT 避免必败 POST→409 刷屏
+  const preferPut =
+    Boolean(localPk) && (status === 'pending_update' || status === 'synced');
+
+  if (preferPut && localPk) {
+    try {
+      await apiUpdateRecord('habit_check_ins', localPk, payload, { signal });
+      return 'updated';
+    } catch (updateErr) {
+      if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+        throw updateErr;
+      }
+      // 云端无此 id：回落 POST 创建
+    }
+  }
+
   try {
     await apiCreateRecord('habit_check_ins', payload, { signal });
     return 'created';

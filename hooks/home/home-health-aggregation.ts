@@ -11,6 +11,7 @@ import { compareDatetimeDesc } from '@/lib/api-read-helpers';
 import { formatYmd } from '@/lib/date';
 import {
   fetchUserHomeHealthSlice,
+  peekUserHomeHealthSliceFromLocal,
   type HomeHealthSlice,
 } from '@/lib/repositories/health/health';
 import type {
@@ -40,6 +41,19 @@ export function formatLocalYmd(d: Date) {
 
 export async function loadDefaultHomeUser(): Promise<UserRow | null> {
   return getDefaultUser();
+}
+
+/** 骨架占位：本地 peek，权威数据仍用 loadHomeHealthSliceForUser */
+export async function peekHomeHealthSliceForUser(
+  userId: string,
+  weekAnchor: Date,
+  selected: Date,
+): Promise<HomeHealthSlice> {
+  return peekUserHomeHealthSliceFromLocal(
+    userId,
+    formatLocalYmd(weekAnchor),
+    formatLocalYmd(selected),
+  );
 }
 
 export async function loadHomeHealthSliceForUser(

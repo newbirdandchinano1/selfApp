@@ -15,8 +15,9 @@ import { useReducedMotionState } from '@/hooks/use-reduced-motion';
 import type { InitialSyncProgress } from '@/lib/api-initial-sync';
 import { hideNativeSplashWithRetry } from '@/lib/splash-hide';
 
-const MIN_SPLASH_MS = 1400;
-const FADE_OUT_MS = 420;
+/** 有本地库时只保留短品牌曝光；长等待留给真正未就绪的 exitReady */
+const MIN_SPLASH_MS = 600;
+const FADE_OUT_MS = 280;
 /** 原生 Splash 兜底隐藏：避免 onLayout 未触发时一直盖住 JS 文案/重试 */
 const NATIVE_SPLASH_FALLBACK_HIDE_MS = 800;
 

@@ -3,20 +3,37 @@
  * 对外仍经 `@/lib/repositories/finance/finance` 再导出。
  */
 
-import { ensureLocalRowForWrite } from '@/lib/api-local-row';
-import { readApiRecord } from '@/lib/api-read';
+import { ensureLocalRowForWrite, readLocalRowForWrite } from '@/lib/api-local-row';
 import { compareDatetimeDesc } from '@/lib/api-read-helpers';
 import { dedupeRowsByPrimaryKey } from '@/lib/sqlite-primary-key-dedupe';
 import { getDatabase } from '../../database.native';
 import type { FinanceAccountRow, FinanceTransactionRow } from './finance.types';
 
+/** 云端已确认不存在的账户 id；同会话内不再重复 GET */
+const missingFinanceAccountIds = new Set<string>();
+
 export async function getFinanceAccountById(id: string) {
   const pk = id.trim();
   if (!pk) return null;
-  // 写入前确保本地有行：API 能读到但 SQLite 尚未灌库时，先 seed，避免后续流水同步找不到账户
+
+  const local = await readLocalRowForWrite<FinanceAccountRow>('finance_accounts', pk);
+  if (local) {
+    missingFinanceAccountIds.delete(pk);
+    return local;
+  }
+  if (missingFinanceAccountIds.has(pk)) return null;
+
+  // 本地无行时再探云端并 seed；404 记负缓存并清悬空「最近使用」
   const ensured = await ensureLocalRowForWrite<FinanceAccountRow>('finance_accounts', pk);
-  if (ensured) return ensured;
-  return readApiRecord<FinanceAccountRow>('finance_accounts', pk, { serverFallback: true });
+  if (ensured) {
+    missingFinanceAccountIds.delete(pk);
+    return ensured;
+  }
+  missingFinanceAccountIds.add(pk);
+  void import('@/lib/finance/finance-last-used-account')
+    .then((m) => m.clearFinanceLastUsedAccountIfDeleted(pk))
+    .catch(() => {});
+  return null;
 }
 
 /**

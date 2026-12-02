@@ -3,9 +3,31 @@
  * 2.H.1：跨页共享数据门面（日界/提醒/偏好等）；非页 Hook，禁止塞入 UI 态。
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { readApiRecord } from '@/lib/api-read';
+import { fetchApiRecordByPk } from '@/lib/api-read';
 import { getDatabase } from '@/lib/database';
 import { markCloudSqliteTableDirty } from '@/lib/cloud-sql-dirty-track';
+
+/** 云端已确认缺失的 key → 过期时间；避免可选偏好反复 GET 404 挤兑队列 */
+const MISSING_SETTING_TTL_MS = 30 * 60 * 1000;
+const missingAppSettingUntil = new Map<string, number>();
+
+function isKnownMissingAppSetting(key: string): boolean {
+  const until = missingAppSettingUntil.get(key);
+  if (until == null) return false;
+  if (Date.now() >= until) {
+    missingAppSettingUntil.delete(key);
+    return false;
+  }
+  return true;
+}
+
+function markAppSettingMissing(key: string): void {
+  missingAppSettingUntil.set(key, Date.now() + MISSING_SETTING_TTL_MS);
+}
+
+function clearAppSettingMissing(key: string): void {
+  missingAppSettingUntil.delete(key);
+}
 
 /** 与历史 AsyncStorage 键一致，便于迁移与排查 */
 export const AppSettingKey = {
@@ -191,11 +213,25 @@ async function readAppSettingRawFromCache(key: string): Promise<string | null> {
 
 export async function getAppSettingRaw(key: string): Promise<string | null> {
   const cachedRaw = await readAppSettingRawFromCache(key);
-  if (cachedRaw != null) return cachedRaw;
+  if (cachedRaw != null) {
+    clearAppSettingMissing(key);
+    return cachedRaw;
+  }
+  // 已确认云端无行：同会话 / TTL 内不再打 REST（可选偏好默认值场景）
+  if (isKnownMissingAppSetting(key)) return null;
 
-  const row = await readApiRecord<{ value_json: string }>('app_settings', key, { serverFallback: true });
-  if (!row?.value_json) return null;
-  return row.value_json;
+  try {
+    const row = await fetchApiRecordByPk<{ value_json: string }>('app_settings', key);
+    if (!row?.value_json) {
+      markAppSettingMissing(key);
+      return null;
+    }
+    clearAppSettingMissing(key);
+    return row.value_json;
+  } catch {
+    // 网络失败不记负缓存，下次仍可再探
+    return null;
+  }
 }
 
 /** 读取本地设置缓存；适用于不应因缓存未命中而访问服务器的可选数据。 */
@@ -212,6 +248,7 @@ export async function getAppSetting<T>(key: string): Promise<T | null> {
 }
 
 export async function setAppSetting(key: string, value: unknown): Promise<void> {
+  clearAppSettingMissing(key);
   const db = await getDatabase();
   await migrateAppSettingsFromAsyncStorageIfNeeded();
   const value_json = serializeValue(value);

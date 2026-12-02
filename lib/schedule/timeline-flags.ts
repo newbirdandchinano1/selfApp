@@ -5,7 +5,7 @@
  * M4：App / 桌面 `timeline_write` 均默认开（两端同步发版）。
  * 停双写仍待桌面写入稳定 ≥14 天（决议 #17）。
  */
-import { AppSettingKey, getAppSettingRaw, setAppSetting } from '@/lib/app-settings-store';
+import { AppSettingKey, getAppSettingFromCache, setAppSetting } from '@/lib/app-settings-store';
 
 /**
  * 历史键：阶段 K 曾控制是否展示时间线。阶段 L 起 App 不再读取；
@@ -26,7 +26,10 @@ function parseBoolFlag(raw: string | null, defaultValue: boolean): boolean {
 
 async function loadBoolFlag(key: string, defaultValue: boolean): Promise<boolean> {
   try {
-    const raw = await getAppSettingRaw(key);
+    // 可选开关：本地未写入则用默认，不探云端（免 404 刷屏）
+    const cached = await getAppSettingFromCache<unknown>(key);
+    if (cached == null) return defaultValue;
+    const raw = typeof cached === 'string' ? cached : String(cached);
     return parseBoolFlag(raw, defaultValue);
   } catch {
     return defaultValue;

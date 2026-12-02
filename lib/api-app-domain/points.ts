@@ -12,6 +12,8 @@ async function appPointsGetBalance(opts?: { signal?: AbortSignal }): Promise<num
   const data = await apiRequest<{ balance?: number }>(`${APP_API_PREFIX}/points/balance`, {
     method: 'GET',
     signal: opts?.signal,
+    /** Phase 1 P3：不抢首屏槽 */
+    priority: 'low',
   });
   return asPoints(data?.balance);
 }

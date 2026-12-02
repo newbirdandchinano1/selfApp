@@ -195,21 +195,15 @@ export type HomeHealthSlice = {
   dayRecords: HealthRecordRow[];
 };
 
-/** 单次读表，避免首页并行多次 readApiTable 互相抢占读库上下文 */
-export async function fetchUserHomeHealthSlice(
+function buildHomeHealthSliceFromRows(
   userId: string,
   weekAnchorEndYmd: string,
   selectedYmd: string,
-  opts?: { cacheOnly?: boolean },
-): Promise<HomeHealthSlice> {
+  allRows: HealthRecordRow[],
+): HomeHealthSlice {
   const prevEndYmd = addDaysToYmd(weekAnchorEndYmd, -7);
   const weekStart = addDaysToYmd(weekAnchorEndYmd, -6);
   const prevWeekStart = addDaysToYmd(prevEndYmd, -6);
-
-  const allRows = await readApiTable<HealthRecordRow>('health_records', {
-    serverFallback: true,
-    cacheOnly: opts?.cacheOnly,
-  });
   const userRows = allRows.filter(r => healthRecordBelongsToUser(r, userId));
 
   const sortWeekRows = (a: HealthRecordRow, b: HealthRecordRow) => {
@@ -231,6 +225,38 @@ export async function fetchUserHomeHealthSlice(
   const dayTotals = dayRows.length > 0 ? sumHealthIntakeDayTotals(dayRows) : null;
 
   return { week, prevWeek, dayTotals, dayRecords };
+}
+
+/**
+ * 骨架占位用：只读本地，不替代权威数据。
+ * 权威首屏仍走 fetchUserHomeHealthSlice（REST）。
+ */
+export async function peekUserHomeHealthSliceFromLocal(
+  userId: string,
+  weekAnchorEndYmd: string,
+  selectedYmd: string,
+): Promise<HomeHealthSlice> {
+  const db = await getDatabase();
+  const allRows = db
+    ? ((await db.getAllAsync<HealthRecordRow>(
+        `SELECT * FROM health_records WHERE sync_status != 'pending_delete'`,
+      )) ?? [])
+    : [];
+  return buildHomeHealthSliceFromRows(userId, weekAnchorEndYmd, selectedYmd, allRows);
+}
+
+/** 单次 REST 读表（后端优先），避免首页并行多次 readApiTable 互相抢占 */
+export async function fetchUserHomeHealthSlice(
+  userId: string,
+  weekAnchorEndYmd: string,
+  selectedYmd: string,
+  opts?: { cacheOnly?: boolean },
+): Promise<HomeHealthSlice> {
+  const allRows = await readApiTable<HealthRecordRow>('health_records', {
+    serverFallback: true,
+    cacheOnly: opts?.cacheOnly,
+  });
+  return buildHomeHealthSliceFromRows(userId, weekAnchorEndYmd, selectedYmd, allRows);
 }
 
 /** 健康日历：单次读表后计算时间轴与完成度 */

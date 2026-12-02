@@ -1,4 +1,10 @@
-import { AppSettingKey, getAppSetting, getAppSettingRaw, setAppSetting } from '@/lib/app-settings-store';
+import {
+  AppSettingKey,
+  getAppSetting,
+  getAppSettingFromCache,
+  getAppSettingRaw,
+  setAppSetting,
+} from '@/lib/app-settings-store';
 
 export type TasksMainListView = 'projects' | 'tasks';
 
@@ -52,9 +58,14 @@ export async function saveTasksMainListView(view: TasksMainListView): Promise<vo
 
 async function loadBoolSetting(key: string, defaultValue: boolean): Promise<boolean> {
   try {
-    const raw = await getAppSettingRaw(key);
-    if (raw === '1') return true;
-    if (raw === '0') return false;
+    // 可选偏好：仅读本地；从未写入则用默认值，避免冷启动反复 GET 404
+    const cached = await getAppSettingFromCache<unknown>(key);
+    if (cached === '1' || cached === 1 || cached === true) return true;
+    if (cached === '0' || cached === 0 || cached === false) return false;
+    if (typeof cached === 'string') {
+      if (cached === '1') return true;
+      if (cached === '0') return false;
+    }
     return defaultValue;
   } catch {
     return defaultValue;

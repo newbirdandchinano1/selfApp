@@ -44,6 +44,7 @@ import type {
 import { getLogicalLocalYmd, type TasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 import { reportTabBarScroll } from '@/lib/tab-bar-auto-hide';
 import { LOCAL_TABLES, PAGE_API_KEY } from '@/hooks/finance/finance-screen-helpers';
+import { markTabHomeUiLoadEnd, markTabHomeUiLoadStart } from '@/lib/page-api-ui-load-timing';
 import React from 'react';
 
 export type UseFinanceScreenLoadDeps = {
@@ -272,7 +273,7 @@ export function useFinanceScreenLoad(deps: UseFinanceScreenLoadDeps) {
           }
           if (isStale()) return;
 
-          // 未同步或强制刷新：走 home；已有列表时本地重读（含刚记账的 pending）
+          // 未同步或强制刷新：走后端 home；已有列表时本地重读（含刚记账的 pending）
           if (forceRefresh || !financeTransactionsRef.current.length) {
             const home = await fetchFinanceHome({
               logicalToday: calendarTodayYmd,
@@ -329,15 +330,19 @@ export function useFinanceScreenLoad(deps: UseFinanceScreenLoadDeps) {
 
   const reloadPage = React.useCallback(
     async (forceRefresh = false) => {
+      markTabHomeUiLoadStart(PAGE_API_KEY, { forceRefresh });
       try {
         const result = await reload(forceRefresh);
         if (!result.ok || result.restFailed) {
           setInitialFinanceLoadPending(false);
+          markTabHomeUiLoadEnd(PAGE_API_KEY);
           return;
         }
         setInitialFinanceLoadPending(false);
+        markTabHomeUiLoadEnd(PAGE_API_KEY);
       } catch {
         setInitialFinanceLoadPending(false);
+        markTabHomeUiLoadEnd(PAGE_API_KEY);
       }
     },
     [reload],

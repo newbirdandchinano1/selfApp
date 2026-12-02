@@ -140,6 +140,15 @@ export function resolveMatrixProjectIds(projects: ProjectRow[]): string | undefi
   return trimmed.length > 0 ? trimmed.join(',') : undefined;
 }
 
+/** Phase 4：任务视图翻页受控并发（走全局队列；page=1 先拉拿 totalPages） */
+const TASKS_VIEW_PAGE_CONCURRENCY = 3;
+
+function mapTasksBootstrapRows(raw: unknown[]): Record<string, unknown>[] {
+  return raw.map((row) =>
+    normalizeTaskRowFromApi(typeof row === 'object' && row != null ? (row as Record<string, unknown>) : {}),
+  );
+}
+
 async function pullTasksViewFromApi(opts: {
   taskView: TasksPageTaskView;
   boundary: TasksDayBoundary;
@@ -150,13 +159,9 @@ async function pullTasksViewFromApi(opts: {
   signal?: AbortSignal;
 }): Promise<{ tasks: TaskRow[]; meta: TasksPageFilteredMeta | undefined }> {
   const { taskView, boundary, logicalToday, weekStart, weekEnd, projectIds, signal } = opts;
-  const allTasks: Record<string, unknown>[] = [];
-  let page = 1;
-  let totalPages = 1;
-  let firstMeta: TasksPageFilteredMeta | undefined;
-  while (page <= totalPages) {
-    throwIfAborted(signal);
-    const payload = await apiGetTasksBootstrap({
+
+  const fetchPage = (page: number) =>
+    apiGetTasksBootstrap({
       include: TASKS_PAGE_INCLUDE,
       taskView,
       logicalToday,
@@ -170,20 +175,44 @@ async function pullTasksViewFromApi(opts: {
       includeShelved: taskView === 'standaloneTodos' ? true : undefined,
       signal,
     });
-    const meta = readTasksPageFilteredMeta(payload.meta);
-    if (page === 1) {
-      firstMeta = meta;
-      totalPages =
-        typeof meta?.totalPages === 'number' && meta.totalPages > 0 ? meta.totalPages : 1;
-    }
-    const tasks = Array.isArray(payload.tasks) ? payload.tasks : [];
-    allTasks.push(
-      ...tasks.map((row) =>
-        normalizeTaskRowFromApi(typeof row === 'object' && row != null ? (row as Record<string, unknown>) : {}),
-      ),
+
+  throwIfAborted(signal);
+  const firstPayload = await fetchPage(1);
+  const firstMeta = readTasksPageFilteredMeta(firstPayload.meta);
+  const totalPages =
+    typeof firstMeta?.totalPages === 'number' && firstMeta.totalPages > 0
+      ? Math.floor(firstMeta.totalPages)
+      : 1;
+
+  const pageTasks: Record<string, unknown>[][] = new Array(Math.max(1, totalPages));
+  pageTasks[0] = mapTasksBootstrapRows(Array.isArray(firstPayload.tasks) ? firstPayload.tasks : []);
+
+  if (totalPages > 1) {
+    let nextPage = 2;
+    const workers = Array.from(
+      { length: Math.min(TASKS_VIEW_PAGE_CONCURRENCY, totalPages - 1) },
+      async () => {
+        for (;;) {
+          const page = nextPage;
+          nextPage += 1;
+          if (page > totalPages) return;
+          throwIfAborted(signal);
+          const payload = await fetchPage(page);
+          pageTasks[page - 1] = mapTasksBootstrapRows(
+            Array.isArray(payload.tasks) ? payload.tasks : [],
+          );
+        }
+      },
     );
-    page += 1;
+    await Promise.all(workers);
   }
+
+  const allTasks: Record<string, unknown>[] = [];
+  for (let i = 0; i < pageTasks.length; i++) {
+    const chunk = pageTasks[i];
+    if (chunk?.length) allTasks.push(...chunk);
+  }
+
   if (allTasks.length > 0) {
     await syncTasksPageTableRows('tasks', allTasks);
   }

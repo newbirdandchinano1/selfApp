@@ -86,7 +86,7 @@ export function clampTargetDays(raw: unknown): number | null {
   return rounded;
 }
 
-function parseSinceYmd(raw: unknown): string | undefined {
+export function parseSinceYmd(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const t = raw.trim();
   return isValidYmd(t) ? t : undefined;
@@ -144,7 +144,7 @@ export function filterCheckInsSinceYmd(
   return out;
 }
 
-function resolveBindingSinceYmd(
+export function resolveBindingSinceYmd(
   binding: ProjectProgressHabitBinding,
   projectCreatedAt?: string | null,
 ): string | undefined {

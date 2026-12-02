@@ -3,6 +3,8 @@ import { useApiLoadingOverlay } from '@/hooks/use-api-loading-overlay';
 import { useActivePageApiKey } from '@/hooks/use-active-page-api-key';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { isSkeletonLoadingTabPageKey } from '@/hooks/bridges/page-api-health-ui';
+import { TabHomeUiLoadTimingOverlay } from '@/components/ui/tab-home-ui-load-timing-overlay';
+import { isTabHomeUiLoadTimingEnabled } from '@/lib/page-api-ui-load-timing';
 import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
@@ -39,6 +41,7 @@ export function ApiLoadingShell({ children, style }: ApiLoadingShellProps) {
     <View style={styles.root}>
       <View style={[styles.content, style]}>{children}</View>
       <ApiLoadingOverlay />
+      {isTabHomeUiLoadTimingEnabled() ? <TabHomeUiLoadTimingOverlay /> : null}
     </View>
   );
 }

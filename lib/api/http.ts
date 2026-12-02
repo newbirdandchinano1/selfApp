@@ -18,8 +18,9 @@ import {
   type ApiUploadSlimOptions,
   slimRecordForMysqlApi,
 } from '@/lib/api-mysql-payload';
-import { enqueueApiRequest } from '@/lib/api-request-queue';
+import { enqueueApiRequest, type ApiRequestPriority } from '@/lib/api-request-queue';
 import { fetchWithTimeoutAndRetry, isAbortError, throwIfAborted } from '@/lib/cloud-fetch-retry';
+import { PAGE_API_RETRY } from '@/lib/page-api-timeouts';
 
 import { apiLogin, ensureApiLoggedIn } from '@/lib/api/http-auth';
 import {
@@ -70,6 +71,12 @@ type ApiRequestOptions = {
   retryOnUnauthorized?: boolean;
   /** 单次请求超时毫秒数，bootstrap 等大响应用更大的值 */
   perAttemptTimeoutMs?: number;
+  /** 覆盖默认重试次数（读默认 PAGE_API_RETRY；写超时不重试） */
+  maxAttempts?: number;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
+  /** 全局队列优先级：P1 用 high，P3 用 low */
+  priority?: ApiRequestPriority;
   /**
    * 不触发全局「正在同步数据…」全屏蒙层（后台任务、页面内自有 loading 时使用）。
    * Agent `/api/v1/ai/*` 与备忘 `ai-review` 默认视为耗时长的非阻塞请求，也会跳过蒙层。
@@ -123,6 +130,7 @@ export async function apiRequest<T = unknown>(
 
   const runOnce = async (token: string | null): Promise<T> => {
     throwIfAborted(options.signal);
+    const started = Date.now();
 
     const headers: Record<string, string> = {};
     if (!options.skipAuth && token) {
@@ -143,6 +151,7 @@ export async function apiRequest<T = unknown>(
       headers['Content-Type'] = 'application/json';
     }
 
+    const isRead = method === 'GET' || isLongAiStylePost;
     const res = await fetchWithTimeoutAndRetry(
       url,
       {
@@ -150,10 +159,42 @@ export async function apiRequest<T = unknown>(
         headers,
         ...(requestBody !== undefined ? { body: requestBody } : {}),
       },
-      { signal: options.signal, perAttemptTimeoutMs: options.perAttemptTimeoutMs },
+      {
+        signal: options.signal,
+        perAttemptTimeoutMs: options.perAttemptTimeoutMs,
+        maxAttempts: options.maxAttempts ?? PAGE_API_RETRY.maxAttempts,
+        baseDelayMs: options.baseDelayMs ?? PAGE_API_RETRY.baseDelayMs,
+        maxDelayMs: options.maxDelayMs ?? PAGE_API_RETRY.maxDelayMs,
+        // 非幂等写：禁止因单次超时自动重试；429/503 仍可按 maxAttempts 退避
+        retryOnTimeout: isRead,
+      },
     );
 
     const { parsed, text } = await parseResponseBody(res);
+    // Phase 0：DEV 慢请求 / 错误带 duration，便于和 [cloud-fetch] 对照（不刷成功快路径）
+    const isExpectedEmpty =
+      (res.status === 404 &&
+        (normalizedPath.includes('/app_settings/') ||
+          normalizedPath.includes('/finance_accounts/'))) ||
+      (res.status === 409 &&
+        method === 'POST' &&
+        normalizedPath.includes('/habit_check_ins'));
+    if (
+      __DEV__ &&
+      !isExpectedEmpty &&
+      (res.status >= 400 || Date.now() - started >= 500)
+    ) {
+      console.warn('[api]', method, normalizedPath, {
+        status: res.status,
+        durationMs: Date.now() - started,
+      });
+    } else if (__DEV__ && isExpectedEmpty) {
+      console.debug('[api]', method, normalizedPath, {
+        status: res.status,
+        durationMs: Date.now() - started,
+        note: 'expected_empty_or_upsert',
+      });
+    }
 
     const envelope = extractEnvelope(parsed);
 
@@ -243,5 +284,8 @@ export async function apiRequest<T = unknown>(
   };
 
   if (options.skipQueue) return execute();
-  return enqueueApiRequest(execute, { kind: queueKind });
+  return enqueueApiRequest(execute, {
+    kind: queueKind,
+    priority: options.priority ?? 'normal',
+  });
 }

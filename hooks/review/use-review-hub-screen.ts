@@ -31,6 +31,7 @@ import { usePageFocusReload } from '@/hooks/use-page-focus-reload';
 import type { ReviewPeriodInsightsResult } from '@/lib/ai-api-client';
 import { toUserMessage } from '@/lib/app-feedback';
 import { listUiRefreshTables } from '@/lib/page-api-scope';
+import { markTabHomeUiLoadEnd, markTabHomeUiLoadStart } from '@/lib/page-api-ui-load-timing';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import { acknowledgeInboxSources } from '@/lib/repositories/notifications/notification-inbox';
 import { hrefForReviewAiSuggestion } from '@/lib/review/review-ai-quick-create';
@@ -172,6 +173,7 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
 
   const reloadSnapshot = useCallback(
     async (forceRefresh = false) => {
+      markTabHomeUiLoadStart(REVIEW_HUB_PAGE_API_KEY, { forceRefresh });
       try {
         await wrapLoad(async () => {
           const snapshot = await loadReviewPeriodSnapshot(todayYmd);
@@ -187,6 +189,7 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
         }, forceRefresh);
       } finally {
         setLoading(false);
+        markTabHomeUiLoadEnd(REVIEW_HUB_PAGE_API_KEY);
       }
     },
     [todayYmd, wrapLoad],

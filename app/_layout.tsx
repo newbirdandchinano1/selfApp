@@ -397,15 +397,16 @@ function RootLayoutInner() {
           setDbError(null);
           setIsDbReady(true);
         }
-        await runPendingFlushGate();
+        // 体感：开屏不再 await pending 冲刷（可到 20s）；本地就绪即进主界面，冲刷改后台
+        admitAppAndSyncInBackground();
       } catch (e) {
         if (e instanceof Error && e.message === 'BOOTSTRAP_TIMEOUT') {
-          console.warn('启动初始化超时，仍继续冲刷 pending');
+          console.warn('启动初始化超时，仍继续后台冲刷 pending');
           if (mounted) {
             setSyncProgress(null);
             setIsDbReady(true);
           }
-          await runPendingFlushGate();
+          admitAppAndSyncInBackground();
           return;
         }
 

@@ -43,7 +43,10 @@ export function isTasksModuleLoadingEnabled(): boolean {
   return envFlagOn(process.env.EXPO_PUBLIC_TASKS_MODULE_LOADING_ENABLED, true);
 }
 
-/** 首屏并发上限（core 优先批次内） */
+/**
+ * 历史页内 gate 上限（已废弃于 Phase 1；首屏并发只走全局 api-request-queue）。
+ * 保留常量供自测 / 调度器默认参数兼容。
+ */
 export const TASKS_PAGE_MAX_CONCURRENCY = 3;
 
 export function patchTasksLoadState(

@@ -36,6 +36,7 @@ import {
 } from '@/hooks/tasks/tasks-prefs';
 import { notifyFrogScheduleChanged } from '@/lib/tasks/schedule-events';
 import { consumeForceFullApiRefreshAfterLocalClear } from '@/lib/page-api-session';
+import { markTabHomeUiLoadEnd, markTabHomeUiLoadStart } from '@/lib/page-api-ui-load-timing';
 import { listUiRefreshTables } from '@/lib/page-api-scope';
 import {
   fetchProjectsListForTab,
@@ -92,7 +93,6 @@ import {
   type TasksDayBoundary,
 } from '@/lib/tasks/tasks-logical-day';
 import { isAbortError } from '@/lib/cloud-fetch-retry';
-import { createConcurrencyGate } from '@/lib/tasks/tasks-page-load-scheduler';
 import {
   IDLE_TASKS_LOAD_STATE,
   isTasksModuleLoadingEnabled,
@@ -636,8 +636,6 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
 
       let pageData: Awaited<ReturnType<typeof fetchTasksPageData>>;
       let projectsListResult: Awaited<ReturnType<typeof fetchProjectsListForTab>> | null = null;
-      let habitsPromise: Promise<void> = Promise.resolve();
-      let pointsPromise: Promise<void> = Promise.resolve();
 
       if (moduleLoading) {
         setTasksLoadState((prev) =>
@@ -658,17 +656,17 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
           if (hasLocal) {
             setHasLocalTasksSnapshot(true);
             setInitialTasksLoadPending(false);
+            markTabHomeUiLoadEnd(TASKS_PAGE_API_KEY);
           }
         } catch (e) {
           if (!isAbortError(e)) console.warn('[tasks] 本地快照 paint 失败', e);
         }
 
-        const gate = createConcurrencyGate(3);
-
+        // Phase 1：去掉页内 gate(3)；并发只走全局 api-request-queue（含 priority）
         let coreData: Awaited<ReturnType<typeof fetchTasksPageCoreData>> | null = null;
         let projectsList: Awaited<ReturnType<typeof fetchProjectsListForTab>> | null = null;
 
-        const bootstrapBundle = await gate.run(async () => {
+        const bootstrapBundle = await (async () => {
           try {
             return await fetchTasksBootstrapV2Bundle({
               projectTab,
@@ -682,14 +680,14 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
             if (!isAbortError(e)) console.warn('[tasks] bootstrap-v2 失败', e);
             return null;
           }
-        });
+        })();
 
         if (bootstrapBundle) {
           coreData = bootstrapBundle.core;
           projectsList = bootstrapBundle.projectsList;
         } else {
           const [core, projectsListRes] = await Promise.all([
-            gate.run(async () => {
+            (async () => {
               try {
                 return await fetchTasksPageCoreData({
                   boundary: dayBoundary,
@@ -701,8 +699,8 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
                 if (!isAbortError(e)) console.warn('[tasks] core 加载失败', e);
                 return null;
               }
-            }),
-            gate.run(async () => {
+            })(),
+            (async () => {
               try {
                 return await fetchProjectsListForTab(projectTab, {
                   hideCompletedProjectTasks: effectiveHideCompleted,
@@ -715,7 +713,7 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
                 if (!isAbortError(err)) console.warn('加载项目列表 API 失败，回退本地组树', err);
                 return null;
               }
-            }),
+            })(),
           ]);
           coreData = core;
           projectsList = projectsListRes;
@@ -747,27 +745,22 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
           };
           setHasLocalTasksSnapshot(true);
           setInitialTasksLoadPending(false);
+          markTabHomeUiLoadEnd(TASKS_PAGE_API_KEY);
         } else {
           pageData = await fetchTasksPageData({ boundary: dayBoundary, forceLocal: true });
           if (isStale()) return;
         }
 
-        void gate
-          .run(async () => {
-            try {
-              await syncTasksTableFromApi({ forceRefresh: forceNet, signal });
-            } catch (e) {
-              if (!isAbortError(e)) console.warn('[tasks] 后台 tasks sync 失败', e);
-            }
-          })
-          .catch(() => undefined);
+        void syncTasksTableFromApi({ forceRefresh: forceNet, signal }).catch((e) => {
+          if (!isAbortError(e)) console.warn('[tasks] 后台 tasks sync 失败', e);
+        });
 
         const earlyProjects = projectsListResult
           ? reconcileProjectRowsForTab(pageData.projects, projectsListResult.projects, projectTab)
           : pageData.projects;
 
-        habitsPromise = gate
-          .run(async () => loadHabits({ signal }))
+        // P3：habits / points 不阻塞 reload 完成态（priority=low 已在 endpoint 侧）
+        void loadHabits({ signal })
           .then((ok) => {
             if (!isStale()) setTasksLoadState((p) => markModuleResult(p, 'habits', ok !== false));
           })
@@ -777,33 +770,7 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
             setTasksLoadState((p) => markModuleResult(p, 'habits', false));
           });
 
-        try {
-          const matrix = await gate.run(() =>
-            fetchMatrixWeekTasks({
-              boundary: dayBoundary,
-              projectIds: resolveMatrixProjectIds(earlyProjects),
-              projects: earlyProjects,
-              serverFallback: true,
-              forceRefresh: forceNet,
-              signal,
-            }),
-          );
-          if (isStale()) return;
-          pageData = {
-            ...pageData,
-            matrixWeekTasks: matrix.tasks,
-            matrixServerFiltered: matrix.serverFiltered,
-            filtersVersion: pageData.filtersVersion ?? matrix.filtersVersion,
-          };
-          setTasksLoadState((p) => markModuleResult(p, 'matrix', true));
-        } catch (e) {
-          if (isAbortError(e) || isStale()) return;
-          console.warn('[tasks] matrixWeek 加载失败', e);
-          setTasksLoadState((p) => markModuleResult(p, 'matrix', false));
-        }
-
-        pointsPromise = gate
-          .run(async () => getPointsBalance({ serverFallback: true }))
+        void getPointsBalance({ serverFallback: true })
           .then((balance) => {
             if (isStale()) return;
             setPointsBalance(balance);
@@ -814,9 +781,34 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
             if (__DEV__) console.warn('加载积分余额失败', err);
             setTasksLoadState((p) => markModuleResult(p, 'points', false));
           });
+
+        // P2：matrix 后台填充，不阻塞主列表可交互
+        void fetchMatrixWeekTasks({
+          boundary: dayBoundary,
+          projectIds: resolveMatrixProjectIds(earlyProjects),
+          projects: earlyProjects,
+          serverFallback: true,
+          forceRefresh: forceNet,
+          signal,
+        })
+          .then((matrix) => {
+            if (isStale()) return;
+            setMatrixWeekTasks(matrix.tasks);
+            setTasksLoadState((p) => markModuleResult(p, 'matrix', true));
+          })
+          .catch((e) => {
+            if (isAbortError(e) || isStale()) return;
+            console.warn('[tasks] matrixWeek 加载失败', e);
+            setTasksLoadState((p) => markModuleResult(p, 'matrix', false));
+          });
       } else {
-        habitsPromise = loadHabits().then(() => undefined);
-        pointsPromise = getPointsBalance({ serverFallback: true })
+        // 旧路径：仍不阻塞首屏完成态，habits/points 后台填充
+        void loadHabits()
+          .then(() => undefined)
+          .catch((err) => {
+            if (__DEV__) console.warn('加载习惯失败', err);
+          });
+        void getPointsBalance({ serverFallback: true })
           .then((balance) => {
             if (!isStale()) setPointsBalance(balance);
           })
@@ -981,25 +973,38 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
         }
       }
 
-      try {
-        const habitSync = await syncAllHabitBoundTaskCompletions({ allTasks: cachedTasks });
-        if (isStale()) return;
-        if (habitSync.completedTasks.length > 0) {
-          cachedTasks = await getTasks(localTaskOpts);
-          await loadTasks({ forceLocal: true });
-          if (isStale()) return;
-          await loadProjectTasks(workingRows, projectTaskOpts({ preloadedTasks: cachedTasks }));
-          if (isStale()) return;
-        }
-      } catch (err) {
-        console.warn('批量同步习惯绑定任务失败', err);
-      }
-
       if (taskRolled > 0) {
         await loadProjectTasks(workingRows, projectTaskOpts({ preloadedTasks: cachedTasks }));
         if (isStale()) return;
       }
-      await Promise.all([habitsPromise, pointsPromise]);
+
+      // Phase 1：习惯绑定衍生同步挪到 coreReady 后的空闲任务，失败只 warn，不拖首屏
+      const idleTasksSnapshot = cachedTasks;
+      const idleWorkingRows = workingRows;
+      const runHabitBoundIdle = () => {
+        void syncAllHabitBoundTaskCompletions({ allTasks: idleTasksSnapshot })
+          .then(async (habitSync) => {
+            if (isStale()) return;
+            if (habitSync.completedTasks.length === 0) return;
+            const refreshed = await getTasks(localTaskOpts);
+            await loadTasks({ forceLocal: true });
+            if (isStale()) return;
+            await loadProjectTasks(idleWorkingRows, projectTaskOpts({ preloadedTasks: refreshed }));
+          })
+          .catch((err) => {
+            console.warn('批量同步习惯绑定任务失败', err);
+          });
+      };
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => {
+          if (!isStale()) runHabitBoundIdle();
+        });
+      } else {
+        setTimeout(() => {
+          if (!isStale()) runHabitBoundIdle();
+        }, 0);
+      }
+      // P3（habits/points/matrix）已在上方 fire-and-forget，此处不再 await
     },
     [
       hideCompletedProjectTasks,
@@ -1015,16 +1020,19 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
 
   const reloadPage = React.useCallback(
     async (forceRefresh = false) => {
+      markTabHomeUiLoadStart(TASKS_PAGE_API_KEY, { forceRefresh });
       try {
         await wrapLoad(async () => {
           await reload(forceRefresh);
         }, forceRefresh);
         setInitialTasksLoadPending(false);
+        markTabHomeUiLoadEnd(TASKS_PAGE_API_KEY);
         setHasLocalTasksSnapshot(true);
         setCompletionHeatmapReloadToken((n) => n + 1);
       } catch (e) {
         if (!isAbortError(e)) {
           setInitialTasksLoadPending(false);
+          markTabHomeUiLoadEnd(TASKS_PAGE_API_KEY);
         }
       }
     },

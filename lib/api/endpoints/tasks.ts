@@ -112,8 +112,8 @@ export async function apiGetTasksCatalog(params?: {
   return apiRequest<TasksCatalogPayload>(`/api/app/pages/tasks/catalog${qs}`, {
     method: 'GET',
     signal: params?.signal,
-    /** 阶段 A/D3：core 5s */
     perAttemptTimeoutMs: PAGE_API_TIMEOUTS_MS.core,
+    priority: 'high',
   });
 }
 
@@ -304,13 +304,14 @@ export async function apiGetTasksBootstrap(
     page: params?.page,
     limit: params?.limit,
   });
-  // 阶段 A/D3：core/taskView 5s；无 taskView 大包服务端 B1 默认 410，客户端勿再依赖
+  // Phase 1：taskView / core 走 high；无 taskView 大包为后台 sync
   return apiRequest<TasksBootstrapPayload>(`/api/app/pages/tasks${qs}`, {
     method: 'GET',
     signal: params?.signal,
     perAttemptTimeoutMs: params?.taskView
       ? PAGE_API_TIMEOUTS_MS.core
       : PAGE_API_TIMEOUTS_MS.backgroundSync,
+    priority: params?.taskView ? 'high' : 'low',
   });
 }
 
@@ -366,8 +367,8 @@ export async function apiGetTasksHabitsGrid(params?: {
   return apiRequest<HabitsGridPayload>(`/api/app/pages/tasks/habits-grid${qs}`, {
     method: 'GET',
     signal: params?.signal,
-    /** 阶段 A/D3：habits 3s */
     perAttemptTimeoutMs: PAGE_API_TIMEOUTS_MS.habits,
+    priority: 'low',
   });
 }
 
@@ -430,8 +431,8 @@ export async function apiGetTasksCompletionHeatmap(params?: {
   return apiRequest<CompletionHeatmapPayload>(`/api/app/pages/tasks/completion-heatmap${qs}`, {
     method: 'GET',
     signal: params?.signal,
-    /** 阶段 A/D3：heatmap 8s */
     perAttemptTimeoutMs: PAGE_API_TIMEOUTS_MS.heatmap,
+    priority: 'low',
   });
 }
 
@@ -630,6 +631,7 @@ export async function apiGetTasksBootstrapV2(
     method: 'GET',
     signal: params?.signal,
     perAttemptTimeoutMs: PAGE_API_TIMEOUTS_MS.core,
+    priority: 'high',
   });
 }
 
@@ -667,8 +669,8 @@ export async function apiGetProjectsList(
   const data = await apiRequest<PageListResponse<ApiProjectListItem>>(`/api/app/pages/projects${qs}`, {
     method: 'GET',
     signal: params?.signal,
-    /** 阶段 A/D3：projects 5s */
     perAttemptTimeoutMs: PAGE_API_TIMEOUTS_MS.projects,
+    priority: 'high',
   });
   const result = {
     list: Array.isArray(data?.list) ? data.list : [],

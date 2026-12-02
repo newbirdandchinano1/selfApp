@@ -68,6 +68,7 @@
     "test:progress-counters": "node scripts/test-progress-counters.mjs",
     "test:api-request-queue": "node scripts/test-api-request-queue.mjs",
     "test:write-then-read-lag": "node scripts/test-write-then-read-lag.mjs",
+    "bench:tab-home-api": "node scripts/bench-tab-home-api-load.mjs",
     "test:schedule-timed-virtual-long-span": "npx --yes tsx scripts/test-schedule-timed-virtual-long-span.mjs",
     "test:schedule-frog-invariants": "node scripts/test-schedule-frog-invariants.mjs",
     "test:notification-assistant-commit": "node scripts/test-notification-assistant-commit.mjs",

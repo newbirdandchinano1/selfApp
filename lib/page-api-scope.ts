@@ -108,8 +108,12 @@ export const TABLE_CHILD_PAGE_DIRTY_MAP: Record<string, string[]> = {
   wardrobe_body_profile: ['my-wardrobe'],
 };
 
-/** 走专用 page API、禁止通用 List 全表同步的 Tab */
+/**
+ * 走专用读路径、禁止通用 List 全表同步的 Tab。
+ * 健康首页也列入：首次 focus 不再串行 List 多表（可拖数秒骨架）；数据靠 bootstrap / SyncManager。
+ */
 const PAGE_API_ONLY_TABS: ReadonlySet<string> = new Set([
+  TAB_PAGE_KEYS.health,
   TAB_PAGE_KEYS.tasks,
   TAB_PAGE_KEYS.finance,
   TAB_PAGE_KEYS.review,
