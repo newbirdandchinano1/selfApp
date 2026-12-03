@@ -42,6 +42,7 @@ import {
 } from '@/hooks/tasks/habit-detail-helpers';
 import { HeatCellFade, SparkGrowBar } from '@/components/tasks/habit-detail-widgets';
 import { habitDetailStyles as styles } from '@/components/tasks/habit-detail.styles';
+import { pad2 } from '@/hooks/tasks/add-habit-form';
 import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';

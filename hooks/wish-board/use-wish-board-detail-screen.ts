@@ -2,20 +2,33 @@
  * useWishBoardDetailScreen（2.G.7）：无 JSX。
  */
 import { formatWishBoxPoints, wishBoxTintWash, type WishBoxPalette, type WishBoxShadowSet } from '@/constants/wish-box-ui';
-import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
+import { useWishBoxTheme } from '@/hooks/use-wish-box-theme';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
-import { useWishBoardData } from '@/hooks/use-wish-board-data';
+import { DETAIL_PAGE_KEY, useWishBoardData } from '@/hooks/use-wish-board-data';
 import { toast } from '@/lib/app-feedback';
 import { resolveWishBoardIconOption } from '@/lib/constants/wish-board-icons';
 import { formatSignedMoneyTrunc2 } from '@/lib/finance/finance-net-worth';
-import { evaluateWishBoardRedeemEligibilitySync, formatAvailableFromLabel, formatWishHabitConditionMeta, redeemWishBoardItem, type WishBoardRedeemConditionCheck } from '@/hooks/wish-board/wish-board-entity-writes';
-import type { WishRedeemRecord } from '@/lib/repositories/wish-board/wish-board.types';
+import {
+  evaluateWishBoardRedeemEligibilitySync,
+  formatAvailableFromLabel,
+  formatWishHabitConditionMeta,
+  getWishBoardItemById,
+  redeemWishBoardItem,
+  type WishBoardRedeemConditionCheck,
+} from '@/hooks/wish-board/wish-board-entity-writes';
+import type { WishBoardItemRow, WishRedeemRecord } from '@/lib/repositories/wish-board/wish-board.types';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+
+function resolveRouteId(raw: string | string[] | undefined): string {
+  if (typeof raw === 'string') return raw.trim();
+  if (Array.isArray(raw) && typeof raw[0] === 'string') return raw[0].trim();
+  return '';
+}
 
 function buildNoteText(input: {
   item: {
@@ -450,11 +463,10 @@ const {
   c,
   shadows
 } = useWishBoxTheme();
-const styles = useWishStyles(makeStyles);
 const params = useLocalSearchParams<{
-  id: string;
+  id: string | string[];
 }>();
-const id = typeof params.id === 'string' ? params.id : '';
+const id = resolveRouteId(params.id);
 const {
   enabled: reduceMotion,
   ready: motionReady
@@ -467,13 +479,40 @@ const {
   tasks,
   currentNetWorth,
   entityLookups,
-  loading,
+  loading: boardLoading,
   loadError,
   reload,
   refreshControl,
   notifyAncestorsDataChanged
-} = useWishBoardData();
-const item = React.useMemo(() => items.find(i => i.id === id) ?? null, [items, id]);
+} = useWishBoardData(DETAIL_PAGE_KEY);
+const [fetchedItem, setFetchedItem] = React.useState<WishBoardItemRow | null>(null);
+const [itemFetchDone, setItemFetchDone] = React.useState(false);
+React.useEffect(() => {
+  let cancelled = false;
+  if (!id) {
+    setFetchedItem(null);
+    setItemFetchDone(true);
+    return;
+  }
+  setItemFetchDone(false);
+  void (async () => {
+    try {
+      const row = await getWishBoardItemById(id);
+      if (!cancelled) setFetchedItem(row);
+    } catch {
+      if (!cancelled) setFetchedItem(null);
+    } finally {
+      if (!cancelled) setItemFetchDone(true);
+    }
+  })();
+  return () => {
+    cancelled = true;
+  };
+}, [id]);
+const itemFromList = React.useMemo(() => items.find(i => i.id === id) ?? null, [items, id]);
+const item = itemFromList ?? fetchedItem;
+/** 列表 inflight 被抢跑时 boardLoading 会假完成；按 id 拉到之前保持加载态 */
+const loading = Boolean(id) && !item && (!itemFetchDone || boardLoading);
 const eligibility = React.useMemo(() => {
   if (!item) return null;
   return evaluateWishBoardRedeemEligibilitySync(item, balance, {
@@ -549,15 +588,17 @@ const onGapAction = (kind: string, id?: string) => {
   }
 };
 const typeLabel = isRepeat ? '可重复兑换' : '一次性 · 兑换后结束';
-const noteText = buildNoteText({
-  item,
-  isRepeat,
-  isRedeemedOnce,
-  eligibility,
-  pendingCount,
-  pointsShortfall,
-  records
-});
+const noteText = item
+  ? buildNoteText({
+      item,
+      isRepeat,
+      isRedeemedOnce,
+      eligibility,
+      pendingCount,
+      pointsShortfall,
+      records,
+    })
+  : null;
 const ctaLabel = isRedeemedOnce
   ? '已兑换'
   : canRedeem

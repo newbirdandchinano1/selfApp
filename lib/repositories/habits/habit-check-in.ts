@@ -13,51 +13,117 @@ export function habitCheckInRowId(habitId: string, recordDateYmd: string): strin
 function notifyHabitsTodayWidget(): void {
 }
 
-let habitCheckInApiSyncChain: Promise<void> = Promise.resolve();
-
-/** 将 habit_check_ins 待同步行推送到 REST；补卡/撤销后应 `awaitSync: true` 再 reload */
+/** @deprecated 打卡已改为 API-first；保留给旧调用方兜底推送 */
 export async function pushHabitCheckInChangesToApi(opts?: { awaitSync?: boolean }): Promise<void> {
   const { markApiTableDirty } = await import('@/lib/api-incremental-sync');
   markApiTableDirty('habit_check_ins');
-
-  const run = async () => {
-    const { requestPush } = await import('@/lib/sync-manager');
+  const { requestPush } = await import('@/lib/sync-manager');
+  const shouldAwait = opts?.awaitSync !== false;
+  if (!shouldAwait) {
+    void requestPush({ quiet: true, onlyTables: ['habit_check_ins', 'habits'] });
+    return;
+  }
+  try {
     await requestPush({
       awaitSync: true,
       rethrow: true,
       quiet: true,
       onlyTables: ['habit_check_ins', 'habits'],
     });
-    void requestPush();
-  };
+  } catch (e) {
+    const detail = e instanceof Error && e.message.trim() ? e.message : '未知错误';
+    throw new Error(`打卡未确认落库：${detail}\n请检查网络或登录状态后重试。`);
+  }
+}
 
-  const isNonBlockingSyncNoise = (e: unknown): boolean => {
-    const msg = e instanceof Error ? e.message : String(e);
-    return /积分钱包|已有更新版本|过期数据覆盖|points_wallet/i.test(msg);
-  };
-
-  const task = habitCheckInApiSyncChain.then(run);
-  habitCheckInApiSyncChain = task.catch(() => {});
-
-  if (opts?.awaitSync) {
-    try {
-      await task;
-    } catch (e) {
-      // 打卡本地已落库；积分钱包 OCC 等无关失败不得阻断打卡/撤销
-      if (isNonBlockingSyncNoise(e)) {
-        if (__DEV__) console.warn('[habit-check-in] 忽略无关同步失败（本地打卡已保存）', e);
-        void import('@/lib/sync-manager').then(m => m.requestPush());
-        return;
-      }
-      const detail = e instanceof Error && e.message.trim() ? e.message : '未知错误';
-      throw new Error(`本地已保存，但同步到服务器失败：${detail}\n请检查网络或登录状态后重试。`);
+/** 打卡前确保习惯已在服务端（外键）；pending 时作用域推送习惯表 */
+async function ensureHabitOnServerForCheckIn(habitId: string): Promise<void> {
+  const { readLocalRowForWrite, ensureLocalRowPresent } = await import('@/lib/api-local-row');
+  const local = await readLocalRowForWrite<Record<string, unknown>>('habits', habitId);
+  if (!local) {
+    const ok = await ensureLocalRowPresent('habits', habitId);
+    if (!ok) {
+      throw new Error('习惯尚未同步到服务器，无法打卡。请返回列表刷新后重试。');
     }
     return;
   }
-
-  void task.catch(e => {
-    if (__DEV__) console.warn('[habit-check-in] 后台同步到服务器失败', e);
+  const status = String(local.sync_status ?? '');
+  if (status !== 'pending_create' && status !== 'pending_update') return;
+  const { requestPush } = await import('@/lib/sync-manager');
+  await requestPush({
+    awaitSync: true,
+    rethrow: true,
+    quiet: true,
+    onlyTables: ['habits'],
   });
+}
+
+async function persistHabitCheckInOnServer(params: {
+  id: string;
+  habitId: string;
+  recordDateYmd: string;
+  count: number;
+  preferUpdate: boolean;
+  expectedRev?: number | null;
+  createdAt?: string | null;
+}): Promise<Record<string, unknown>> {
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    ApiRequestError,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  await ensureApiLoggedIn();
+  const { formatWallClockDatetimeLocal } = await import('@/lib/api-mysql-datetime');
+  const now = formatWallClockDatetimeLocal(new Date());
+  const payload = attachPushOccFields({
+    id: params.id,
+    habit_id: params.habitId,
+    record_date: params.recordDateYmd,
+    count: params.count,
+    created_at: params.createdAt || now,
+    updated_at: now,
+    expected_rev: params.expectedRev ?? 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    if (params.preferUpdate) {
+      try {
+        const updated = await apiUpdateRecord<Record<string, unknown>>(
+          'habit_check_ins',
+          params.id,
+          payload,
+        );
+        return assertCrudRowPersisted(updated, '打卡');
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+      }
+    }
+    try {
+      const created = await apiCreateRecord<Record<string, unknown>>('habit_check_ins', payload);
+      return assertCrudRowPersisted(created, '打卡');
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      const updated = await apiUpdateRecord<Record<string, unknown>>(
+        'habit_check_ins',
+        params.id,
+        payload,
+      );
+      return assertCrudRowPersisted(updated, '打卡');
+    }
+  } catch (e) {
+    throw formatServerFirstWriteError('打卡', e);
+  }
 }
 
 async function loadActiveHabitIds(): Promise<Set<string>> {
@@ -176,7 +242,8 @@ export async function listHabitCheckInMetaByHabitId(habitId: string): Promise<Ha
 }
 
 /**
- * 写入某日次数：count<=0 时删除该日记录（未同步过的行直接物理删除）。
+ * 写入某日次数：先打后端，成功后再灌本地。
+ * count<=0 时先 DELETE 后端再清本地（未上云的 pending 行只清本地）。
  * `keepZeroRecord` 为 true 时写入 count=0（戒除习惯「保持戒除」确认）。
  */
 export async function upsertHabitDayCount(
@@ -189,93 +256,80 @@ export async function upsertHabitDayCount(
   if (!db) {
     throw new Error('本地数据库不可用，无法保存打卡');
   }
-  if (count <= 0 && !opts?.keepZeroRecord) {
-    const existingRows = await db.getAllAsync<{ id: string; sync_status: string }>(
-      `SELECT id, sync_status FROM habit_check_ins WHERE habit_id = ? AND record_date = ?`,
-      [habitId, recordDateYmd],
-    );
-    if (!existingRows?.length) return;
-    for (const existing of existingRows) {
-      if (existing.sync_status === 'pending_create' || existing.sync_status === 'pending_delete') {
-        await db.runAsync(`DELETE FROM habit_check_ins WHERE id = ?`, [existing.id]);
-      } else {
-        await db.runAsync(
-          `UPDATE habit_check_ins
-            SET updated_at = datetime('now'),
-                sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_delete' ELSE sync_status END
-            WHERE id = ?`,
-          [existing.id],
-        );
-      }
-    }
-    invalidateInflightApiTableFetch('habit_check_ins');
-    await pushHabitCheckInChangesToApi({ awaitSync: true });
-    notifyHabitsTodayWidget();
-    return;
-  }
 
-  const existingRows = await db.getAllAsync<{ id: string; sync_status: string; count: number }>(
-    `SELECT id, sync_status, count FROM habit_check_ins WHERE habit_id = ? AND record_date = ?`,
+  await ensureHabitOnServerForCheckIn(habitId);
+
+  const existingRows = await db.getAllAsync<{
+    id: string;
+    sync_status: string;
+    count: number;
+    server_rev?: number | null;
+    created_at?: string | null;
+  }>(
+    `SELECT id, sync_status, count, server_rev, created_at
+       FROM habit_check_ins WHERE habit_id = ? AND record_date = ?`,
     [habitId, recordDateYmd],
   );
-  const activeRows = (existingRows ?? []).filter((r) => r.sync_status !== 'pending_delete');
-  const deletedRows = (existingRows ?? []).filter((r) => r.sync_status === 'pending_delete');
 
-  if (activeRows.length > 0 || deletedRows.length > 0) {
-    // 优先复用有效行中次数最高的，减少对齐期间误删高 count 行
-    const keep =
-      activeRows.slice().sort(
-        (a, b) =>
-          Math.max(0, Math.floor(Number(b.count) || 0)) -
-          Math.max(0, Math.floor(Number(a.count) || 0)),
-      )[0] ?? deletedRows[0];
-    if (!keep) return;
-    const nextStatus =
-      keep.sync_status === 'pending_delete' || keep.sync_status === 'synced'
-        ? 'pending_update'
-        : keep.sync_status;
-    await db.runAsync(
-      `UPDATE habit_check_ins
-        SET count = ?,
-            updated_at = datetime('now'),
-            sync_status = ?
-        WHERE id = ?`,
-      [count, nextStatus, keep.id]
-    );
-    // 同日重复行清掉，避免后续读到旧 count
-    for (const extra of [...activeRows, ...deletedRows].filter((r) => r.id !== keep.id)) {
-      if (extra.sync_status === 'pending_create') {
-        await db.runAsync(`DELETE FROM habit_check_ins WHERE id = ?`, [extra.id]);
-      } else {
-        await db.runAsync(
-          `UPDATE habit_check_ins
-            SET updated_at = datetime('now'),
-                sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_delete' ELSE sync_status END
-            WHERE id = ? AND sync_status != 'pending_delete'`,
-          [extra.id],
-        );
-        // 已是 pending_delete 的多余行直接删掉，减少干扰
-        if (extra.sync_status === 'pending_delete') {
-          await db.runAsync(`DELETE FROM habit_check_ins WHERE id = ?`, [extra.id]);
+  if (count <= 0 && !opts?.keepZeroRecord) {
+    if (!existingRows?.length) return;
+    const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    await ensureApiLoggedIn();
+    for (const existing of existingRows) {
+      const neverSynced = existing.sync_status === 'pending_create';
+      if (!neverSynced) {
+        try {
+          await apiDeleteRecord('habit_check_ins', existing.id, {
+            expectedRev: Number(existing.server_rev ?? 0) || null,
+          });
+        } catch (e) {
+          if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+            throw formatServerFirstWriteError('打卡', e);
+          }
         }
       }
+      await db.runAsync(`DELETE FROM habit_check_ins WHERE id = ?`, [existing.id]);
     }
     invalidateInflightApiTableFetch('habit_check_ins');
-    await pushHabitCheckInChangesToApi({ awaitSync: true });
     notifyHabitsTodayWidget();
     return;
   }
 
-  const id = habitCheckInRowId(habitId, recordDateYmd);
-  await db.runAsync(
-    `INSERT INTO habit_check_ins (
-      id, habit_id, record_date, count,
-      created_at, updated_at, sync_status
-    ) VALUES (?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create')`,
-    [id, habitId, recordDateYmd, count]
+  const activeRows = (existingRows ?? []).filter((r) => r.sync_status !== 'pending_delete');
+  const deletedRows = (existingRows ?? []).filter((r) => r.sync_status === 'pending_delete');
+  const keep =
+    activeRows.slice().sort(
+      (a, b) =>
+        Math.max(0, Math.floor(Number(b.count) || 0)) -
+        Math.max(0, Math.floor(Number(a.count) || 0)),
+    )[0] ?? deletedRows[0];
+
+  const id = keep?.id ?? habitCheckInRowId(habitId, recordDateYmd);
+  const preferUpdate = Boolean(
+    keep &&
+      keep.sync_status !== 'pending_create' &&
+      (Number(keep.server_rev ?? 0) > 0 || keep.sync_status === 'synced' || keep.sync_status === 'pending_update'),
   );
+
+  const { hydrateLocalFromServerRow } = await import('@/lib/api/server-first-write');
+  const serverRow = await persistHabitCheckInOnServer({
+    id,
+    habitId,
+    recordDateYmd,
+    count,
+    preferUpdate,
+    expectedRev: Number(keep?.server_rev ?? 0) || 0,
+    createdAt: keep?.created_at ?? null,
+  });
+  await hydrateLocalFromServerRow('habit_check_ins', serverRow);
+
+  // 清同日多余本地行，避免读到旧 count
+  for (const extra of [...activeRows, ...deletedRows].filter((r) => r.id !== id)) {
+    await db.runAsync(`DELETE FROM habit_check_ins WHERE id = ?`, [extra.id]);
+  }
+
   invalidateInflightApiTableFetch('habit_check_ins');
-  await pushHabitCheckInChangesToApi({ awaitSync: true });
   notifyHabitsTodayWidget();
 }
 

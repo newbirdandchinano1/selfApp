@@ -184,7 +184,8 @@ async function upsertHabitCheckInRowToApi(
 
   if (preferPut && localPk) {
     try {
-      await apiUpdateRecord('habit_check_ins', localPk, payload, { signal });
+      const updated = await apiUpdateRecord('habit_check_ins', localPk, payload, { signal });
+      await ackLocalRowAfterPushSuccess('habit_check_ins', 'id', localPk, updated);
       return 'updated';
     } catch (updateErr) {
       if (await applyPushOccConflict('habit_check_ins', localPk, updateErr)) return 'occ';
@@ -196,7 +197,10 @@ async function upsertHabitCheckInRowToApi(
   }
 
   try {
-    await apiCreateRecord('habit_check_ins', payload, { signal });
+    const created = await apiCreateRecord('habit_check_ins', payload, { signal });
+    if (localPk) {
+      await ackLocalRowAfterPushSuccess('habit_check_ins', 'id', localPk, created);
+    }
     return 'created';
   } catch (createErr) {
     if (localPk && (await applyPushOccConflict('habit_check_ins', localPk, createErr))) {
@@ -206,7 +210,8 @@ async function upsertHabitCheckInRowToApi(
     if (!localPk) throw createErr;
 
     try {
-      await apiUpdateRecord('habit_check_ins', localPk, payload, { signal });
+      const updated = await apiUpdateRecord('habit_check_ins', localPk, payload, { signal });
+      await ackLocalRowAfterPushSuccess('habit_check_ins', 'id', localPk, updated);
       return 'updated';
     } catch (updateErr) {
       if (await applyPushOccConflict('habit_check_ins', localPk, updateErr)) return 'occ';
@@ -223,8 +228,9 @@ async function upsertHabitCheckInRowToApi(
     if (!serverId) throw createErr;
 
     try {
-      await apiUpdateRecord('habit_check_ins', serverId, payload, { signal });
+      const updated = await apiUpdateRecord('habit_check_ins', serverId, payload, { signal });
       await realignLocalHabitCheckInId(localPk, serverId);
+      await ackLocalRowAfterPushSuccess('habit_check_ins', 'id', serverId, updated);
       return 'updated';
     } catch (realignUpdateErr) {
       if (await applyPushOccConflict('habit_check_ins', serverId, realignUpdateErr)) return 'occ';

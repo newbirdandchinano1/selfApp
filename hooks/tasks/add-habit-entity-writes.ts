@@ -9,8 +9,10 @@ import {
   cancelHabitReminder,
   syncHabitReminder as syncHabitReminderService,
 } from '@/lib/services/habit-reminder';
-import { markTablesDirty, requestQuietPush } from '@/lib/services/page-dirty-push';
+import { flushPendingTables, markTablesDirty, requestQuietPush } from '@/lib/services/page-dirty-push';
 import { syncScheduleSlotRemindersForHabit } from '@/lib/tasks/schedule-slot-reminder-notifications';
+
+const HABIT_SAVE_SYNC_TABLES = ['habits', 'tags', 'tag_links'] as const;
 
 export async function loadHabitContexts() {
   return getHabitContexts();
@@ -33,11 +35,21 @@ export async function deleteHabitEntity(habitId: string) {
 }
 
 export async function markHabitTablesDirty() {
-  await markTablesDirty(['habits', 'tags', 'tag_links']);
+  await markTablesDirty([...HABIT_SAVE_SYNC_TABLES]);
 }
 
 export async function pushSync() {
   requestQuietPush();
+}
+
+/** 后端权威：习惯新建/编辑必须确认上云后才算成功 */
+export async function flushHabitCreation() {
+  await flushPendingTables([...HABIT_SAVE_SYNC_TABLES], {
+    awaitSync: true,
+    rethrow: true,
+    quiet: true,
+    onlyTables: [...HABIT_SAVE_SYNC_TABLES],
+  });
 }
 
 export async function getCheckInsByHabit(habitId: string) {

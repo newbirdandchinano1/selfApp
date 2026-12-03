@@ -98,7 +98,7 @@ async function ensureProjectRefsFromTaskSnapshot(
   }
 }
 
-/** server-authoritative：先写本地 SQLite（即时 UI），再由脏表队列推送后端 */
+/** 后端权威：经 updateTask 先打 REST，成功后再灌本地 */
 export async function persistTaskPatchToApi(
   taskId: string,
   patch: TaskApiPatch,
@@ -118,30 +118,6 @@ export async function persistTaskPatchToApi(
   await ensureTaskCategoryMirrorFromSnapshot(merged);
   await ensureProjectRefsFromTaskSnapshot(merged, parentRow);
 
-  if (true) {
-    await updateTask(taskId, merged as UpdateTaskInput);
-    invalidateInflightApiTableFetch('tasks');
-    const { markCloudSqliteTableDirty } = await import('@/lib/cloud-sql-dirty-track');
-    markCloudSqliteTableDirty('tasks');
-    return;
-  }
-
-  const { apiPatchRecord, ensureApiLoggedIn } = await import('@/lib/api-client');
-  const { fetchApiRecordByPk } = await import('@/lib/api-read');
-  const { syncApiReadResultToLocal } = await import('@/lib/api-read-local-sync');
-
-  await ensureApiLoggedIn();
-  await apiPatchRecord('tasks', taskId, merged);
+  await updateTask(taskId, merged as UpdateTaskInput);
   invalidateInflightApiTableFetch('tasks');
-
-  try {
-    await fetchApiRecordByPk('tasks', taskId);
-  } catch (e) {
-    if (__DEV__) console.warn('[task-api-write] 拉取服务端任务同步本地失败，尝试快照', e);
-    if (taskRowSnapshot) {
-      const { children: _children, ...snapshotRow } = taskRowSnapshot;
-      const row = { ...snapshotRow, id: taskId, ...merged };
-      await syncApiReadResultToLocal('tasks', row);
-    }
-  }
 }

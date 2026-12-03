@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { newMutationId } from '@/lib/sync-write-meta';
 
 /**

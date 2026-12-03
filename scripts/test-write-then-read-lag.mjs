@@ -1,6 +1,6 @@
 /**
  * 写后读卡：可执行自证（不依赖真机 UI）。
- * 1) 源码不变量：写后保留冷却、forceApi≠forceRefresh、任务写不 awaitSync
+ * 1) 源码不变量：写后保留冷却、forceApi≠forceRefresh、待办 API-first（不 awaitSync 推送）
  * 2) 冷却逻辑模拟：脏标后须重读本地
  * 3) 可选打真实后端：量化「全量 vs 增量」耗时差（RUN_LIVE_API=1）
  *
@@ -48,28 +48,41 @@ function testSourceInvariants() {
     taskWrites.match(/export async function createTask[\s\S]*?^export async function updateTask/m)?.[0] ??
     '';
   assert(
-    /void requestPush\(\)/.test(createPush),
-    'createTask 应为后台 requestPush，不能 awaitSync',
+    /apiCreateRecord/.test(createPush) && /hydrateLocalFromServerRow/.test(createPush),
+    'createTask 须 API-first：先 apiCreateRecord 再灌本地',
   );
   assert(!/awaitSync:\s*true/.test(createPush), 'createTask 不得 awaitSync: true');
+  assert(
+    /assertCrudRowPersisted/.test(createPush),
+    'createTask 须 assertCrudRowPersisted 确认落库',
+  );
 
   const updateFn =
     taskWrites.match(/export async function updateTask[\s\S]*?^export async function assignProjectIdToTaskSubtree/m)?.[0] ??
     '';
   assert(!/awaitSync:\s*true/.test(updateFn), 'updateTask 不得 awaitSync: true');
-  // update 依赖 SQL 脏标 → markApiTableDirty → requestPush；勿再阻塞 UI
+  assert(
+    /apiUpdateRecord/.test(updateFn) && /hydrateLocalFromServerRow/.test(updateFn),
+    'updateTask 须 API-first：先 apiUpdateRecord 再灌本地',
+  );
   assert(
     !/await requestPush\(/.test(updateFn),
     'updateTask 不得 await requestPush 阻塞写路径',
   );
 
   const addTask = read('hooks/tasks/use-add-task-screen.ts');
-  const awaitSyncCount = (addTask.match(/awaitSync:\s*true/g) || []).length;
+  // 新建/保存后作用域 await 推送，避免重开 App 丢失未上云 pending
+  assert(/flushAddTaskCreation\(/.test(addTask), 'add-task 保存后应 flushAddTaskCreation');
+  assert(!/void pushAddTaskSync\(\)/.test(addTask), 'add-task 不得再 void 后台 push 后立即返回');
+  const addTaskWrites = read('hooks/tasks/add-task-entity-writes.ts');
   assert(
-    awaitSyncCount === 0,
-    `use-add-task-screen 不应再 awaitSync 阻塞返回（仍有 ${awaitSyncCount} 处）`,
+    /export async function flushAddTaskCreation[\s\S]*awaitSync:\s*true/.test(addTaskWrites),
+    'flushAddTaskCreation 须 awaitSync: true + onlyTables',
   );
-  assert(/void pushAddTaskSync\(\)/.test(addTask), 'add-task 保存后应后台 push');
+  assert(
+    /onlyTables:\s*unique/.test(addTaskWrites),
+    'flushAddTaskCreation 须 onlyTables 作用域推送',
+  );
 
   const focusReload = read('hooks/use-page-focus-reload.ts');
   assert(!/pullAndApplySyncChanges/.test(focusReload), 'usePageFocusReload 不得 pull');

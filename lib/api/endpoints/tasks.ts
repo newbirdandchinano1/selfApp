@@ -60,6 +60,9 @@ export type FrogAssignPayload = {
   extra_data: string | null;
   assignedDates: string[];
   updated_at?: string;
+  /** 后端 stamp 版本；与 persisted 一并确认落库 */
+  server_rev?: number;
+  persisted?: boolean;
 };
 
 export async function apiPostFrogAssign(body: {
@@ -69,7 +72,7 @@ export async function apiPostFrogAssign(body: {
   action?: 'assign' | 'unassign';
   signal?: AbortSignal;
 }): Promise<FrogAssignPayload> {
-  return apiRequest<FrogAssignPayload>('/api/app/pages/tasks/frog-assign', {
+  const data = await apiRequest<FrogAssignPayload>('/api/app/pages/tasks/frog-assign', {
     method: 'POST',
     body: {
       kind: body.kind,
@@ -79,6 +82,16 @@ export async function apiPostFrogAssign(body: {
     },
     signal: body.signal,
   });
+  // 后端权威：必须显式确认落库；旧后端无字段时仍要求有 updated_at / extra_data
+  const rev = Number(data?.server_rev);
+  const persistedOk =
+    data?.persisted === true ||
+    (Number.isFinite(rev) && rev > 0) ||
+    (typeof data?.updated_at === 'string' && data.updated_at.trim().length > 0);
+  if (!data || !persistedOk) {
+    throw new Error('指派接口未确认落库（缺少 persisted/server_rev）');
+  }
+  return data;
 }
 
 export type TasksCatalogTableVersion = {

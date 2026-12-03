@@ -417,17 +417,13 @@ const createProjectRecord = React.useCallback(async () => {
         }) : null
       });
     }
-    try {
-      await syncAddProjectCreation(seededTasks.length > 0);
-    } catch (syncErr) {
-      console.warn('项目创建后同步到服务器失败', syncErr);
-    }
+    await syncAddProjectCreation(seededTasks.length > 0);
     notifyAncestorsDataChanged();
     toast.success(seededTasks.length > 0 ? `已创建 · ${trimmedTitle} · ${seededTasks.length} 个初始任务` : `已创建 · ${trimmedTitle}`);
     router.back();
   } catch (error) {
     console.warn('创建项目失败', error);
-    toast.error('项目保存失败，请稍后重试');
+    toast.error('未确认落库，项目保存失败，请检查网络后重试');
   } finally {
     setCreating(false);
   }

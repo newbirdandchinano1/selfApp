@@ -10,11 +10,10 @@ import type { TaskRepeatPeriod } from '@/lib/repositories/habits/habit-task-peri
 import {
   cancelHabitReminder,
   deleteHabitEntity,
+  flushHabitCreation,
   getCheckInsByHabit,
   loadHabitById,
   loadHabitContexts,
-  markHabitTablesDirty,
-  pushSync,
   saveHabit,
   syncHabitReminder,
   syncScheduleRemindersForHabit,
@@ -115,12 +114,7 @@ export async function saveAddHabit(input: SaveAddHabitInput): Promise<SaveAddHab
       });
       savedHabitId = id;
     }
-    try {
-      await markHabitTablesDirty();
-      void pushSync();
-    } catch (syncErr) {
-      console.warn('习惯保存后同步到服务器失败', syncErr);
-    }
+    await flushHabitCreation();
   } catch (err) {
     return { ok: false, reason: 'write', error: err };
   }
@@ -171,6 +165,7 @@ export async function deleteAddHabit(
 ): Promise<{ ok: true } | { ok: false; error: unknown }> {
   try {
     await deleteHabitEntity(habitId);
+    await flushHabitCreation();
     void cancelHabitReminder(habitId);
     return { ok: true };
   } catch (error) {

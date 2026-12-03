@@ -770,8 +770,11 @@ export function WishBoardDetailScreenView(model: WishBoardDetailScreenModel) {
     tasks,
     typeLabel,
   } = model;
+  // 2.G.7 收口时 styles 留在 Hook 未回传；View 自行建样式，避免打开即 ReferenceError
+  const styles = useWishStyles(makeStyles);
 
-const appbar = <View style={styles.appbar}>
+  const appbar = (
+    <View style={styles.appbar}>
       <Pressable onPress={() => router.back()} style={({
     pressed
   }) => [styles.navBtn, shadows.soft, {
@@ -789,8 +792,10 @@ const appbar = <View style={styles.appbar}>
   }]} accessibilityRole="button" accessibilityLabel="编辑心愿">
         <MaterialIcons name="more-horiz" size={20} color={c.ink2} />
       </Pressable>
-    </View>;
-if (!item && (loading || !id)) {
+    </View>
+  );
+
+  if (!item && (loading || !id)) {
   return <View style={[styles.root, {
     paddingTop: insets.top,
     backgroundColor: c.bg

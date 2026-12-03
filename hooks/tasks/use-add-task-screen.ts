@@ -32,10 +32,9 @@ import {
   ensureTaskLocalRow,
   isTaskTerminalStatus,
   loadProjectById,
-  markAddTaskTablesDirty,
+  flushAddTaskCreation,
   mergeProgressCountersIntoExtraDataString,
   parseProgressCounters,
-  pushAddTaskSync,
   releaseOwnerRemovedNoteImages,
   stampProgressCountersSinceYmd,
   updateTaskEntity,
@@ -545,19 +544,13 @@ export function useAddTaskScreen(): AddTaskScreenModel {
           }
         }
 
-        try {
-          await markAddTaskTablesDirty(['tasks', 'tags', 'tag_links']);
-          // 本地已写入；后台推送即可，勿 awaitSync 阻塞返回列表
-          void pushAddTaskSync();
-        } catch (syncErr) {
-          console.warn('待办保存后标记同步失败', syncErr);
-        }
+        await flushAddTaskCreation(['tasks', 'tags', 'tag_links']);
         notifyAncestorsDataChanged();
         toast.success(editTaskId ? '已保存' : '已创建');
         router.back();
       } catch (error) {
         console.warn('保存待办失败', error);
-        toast.error(formatWriteError(error, '请稍后重试。'));
+        toast.error(formatWriteError(error, '未确认落库，请检查网络后重试。'));
       } finally {
         setIsSubmitting(false);
       }
@@ -624,18 +617,13 @@ export function useAddTaskScreen(): AddTaskScreenModel {
         if (nextNoteImages.length > 0) {
           await bindOwnerNoteImages({ table: 'tasks', id }, nextNoteImages);
         }
-        try {
-          await markAddTaskTablesDirty(['tasks', 'projects']);
-          void pushAddTaskSync();
-        } catch (syncErr) {
-          console.warn('任务保存后标记同步失败', syncErr);
-        }
+        await flushAddTaskCreation(['tasks', 'projects']);
         notifyAncestorsDataChanged();
         toast.success('已创建');
         router.back();
       } catch (error) {
         console.warn('创建任务失败', error);
-        toast.error(formatWriteError(error, '任务未能写入，请稍后重试。'));
+        toast.error(formatWriteError(error, '未确认落库，请检查网络后重试。'));
       } finally {
         setIsSubmitting(false);
       }
@@ -781,17 +769,12 @@ export function useAddTaskScreen(): AddTaskScreenModel {
           try {
             setIsSubmitting(true);
             await deleteTaskEntity(editTaskId);
-            try {
-              await markAddTaskTablesDirty(['tasks']);
-              void pushAddTaskSync();
-            } catch (syncErr) {
-              console.warn('待办删除后标记同步失败', syncErr);
-            }
+            await flushAddTaskCreation(['tasks']);
             notifyAncestorsDataChanged();
             router.back();
           } catch (error) {
             console.warn('删除待办失败', error);
-            toast.error(formatWriteError(error, '待办删除失败，请稍后重试。'));
+            toast.error(formatWriteError(error, '未确认落库，删除失败，请稍后重试。'));
           } finally {
             setIsSubmitting(false);
           }

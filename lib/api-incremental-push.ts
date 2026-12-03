@@ -129,6 +129,31 @@ async function markLocalRowsSynced(
       // habit_check_ins：若本地 count 已比上传快照更新，保留 pending，避免旧快照把更高次数标成 synced 后被下行覆盖
       if (table === 'habit_check_ins' && row.count != null) {
         const uploadedCount = Math.max(0, Math.floor(Number(row.count) || 0));
+        const revRaw = row.server_rev ?? row.serverRev;
+        const rev =
+          revRaw == null || revRaw === ''
+            ? null
+            : Number.isFinite(Number(revRaw))
+              ? Math.max(0, Math.trunc(Number(revRaw)))
+              : null;
+        if (rev != null) {
+          try {
+            await db.runAsync(
+              `UPDATE habit_check_ins
+                SET sync_status = 'synced',
+                    server_rev = ?,
+                    mutation_id = NULL,
+                    last_pushed_mutation_id = NULL
+                WHERE id = ?
+                  AND sync_status IN ('pending_create', 'pending_update')
+                  AND count = ?`,
+              [rev, pk, uploadedCount],
+            );
+            continue;
+          } catch {
+            /* 缺 OCC 列时回落 */
+          }
+        }
         await db.runAsync(
           `UPDATE habit_check_ins
             SET sync_status = 'synced'

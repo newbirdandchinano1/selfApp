@@ -51,6 +51,7 @@ const PAGE_PARENTS: Record<string, string[]> = {
   'project-completion-logs': [TAB_PAGE_KEYS.profile, TAB_PAGE_KEYS.tasks],
   'project-completion-log': ['project-completion-logs', TAB_PAGE_KEYS.profile, TAB_PAGE_KEYS.tasks],
   'wish-board': [TAB_PAGE_KEYS.profile],
+  'wish-board-detail': ['wish-board', TAB_PAGE_KEYS.profile],
   'edit-wish-board-item': ['wish-board', TAB_PAGE_KEYS.profile],
   'my-recipes': [TAB_PAGE_KEYS.profile],
   'recipe-categories': ['my-recipes', TAB_PAGE_KEYS.profile],

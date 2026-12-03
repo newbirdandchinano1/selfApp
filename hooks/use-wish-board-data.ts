@@ -24,6 +24,8 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export const PAGE_KEY = 'wish-board';
+/** 详情页独立 pageKey，避免与列表共用 inflight 时吞掉本页 setState */
+export const DETAIL_PAGE_KEY = 'wish-board-detail';
 
 export type WishBoardEntityLookups = {
   projectsById: Map<string, ProjectRow>;
@@ -38,8 +40,8 @@ export type WishBoardBlockedMeta = {
   hintLine: string;
 };
 
-export function useWishBoardData() {
-  const { wrapLoad, notifyAncestorsDataChanged } = usePageApiSync(PAGE_KEY);
+export function useWishBoardData(pageKey: string = PAGE_KEY) {
+  const { wrapLoad, notifyAncestorsDataChanged } = usePageApiSync(pageKey);
 
   const [balance, setBalance] = useState(0);
   const [monthEarned, setMonthEarned] = useState(0);
@@ -143,7 +145,7 @@ export function useWishBoardData() {
     [wrapLoad],
   );
 
-  const { refreshControl } = usePagePullRefresh(PAGE_KEY, reload);
+  const { refreshControl } = usePagePullRefresh(pageKey, reload);
 
   useFocusEffect(
     useCallback(() => {

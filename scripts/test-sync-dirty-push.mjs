@@ -87,9 +87,20 @@ const update =
   writes.match(
     /export async function updateTask[\s\S]*?^export async function assignProjectIdToTaskSubtree/m,
   )?.[0] ?? '';
-check('createTask 后台 void requestPush', /void requestPush\(\)/.test(create) && !/awaitSync:\s*true/.test(create));
-check('updateTask 不 awaitSync / 不 await requestPush',
-  !/awaitSync:\s*true/.test(update) && !/await requestPush\(/.test(update));
+check(
+  'createTask API-first（apiCreateRecord + hydrate）',
+  /apiCreateRecord/.test(create) &&
+    /hydrateLocalFromServerRow/.test(create) &&
+    /assertCrudRowPersisted/.test(create) &&
+    !/awaitSync:\s*true/.test(create),
+);
+check(
+  'updateTask API-first（apiUpdateRecord + hydrate，不走 requestPush）',
+  /apiUpdateRecord/.test(update) &&
+    /hydrateLocalFromServerRow/.test(update) &&
+    !/awaitSync:\s*true/.test(update) &&
+    !/await requestPush\(/.test(update),
+);
 
 const mgr = read('lib/sync-manager.ts');
 check('SyncManager.requestPush 仍是推送入口', /export async function requestPush/.test(mgr));
