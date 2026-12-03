@@ -4,6 +4,7 @@ import {
   markCloudSqliteTableDirty,
 } from '@/lib/cloud-sql-dirty-track';
 import { ensureLocalRowForWrite } from '@/lib/api-local-row';
+import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import { getDatabase } from '@/lib/database';
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import {
@@ -149,8 +150,69 @@ export function parseMemoItemsFromJson(raw: string | null): MemoItem[] {
   }
 }
 
+/** 仅恢复/迁移等旁路用；主写路径已服务器优先，禁止再靠脏表上云。 */
 function markMemosDirty(): void {
   markCloudSqliteTableDirty('memos');
+}
+
+function memoItemFromServerRow(row: Record<string, unknown>, fallback?: MemoItem | null): MemoItem {
+  const id =
+    typeof row.id === 'string' && row.id.trim()
+      ? row.id.trim()
+      : fallback?.id ?? '';
+  const title = typeof row.title === 'string' ? row.title : fallback?.title ?? '';
+  const body = typeof row.body === 'string' ? row.body : fallback?.body ?? '';
+  const created_at =
+    typeof row.created_at === 'string' && row.created_at.trim()
+      ? row.created_at.trim()
+      : fallback?.created_at ?? '';
+  const updated_at =
+    typeof row.updated_at === 'string' && row.updated_at.trim()
+      ? row.updated_at.trim()
+      : fallback?.updated_at ?? '';
+  const ai_evaluation =
+    typeof row.ai_evaluation === 'string' && row.ai_evaluation.trim()
+      ? row.ai_evaluation.trim()
+      : undefined;
+  const ai_suggestions =
+    typeof row.ai_suggestions === 'string' && row.ai_suggestions.trim()
+      ? row.ai_suggestions.trim()
+      : undefined;
+  const ai_review_at =
+    typeof row.ai_review_at === 'string' && row.ai_review_at.trim()
+      ? row.ai_review_at.trim()
+      : undefined;
+  const linked_task_id =
+    typeof row.linked_task_id === 'string' && row.linked_task_id.trim()
+      ? row.linked_task_id.trim()
+      : undefined;
+  return {
+    id,
+    title,
+    body,
+    ...(coercePinned(row.is_pinned) ? { is_pinned: true } : {}),
+    created_at,
+    updated_at,
+    ...(ai_evaluation ? { ai_evaluation } : {}),
+    ...(ai_suggestions ? { ai_suggestions } : {}),
+    ...(ai_review_at ? { ai_review_at } : {}),
+    ...(linked_task_id ? { linked_task_id } : {}),
+  };
+}
+
+async function readLocalMemoOcc(id: string): Promise<{
+  server_rev: number;
+  sync_status: string | null;
+}> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ server_rev?: number | null; sync_status?: string | null }>(
+    `SELECT server_rev, sync_status FROM memos WHERE id = ? LIMIT 1`,
+    [id],
+  );
+  return {
+    server_rev: Number(row?.server_rev ?? 0) || 0,
+    sync_status: row?.sync_status ?? null,
+  };
 }
 
 async function importMemosToDb(db: SQLite.SQLiteDatabase, items: MemoItem[]): Promise<void> {
@@ -247,90 +309,163 @@ export async function createMemo(input: {
   tagIds?: string[];
   is_pinned?: boolean;
 }): Promise<MemoItem> {
-  const db = await getDatabase();
+  const id = newId();
   const now = new Date().toISOString();
   const pinned = Boolean(input.is_pinned);
-  const item: MemoItem = {
-    id: newId(),
-    title: clampTitle(input.title),
-    body: clampBody(input.body),
+  const title = clampTitle(input.title);
+  const body = clampBody(input.body);
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id,
+    title,
+    body,
+    is_pinned: pinned ? 1 : 0,
+    linked_task_id: null,
+    created_at: now,
+    updated_at: now,
+  });
+  delete payload.sync_status;
+
+  let serverRow: Record<string, unknown>;
+  try {
+    await ensureApiLoggedIn();
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>('memos', payload);
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>('memos', id, payload);
+    }
+    assertCrudRowPersisted(serverRow, '备忘');
+    await hydrateLocalFromServerRow('memos', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('备忘', e);
+  }
+  invalidateInflightApiTableFetch('memos');
+
+  if (input.tagIds && input.tagIds.length > 0) {
+    const { setMemoTagIds } = await import('@/lib/repositories/tags/tag');
+    await setMemoTagIds(id, input.tagIds);
+  }
+  const item = memoItemFromServerRow(serverRow, {
+    id,
+    title,
+    body,
     ...(pinned ? { is_pinned: true } : {}),
     created_at: now,
     updated_at: now,
-  };
-  await db.runAsync(
-    `INSERT INTO memos (
-      id, title, body, dimension_id, dimension, is_pinned, ai_evaluation, ai_suggestions, ai_review_at, linked_task_id,
-      created_at, updated_at, sync_status
-    ) VALUES (?, ?, ?, NULL, NULL, ?, NULL, NULL, NULL, NULL, ?, ?, 'pending_create')`,
-    [item.id, item.title, item.body, pinned ? 1 : 0, item.created_at, item.updated_at],
-  );
-  markMemosDirty();
-  if (input.tagIds && input.tagIds.length > 0) {
-    const { setMemoTagIds } = await import('@/lib/repositories/tags/tag');
-    await setMemoTagIds(item.id, input.tagIds);
-    markCloudSqliteTableDirty('tag_links');
-  }
+  });
   await bindMemoBodyImages(item.id, item.body);
-  return item;
+  return (await getMemo(item.id)) ?? item;
 }
 
 export async function updateMemo(
   id: string,
-  patch: { title?: string; body?: string; tagIds?: string[]; is_pinned?: boolean },
+  patch: {
+    title?: string;
+    body?: string;
+    tagIds?: string[];
+    is_pinned?: boolean;
+    linked_task_id?: string | null;
+  },
 ): Promise<MemoItem | null> {
   const row = await ensureLocalRowForWrite<MemoRow>('memos', id);
   const prev = row ? rowToMemo(row) : null;
   if (!prev) return null;
+
   const nextTitle = patch.title !== undefined ? clampTitle(patch.title) : prev.title;
   const nextBody = patch.body !== undefined ? clampBody(patch.body) : prev.body;
-  const nextPinned = patch.is_pinned !== undefined ? Boolean(patch.is_pinned) : Boolean(prev.is_pinned);
+  const nextPinned =
+    patch.is_pinned !== undefined ? Boolean(patch.is_pinned) : Boolean(prev.is_pinned);
+  const nextLinked =
+    patch.linked_task_id !== undefined
+      ? patch.linked_task_id?.trim() || null
+      : prev.linked_task_id?.trim() || null;
   const contentChanged =
     (patch.title !== undefined && nextTitle !== prev.title) ||
     (patch.body !== undefined && nextBody !== prev.body);
-  const updated_at = new Date().toISOString();
-  const db = await getDatabase();
-  if (contentChanged) {
-    await db.runAsync(
-      `UPDATE memos SET title = ?, body = ?, dimension_id = NULL, dimension = NULL, is_pinned = ?,
-        ai_evaluation = NULL, ai_suggestions = NULL, ai_review_at = NULL,
-        updated_at = ?,
-        sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END WHERE id = ?`,
-      [nextTitle, nextBody, nextPinned ? 1 : 0, updated_at, id],
-    );
-  } else {
-    await db.runAsync(
-      `UPDATE memos SET title = ?, body = ?, dimension_id = NULL, dimension = NULL, is_pinned = ?, updated_at = ?,
-        sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE id = ?`,
-      [nextTitle, nextBody, nextPinned ? 1 : 0, updated_at, id],
-    );
+  const now = new Date().toISOString();
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await readLocalMemoOcc(id);
+  const payload = attachPushOccFields({
+    id,
+    title: nextTitle,
+    body: nextBody,
+    is_pinned: nextPinned ? 1 : 0,
+    linked_task_id: nextLinked,
+    created_at: prev.created_at,
+    updated_at: now,
+    expected_rev: localOcc.server_rev,
+    ...(contentChanged
+      ? { ai_evaluation: null, ai_suggestions: null, ai_review_at: null }
+      : {}),
+  });
+  delete payload.sync_status;
+
+  let serverRow: Record<string, unknown>;
+  try {
+    await ensureApiLoggedIn();
+    const neverSynced = localOcc.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('memos', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('memos', id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('memos', id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('memos', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '备忘');
+    await hydrateLocalFromServerRow('memos', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('备忘', e);
   }
-  markMemosDirty();
+  invalidateInflightApiTableFetch('memos');
+
   if (patch.tagIds !== undefined) {
     const { setMemoTagIds } = await import('@/lib/repositories/tags/tag');
     await setMemoTagIds(id, patch.tagIds);
-    markCloudSqliteTableDirty('tag_links');
   }
   if (patch.body !== undefined) {
     await releaseRemovedMemoImages(prev.body, nextBody);
     await bindMemoBodyImages(id, nextBody);
   }
-  const next: MemoItem = {
-    id: prev.id,
-    title: nextTitle,
-    body: nextBody,
-    ...(nextPinned ? { is_pinned: true } : {}),
-    created_at: prev.created_at,
-    updated_at,
-  };
-  if (!contentChanged) {
-    if (prev.ai_evaluation) next.ai_evaluation = prev.ai_evaluation;
-    if (prev.ai_suggestions) next.ai_suggestions = prev.ai_suggestions;
-    if (prev.ai_review_at) next.ai_review_at = prev.ai_review_at;
-  }
-  if (prev.linked_task_id) next.linked_task_id = prev.linked_task_id;
-  return next;
+
+  return (await getMemo(id)) ?? memoItemFromServerRow(serverRow, prev);
 }
 
 export async function setMemoPinned(id: string, pinned: boolean): Promise<MemoItem | null> {
@@ -342,22 +477,7 @@ export async function setMemoLinkedTaskId(
   id: string,
   taskId: string | null,
 ): Promise<MemoItem | null> {
-  const prev = await getMemo(id);
-  if (!prev) return null;
-  const linked = taskId?.trim() || '';
-  const now = new Date().toISOString();
-  const db = await getDatabase();
-  await db.runAsync(
-    `UPDATE memos SET linked_task_id = ?, updated_at = ?,
-      sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END WHERE id = ?`,
-    [linked || null, now, id],
-  );
-  markMemosDirty();
-  return {
-    ...prev,
-    updated_at: now,
-    ...(linked ? { linked_task_id: linked } : { linked_task_id: undefined }),
-  };
+  return updateMemo(id, { linked_task_id: taskId });
 }
 
 export async function setMemoAiReview(
@@ -367,20 +487,67 @@ export async function setMemoAiReview(
   const prev = await getMemo(id);
   if (!prev) return null;
   const now = new Date().toISOString();
-  const db = await getDatabase();
-  await db.runAsync(
-    `UPDATE memos SET ai_evaluation = ?, ai_suggestions = ?, ai_review_at = ?, updated_at = ?,
-      sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END WHERE id = ?`,
-    [payload.evaluation.trim(), payload.suggestions.trim(), now, now, id],
-  );
-  markMemosDirty();
-  return {
-    ...prev,
-    ai_evaluation: payload.evaluation.trim(),
-    ai_suggestions: payload.suggestions.trim(),
+  const evaluation = payload.evaluation.trim();
+  const suggestions = payload.suggestions.trim();
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await readLocalMemoOcc(id);
+  const bodyPayload = attachPushOccFields({
+    id,
+    title: prev.title,
+    body: prev.body,
+    is_pinned: prev.is_pinned ? 1 : 0,
+    linked_task_id: prev.linked_task_id ?? null,
+    ai_evaluation: evaluation,
+    ai_suggestions: suggestions,
     ai_review_at: now,
+    created_at: prev.created_at,
     updated_at: now,
-  };
+    expected_rev: localOcc.server_rev,
+  });
+  delete bodyPayload.sync_status;
+
+  let serverRow: Record<string, unknown>;
+  try {
+    await ensureApiLoggedIn();
+    const neverSynced = localOcc.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('memos', bodyPayload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('memos', id, bodyPayload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('memos', id, bodyPayload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('memos', bodyPayload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '备忘 AI 点评');
+    await hydrateLocalFromServerRow('memos', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('备忘 AI 点评', e);
+  }
+  invalidateInflightApiTableFetch('memos');
+  return (await getMemo(id)) ?? memoItemFromServerRow(serverRow, prev);
 }
 
 /**
@@ -477,23 +644,33 @@ export async function deleteMemo(id: string): Promise<boolean> {
     [id],
   );
   if (!row) return false;
+
+  if (row.sync_status !== 'pending_create') {
+    const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    try {
+      await ensureApiLoggedIn();
+      try {
+        await apiDeleteRecord('memos', id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError('备忘删除', e);
+    }
+  }
+
   if (existing) await releaseMemoBodyImages(existing.body);
   try {
     const { softDeleteTagLinksForEntity } = await import('@/lib/repositories/tags/tag');
     await softDeleteTagLinksForEntity('memo', id);
-    markCloudSqliteTableDirty('tag_links');
   } catch {
     /* ignore tag cleanup errors */
   }
-  if (row.sync_status === 'pending_create') {
-    await db.runAsync('DELETE FROM memos WHERE id = ?', [id]);
-  } else {
-    await db.runAsync(
-      `UPDATE memos SET updated_at = datetime('now'), sync_status = 'pending_delete' WHERE id = ?`,
-      [id],
-    );
-  }
-  markMemosDirty();
+  await db.runAsync('DELETE FROM memos WHERE id = ?', [id]);
+  invalidateInflightApiTableFetch('memos');
   return true;
 }
 

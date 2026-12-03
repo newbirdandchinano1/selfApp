@@ -7,6 +7,7 @@ import {
   getWishBoardItemById,
   loadWishBoardCurrentNetWorth,
   loadWishBoardHabits,
+  loadWishBoardLifeRoadNodes,
   loadWishBoardProjects,
   loadWishBoardTasks,
   parseWishBoardRedeemConditions,
@@ -14,6 +15,7 @@ import {
   type WishBoardRedeemConditions,
 } from '@/hooks/wish-board/wish-board-entity-writes';
 import type { HabitRow } from '@/lib/repositories/habits/habit.types';
+import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import type { ProjectRow } from '@/lib/repositories/projects/project.types';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import type { WishBoardWishType } from '@/lib/repositories/wish-board/wish-board.types';
@@ -45,6 +47,7 @@ export default function EditWishBoardItemScreen() {
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [habits, setHabits] = useState<HabitRow[]>([]);
+  const [lifeRoadNodes, setLifeRoadNodes] = useState<LifeRoadNodeRow[]>([]);
   const [currentNetWorth, setCurrentNetWorth] = useState<number | null>(null);
   const [initial, setInitial] = useState<FormInitial | null>(null);
   const [originalDescription, setOriginalDescription] = useState<string | null>(null);
@@ -55,20 +58,29 @@ export default function EditWishBoardItemScreen() {
     let cancelled = false;
     void (async () => {
       try {
-        const [row, nextBalance, nextProjects, nextTasks, nextHabits, nextNetWorth] =
-          await Promise.all([
-            getWishBoardItemById(id),
-            getPointsBalance(),
-            loadWishBoardProjects(),
-            loadWishBoardTasks(),
-            loadWishBoardHabits(),
-            loadWishBoardCurrentNetWorth(),
-          ]);
+        const [
+          row,
+          nextBalance,
+          nextProjects,
+          nextTasks,
+          nextHabits,
+          nextLifeRoadNodes,
+          nextNetWorth,
+        ] = await Promise.all([
+          getWishBoardItemById(id),
+          getPointsBalance(),
+          loadWishBoardProjects(),
+          loadWishBoardTasks(),
+          loadWishBoardHabits(),
+          loadWishBoardLifeRoadNodes({ cacheOnly: true }),
+          loadWishBoardCurrentNetWorth(),
+        ]);
         if (cancelled) return;
         setBalance(nextBalance);
         setProjects(nextProjects);
         setTasks(nextTasks);
         setHabits(nextHabits);
+        setLifeRoadNodes(nextLifeRoadNodes);
         setCurrentNetWorth(nextNetWorth);
         if (!row) {
           toast.error('未找到心愿');
@@ -149,6 +161,7 @@ export default function EditWishBoardItemScreen() {
       projects={projects}
       tasks={tasks}
       habits={habits}
+      lifeRoadNodes={lifeRoadNodes}
       currentNetWorth={currentNetWorth}
       saving={saving}
       readOnly={redeemed}

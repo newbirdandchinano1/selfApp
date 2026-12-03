@@ -1,3 +1,7 @@
+/**
+ * 现金流仓库：读走 pages 专用口灌库；写服务器优先（通用 `/api/app/data/cash_flow_*` + hydrate）。
+ */
+import { formatWallClockDatetimeLocal } from '@/lib/api-mysql-datetime';
 import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import { sortBySortOrderAsc } from '@/lib/api-read-helpers';
 import { makeTimestampEntityId } from '@/lib/entity-id';
@@ -18,7 +22,16 @@ import type {
 
 export const CASH_FLOW_PROFILE_ID = 'default';
 
-type LocalSyncRow = { id: string; sync_status: string | null };
+type LocalSyncRow = {
+  id: string;
+  sync_status: string | null;
+  server_rev?: number | null;
+  created_at?: string | null;
+};
+
+function sqlLocalNow(): string {
+  return formatWallClockDatetimeLocal();
+}
 
 function assertQuadrant(q: string): asserts q is CashFlowQuadrant {
   if (!['E', 'S', 'B', 'I'].includes(q)) {
@@ -73,26 +86,8 @@ function mapHoldingRow(r: CashFlowHoldingRow): Holding {
   };
 }
 
-/** 从未上云的行可物理删除；已同步行标记 pending_delete 以便 REST DELETE */
-async function softRemoveMissingRows(
-  table: 'cash_flow_incomes' | 'cash_flow_holdings' | 'cash_flow_expense_lines',
-  keepIds: Set<string>,
-  existing: LocalSyncRow[],
-) {
-  const db = await getDatabase();
-  for (const row of existing) {
-    if (keepIds.has(row.id)) continue;
-    if (row.sync_status === 'pending_create') {
-      await db.runAsync(`DELETE FROM ${table} WHERE id = ?`, [row.id]);
-    } else {
-      await db.runAsync(
-        `UPDATE ${table}
-         SET updated_at = datetime('now'), sync_status = 'pending_delete'
-         WHERE id = ?`,
-        [row.id],
-      );
-    }
-  }
+function isLegacyExpensePlaceholderId(id: string): boolean {
+  return id.startsWith('cf_legacy_roll_');
 }
 
 export async function ensureCashFlowProfileRow() {
@@ -102,7 +97,7 @@ export async function ensureCashFlowProfileRow() {
       id, necessary_expenses, unnecessary_expenses, target_passive_income, target_months, seed_version,
       created_at, updated_at, sync_status, extra_data
     ) VALUES (?, 0, 0, 0, 12, 0, datetime('now'), datetime('now'), 'synced', NULL)`,
-    [CASH_FLOW_PROFILE_ID]
+    [CASH_FLOW_PROFILE_ID],
   );
 }
 
@@ -138,7 +133,7 @@ export async function loadCashFlowState(): Promise<CashFlowState> {
     ),
   ]);
 
-  const profile = (profiles ?? []).find(p => p.id === CASH_FLOW_PROFILE_ID) ?? null;
+  const profile = (profiles ?? []).find((p) => p.id === CASH_FLOW_PROFILE_ID) ?? null;
   if (!profile) {
     return CASH_FLOW_EMPTY_STATE;
   }
@@ -185,123 +180,242 @@ export async function loadCashFlowState(): Promise<CashFlowState> {
   };
 }
 
+async function upsertCashFlowRowToServer(params: {
+  table: 'cash_flow_profile' | 'cash_flow_incomes' | 'cash_flow_holdings' | 'cash_flow_expense_lines';
+  label: string;
+  payload: Record<string, unknown>;
+  neverSynced: boolean;
+}): Promise<void> {
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const id = String(params.payload.id ?? '').trim();
+  if (!id) throw new Error(`${params.label}缺少 id`);
+
+  const body = attachPushOccFields({ ...params.payload });
+  delete body.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    if (params.neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>(params.table, body);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(params.table, id, body);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(params.table, id, body);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>(params.table, body);
+      }
+    }
+    assertCrudRowPersisted(serverRow, params.label);
+    await hydrateLocalFromServerRow(params.table, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError(params.label, e);
+  }
+}
+
+async function deleteCashFlowRowsMissingFromState(
+  table: 'cash_flow_incomes' | 'cash_flow_holdings' | 'cash_flow_expense_lines',
+  label: string,
+  keepIds: Set<string>,
+  existing: LocalSyncRow[],
+): Promise<void> {
+  const db = await getDatabase();
+  if (!db) return;
+  const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+  const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+
+  for (const row of existing) {
+    if (keepIds.has(row.id)) continue;
+    if (row.sync_status === 'pending_create') {
+      await db.runAsync(`DELETE FROM ${table} WHERE id = ?`, [row.id]);
+      continue;
+    }
+    try {
+      await ensureApiLoggedIn();
+      try {
+        await apiDeleteRecord(table, row.id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError(`${label}删除`, e);
+    }
+    await db.runAsync(`DELETE FROM ${table} WHERE id = ?`, [row.id]);
+  }
+}
+
 export async function persistCashFlowState(state: CashFlowState) {
   const db = await getDatabase();
+  if (!db) {
+    throw new Error('本地数据库不可用，无法保存现金流');
+  }
   await ensureCashFlowProfileRow();
 
-  await db.execAsync('BEGIN IMMEDIATE');
-  try {
-    await db.runAsync(
-      `UPDATE cash_flow_profile
-       SET necessary_expenses = ?, unnecessary_expenses = ?, target_passive_income = ?, target_months = ?,
-           updated_at = datetime('now'),
-           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE id = ?`,
-      [
-        state.necessaryExpenses,
-        state.unnecessaryExpenses,
-        state.goals.targetPassiveIncome,
-        state.goals.targetMonths,
-        CASH_FLOW_PROFILE_ID,
-      ]
-    );
+  const nowLocal = sqlLocalNow();
+  const writableExpenseLines = state.expenseLines.filter(
+    (x) => !isLegacyExpensePlaceholderId(x.id),
+  );
 
-    const [existingIncomes, existingHoldings, existingExpenseLines] = await Promise.all([
-      db.getAllAsync<LocalSyncRow>(`SELECT id, sync_status FROM cash_flow_incomes`),
-      db.getAllAsync<LocalSyncRow>(`SELECT id, sync_status FROM cash_flow_holdings`),
-      db.getAllAsync<LocalSyncRow>(`SELECT id, sync_status FROM cash_flow_expense_lines`),
+  const [existingProfile, existingIncomes, existingHoldings, existingExpenseLines] =
+    await Promise.all([
+      db.getFirstAsync<LocalSyncRow & { created_at?: string; seed_version?: number }>(
+        `SELECT id, sync_status, server_rev, created_at, seed_version FROM cash_flow_profile WHERE id = ? LIMIT 1`,
+        [CASH_FLOW_PROFILE_ID],
+      ),
+      db.getAllAsync<LocalSyncRow>(
+        `SELECT id, sync_status, server_rev, created_at FROM cash_flow_incomes`,
+      ),
+      db.getAllAsync<LocalSyncRow>(
+        `SELECT id, sync_status, server_rev, created_at FROM cash_flow_holdings`,
+      ),
+      db.getAllAsync<LocalSyncRow>(
+        `SELECT id, sync_status, server_rev, created_at FROM cash_flow_expense_lines`,
+      ),
     ]);
 
-    const incomeById = new Map(existingIncomes.map((r) => [r.id, r]));
-    const holdingById = new Map(existingHoldings.map((r) => [r.id, r]));
-    const expenseById = new Map(existingExpenseLines.map((r) => [r.id, r]));
+  const incomeById = new Map((existingIncomes ?? []).map((r) => [r.id, r]));
+  const holdingById = new Map((existingHoldings ?? []).map((r) => [r.id, r]));
+  const expenseById = new Map((existingExpenseLines ?? []).map((r) => [r.id, r]));
 
-    const keepIncomeIds = new Set(state.incomes.map((i) => i.id));
-    const keepHoldingIds = new Set(state.holdings.map((h) => h.id));
-    const keepExpenseIds = new Set(state.expenseLines.map((x) => x.id));
+  const keepIncomeIds = new Set(state.incomes.map((i) => i.id));
+  const keepHoldingIds = new Set(state.holdings.map((h) => h.id));
+  const keepExpenseIds = new Set(writableExpenseLines.map((x) => x.id));
 
-    await softRemoveMissingRows('cash_flow_incomes', keepIncomeIds, existingIncomes);
-    await softRemoveMissingRows('cash_flow_holdings', keepHoldingIds, existingHoldings);
-    await softRemoveMissingRows('cash_flow_expense_lines', keepExpenseIds, existingExpenseLines);
+  await deleteCashFlowRowsMissingFromState(
+    'cash_flow_incomes',
+    '现金流收入',
+    keepIncomeIds,
+    existingIncomes ?? [],
+  );
+  await deleteCashFlowRowsMissingFromState(
+    'cash_flow_holdings',
+    '现金流持仓',
+    keepHoldingIds,
+    existingHoldings ?? [],
+  );
+  await deleteCashFlowRowsMissingFromState(
+    'cash_flow_expense_lines',
+    '现金流支出行',
+    keepExpenseIds,
+    existingExpenseLines ?? [],
+  );
 
-    let sort = 0;
-    for (const i of state.incomes) {
-      sort += 10;
-      const prev = incomeById.get(i.id);
-      if (!prev || prev.sync_status === 'pending_delete') {
-        await db.runAsync(
-          `INSERT OR REPLACE INTO cash_flow_incomes (
-            id, name, amount, quadrant, sort_order,
-            created_at, updated_at, sync_status, extra_data
-          ) VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', NULL)`,
-          [i.id, i.name, i.amount, i.quadrant, sort]
-        );
-      } else {
-        await db.runAsync(
-          `UPDATE cash_flow_incomes
-           SET name = ?, amount = ?, quadrant = ?, sort_order = ?,
-               updated_at = datetime('now'),
-               sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-           WHERE id = ?`,
-          [i.name, i.amount, i.quadrant, sort, i.id]
-        );
-      }
-    }
+  const profileNeverSynced =
+    !existingProfile ||
+    existingProfile.sync_status === 'pending_create' ||
+    Number(existingProfile.server_rev ?? 0) <= 0;
 
-    sort = 0;
-    for (const h of state.holdings) {
-      sort += 10;
-      const extraJson =
-        h.extra && Object.keys(h.extra).length > 0 ? JSON.stringify(h.extra) : null;
-      const prev = holdingById.get(h.id);
-      if (!prev || prev.sync_status === 'pending_delete') {
-        await db.runAsync(
-          `INSERT OR REPLACE INTO cash_flow_holdings (
-            id, name, principal, inflow, outflow, sort_order,
-            created_at, updated_at, sync_status, extra_data
-          ) VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', ?)`,
-          [h.id, h.name, h.principal, h.inflow, h.outflow, sort, extraJson]
-        );
-      } else {
-        await db.runAsync(
-          `UPDATE cash_flow_holdings
-           SET name = ?, principal = ?, inflow = ?, outflow = ?, sort_order = ?, extra_data = ?,
-               updated_at = datetime('now'),
-               sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-           WHERE id = ?`,
-          [h.name, h.principal, h.inflow, h.outflow, sort, extraJson, h.id]
-        );
-      }
-    }
+  await upsertCashFlowRowToServer({
+    table: 'cash_flow_profile',
+    label: '现金流档案',
+    neverSynced: profileNeverSynced,
+    payload: {
+      id: CASH_FLOW_PROFILE_ID,
+      necessary_expenses: state.necessaryExpenses,
+      unnecessary_expenses: state.unnecessaryExpenses,
+      target_passive_income: state.goals.targetPassiveIncome,
+      target_months: state.goals.targetMonths,
+      seed_version: existingProfile?.seed_version ?? 0,
+      created_at: existingProfile?.created_at ?? nowLocal,
+      updated_at: nowLocal,
+      expected_rev: Number(existingProfile?.server_rev ?? 0) || 0,
+      extra_data: null,
+    },
+  });
 
-    sort = 0;
-    for (const x of state.expenseLines) {
-      sort += 10;
-      const prev = expenseById.get(x.id);
-      if (!prev || prev.sync_status === 'pending_delete') {
-        await db.runAsync(
-          `INSERT OR REPLACE INTO cash_flow_expense_lines (
-            id, name, amount, bucket, sort_order,
-            created_at, updated_at, sync_status, extra_data
-          ) VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', NULL)`,
-          [x.id, x.name, x.amount, x.bucket, sort]
-        );
-      } else {
-        await db.runAsync(
-          `UPDATE cash_flow_expense_lines
-           SET name = ?, amount = ?, bucket = ?, sort_order = ?,
-               updated_at = datetime('now'),
-               sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-           WHERE id = ?`,
-          [x.name, x.amount, x.bucket, sort, x.id]
-        );
-      }
-    }
+  let sort = 0;
+  for (const i of state.incomes) {
+    sort += 10;
+    assertQuadrant(i.quadrant);
+    const prev = incomeById.get(i.id);
+    const neverSynced = !prev || prev.sync_status === 'pending_create' || prev.sync_status === 'pending_delete';
+    await upsertCashFlowRowToServer({
+      table: 'cash_flow_incomes',
+      label: '现金流收入',
+      neverSynced,
+      payload: {
+        id: i.id,
+        name: i.name,
+        amount: i.amount,
+        quadrant: i.quadrant,
+        sort_order: sort,
+        created_at: prev?.created_at ?? nowLocal,
+        updated_at: nowLocal,
+        expected_rev: Number(prev?.server_rev ?? 0) || 0,
+        extra_data: null,
+      },
+    });
+  }
 
-    await db.execAsync('COMMIT');
-  } catch (e) {
-    await db.execAsync('ROLLBACK');
-    throw e;
+  sort = 0;
+  for (const h of state.holdings) {
+    sort += 10;
+    const extraJson =
+      h.extra && Object.keys(h.extra).length > 0 ? JSON.stringify(h.extra) : null;
+    const prev = holdingById.get(h.id);
+    const neverSynced = !prev || prev.sync_status === 'pending_create' || prev.sync_status === 'pending_delete';
+    await upsertCashFlowRowToServer({
+      table: 'cash_flow_holdings',
+      label: '现金流持仓',
+      neverSynced,
+      payload: {
+        id: h.id,
+        name: h.name,
+        principal: h.principal,
+        inflow: h.inflow,
+        outflow: h.outflow,
+        sort_order: sort,
+        created_at: prev?.created_at ?? nowLocal,
+        updated_at: nowLocal,
+        expected_rev: Number(prev?.server_rev ?? 0) || 0,
+        extra_data: extraJson,
+      },
+    });
+  }
+
+  sort = 0;
+  for (const x of writableExpenseLines) {
+    sort += 10;
+    const prev = expenseById.get(x.id);
+    const neverSynced = !prev || prev.sync_status === 'pending_create' || prev.sync_status === 'pending_delete';
+    await upsertCashFlowRowToServer({
+      table: 'cash_flow_expense_lines',
+      label: '现金流支出行',
+      neverSynced,
+      payload: {
+        id: x.id,
+        name: x.name,
+        amount: x.amount,
+        bucket: x.bucket,
+        sort_order: sort,
+        created_at: prev?.created_at ?? nowLocal,
+        updated_at: nowLocal,
+        expected_rev: Number(prev?.server_rev ?? 0) || 0,
+        extra_data: null,
+      },
+    });
   }
 
   invalidateInflightApiTableFetch('cash_flow_profile');

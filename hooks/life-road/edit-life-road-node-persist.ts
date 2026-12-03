@@ -32,6 +32,7 @@ import {
   type LifeRoadNodeKind,
   type LifeRoadNodeStatus,
 } from '@/lib/life-road/life-road-node-model';
+import { syncLifeRoadPointsAfterSave } from '@/lib/repositories/life-road';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 
 export type LoadEditNodeResult =
@@ -159,6 +160,7 @@ export type SaveEditNodeInput = {
   title: string;
   note: string;
   status: LifeRoadNodeStatus;
+  rewardPoints: number;
   acceptance: LifeRoadAcceptanceItem[];
   weekGoals: LifeRoadWeekGoalsMap;
   extraDataBase: string | null;
@@ -182,7 +184,19 @@ export async function saveEditLifeRoadNode(
       input.acceptance,
       input.weekGoals,
       input.kind,
+      input.rewardPoints,
     );
+
+    let prevStatus: LifeRoadNodeStatus | null = null;
+    let prevAcceptance: LifeRoadAcceptanceItem[] = [];
+    if (!input.isNew && input.nodeId) {
+      const prev = await loadLifeRoadNodeById(input.nodeId, { serverFallback: false });
+      if (prev) {
+        prevStatus = prev.status;
+        prevAcceptance = parseAcceptanceCriteria(prev.extra_data);
+      }
+    }
+
     if (input.isNew || !input.nodeId) {
       const created = await writeLifeRoadNodeCreate(
         buildCreateNodeInput({
@@ -197,6 +211,14 @@ export async function saveEditLifeRoadNode(
           extraData: extra_data,
         }),
       );
+      await syncLifeRoadPointsAfterSave({
+        nodeId: created.id,
+        prevStatus: null,
+        nextStatus: input.status,
+        prevAcceptance: [],
+        nextAcceptance: input.acceptance,
+        nextExtraData: extra_data,
+      });
       return { ok: true, created: true, node: created };
     }
     const updated = await writeLifeRoadNodeUpdate(
@@ -208,6 +230,14 @@ export async function saveEditLifeRoadNode(
         extraData: extra_data,
       }),
     );
+    await syncLifeRoadPointsAfterSave({
+      nodeId: input.nodeId,
+      prevStatus,
+      nextStatus: input.status,
+      prevAcceptance,
+      nextAcceptance: input.acceptance,
+      nextExtraData: extra_data,
+    });
     return { ok: true, created: false, node: updated };
   } catch (error) {
     return { ok: false, error };

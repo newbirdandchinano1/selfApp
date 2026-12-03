@@ -4,7 +4,7 @@
  */
 import { setLastApiIncrementalSyncAtIso } from '@/lib/api-backup-meta';
 import { isApiGenericWriteForbidden } from '@/lib/api-allowed-tables';
-import { ApiRequestError, ensureApiLoggedIn } from '@/lib/api-client';
+import { ApiRequestError, ensureApiLoggedIn, isGenericWriteForbiddenApiError } from '@/lib/api-client';
 import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import {
   isNonRetryableDomainPushReject,
@@ -254,16 +254,16 @@ async function collectPendingDataForApiPush(seedTables: string[]): Promise<Local
   return { insertOrder: effectiveOrder, rowsByTable };
 }
 
-/** 脏表标记后走 SyncManager 单一队列（不再自建 50ms timer） */
+/** P4.3：自动推送已退役；手动 flush 失败时也不再挂 SyncManager 重试队列 */
 function scheduleUnifiedPush(): void {
-  void import('@/lib/sync-manager').then(m => m.requestPush());
+  // no-op
 }
 
 function scheduleUnifiedPushAfterFailure(): void {
-  void import('@/lib/sync-manager').then(m => m.requestRetryAfterFailure());
+  // no-op
 }
 
-/** 由 SyncManager 调用的脏表 flush 实现；业务代码请走 requestPush */
+/** P4.3：仅设置页 runManualPendingFlush 可调用；业务写禁止依赖 */
 export async function flushApiDirtyTablesNow(opts?: {
   rethrow?: boolean;
   /** 仅推送这些表（及其 FK 父表扩展）；未指定则推送全部脏表 */
@@ -790,12 +790,8 @@ async function pushApiDirtyTablesIfNeeded(opts?: {
             continue;
           }
           // 后端 403 禁写：隔离该行并标 synced
-          if (
-            e instanceof ApiRequestError &&
-            e.httpStatus === 403 &&
-            (/禁止通过|专用业务|writeForbidden/i.test(e.message) || isApiGenericWriteForbidden(table))
-          ) {
-            if (__DEV__) console.warn('[api incremental] 通用写已禁用，跳过', table, e.message);
+          if (isGenericWriteForbiddenApiError(e) || isApiGenericWriteForbidden(table)) {
+            if (__DEV__) console.warn('[api incremental] 通用写已禁用，跳过', table, e instanceof Error ? e.message : e);
             uploadedRows.push(uploadRow);
             continue;
           }

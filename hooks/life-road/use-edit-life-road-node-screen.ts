@@ -60,6 +60,7 @@ export type EditLifeRoadNodeScreenModel = {
   title: string;
   note: string;
   status: LifeRoadNodeStatus;
+  rewardPointsText: string;
   titleLen: number;
   noteLen: number;
   kind: LifeRoadNodeKind;
@@ -87,6 +88,8 @@ export type EditLifeRoadNodeScreenModel = {
   onDelete: () => void;
   onChangeTitle: (text: string) => void;
   onChangeNote: (text: string) => void;
+  onChangeStatus: (status: LifeRoadNodeStatus) => void;
+  onChangeRewardPointsText: (text: string) => void;
   onPressAiUpdate: () => void;
   onPressQuarterNav: () => void;
   onChangeWeekGoals: (next: LifeRoadWeekGoalsMap) => void;
@@ -289,6 +292,7 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
         title: form.title,
         note: form.note,
         status: form.status,
+        rewardPoints: form.rewardPoints,
         acceptance: form.acceptance,
         weekGoals: form.weekGoals,
         extraDataBase: form.extraDataBase,
@@ -329,6 +333,7 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
     form.title,
     form.note,
     form.status,
+    form.rewardPoints,
     form.acceptance,
     form.weekGoals,
     loading,
@@ -403,6 +408,7 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
     title: form.title,
     note: form.note,
     status: form.status,
+    rewardPointsText: form.rewardPointsText,
     titleLen: form.titleLen,
     noteLen: form.noteLen,
     kind: form.kind,
@@ -429,6 +435,8 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
     onDelete,
     onChangeTitle: form.onChangeTitle,
     onChangeNote: form.onChangeNote,
+    onChangeStatus: form.onChangeStatus,
+    onChangeRewardPointsText: form.onChangeRewardPointsText,
     onPressAiUpdate: () => form.setUpdateAiOpen(true),
     onPressQuarterNav,
     onChangeWeekGoals: form.onChangeWeekGoals,

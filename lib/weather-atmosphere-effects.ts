@@ -15,7 +15,7 @@ export type AtmosphereFx = {
   celestial: CelestialKind;
   /** 夜间星空（晴夜+多云/阴夜） */
   showStars: boolean;
-  mistKind: 'cloud' | 'fog' | null;
+  mistKind: 'cloud' | 'fog' | 'haze' | null;
 };
 
 function isThunderstorm(input: { text?: string | null; icon?: string | null }): boolean {
@@ -105,6 +105,16 @@ export function resolveAtmosphereFx(input: {
         mistKind: 'fog',
       };
     }
+    if (scene === 'haze') {
+      return {
+        rainIntensity: null,
+        thunderstorm: false,
+        // 霾天偶有闷黄日晕感，白天保留弱太阳轮廓
+        celestial: isNight ? null : 'sun',
+        showStars: false,
+        mistKind: 'haze',
+      };
+    }
     if (scene === 'rain') {
       const thunder = isThunderstorm({ text: input.text, icon: input.icon });
       return {
@@ -143,6 +153,8 @@ export function resolveAtmosphereFx(input: {
         return fxForScene('overcast');
       case 'fog':
         return fxForScene('fog');
+      case 'haze':
+        return fxForScene('haze');
       case 'rain-light':
         return {
           rainIntensity: 'light',

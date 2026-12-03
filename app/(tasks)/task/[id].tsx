@@ -100,7 +100,6 @@ import {
 import { formatScheduleTimeHm, type ScheduleMeta } from '@/hooks/bridges/schedule/meta';
 import { clearSubjectAssignDay } from '@/hooks/bridges/schedule-service';
 import { isStandaloneTodoTask, standaloneTodoEditorHref } from '@/hooks/bridges/standalone-todo-task';
-import { requestPush } from '@/hooks/bridges/sync-manager';
 import {
   formatNextTaskReminderLine,
   formatTaskReminderLabel,
@@ -935,12 +934,11 @@ export default function TaskDetailScreen() {
     }
     try {
       setSaving(true);
+      // updateTask 已服务器优先；不再 await 脏表推送
       await updateTask(taskId, {
         due_date: nextDue,
         extra_data: nextExtra,
       });
-      // quiet：仍 await 推送，但不挂全屏「正在同步」蒙层，避免离开时闪一下
-      await requestPush({ awaitSync: true, rethrow: true, quiet: true });
       try {
         await resyncTaskDeadlineReminderForTaskId(taskId);
       } catch (remindErr) {

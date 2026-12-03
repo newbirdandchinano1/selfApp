@@ -482,6 +482,77 @@ const fogNight: SkyPalette = {
   ],
 };
 
+/** 霾：闷黄尘幕，比雾更暖、更浑浊，少蓝少白 */
+const hazeDay: SkyPalette = {
+  sky: ['#9A8A6E', '#B8A488', '#D2C4A8'],
+  spots: [
+    {
+      nx: 0.62,
+      ny: 0.22,
+      radiusRatio: 0.42,
+      color: '#E8C878',
+      opacity: 0.28,
+      blur: 88,
+      phase: 0.3,
+      speed: 0.04,
+      ampX: 0.03,
+      ampY: 0.015,
+      scaleAmp: 0.06,
+    },
+    {
+      nx: 0.28,
+      ny: 0.48,
+      radiusRatio: 0.5,
+      color: '#C4A878',
+      opacity: 0.32,
+      blur: 92,
+      phase: 1.8,
+      speed: 0.045,
+      ampX: 0.04,
+      ampY: 0.02,
+      scaleAmp: 0.08,
+    },
+  ],
+};
+
+const hazeDusk: SkyPalette = {
+  sky: ['#5A4A3A', '#7A644C', '#A88868'],
+  spots: [
+    {
+      nx: 0.7,
+      ny: 0.36,
+      radiusRatio: 0.38,
+      color: '#D49858',
+      opacity: 0.3,
+      blur: 80,
+      phase: 0.6,
+      speed: 0.05,
+      ampX: 0.028,
+      ampY: 0.016,
+      scaleAmp: 0.07,
+    },
+  ],
+};
+
+const hazeNight: SkyPalette = {
+  sky: ['#161210', '#241C16', '#322820'],
+  spots: [
+    {
+      nx: 0.48,
+      ny: 0.34,
+      radiusRatio: 0.46,
+      color: '#4A3A28',
+      opacity: 0.28,
+      blur: 82,
+      phase: 1.2,
+      speed: 0.04,
+      ampX: 0.03,
+      ampY: 0.016,
+      scaleAmp: 0.07,
+    },
+  ],
+};
+
 const PALETTES: Record<WeatherSceneKey, Record<AtmospherePeriod, SkyPalette>> = {
   clear: { day: clearDay, dusk: clearDusk, night: clearNight },
   cloudy: { day: cloudyDay, dusk: cloudyDusk, night: cloudyNight },
@@ -489,6 +560,7 @@ const PALETTES: Record<WeatherSceneKey, Record<AtmospherePeriod, SkyPalette>> = 
   rain: { day: rainDay, dusk: rainDusk, night: rainNight },
   snow: { day: snowDay, dusk: snowDusk, night: snowNight },
   fog: { day: fogDay, dusk: fogDusk, night: fogNight },
+  haze: { day: hazeDay, dusk: hazeDusk, night: hazeNight },
 };
 
 export function resolveAtmospherePeriod(

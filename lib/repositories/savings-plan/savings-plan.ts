@@ -1,11 +1,20 @@
-import { ensureLocalRowForWrite } from '@/lib/api-local-row';
-import { readApiRecord, readApiTable } from '@/lib/api-read';
+import {
+  ensureLocalRowForWrite,
+  readLocalRowForWrite,
+  requireLocalRowForWrite,
+} from '@/lib/api-local-row';
+import { formatWallClockDatetimeLocal } from '@/lib/api-mysql-datetime';
+import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import { sortByUpdatedDesc } from '@/lib/api-read-helpers';
 import { getDatabase } from '../../database.native';
 import type { CreateSavingsPlanInput, SavingsPlanRow, UpdateSavingsPlanInput } from './savings-plan.types';
 
 /** 目标金额整数最多 8 位（含），即 ≤ 99_999_999 */
 export const SAVINGS_PLAN_MAX_TARGET_AMOUNT = 99_999_999;
+
+function sqlLocalNow(): string {
+  return formatWallClockDatetimeLocal();
+}
 
 function calendarDaysBetween(startIso: string, endIso: string) {
   const [ys, ms, ds] = startIso.split('-').map((x) => parseInt(x, 10));
@@ -31,6 +40,15 @@ function assertSavingsPlanDatesAndTarget(start_date: string, end_date: string, t
   }
 }
 
+async function readLocalSavingsPlansVisible(): Promise<SavingsPlanRow[]> {
+  const db = await getDatabase();
+  if (!db) return [];
+  const rows = await db.getAllAsync<SavingsPlanRow>(
+    `SELECT * FROM savings_plans WHERE sync_status != 'pending_delete'`,
+  );
+  return rows ?? [];
+}
+
 export async function createSavingsPlan(input: CreateSavingsPlanInput) {
   const name = input.name.trim();
   if (!name) {
@@ -38,37 +56,68 @@ export async function createSavingsPlan(input: CreateSavingsPlanInput) {
   }
   assertSavingsPlanDatesAndTarget(input.start_date, input.end_date, input.target_amount);
 
-  const db = await getDatabase();
-  await db.runAsync(
-    `INSERT INTO savings_plans (
-      id, name, start_date, end_date, target_amount, avatar_uri,
-      created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', ?)`,
-    [
-      input.id,
-      name,
-      input.start_date,
-      input.end_date,
-      input.target_amount,
-      input.avatar_uri ?? null,
-      input.extra_data ?? null,
-    ]
-  );
+  const existing = await readLocalRowForWrite<SavingsPlanRow>('savings_plans', input.id);
+  if (existing) return;
+
+  const nowLocal = sqlLocalNow();
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id: input.id,
+    name,
+    start_date: input.start_date,
+    end_date: input.end_date,
+    target_amount: input.target_amount,
+    avatar_uri: input.avatar_uri ?? null,
+    extra_data: input.extra_data ?? null,
+    created_at: nowLocal,
+    updated_at: nowLocal,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>('savings_plans', payload);
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>('savings_plans', input.id, payload);
+    }
+    assertCrudRowPersisted(serverRow, '储蓄计划');
+    await hydrateLocalFromServerRow('savings_plans', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('储蓄计划', e);
+  }
+  invalidateInflightApiTableFetch('savings_plans');
 }
 
 export async function getSavingsPlanById(id: string) {
-  return readApiRecord<SavingsPlanRow>('savings_plans', id, { serverFallback: true });
+  return ensureLocalRowForWrite<SavingsPlanRow>('savings_plans', id);
 }
 
 export async function getSavingsPlans() {
-  const rows = await readApiTable<SavingsPlanRow>('savings_plans', { serverFallback: true });
+  const rows = await readLocalSavingsPlansVisible();
   return sortByUpdatedDesc(rows);
 }
 
 export async function updateSavingsPlan(id: string, input: UpdateSavingsPlanInput) {
   const db = await getDatabase();
-  const current = await ensureLocalRowForWrite<SavingsPlanRow>('savings_plans', id);
-  if (!current) return;
+  if (!db) {
+    throw new Error('本地数据库不可用，无法保存储蓄计划');
+  }
+  const current = await requireLocalRowForWrite<SavingsPlanRow>('savings_plans', id, '储蓄计划');
 
   const nextName = input.name !== undefined ? input.name.trim() : current.name;
   if (!nextName) {
@@ -86,31 +135,115 @@ export async function updateSavingsPlan(id: string, input: UpdateSavingsPlanInpu
     assertSavingsPlanDatesAndTarget(start, end, target);
   }
 
-  await db.runAsync(
-    `UPDATE savings_plans
-     SET name = ?, start_date = ?, end_date = ?, target_amount = ?, avatar_uri = ?, extra_data = ?,
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [
-      nextName,
-      start,
-      end,
-      target,
-      input.avatar_uri !== undefined ? input.avatar_uri : current.avatar_uri,
-      input.extra_data !== undefined ? input.extra_data : current.extra_data,
-      id,
-    ]
-  );
+  const next = {
+    name: nextName,
+    start_date: start,
+    end_date: end,
+    target_amount: target,
+    avatar_uri: input.avatar_uri !== undefined ? input.avatar_uri : current.avatar_uri,
+    extra_data: input.extra_data !== undefined ? input.extra_data : current.extra_data,
+  };
+  const nowLocal = sqlLocalNow();
+
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM savings_plans WHERE id = ? LIMIT 1`, [id]);
+
+  const payload = attachPushOccFields({
+    id,
+    ...next,
+    created_at: current.created_at,
+    updated_at: nowLocal,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('savings_plans', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('savings_plans', id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('savings_plans', id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('savings_plans', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '储蓄计划');
+    await hydrateLocalFromServerRow('savings_plans', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('储蓄计划', e);
+  }
+  invalidateInflightApiTableFetch('savings_plans');
 }
 
 export async function deleteSavingsPlan(id: string) {
-  await ensureLocalRowForWrite('savings_plans', id);
+  const current = await requireLocalRowForWrite<SavingsPlanRow>('savings_plans', id, '储蓄计划');
   const db = await getDatabase();
-  await db.runAsync(
-    `UPDATE savings_plans
-     SET updated_at = datetime('now'), sync_status = 'pending_delete'
-     WHERE id = ?`,
-    [id]
-  );
+  if (!db) {
+    throw new Error('本地数据库不可用，无法删除储蓄计划');
+  }
+
+  if (current.sync_status !== 'pending_create') {
+    const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    try {
+      await ensureApiLoggedIn();
+
+      const deposits =
+        (await db.getAllAsync<{ id: string; sync_status: string | null }>(
+          `SELECT id, sync_status FROM savings_plan_deposits WHERE savings_plan_id = ?`,
+          [id],
+        )) ?? [];
+      for (const row of deposits) {
+        if (row.sync_status === 'pending_create') continue;
+        try {
+          await apiDeleteRecord('savings_plan_deposits', row.id);
+        } catch (e) {
+          if (e instanceof ApiRequestError && e.httpStatus === 404) continue;
+          throw e;
+        }
+      }
+
+      try {
+        await apiDeleteRecord('savings_plans', id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError('储蓄计划删除', e);
+    }
+  }
+
+  await db.runAsync(`DELETE FROM savings_plan_deposits WHERE savings_plan_id = ?`, [id]);
+  await db.runAsync(`DELETE FROM savings_plans WHERE id = ?`, [id]);
+  invalidateInflightApiTableFetch('savings_plans');
+  invalidateInflightApiTableFetch('savings_plan_deposits');
 }

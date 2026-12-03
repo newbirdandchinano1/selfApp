@@ -8,7 +8,8 @@ export type WeatherSceneKey =
   | 'overcast'
   | 'rain'
   | 'snow'
-  | 'fog';
+  | 'fog'
+  | 'haze';
 
 /** light → day，dark → night（跟 App 主题，不跟日出日落） */
 export type WeatherDayPart = 'day' | 'night';
@@ -20,6 +21,7 @@ export const WEATHER_SCENE_KEYS: readonly WeatherSceneKey[] = [
   'rain',
   'snow',
   'fog',
+  'haze',
 ] as const;
 
 export function isWeatherSceneKey(value: unknown): value is WeatherSceneKey {
@@ -41,6 +43,20 @@ const QWEATHER_ICON_SCENE: Record<string, WeatherSceneKey> = {
   '152': 'cloudy',
   '153': 'cloudy',
   '104': 'overcast',
+  '500': 'fog',
+  '501': 'fog',
+  '502': 'haze',
+  '503': 'haze',
+  '504': 'haze',
+  '507': 'haze',
+  '508': 'haze',
+  '509': 'fog',
+  '510': 'fog',
+  '511': 'fog',
+  '512': 'fog',
+  '513': 'fog',
+  '514': 'fog',
+  '515': 'fog',
 };
 
 /** WeatherAPI / 部分网关 condition.code */
@@ -125,7 +141,11 @@ export function resolveWeatherSceneKey(input: {
     ) {
       return 'rain';
     }
-    if (/雾|霾|沙|尘|烟|mist|fog|haze|sand|dust|smoke/.test(text)) {
+    // 霾/沙尘：暖褐尘幕；雾/薄雾：冷灰水汽（分开场景）
+    if (/霾|沙|尘|烟|扬沙|浮尘|沙尘|haze|sand|dust|smoke|smog/.test(text)) {
+      return 'haze';
+    }
+    if (/雾|薄雾|浓雾|mist|fog/.test(text)) {
       return 'fog';
     }
     if (/阴|overcast/.test(text)) {
@@ -146,10 +166,12 @@ export function resolveWeatherSceneKey(input: {
 
     const n = Number(icon);
     if (Number.isFinite(n)) {
-      // 和风：300–399 雨/雷，400–499 雪，500–515 雾霾沙尘
+      // 和风：300–399 雨/雷，400–499 雪；
+      // 500/501/509–515 雾系；502–508 霾/沙尘
       if (n >= 300 && n < 400) return 'rain';
       if (n >= 400 && n < 500) return 'snow';
-      if (n >= 500 && n <= 515) return 'fog';
+      if (n === 502 || (n >= 503 && n <= 508)) return 'haze';
+      if (n === 500 || n === 501 || (n >= 509 && n <= 515)) return 'fog';
     }
   }
 

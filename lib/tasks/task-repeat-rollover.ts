@@ -113,9 +113,9 @@ export async function applyRepeatingTaskRollovers(
           status: 'todo',
           completed_at: null,
           extra_data: patchExtraDataOnRepeatRollover(task.extra_data, logicalTodayYmd),
-        }, { deferSync: true });
+        });
         try {
-          await insertTaskExecutionEvent(task.id, 'reopened', task.title ?? null, { deferSync: true });
+          await insertTaskExecutionEvent(task.id, 'reopened', task.title ?? null);
         } catch (e) {
           console.warn('记录重复待办恢复事件失败', task.id, e);
         }
@@ -131,7 +131,7 @@ export async function applyRepeatingTaskRollovers(
     const pruned = patchExtraDataPruneStaleFrogAfterRollover(task.extra_data);
     if (!pruned) continue;
     try {
-      await updateTask(task.id, { extra_data: pruned }, { deferSync: true });
+      await updateTask(task.id, { extra_data: pruned });
       changed += 1;
     } catch (e) {
       console.warn('清除重复待办过期青蛙指派失败', task.id, e);

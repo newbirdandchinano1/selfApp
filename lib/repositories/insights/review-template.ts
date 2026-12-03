@@ -1,4 +1,5 @@
-import { ensureLocalRowForWrite } from '@/lib/api-local-row';
+import { formatTaskAuditDatetimeLocal } from '@/lib/api-mysql-datetime';
+import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import { sortBySortOrderAsc } from '@/lib/api-read-helpers';
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import { getDatabase } from '../../database.native';
@@ -21,6 +22,13 @@ import type {
   UpdateReviewColumnInput,
   UpdateReviewDimensionInput,
 } from './review-template.types';
+
+const DIM_TABLE = 'review_dimensions';
+const COL_TABLE = 'review_columns';
+
+function sqlLocalNow(): string {
+  return formatTaskAuditDatetimeLocal();
+}
 
 function newReviewId(prefix: string): string {
   return makeTimestampEntityId(`${prefix}_`, 7);
@@ -121,35 +129,130 @@ export async function getReviewColumnById(id: string): Promise<ReviewColumnRow |
   );
 }
 
+/** P2.6：模板维度/栏目写路径服务器优先；禁止 pending_* 成功态。 */
 export async function createReviewDimension(input: CreateReviewDimensionInput): Promise<void> {
-  const db = await getDatabase();
-  if (!db) throw new Error('database not available');
   const title = input.title.trim();
   if (!title) throw new Error('title required');
-  await db.runAsync(
-    `INSERT INTO review_dimensions (
-      id, scope, title, sort_order, created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', NULL)`,
-    [input.id, input.scope, title, input.sort_order ?? 1000],
-  );
+  const existing = await getReviewDimensionRowAny(input.id);
+  if (existing && existing.sync_status !== 'pending_delete') return;
+
+  const nowLocal = sqlLocalNow();
+  const sort_order = input.sort_order ?? 1000;
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id: input.id,
+    scope: input.scope,
+    title,
+    sort_order,
+    created_at: existing?.created_at ?? nowLocal,
+    updated_at: nowLocal,
+    extra_data: existing?.extra_data ?? null,
+    expected_rev: Number((existing as { server_rev?: number | null } | null)?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    if (existing) {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(DIM_TABLE, input.id, payload);
+      } catch (updateErr) {
+        const { ApiRequestError } = await import('@/lib/api-client');
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>(DIM_TABLE, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>(DIM_TABLE, payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(DIM_TABLE, input.id, payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '复盘维度');
+    await hydrateLocalFromServerRow(DIM_TABLE, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('复盘维度', e);
+  }
+  invalidateInflightApiTableFetch(DIM_TABLE);
 }
 
 export async function updateReviewDimension(id: string, input: UpdateReviewDimensionInput): Promise<boolean> {
-  const current = await ensureLocalRowForWrite<ReviewDimensionRow>('review_dimensions', id);
-  if (!current) return false;
+  const current = await getReviewDimensionRowAny(id);
+  if (!current || current.sync_status === 'pending_delete') return false;
   const title = input.title !== undefined ? input.title.trim() : current.title;
   if (!title) throw new Error('title required');
   const sort_order = input.sort_order ?? current.sort_order;
-  const db = await getDatabase();
-  if (!db) throw new Error('database not available');
-  await db.runAsync(
-    `UPDATE review_dimensions SET
-       title = ?, sort_order = ?,
-       updated_at = datetime('now'),
-       sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [title, sort_order, id],
-  );
+  const nowLocal = sqlLocalNow();
+
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id,
+    scope: current.scope,
+    title,
+    sort_order,
+    created_at: current.created_at,
+    updated_at: nowLocal,
+    extra_data: current.extra_data,
+    expected_rev: Number((current as { server_rev?: number | null }).server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = current.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>(DIM_TABLE, payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(DIM_TABLE, id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(DIM_TABLE, id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>(DIM_TABLE, payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '复盘维度');
+    await hydrateLocalFromServerRow(DIM_TABLE, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('复盘维度', e);
+  }
+  invalidateInflightApiTableFetch(DIM_TABLE);
   return true;
 }
 
@@ -157,64 +260,177 @@ export async function deleteReviewDimension(id: string): Promise<void> {
   if (isBuiltinReviewDimensionId(id)) {
     throw new Error('内置维度不可删除');
   }
-  await ensureLocalRowForWrite('review_dimensions', id);
   const db = await getDatabase();
   if (!db) throw new Error('database not available');
-  await db.runAsync(
-    `UPDATE review_dimensions SET
-       updated_at = datetime('now'),
-       sync_status = 'pending_delete'
-     WHERE id = ?`,
-    [id],
-  );
-  await db.runAsync(
-    `UPDATE review_columns SET
-       updated_at = datetime('now'),
-       sync_status = 'pending_delete'
-     WHERE dimension_id = ?`,
-    [id],
-  );
+  const current = await getReviewDimensionRowAny(id);
+  if (!current) return;
+
+  const columns =
+    (await db.getAllAsync<{ id: string; sync_status: string | null }>(
+      `SELECT id, sync_status FROM ${COL_TABLE} WHERE dimension_id = ?`,
+      [id],
+    )) ?? [];
+
+  const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+  const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+
+  try {
+    await ensureApiLoggedIn();
+    for (const col of columns) {
+      if (col.sync_status !== 'pending_create') {
+        try {
+          await apiDeleteRecord(COL_TABLE, col.id);
+        } catch (e) {
+          if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) throw e;
+        }
+      }
+      await db.runAsync(`DELETE FROM ${COL_TABLE} WHERE id = ?`, [col.id]);
+    }
+    if (current.sync_status !== 'pending_create') {
+      try {
+        await apiDeleteRecord(DIM_TABLE, id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) throw e;
+      }
+    }
+    await db.runAsync(`DELETE FROM ${DIM_TABLE} WHERE id = ?`, [id]);
+  } catch (e) {
+    throw formatServerFirstWriteError('复盘维度删除', e);
+  }
+  invalidateInflightApiTableFetch(DIM_TABLE);
+  invalidateInflightApiTableFetch(COL_TABLE);
 }
 
 export async function createReviewColumn(input: CreateReviewColumnInput): Promise<void> {
-  const db = await getDatabase();
-  if (!db) throw new Error('database not available');
   const dim = await getReviewDimensionById(input.dimension_id);
   if (!dim) throw new Error('dimension not found');
   const title = input.title.trim();
   if (!title) throw new Error('title required');
-  await db.runAsync(
-    `INSERT INTO review_columns (
-      id, dimension_id, title, placeholder, sort_order,
-      created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', NULL)`,
-    [
-      input.id,
-      input.dimension_id,
-      title,
-      input.placeholder?.trim() || null,
-      input.sort_order ?? 1000,
-    ],
-  );
+  const existing = await getReviewColumnRowAny(input.id);
+  if (existing && existing.sync_status !== 'pending_delete') return;
+
+  const nowLocal = sqlLocalNow();
+  const placeholder = input.placeholder?.trim() || null;
+  const sort_order = input.sort_order ?? 1000;
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id: input.id,
+    dimension_id: input.dimension_id,
+    title,
+    placeholder,
+    sort_order,
+    created_at: existing?.created_at ?? nowLocal,
+    updated_at: nowLocal,
+    extra_data: existing?.extra_data ?? null,
+    expected_rev: Number((existing as { server_rev?: number | null } | null)?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    if (existing) {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(COL_TABLE, input.id, payload);
+      } catch (updateErr) {
+        const { ApiRequestError } = await import('@/lib/api-client');
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>(COL_TABLE, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>(COL_TABLE, payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(COL_TABLE, input.id, payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '复盘栏目');
+    await hydrateLocalFromServerRow(COL_TABLE, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('复盘栏目', e);
+  }
+  invalidateInflightApiTableFetch(COL_TABLE);
 }
 
 export async function updateReviewColumn(id: string, input: UpdateReviewColumnInput): Promise<boolean> {
-  const current = await ensureLocalRowForWrite<ReviewColumnRow>('review_columns', id);
-  if (!current) return false;
+  const current = await getReviewColumnRowAny(id);
+  if (!current || current.sync_status === 'pending_delete') return false;
   const title = input.title !== undefined ? input.title.trim() : current.title;
   if (!title) throw new Error('title required');
-  const placeholder = input.placeholder !== undefined ? input.placeholder?.trim() || null : current.placeholder;
+  const placeholder =
+    input.placeholder !== undefined ? input.placeholder?.trim() || null : current.placeholder;
   const sort_order = input.sort_order ?? current.sort_order;
-  const db = await getDatabase();
-  if (!db) throw new Error('database not available');
-  await db.runAsync(
-    `UPDATE review_columns SET
-       title = ?, placeholder = ?, sort_order = ?,
-       updated_at = datetime('now'),
-       sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [title, placeholder, sort_order, id],
-  );
+  const nowLocal = sqlLocalNow();
+
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id,
+    dimension_id: current.dimension_id,
+    title,
+    placeholder,
+    sort_order,
+    created_at: current.created_at,
+    updated_at: nowLocal,
+    extra_data: current.extra_data,
+    expected_rev: Number((current as { server_rev?: number | null }).server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = current.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>(COL_TABLE, payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(COL_TABLE, id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(COL_TABLE, id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>(COL_TABLE, payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '复盘栏目');
+    await hydrateLocalFromServerRow(COL_TABLE, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('复盘栏目', e);
+  }
+  invalidateInflightApiTableFetch(COL_TABLE);
   return true;
 }
 
@@ -222,16 +438,28 @@ export async function deleteReviewColumn(id: string): Promise<void> {
   if (isBuiltinReviewColumnId(id)) {
     throw new Error('内置栏目不可删除');
   }
-  await ensureLocalRowForWrite('review_columns', id);
   const db = await getDatabase();
   if (!db) throw new Error('database not available');
-  await db.runAsync(
-    `UPDATE review_columns SET
-       updated_at = datetime('now'),
-       sync_status = 'pending_delete'
-     WHERE id = ?`,
-    [id],
-  );
+  const current = await getReviewColumnRowAny(id);
+  if (!current) return;
+
+  const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+  const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+
+  try {
+    await ensureApiLoggedIn();
+    if (current.sync_status !== 'pending_create') {
+      try {
+        await apiDeleteRecord(COL_TABLE, id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) throw e;
+      }
+    }
+    await db.runAsync(`DELETE FROM ${COL_TABLE} WHERE id = ?`, [id]);
+  } catch (e) {
+    throw formatServerFirstWriteError('复盘栏目删除', e);
+  }
+  invalidateInflightApiTableFetch(COL_TABLE);
 }
 
 async function getReviewDimensionRowAny(id: string): Promise<ReviewDimensionRow | null> {
@@ -257,82 +485,77 @@ async function ensureDefaultReviewDimension(
   scope: ReviewTemplateScope,
   dim: DefaultReviewDimensionDef,
 ): Promise<void> {
-  const db = await getDatabase();
-  if (!db) throw new Error('database not available');
   const existing = await getReviewDimensionRowAny(dim.id);
-  if (!existing) {
+  const title = dim.title.trim();
+  const sortOrder = dim.sort_order ?? 1000;
+  if (!existing || existing.sync_status === 'pending_delete') {
     await createReviewDimension({
       id: dim.id,
       scope,
-      title: dim.title,
-      sort_order: dim.sort_order,
+      title,
+      sort_order: sortOrder,
     });
     return;
   }
-  const title = dim.title.trim();
-  const sortOrder = dim.sort_order ?? 1000;
-  const needsRestore = existing.sync_status === 'pending_delete';
   const changed =
     existing.scope !== scope || existing.title !== title || existing.sort_order !== sortOrder;
-  if (!needsRestore && !changed) return;
-  await db.runAsync(
-    `UPDATE review_dimensions SET
-       scope = ?,
-       title = ?,
-       sort_order = ?,
-       updated_at = datetime('now'),
-       sync_status = CASE
-         WHEN sync_status = 'pending_delete' THEN 'pending_update'
-         WHEN sync_status = 'synced' THEN 'pending_update'
-         ELSE sync_status
-       END
-     WHERE id = ?`,
-    [scope, title, sortOrder, dim.id],
-  );
+  if (!changed) return;
+  // scope 变更极少见：走 update 的 title/sort；若 scope 不同先硬删本地墓碑外行再 create
+  if (existing.scope !== scope) {
+    const db = await getDatabase();
+    if (db) await db.runAsync(`DELETE FROM ${DIM_TABLE} WHERE id = ?`, [dim.id]);
+    await createReviewDimension({
+      id: dim.id,
+      scope,
+      title,
+      sort_order: sortOrder,
+    });
+    return;
+  }
+  await updateReviewDimension(dim.id, { title, sort_order: sortOrder });
 }
 
 async function ensureDefaultReviewColumn(
   dim: DefaultReviewDimensionDef,
   col: DefaultReviewColumnDef,
 ): Promise<void> {
-  const db = await getDatabase();
-  if (!db) throw new Error('database not available');
   const existing = await getReviewColumnRowAny(col.id);
-  if (!existing) {
-    await createReviewColumn({
-      id: col.id,
-      dimension_id: dim.id,
-      title: col.title,
-      placeholder: col.placeholder,
-      sort_order: col.sort_order,
-    });
-    return;
-  }
   const title = col.title.trim();
   const placeholder = col.placeholder ?? '';
   const sortOrder = col.sort_order ?? 1000;
-  const needsRestore = existing.sync_status === 'pending_delete';
+  if (!existing || existing.sync_status === 'pending_delete') {
+    await createReviewColumn({
+      id: col.id,
+      dimension_id: dim.id,
+      title,
+      placeholder,
+      sort_order: sortOrder,
+    });
+    return;
+  }
   const changed =
     existing.dimension_id !== dim.id ||
     existing.title !== title ||
     (existing.placeholder ?? '') !== placeholder ||
     existing.sort_order !== sortOrder;
-  if (!needsRestore && !changed) return;
-  await db.runAsync(
-    `UPDATE review_columns SET
-       dimension_id = ?,
-       title = ?,
-       placeholder = ?,
-       sort_order = ?,
-       updated_at = datetime('now'),
-       sync_status = CASE
-         WHEN sync_status = 'pending_delete' THEN 'pending_update'
-         WHEN sync_status = 'synced' THEN 'pending_update'
-         ELSE sync_status
-       END
-     WHERE id = ?`,
-    [dim.id, title, placeholder, sortOrder, col.id],
-  );
+  if (!changed) return;
+  if (existing.dimension_id !== dim.id) {
+    const db = await getDatabase();
+    if (db) await db.runAsync(`DELETE FROM ${COL_TABLE} WHERE id = ?`, [col.id]);
+    await createReviewColumn({
+      id: col.id,
+      dimension_id: dim.id,
+      title,
+      placeholder,
+      sort_order: sortOrder,
+    });
+    return;
+  }
+  await updateReviewColumn(col.id, {
+    title,
+    placeholder,
+    sort_order: sortOrder,
+  });
 }
 
 /** 各 scope 无活跃维度时写入内置模板（含云恢复后仅软删除占位行的场景） */
@@ -386,24 +609,13 @@ export async function migrateDailyTemplateToMinimalIfNeeded(): Promise<void> {
 
 async function softDeleteLegacyDefaultDimension(id: string): Promise<void> {
   if (isBuiltinReviewDimensionId(id)) return;
-  const db = await getDatabase();
-  if (!db) return;
   const existing = await getReviewDimensionRowAny(id);
   if (!existing || existing.sync_status === 'pending_delete') return;
-  await db.runAsync(
-    `UPDATE review_dimensions SET
-       updated_at = datetime('now'),
-       sync_status = 'pending_delete'
-     WHERE id = ?`,
-    [id],
-  );
-  await db.runAsync(
-    `UPDATE review_columns SET
-       updated_at = datetime('now'),
-       sync_status = 'pending_delete'
-     WHERE dimension_id = ?`,
-    [id],
-  );
+  try {
+    await deleteReviewDimension(id);
+  } catch (e) {
+    if (__DEV__) console.warn('[review-template] legacy soft-delete failed', id, e);
+  }
 }
 
 /**

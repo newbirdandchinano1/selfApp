@@ -99,14 +99,63 @@ export async function insertTaskExecutionEvent(
   if (!taskReady) {
     throw new Error('任务尚未同步到本地，无法记录执行事件');
   }
-  const db = await getDatabase();
   const id = makeTimestampEntityId('tevt_', 8);
   const createdAt = formatTaskAuditDatetimeLocal();
-  await db.runAsync(
-    `INSERT INTO task_execution_events (id, task_id, action, created_at, task_title, sync_status)
-     VALUES (?, ?, ?, ?, ?, 'pending_create')`,
-    [id, taskId, action, createdAt, taskTitle?.trim() || null]
-  );
+
+  if (opts?.deferSync) {
+    const db = await getDatabase();
+    await db.runAsync(
+      `INSERT INTO task_execution_events (id, task_id, action, created_at, task_title, sync_status)
+       VALUES (?, ?, ?, ?, ?, 'pending_create')`,
+      [id, taskId, action, createdAt, taskTitle?.trim() || null],
+    );
+    invalidateInflightApiTableFetch('task_execution_events');
+    return;
+  }
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    apiUpdateRecord,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id,
+    task_id: taskId,
+    action,
+    created_at: createdAt,
+    task_title: taskTitle?.trim() || null,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>(
+        'task_execution_events',
+        payload,
+      );
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>(
+        'task_execution_events',
+        id,
+        payload,
+      );
+    }
+    assertCrudRowPersisted(serverRow, '执行事件');
+    await hydrateLocalFromServerRow('task_execution_events', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('执行事件', e);
+  }
   invalidateInflightApiTableFetch('task_execution_events');
 }
 

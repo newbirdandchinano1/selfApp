@@ -34,7 +34,6 @@ import {
   writeProjectUpdate,
   writeTaskPatchToApi,
 } from '@/hooks/tasks/tasks-entity-writes';
-import { flushPendingTables } from '@/lib/services/page-dirty-push';
 import { grantProjectCompletionPointsSafe } from '@/hooks/tasks/tasks-points-grants';
 import {
   collectIncompleteTasksFromProjectTree,
@@ -265,7 +264,7 @@ export async function writeReopenProjectFromInbox(params: {
   }
 }
 
-/** 删除收集箱项目（先写履历再删，并 flush） */
+/** 删除收集箱项目（先写履历再删；项目删已是 server-first，不再 await flush） */
 export async function writeDeleteInboxProject(params: {
   project: ProjectRow;
   tree: TaskTreeNode[];
@@ -285,10 +284,6 @@ export async function writeDeleteInboxProject(params: {
     console.warn('写入完成履历失败', logErr);
   }
   await writeProjectDelete(project.id);
-  await flushPendingTables(['projects', 'tasks', 'project_completion_logs'], {
-    awaitSync: true,
-    rethrow: true,
-  });
 }
 
 /** 计数 mutation → 合并后的 extra_data JSON；becameFull 供外层弹窗 */

@@ -151,7 +151,6 @@ export async function commitReviewDimension(
     }
   }
 
-  await requestPushPending();
   return ok(dimensionId, `已保存复盘维度「${title.slice(0, 40)}」`);
 }
 
@@ -204,7 +203,6 @@ export async function commitReviewJournal(
         adjust_savings: false,
         adjust_plans: false,
       });
-      await requestPushPending();
       return ok(weekStart, `已清空周复盘（${weekStart}）`);
     }
     if (scope === 'monthly') {
@@ -216,7 +214,6 @@ export async function commitReviewJournal(
       );
       const monthStart = monthStartOfYmd(period);
       await upsertMonthlyReviewJournal(monthStart, serializeReviewBody({}));
-      await requestPushPending();
       return ok(monthStart, `已清空月复盘（${monthStart}）`);
     }
     const { upsertDailyReviewJournal } = await import(
@@ -226,7 +223,6 @@ export async function commitReviewJournal(
       '@/lib/repositories/insights/review-journal-body'
     );
     await upsertDailyReviewJournal(period, serializeReviewBody({}));
-    await requestPushPending();
     return ok(period, `已清空日复盘（${period}）`);
   }
 
@@ -267,7 +263,6 @@ export async function commitReviewJournal(
       adjust_savings: adjustSavings ?? Boolean(existing?.adjust_savings),
       adjust_plans: adjustPlans ?? Boolean(existing?.adjust_plans),
     });
-    await requestPushPending();
     const bits: string[] = [];
     if (Object.keys(fieldsPatch).length || body) bits.push('正文');
     if (executionScore != null) bits.push(`执行分 ${executionScore}`);
@@ -301,7 +296,6 @@ export async function commitReviewJournal(
       if (firstId) fields[firstId] = body.slice(0, 8000);
       else {
         await upsertMonthlyReviewJournal(monthStart, body.slice(0, 8000));
-        await requestPushPending();
         return ok(monthStart, `已写入月复盘（${monthStart}）`);
       }
     }
@@ -309,7 +303,6 @@ export async function commitReviewJournal(
       monthStart,
       serializeReviewBody(fields, parsed.meta),
     );
-    await requestPushPending();
     return ok(monthStart, `已更新月复盘（${monthStart}）`);
   }
 
@@ -338,12 +331,10 @@ export async function commitReviewJournal(
     if (target) fields[target] = body.slice(0, 8000);
     else {
       await upsertDailyReviewJournal(period, body.slice(0, 8000));
-      await requestPushPending();
       return ok(period, `已写入日复盘（${period}）`);
     }
   }
   await upsertDailyReviewJournal(period, serializeReviewBody(fields, parsed.meta));
-  await requestPushPending();
   return ok(period, `已更新日复盘（${period}）`);
 }
 
@@ -371,7 +362,6 @@ export async function commitReviewColumn(
       title: title.slice(0, 80),
       placeholder: draftString(draft, 'body') || draftString(draft, 'placeholder') || undefined,
     });
-    await requestPushPending();
     return ok(existingId, `已更新复盘栏「${title.slice(0, 40)}」`);
   }
 
@@ -403,7 +393,6 @@ export async function commitReviewColumn(
     title: title.slice(0, 80),
     placeholder: draftString(draft, 'body') || null,
   });
-  await requestPushPending();
   return ok(colId, `已创建复盘栏「${title.slice(0, 40)}」`);
 }
 
@@ -471,7 +460,6 @@ export async function commitReviewFillEmpty(
       return ok(period, '空栏均已有内容，未覆盖写入');
     }
     await upsertDailyReviewJournal(period, serializeReviewBody(next, parsed.meta));
-    await requestPushPending();
     return ok(period, `已写入 ${changed.length} 栏今日事实（${period}）`);
   }
 
@@ -540,7 +528,6 @@ export async function commitReviewFillEmpty(
       adjust_savings: Boolean(existing?.adjust_savings),
       adjust_plans: Boolean(existing?.adjust_plans),
     });
-    await requestPushPending();
     return ok(weekStart, `已汇总写入周刊 ${changed.length} 栏（${weekStart}）`);
   }
 
@@ -575,7 +562,6 @@ export async function commitReviewFillEmpty(
     return ok(monthStart, '月刊空栏无需汇总写入');
   }
   await upsertMonthlyReviewJournal(monthStart, serializeReviewBody(next, parsed.meta));
-  await requestPushPending();
   return ok(monthStart, `已汇总写入月刊 ${changed.length} 栏（${monthStart}）`);
 }
 
@@ -692,7 +678,6 @@ export async function commitReviewDimensionDelete(
     return fail('builtin_locked', '内置维度不可删除');
   }
   await deleteReviewDimension(id);
-  await requestPushPending();
   return ok(id, `已删除复盘维度「${title || id}」`);
 }
 
@@ -729,7 +714,6 @@ export async function commitReviewColumnDelete(
     return fail('builtin_locked', '内置栏目不可删除');
   }
   await deleteReviewColumn(id);
-  await requestPushPending();
   return ok(id, `已删除复盘栏目「${title || id}」`);
 }
 

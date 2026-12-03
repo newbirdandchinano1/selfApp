@@ -33,6 +33,38 @@ export function assertCrudRowPersisted(
   return data;
 }
 
+/**
+ * app_settings 主键是 `key`（非 id）。
+ * 成功条件与 assertCrudRowPersisted 对齐：有 key，且有 server_rev 或 updated_at。
+ */
+export function assertAppSettingRowPersisted(
+  row: unknown,
+  label: string,
+): Record<string, unknown> {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) {
+    throw new Error(`${label}未确认落库：服务端未返回记录`);
+  }
+  const data = row as Record<string, unknown>;
+  const key =
+    typeof data.key === 'string' ? data.key.trim() : String(data.key ?? '').trim();
+  if (!key) {
+    throw new Error(`${label}未确认落库：缺少 key`);
+  }
+  const revRaw = data.server_rev ?? data.serverRev;
+  const rev = typeof revRaw === 'number' ? revRaw : Number(revRaw);
+  const hasRev = Number.isFinite(rev) && rev > 0;
+  const updatedAt =
+    typeof data.updated_at === 'string'
+      ? data.updated_at.trim()
+      : typeof data.updatedAt === 'string'
+        ? data.updatedAt.trim()
+        : '';
+  if (!hasRev && !updatedAt) {
+    throw new Error(`${label}未确认落库：缺少 server_rev/updated_at`);
+  }
+  return data;
+}
+
 /** 把服务端行灌进本地（sync_status=synced）；失败抛错，不算写成功 */
 export async function hydrateLocalFromServerRow(
   table: string,

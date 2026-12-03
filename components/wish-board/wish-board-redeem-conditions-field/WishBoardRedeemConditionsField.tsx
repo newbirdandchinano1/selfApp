@@ -52,6 +52,7 @@ export function WishBoardRedeemConditionsField(props: Props) {
     draft,
     expandedIds,
     projectTreeSections,
+    roadTreeRoots,
     habitOptions,
     todoOptions,
     closePicker,
@@ -65,6 +66,8 @@ export function WishBoardRedeemConditionsField(props: Props) {
     toggleTask,
     toggleHabit,
     toggleTodo,
+    toggleLifeRoadNode,
+    toggleLifeRoadAcceptance,
   } = m;
 
   return (
@@ -92,7 +95,7 @@ export function WishBoardRedeemConditionsField(props: Props) {
 
       <WishToggleRow
         emoji="🔗"
-        title="绑定项目 / 任务 / 待办"
+        title="绑定项目 / 任务 / 道路 / 待办"
         subtitle={loading ? '加载中…' : bindingSubtitle}
         subtitleLink={bindingOn ? '更换' : undefined}
         onPressLink={openPicker}
@@ -170,6 +173,7 @@ export function WishBoardRedeemConditionsField(props: Props) {
         draft={draft}
         expandedIds={expandedIds}
         projectTreeSections={projectTreeSections}
+        roadTreeRoots={roadTreeRoots}
         habitOptions={habitOptions}
         todoOptions={todoOptions}
         styles={styles}
@@ -188,6 +192,8 @@ export function WishBoardRedeemConditionsField(props: Props) {
         toggleTask={toggleTask}
         toggleHabit={toggleHabit}
         toggleTodo={toggleTodo}
+        toggleLifeRoadNode={toggleLifeRoadNode}
+        toggleLifeRoadAcceptance={toggleLifeRoadAcceptance}
       />
     </View>
   );

@@ -34,6 +34,7 @@ export function WishBoardItemForm(props: Props) {
     projects,
     tasks,
     habits,
+    lifeRoadNodes,
     currentNetWorth,
     conditionsLoading,
     saving,
@@ -261,6 +262,7 @@ export function WishBoardItemForm(props: Props) {
           projects={projects}
           tasks={tasks}
           habits={habits}
+          lifeRoadNodes={lifeRoadNodes}
           currentNetWorth={currentNetWorth}
           loading={conditionsLoading}
           disabled={disabled}

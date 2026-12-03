@@ -1,10 +1,13 @@
 /**
  * 财务账户 / 账户类型 CRUD + 余额列表 / 账户详情（3.C.1）
+ * 写路径：服务器优先（通用 `/api/app/data/*` + hydrate）。
  * 对外仍经 `@/lib/repositories/finance/finance` 再导出。
  */
 
 import { makeTimestampEntityId } from '@/lib/entity-id';
-import { ensureLocalRowForWrite } from '@/lib/api-local-row';
+import { readLocalRowForWrite, requireLocalRowForWrite } from '@/lib/api-local-row';
+import { formatWallClockDatetimeLocal } from '@/lib/api-mysql-datetime';
+import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import { sortBySortOrderAsc } from '@/lib/api-read-helpers';
 import { getRememberedFinanceAccountBalance } from '@/lib/finance/finance-account-balance-cache';
 import {
@@ -38,29 +41,56 @@ import {
   sortFinanceTransactionsDesc,
 } from './finance-local';
 
+function sqlLocalNow(): string {
+  return formatWallClockDatetimeLocal();
+}
+
 export async function createFinanceAccount(input: CreateFinanceAccountInput) {
-  const db = await getDatabase();
-  await db.runAsync(
-    `INSERT INTO finance_accounts (
-      id, name, account_no, account_type, sign_rule, note,
-      created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', ?)`,
-    [
-      input.id,
-      input.name,
-      input.account_no ?? null,
-      input.account_type ?? 'asset',
-      input.sign_rule ?? 1,
-      input.note ?? null,
-      input.extra_data ?? null,
-    ]
-  );
+  const existing = await readLocalRowForWrite<FinanceAccountRow>('finance_accounts', input.id);
+  if (existing) return;
+
+  const nowLocal = sqlLocalNow();
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id: input.id,
+    name: input.name,
+    account_no: input.account_no ?? null,
+    account_type: input.account_type ?? 'asset',
+    sign_rule: input.sign_rule ?? 1,
+    note: input.note ?? null,
+    extra_data: input.extra_data ?? null,
+    created_at: nowLocal,
+    updated_at: nowLocal,
+  });
+  delete payload.sync_status;
+
   try {
-    const { markApiTableDirty } = await import('@/lib/api-incremental-sync');
-    markApiTableDirty('finance_accounts');
-  } catch {
-    // ignore
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>('finance_accounts', payload);
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>('finance_accounts', input.id, payload);
+    }
+    assertCrudRowPersisted(serverRow, '财务账户');
+    await hydrateLocalFromServerRow('finance_accounts', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('财务账户', e);
   }
+  invalidateInflightApiTableFetch('finance_accounts');
 }
 
 export async function getFinanceAccounts() {
@@ -117,14 +147,14 @@ export async function getFinanceAccountsWithBalance(_opts?: { cacheOnly?: boolea
 
     if (db && (needsLiabilityHeal || needsAssetHeal)) {
       try {
+        // 读路径本地纠偏：不翻 pending，避免打开财务页就造 Outbox 债
         if (needsAssetHeal) {
           await db.runAsync(
             `UPDATE finance_accounts
              SET account_type = 'asset',
                  sign_rule = 1,
                  extra_data = ?,
-                 updated_at = datetime('now'),
-                 sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
+                 updated_at = datetime('now')
              WHERE id = ?`,
             [extraData, a.id],
           );
@@ -134,8 +164,7 @@ export async function getFinanceAccountsWithBalance(_opts?: { cacheOnly?: boolea
              SET account_type = 'liability',
                  sign_rule = -1,
                  extra_data = ?,
-                 updated_at = datetime('now'),
-                 sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
+                 updated_at = datetime('now')
              WHERE id = ?`,
             [extraData, a.id],
           );
@@ -167,6 +196,7 @@ export async function getFinanceAccountTypes(_opts?: { cacheOnly?: boolean }) {
 
 export async function upsertFinanceAccountType(input: UpsertFinanceAccountTypeInput) {
   const db = await getDatabase();
+  if (!db) throw new Error('本地数据库不可用，无法保存账户类型');
   const name = input.name.trim();
   if (!name) {
     throw new Error('finance account type name is required');
@@ -177,90 +207,272 @@ export async function upsertFinanceAccountType(input: UpsertFinanceAccountTypeIn
      WHERE name = ?
      ORDER BY datetime(updated_at) DESC
      LIMIT 1`,
-    [name]
+    [name],
   );
 
-  if (existing) {
-    await db.runAsync(
-      `UPDATE finance_account_types
-       SET is_liability = ?, updated_at = datetime('now'),
-           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE id = ?`,
-      [input.is_liability ? 1 : 0, existing.id]
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const nowLocal = sqlLocalNow();
+  const isLiability = input.is_liability ? 1 : 0;
+
+  try {
+    await ensureApiLoggedIn();
+    if (existing) {
+      const payload = attachPushOccFields({
+        id: existing.id,
+        name: existing.name,
+        is_liability: isLiability,
+        icon_key: input.icon_key || existing.icon_key || 'savings',
+        sort_order: existing.sort_order,
+        created_at: existing.created_at,
+        updated_at: nowLocal,
+        expected_rev: Number((existing as { server_rev?: number | null }).server_rev ?? 0) || 0,
+      });
+      delete payload.sync_status;
+      let serverRow: Record<string, unknown>;
+      const neverSynced = existing.sync_status === 'pending_create';
+      if (neverSynced) {
+        try {
+          serverRow = await apiCreateRecord<Record<string, unknown>>('finance_account_types', payload);
+        } catch (createErr) {
+          if (!isDuplicateRecordApiError(createErr)) throw createErr;
+          serverRow = await apiUpdateRecord<Record<string, unknown>>(
+            'finance_account_types',
+            existing.id,
+            payload,
+          );
+        }
+      } else {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(
+          'finance_account_types',
+          existing.id,
+          payload,
+        );
+      }
+      assertCrudRowPersisted(serverRow, '账户类型');
+      await hydrateLocalFromServerRow('finance_account_types', serverRow);
+      invalidateInflightApiTableFetch('finance_account_types');
+      return existing.id;
+    }
+
+    const id = makeTimestampEntityId('fat_', 8);
+    const sortRow = await db.getFirstAsync<{ max_sort: number | null }>(
+      `SELECT MAX(sort_order) AS max_sort FROM finance_account_types`,
     );
-    return existing.id;
+    const nextSort = (sortRow?.max_sort ?? 0) + 1;
+    const payload = attachPushOccFields({
+      id,
+      name,
+      is_liability: isLiability,
+      icon_key: input.icon_key || 'savings',
+      sort_order: nextSort,
+      created_at: nowLocal,
+      updated_at: nowLocal,
+      extra_data: null,
+    });
+    delete payload.sync_status;
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>('finance_account_types', payload);
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>('finance_account_types', id, payload);
+    }
+    assertCrudRowPersisted(serverRow, '账户类型');
+    await hydrateLocalFromServerRow('finance_account_types', serverRow);
+    invalidateInflightApiTableFetch('finance_account_types');
+    return id;
+  } catch (e) {
+    throw formatServerFirstWriteError('账户类型', e);
   }
-
-  const id = makeTimestampEntityId('fat_', 8);
-  const sortRow = await db.getFirstAsync<{ max_sort: number | null }>(
-    `SELECT MAX(sort_order) AS max_sort FROM finance_account_types`
-  );
-  const nextSort = (sortRow?.max_sort ?? 0) + 1;
-  await db.runAsync(
-    `INSERT INTO finance_account_types (
-      id, name, is_liability, icon_key, sort_order,
-      created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', NULL)`,
-    [id, name, input.is_liability ? 1 : 0, input.icon_key || 'savings', nextSort]
-  );
-  return id;
 }
 
 export async function deleteFinanceAccountTypeByName(name: string) {
+  const trimmed = name.trim();
+  if (!trimmed) return;
   const db = await getDatabase();
-  await db.runAsync(
-    `UPDATE finance_account_types
-     SET updated_at = datetime('now'),
-         sync_status = 'pending_delete'
-     WHERE name = ?`,
-    [name.trim()]
-  );
+  if (!db) throw new Error('本地数据库不可用，无法删除账户类型');
+  const rows =
+    (await db.getAllAsync<{ id: string; sync_status: string | null }>(
+      `SELECT id, sync_status FROM finance_account_types WHERE name = ?`,
+      [trimmed],
+    )) ?? [];
+  if (rows.length === 0) return;
+
+  const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+  const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+  try {
+    await ensureApiLoggedIn();
+    for (const row of rows) {
+      if (row.sync_status === 'pending_create') continue;
+      try {
+        await apiDeleteRecord('finance_account_types', row.id);
+      } catch (e) {
+        if (e instanceof ApiRequestError && e.httpStatus === 404) continue;
+        throw e;
+      }
+    }
+  } catch (e) {
+    throw formatServerFirstWriteError('账户类型删除', e);
+  }
+  await db.runAsync(`DELETE FROM finance_account_types WHERE name = ?`, [trimmed]);
+  invalidateInflightApiTableFetch('finance_account_types');
 }
 
 export async function updateFinanceAccount(id: string, input: UpdateFinanceAccountInput) {
   const db = await getDatabase();
-  const current = await ensureLocalRowForWrite<FinanceAccountRow>('finance_accounts', id);
-  if (!current) return;
+  if (!db) throw new Error('本地数据库不可用，无法保存账户');
+  const current = await requireLocalRowForWrite<FinanceAccountRow>('finance_accounts', id, '财务账户');
+  const nowLocal = sqlLocalNow();
+  const next = {
+    name: input.name ?? current.name,
+    account_no: input.account_no !== undefined ? input.account_no : current.account_no,
+    account_type: input.account_type ?? current.account_type,
+    sign_rule: input.sign_rule ?? current.sign_rule,
+    note: input.note !== undefined ? input.note : current.note,
+    extra_data: input.extra_data !== undefined ? input.extra_data : current.extra_data,
+  };
 
-  await db.runAsync(
-    `UPDATE finance_accounts
-     SET name = ?, account_no = ?, account_type = ?, sign_rule = ?, note = ?, extra_data = ?,
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [
-      input.name ?? current.name,
-      input.account_no !== undefined ? input.account_no : current.account_no,
-      input.account_type ?? current.account_type,
-      input.sign_rule ?? current.sign_rule,
-      input.note !== undefined ? input.note : current.note,
-      input.extra_data ?? current.extra_data,
-      id,
-    ]
-  );
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM finance_accounts WHERE id = ? LIMIT 1`, [id]);
+
+  const payload = attachPushOccFields({
+    id,
+    ...next,
+    created_at: current.created_at,
+    updated_at: nowLocal,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
   try {
-    const { markApiTableDirty } = await import('@/lib/api-incremental-sync');
-    markApiTableDirty('finance_accounts');
-  } catch {
-    // ignore
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('finance_accounts', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('finance_accounts', id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('finance_accounts', id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('finance_accounts', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '财务账户');
+    await hydrateLocalFromServerRow('finance_accounts', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('财务账户', e);
   }
+  invalidateInflightApiTableFetch('finance_accounts');
 }
 
 export async function deleteFinanceAccount(id: string) {
   const db = await getDatabase();
-  await db.runAsync(
-    `UPDATE finance_transactions
-     SET updated_at = datetime('now'),
-         sync_status = 'pending_delete'
-     WHERE account_id = ?`,
-    [id]
-  );
-  await db.runAsync(
-    `UPDATE finance_accounts
-     SET updated_at = datetime('now'), sync_status = 'pending_delete'
-     WHERE id = ?`,
-    [id]
-  );
+  if (!db) throw new Error('本地数据库不可用，无法删除账户');
+  const current = await readLocalRowForWrite<FinanceAccountRow>('finance_accounts', id);
+  if (!current) return;
+
+  const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+  const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+  const { appDomainDeleteRecord } = await import('@/lib/api-app-domain');
+
+  try {
+    await ensureApiLoggedIn();
+
+    // 无级联：先删该账户流水（pages 专用写）与定时支出，再删账户
+    const txns =
+      (await db.getAllAsync<{ id: string; sync_status: string | null }>(
+        `SELECT id, sync_status FROM finance_transactions WHERE account_id = ?`,
+        [id],
+      )) ?? [];
+    for (const row of txns) {
+      if (row.sync_status === 'pending_create') continue;
+      try {
+        await appDomainDeleteRecord('finance_transactions', row.id);
+      } catch (e) {
+        if (e instanceof ApiRequestError && e.httpStatus === 404) continue;
+        throw e;
+      }
+    }
+
+    let scheduled: { id: string; sync_status: string | null }[] = [];
+    try {
+      scheduled =
+        (await db.getAllAsync<{ id: string; sync_status: string | null }>(
+          `SELECT id, sync_status FROM finance_scheduled_expenses WHERE account_id = ?`,
+          [id],
+        )) ?? [];
+    } catch {
+      /* 旧库可能无表 */
+    }
+    for (const row of scheduled) {
+      if (row.sync_status === 'pending_create') continue;
+      try {
+        await apiDeleteRecord('finance_scheduled_expenses', row.id);
+      } catch (e) {
+        if (e instanceof ApiRequestError && e.httpStatus === 404) continue;
+        throw e;
+      }
+    }
+
+    if (current.sync_status !== 'pending_create') {
+      try {
+        await apiDeleteRecord('finance_accounts', id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    }
+  } catch (e) {
+    throw formatServerFirstWriteError('财务账户删除', e);
+  }
+
+  try {
+    await db.runAsync(`DELETE FROM finance_scheduled_expenses WHERE account_id = ?`, [id]);
+  } catch {
+    /* ignore */
+  }
+  await db.runAsync(`DELETE FROM finance_transactions WHERE account_id = ?`, [id]);
+  await db.runAsync(`DELETE FROM finance_accounts WHERE id = ?`, [id]);
+  invalidateInflightApiTableFetch('finance_accounts');
+  invalidateInflightApiTableFetch('finance_transactions');
+  invalidateInflightApiTableFetch('finance_scheduled_expenses');
 }
 
 export async function loadFinanceAccountDetail(input: {

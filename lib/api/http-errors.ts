@@ -7,12 +7,16 @@
 
 import { toUserMessage } from '@/lib/app-feedback/to-user-message';
 import { isAbortError } from '@/lib/cloud-fetch-retry';
+import { ApiErrorCode } from '@/lib/api/api-error-codes';
 
 export type ApiEnvelope<T> = {
   code: number;
   message: string;
   data: T | null;
 };
+
+export { ApiErrorCode };
+export type { ApiErrorCodeValue } from '@/lib/api/api-error-codes';
 
 export class ApiUnauthorizedError extends Error {
   constructor(message = '未登录或 Token 已过期') {
@@ -63,15 +67,56 @@ export function isApiErrorRetryable(err: unknown): boolean {
 /** upsert 流程中 POST 409 / 唯一约束冲突，上层会改走 PUT，不应弹全局错误 */
 export function isDuplicateRecordApiError(err: unknown): boolean {
   if (!(err instanceof ApiRequestError)) return false;
+  if (err.apiCode === ApiErrorCode.CONFLICT_UNIQUE) return true;
+  if (err.apiCode === ApiErrorCode.CONFLICT_OCC) return false;
   if (err.httpStatus === 409) {
     const data = err.data;
     if (data && typeof data === 'object' && (data as { conflict?: boolean }).conflict === true) {
       return false;
     }
+    // TODO(S3): 旧后端无细分码时的 message 回退；稳定码铺开后删除
     if (/tombstone|expected_rev|版本冲突|已删除（tombstone）/.test(err.message)) return false;
     return true;
   }
+  // TODO(S3): message 回退
   return /已存在|duplicate|唯一字段冲突/.test(err.message);
+}
+
+/** 高危表禁止通用写（40301 + data.writeForbidden；保留 message 回退） */
+export function isGenericWriteForbiddenApiError(err: unknown): boolean {
+  if (!(err instanceof ApiRequestError)) return false;
+  if (err.apiCode === ApiErrorCode.FORBIDDEN) {
+    const data = err.data;
+    if (data && typeof data === 'object' && (data as { writeForbidden?: boolean }).writeForbidden) {
+      return true;
+    }
+  }
+  if (err.httpStatus !== 403) return false;
+  // TODO(S3): message 回退
+  return /禁止通过|专用业务|writeForbidden/i.test(err.message);
+}
+
+/** 积分 / 余额不足（40002；data 可含 balance、cost_points） */
+export function isInsufficientBalanceApiError(err: unknown): boolean {
+  if (!(err instanceof ApiRequestError)) return false;
+  if (err.apiCode === ApiErrorCode.INSUFFICIENT_BALANCE) return true;
+  // TODO(S3): message 回退
+  return /积分不足/.test(err.message);
+}
+
+/** 心愿兑换等域业务失败：应直抛、勿本地静默回退 */
+export function isWishBoardBusinessApiError(err: unknown): boolean {
+  if (!(err instanceof ApiRequestError)) return false;
+  if (
+    err.apiCode === ApiErrorCode.INSUFFICIENT_BALANCE ||
+    err.apiCode === ApiErrorCode.VALIDATION ||
+    err.apiCode === ApiErrorCode.NOT_FOUND ||
+    err.apiCode === ApiErrorCode.CONFLICT_UNIQUE
+  ) {
+    return true;
+  }
+  // TODO(S3): message 回退
+  return /积分不足|已兑换|不存在|无效|未完成|兑换条件|绑定/.test(err.message);
 }
 
 function serializeUnknownError(err: unknown): string {

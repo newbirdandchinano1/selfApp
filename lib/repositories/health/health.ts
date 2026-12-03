@@ -2,7 +2,7 @@ import { File } from 'expo-file-system';
 
 import { ensureLocalRowForWrite } from '@/lib/api-local-row';
 import { formatWallClockDatetimeLocal } from '@/lib/api-mysql-datetime';
-import { readApiRecord, readApiTable } from '@/lib/api-read';
+import { invalidateInflightApiTableFetch, readApiRecord, readApiTable } from '@/lib/api-read';
 import { compareDatetimeDesc, isYmdInRange, sortByUpdatedDesc } from '@/lib/api-read-helpers';
 import { addDaysToYmd, formatYmd, parseYmd } from '@/lib/date';
 import {
@@ -19,6 +19,47 @@ import type {
   HealthRecordRow,
   UpdateHealthRecordInput,
 } from './health.types';
+
+function scheduleHealthNotificationResync(): void {
+  void import('@/lib/notifications/notification-center')
+    .then(({ resyncAppNotificationsAfterPreferenceChange }) =>
+      resyncAppNotificationsAfterPreferenceChange(),
+    )
+    .catch(() => {});
+}
+
+/** 专用接口不下发 target_* / user_id；灌本地时用客户端值补齐 */
+function mergeHealthRecordForHydrate(
+  serverRow: Record<string, unknown>,
+  extras: {
+    user_id?: string;
+    target_hydration?: number;
+    target_protein?: number;
+    target_carbohydrate?: number;
+    target_calories?: number;
+    source_image_uri?: string | null;
+    calories?: number;
+  },
+): Record<string, unknown> {
+  const caloriesRaw = serverRow.calories ?? serverRow.sodium ?? extras.calories;
+  const calories = Number(caloriesRaw);
+  return {
+    ...serverRow,
+    user_id:
+      (typeof serverRow.user_id === 'string' && serverRow.user_id.trim()) ||
+      extras.user_id ||
+      'default',
+    calories: Number.isFinite(calories) ? calories : 0,
+    target_hydration: Number(extras.target_hydration ?? serverRow.target_hydration ?? 0) || 0,
+    target_protein: Number(extras.target_protein ?? serverRow.target_protein ?? 0) || 0,
+    target_carbohydrate:
+      Number(extras.target_carbohydrate ?? serverRow.target_carbohydrate ?? 0) || 0,
+    target_calories: Number(extras.target_calories ?? serverRow.target_calories ?? 0) || 0,
+    ...(extras.source_image_uri !== undefined
+      ? { source_image_uri: extras.source_image_uri }
+      : {}),
+  };
+}
 
 /** 本地临时图 → 统一图片库；已是 `/uploads/images/...` 则跳过。 */
 async function uploadHealthIntakeSourceImage(
@@ -52,7 +93,6 @@ function healthRecordYmd(row: HealthRecordRow): string {
 }
 
 export async function createHealthRecord(input: CreateHealthRecordInput) {
-  const db = await getDatabase();
   const now = formatWallClockDatetimeLocal(new Date());
   const uploaded = await uploadHealthIntakeSourceImage(input.id, input.source_image_uri);
   const incomingUri = input.source_image_uri?.trim() || null;
@@ -61,43 +101,69 @@ export async function createHealthRecord(input: CreateHealthRecordInput) {
     (incomingUri && (isStoredImageUri(incomingUri) || incomingUri.startsWith('/uploads/'))
       ? incomingUri
       : null);
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id: input.id,
+    hydration: input.hydration ?? 0,
+    protein: input.protein ?? 0,
+    carbohydrate: input.carbohydrate ?? 0,
+    calories: input.calories ?? 0,
+    record_date: input.record_date,
+    quick_add_key: input.quick_add_key ?? null,
+    intake_display_title: input.intake_display_title ?? null,
+    intake_ai_comment: input.intake_ai_comment ?? null,
+    source_image_uri: sourceImageUri,
+    created_at: now,
+    updated_at: now,
+  });
+  delete payload.sync_status;
+
   try {
-    await db.runAsync(
-      `INSERT INTO health_records (
-        id, user_id, hydration, target_hydration, protein, target_protein, carbohydrate, target_carbohydrate, calories, target_calories, record_date, quick_add_key, intake_display_title, intake_ai_comment, source_image_uri,
-        created_at, updated_at, sync_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_create')`,
-      [
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>('health_records', payload);
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>(
+        'health_records',
         input.id,
-        input.user_id,
-        input.hydration ?? 0,
-        input.target_hydration ?? 0,
-        input.protein ?? 0,
-        input.target_protein ?? 0,
-        input.carbohydrate ?? 0,
-        input.target_carbohydrate ?? 0,
-        input.calories ?? 0,
-        input.target_calories ?? 0,
-        input.record_date,
-        input.quick_add_key ?? null,
-        input.intake_display_title ?? null,
-        input.intake_ai_comment ?? null,
-        sourceImageUri,
-        now,
-        now,
-      ],
+        payload,
+      );
+    }
+    assertCrudRowPersisted(serverRow, '健康摄入');
+    await hydrateLocalFromServerRow(
+      'health_records',
+      mergeHealthRecordForHydrate(serverRow, {
+        user_id: input.user_id,
+        target_hydration: input.target_hydration ?? 0,
+        target_protein: input.target_protein ?? 0,
+        target_carbohydrate: input.target_carbohydrate ?? 0,
+        target_calories: input.target_calories ?? 0,
+        source_image_uri: sourceImageUri,
+        calories: input.calories ?? 0,
+      }),
     );
-  } catch (err) {
+  } catch (e) {
     if (uploaded) await deleteStoredImageById(uploaded.id).catch(() => undefined);
-    throw err;
+    throw formatServerFirstWriteError('健康摄入', e);
   }
-  const { requestPush } = await import('@/lib/sync-manager');
-  await requestPush({ awaitSync: true });
-  void import('@/lib/notifications/notification-center')
-    .then(({ resyncAppNotificationsAfterPreferenceChange }) =>
-      resyncAppNotificationsAfterPreferenceChange(),
-    )
-    .catch(() => {});
+
+  invalidateInflightApiTableFetch('health_records');
+  scheduleHealthNotificationResync();
 }
 
 export async function getHealthRecordById(id: string) {
@@ -341,48 +407,148 @@ function getDayCompletionLevelFromTotals(
 export async function updateHealthRecord(id: string, input: UpdateHealthRecordInput) {
   const db = await getDatabase();
   const current = await ensureLocalRowForWrite<HealthRecordRow>('health_records', id);
-
-  if (!current) {
-    return;
-  }
+  if (!current) return;
 
   const now = formatWallClockDatetimeLocal(new Date());
-  await db.runAsync(
-    `UPDATE health_records
-     SET hydration = ?, target_hydration = ?, protein = ?, target_protein = ?, carbohydrate = ?, target_carbohydrate = ?, calories = ?, target_calories = ?, record_date = ?, quick_add_key = ?, intake_display_title = ?, intake_ai_comment = ?, source_image_uri = ?, updated_at = ?,
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [
-      input.hydration ?? current.hydration,
-      input.target_hydration ?? current.target_hydration,
-      input.protein ?? current.protein,
-      input.target_protein ?? current.target_protein,
-      input.carbohydrate ?? current.carbohydrate,
-      input.target_carbohydrate ?? current.target_carbohydrate,
-      input.calories ?? current.calories,
-      input.target_calories ?? current.target_calories,
-      input.record_date ?? current.record_date,
+  const next = {
+    hydration: input.hydration ?? current.hydration,
+    target_hydration: input.target_hydration ?? current.target_hydration,
+    protein: input.protein ?? current.protein,
+    target_protein: input.target_protein ?? current.target_protein,
+    carbohydrate: input.carbohydrate ?? current.carbohydrate,
+    target_carbohydrate: input.target_carbohydrate ?? current.target_carbohydrate,
+    calories: input.calories ?? current.calories,
+    target_calories: input.target_calories ?? current.target_calories,
+    record_date: input.record_date ?? current.record_date,
+    quick_add_key:
       input.quick_add_key !== undefined ? input.quick_add_key : current.quick_add_key,
-      input.intake_display_title !== undefined ? input.intake_display_title : current.intake_display_title ?? null,
-      input.intake_ai_comment !== undefined ? input.intake_ai_comment : current.intake_ai_comment ?? null,
-      input.source_image_uri !== undefined ? input.source_image_uri : current.source_image_uri ?? null,
-      now,
-      id,
-    ]
-  );
-  const { requestPush } = await import('@/lib/sync-manager');
-  await requestPush({ awaitSync: true });
-  void import('@/lib/notifications/notification-center')
-    .then(({ resyncAppNotificationsAfterPreferenceChange }) =>
-      resyncAppNotificationsAfterPreferenceChange(),
-    )
-    .catch(() => {});
+    intake_display_title:
+      input.intake_display_title !== undefined
+        ? input.intake_display_title
+        : current.intake_display_title ?? null,
+    intake_ai_comment:
+      input.intake_ai_comment !== undefined
+        ? input.intake_ai_comment
+        : current.intake_ai_comment ?? null,
+    source_image_uri:
+      input.source_image_uri !== undefined
+        ? input.source_image_uri
+        : current.source_image_uri ?? null,
+  };
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM health_records WHERE id = ? LIMIT 1`, [id]);
+
+  const payload = attachPushOccFields({
+    id,
+    hydration: next.hydration,
+    protein: next.protein,
+    carbohydrate: next.carbohydrate,
+    calories: next.calories,
+    record_date: next.record_date,
+    quick_add_key: next.quick_add_key,
+    intake_display_title: next.intake_display_title,
+    intake_ai_comment: next.intake_ai_comment,
+    source_image_uri: next.source_image_uri,
+    created_at: current.created_at,
+    updated_at: now,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('health_records', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(
+          'health_records',
+          id,
+          payload,
+        );
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(
+          'health_records',
+          id,
+          payload,
+        );
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('health_records', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '健康摄入');
+    await hydrateLocalFromServerRow(
+      'health_records',
+      mergeHealthRecordForHydrate(serverRow, {
+        user_id: current.user_id,
+        target_hydration: next.target_hydration,
+        target_protein: next.target_protein,
+        target_carbohydrate: next.target_carbohydrate,
+        target_calories: next.target_calories,
+        source_image_uri: next.source_image_uri,
+        calories: next.calories,
+      }),
+    );
+  } catch (e) {
+    throw formatServerFirstWriteError('健康摄入', e);
+  }
+
+  invalidateInflightApiTableFetch('health_records');
+  scheduleHealthNotificationResync();
 }
 
 export async function deleteHealthRecord(id: string) {
   const db = await getDatabase();
   const existing = await ensureLocalRowForWrite<HealthRecordRow>('health_records', id);
-  const img = existing?.source_image_uri?.trim();
+  const syncRow = await db.getFirstAsync<{ sync_status: string }>(
+    `SELECT sync_status FROM health_records WHERE id = ? LIMIT 1`,
+    [id],
+  );
+  if (!syncRow && !existing) return;
+
+  if (syncRow?.sync_status !== 'pending_create') {
+    const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    try {
+      await ensureApiLoggedIn();
+      try {
+        await apiDeleteRecord('health_records', id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError('健康摄入删除', e);
+    }
+  }
+
+  const img = (existing?.source_image_uri ?? '').trim();
   if (isStoredImageUri(img)) {
     await deleteStoredImageByUri(img).catch(() => undefined);
   } else if (img && !img.startsWith('/uploads/')) {
@@ -395,18 +561,7 @@ export async function deleteHealthRecord(id: string) {
       /* 忽略本地历史文件删除失败 */
     }
   }
-  await db.runAsync(
-    `UPDATE health_records
-     SET updated_at = ?,
-         sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_delete' ELSE 'pending_delete' END
-     WHERE id = ?`,
-    [formatWallClockDatetimeLocal(new Date()), id],
-  );
-  const { requestPush } = await import('@/lib/sync-manager');
-  await requestPush({ awaitSync: true });
-  void import('@/lib/notifications/notification-center')
-    .then(({ resyncAppNotificationsAfterPreferenceChange }) =>
-      resyncAppNotificationsAfterPreferenceChange(),
-    )
-    .catch(() => {});
+  await db.runAsync(`DELETE FROM health_records WHERE id = ?`, [id]);
+  invalidateInflightApiTableFetch('health_records');
+  scheduleHealthNotificationResync();
 }

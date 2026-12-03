@@ -1,4 +1,4 @@
-import { markCloudSqliteTableDirty } from '@/lib/cloud-sql-dirty-track';
+import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import { getDatabase } from '@/lib/database';
 
 export type WeightLogRow = {
@@ -72,33 +72,57 @@ export async function upsertWeightLog(recordedYmd: string, weightKg: number): Pr
 
   await ensureWeightLogsTable();
   const db = await getDatabase();
-  if (!db) return;
-  const id = weightLogId(ymd);
-  const existing = await db.getFirstAsync<{ id: string; sync_status: string }>(
-    `SELECT id, sync_status FROM weight_logs WHERE recorded_ymd = ? LIMIT 1`,
+  if (!db) {
+    throw new Error('本地数据库不可用，无法保存体重');
+  }
+
+  const existing = await db.getFirstAsync<{ id: string; server_rev?: number | null }>(
+    `SELECT id, server_rev FROM weight_logs WHERE recorded_ymd = ? LIMIT 1`,
     [ymd],
   );
-  if (existing) {
-    await db.runAsync(
-      `UPDATE weight_logs
-       SET weight_kg = ?,
-           updated_at = datetime('now'),
-           sync_status = CASE
-             WHEN sync_status = 'pending_create' THEN 'pending_create'
-             WHEN sync_status = 'synced' THEN 'pending_update'
-             ELSE sync_status
-           END
-       WHERE recorded_ymd = ?`,
-      [kg, ymd],
-    );
-  } else {
-    await db.runAsync(
-      `INSERT INTO weight_logs (id, recorded_ymd, weight_kg, created_at, updated_at, sync_status)
-       VALUES (?, ?, ?, datetime('now'), datetime('now'), 'pending_create')`,
-      [id, ymd, kg],
-    );
+  const id = existing?.id?.trim() || weightLogId(ymd);
+  const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  // 专用接口同日覆盖：POST /health/weight-logs（create/update 均走此口）
+  const payload = attachPushOccFields({
+    id,
+    recorded_ymd: ymd,
+    weight_kg: kg,
+    created_at: now,
+    updated_at: now,
+    expected_rev: Number(existing?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    const serverRow = await apiCreateRecord<Record<string, unknown>>('weight_logs', payload);
+    assertCrudRowPersisted(serverRow, '体重');
+    await hydrateLocalFromServerRow('weight_logs', {
+      ...serverRow,
+      id: typeof serverRow.id === 'string' && serverRow.id.trim() ? serverRow.id.trim() : id,
+      recorded_ymd:
+        typeof serverRow.recorded_ymd === 'string' && serverRow.recorded_ymd.trim()
+          ? serverRow.recorded_ymd.trim()
+          : ymd,
+      weight_kg: Number(serverRow.weight_kg ?? kg) || kg,
+    });
+  } catch (e) {
+    throw formatServerFirstWriteError('体重', e);
   }
-  markCloudSqliteTableDirty('weight_logs');
+
+  invalidateInflightApiTableFetch('weight_logs');
 }
 
 export async function listWeightLogsBetween(

@@ -704,10 +704,12 @@ export function useEditTaskScreen() {
       if (!result.ok) {
         if (result.reason === 'empty_title') {
           Alert.alert('无法保存任务', '请输入任务名称后再离开。');
+        } else if (result.reason === 'timeout') {
+          Alert.alert('保存超时', result.message || '请检查网络后重试。');
         } else if (result.reason === 'counters' && result.message) {
           toast.warn(result.message);
         } else if (result.message) {
-          toast.error(result.message);
+          Alert.alert('保存失败', result.message);
         }
         return false;
       }

@@ -20,6 +20,8 @@
     "check:layers:triage": "node scripts/triage-layer-allowlist.mjs",
     "check:domains": "node scripts/check-domain-imports.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
+    "check:await-sync-hooks": "node scripts/check-await-sync-hooks.mjs",
+    "check:p3-pending-clear": "node scripts/check-p3-pending-clear.mjs",
     "test:strong-reminder": "node --experimental-strip-types scripts/test-notification-strong-reminder.mjs",
     "test:health-intake-reminder": "node --experimental-strip-types scripts/test-health-intake-reminder.mjs",
     "test:habit-check-in-reminder": "npx --yes tsx scripts/test-habit-check-in-reminder.mjs",
@@ -75,7 +77,7 @@
     "test:life-road-limits": "node scripts/test-life-road-limits.mjs",
     "test:road-week-tasks": "npx --yes tsx scripts/test-road-week-tasks.ts",
 
-    "test:gate:sync": "npm run test:sync-phase8 && npm run test:sync-dirty-push && npm run test:write-then-read-lag && npm run test:api-request-queue",
+    "test:gate:sync": "npm run check:await-sync-hooks && npm run check:p3-pending-clear && npm run test:sync-phase8 && npm run test:sync-dirty-push && npm run test:write-then-read-lag && npm run test:api-request-queue",
     "test:gate:tasks": "npm run test:tasks-module-loading && npm run test:due-soon-priority-bump && npm run test:phase-e && npm run test:tasks-completion-inbox && npm run test:task-reminder && npm run test:habit-check-in-reminder && npm run test:project-progress-habits && npm run test:progress-counters",
     "test:gate:finance": "npm run test:finance-page-load && npm run test:finance-balance-correction && npm run test:finance-scheduled-withholding && npm run test:finance-reminder && npm run test:finance-auto-ledger",
     "test:gate:schedule": "npm run test:schedule-placement-interval && npm run test:schedule-minutes-backfill && npm run test:schedule-placement-api-minutes && npm run test:schedule-timeline-layout && npm run test:schedule-timed-placement && npm run test:schedule-axis-remap-minutes && npm run test:schedule-reminder-minutes && npm run test:assign-kind-sort && npm run test:schedule-timed-virtual-long-span && npm run test:schedule-frog-invariants",

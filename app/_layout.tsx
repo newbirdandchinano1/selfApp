@@ -9,7 +9,6 @@ import 'react-native-reanimated';
 
 import { AppSplashScreen } from '@/components/app-splash-screen';
 import { useAppFonts } from '@/hooks/use-app-fonts';
-import { PendingFlushBlockOverlay } from '@/components/pending-flush-block-overlay';
 import { ApiLoadingShell } from '@/components/ui/api-loading-shell';
 import { AppErrorBoundary } from '@/components/app-error-boundary';
 import { AutoLedgerCoordinator } from '@/components/finance/auto-ledger-coordinator';
@@ -44,13 +43,7 @@ import { useDayBoundarySessionRefresh } from '@/hooks/use-day-boundary-session-r
 import { initDatabase } from '@/hooks/bridges/database';
 import { loadCloudBackupTokenCache } from '@/hooks/bridges/cloud-backup-config';
 import { hydrateCloudDirtyFromStorage } from '@/hooks/bridges/cloud-sql-dirty-track';
-import { hydrateApiDirtyFromStorage, markAllPendingTablesDirty } from '@/hooks/bridges/api-incremental-sync';
-import {
-  clearPendingFlushBlock,
-  formatPendingFlushError,
-  runStartupPendingFlush,
-  subscribePendingFlushBlock,
-} from '@/hooks/bridges/pending-flush-gate';
+import { hydrateApiDirtyFromStorage } from '@/hooks/bridges/api-incremental-sync';
 import { startCloudPeriodicAlignScheduler } from '@/hooks/bridges/cloud-sync-scheduler';
 import { loadPersistedIntakeTargets } from '@/hooks/bridges/global-intake-targets';
 import { loadPersistedIntakeAssistantSelections } from '@/hooks/bridges/intake-assistant-selection';
@@ -79,8 +72,6 @@ import { hideNativeSplashWithRetry } from '@/lib/splash-hide';
 
 /** 本地初始化超过此时长则强制进入主界面，避免启动页无限等待 */
 const BOOTSTRAP_MAX_MS = 15_000;
-/** pending 冲刷硬超时：避免 requestPush 挂死导致开屏永不放行 */
-const PENDING_FLUSH_MAX_MS = 20_000;
 /** 整段启动兜底：仍无结果则展示可重试错误，避免哑卡开屏 */
 const STARTUP_WATCHDOG_MS = 45_000;
 
@@ -206,18 +197,13 @@ function RootLayoutInner() {
   const [splashDone, setSplashDone] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
   const [syncProgress, setSyncProgress] = useState<InitialSyncProgress | null>(null);
-  const [flushStatus, setFlushStatus] = useState<string | null>(null);
-  const [flushError, setFlushError] = useState<string | null>(null);
-  const [flushReady, setFlushReady] = useState(false);
-  const [flushRetrying, setFlushRetrying] = useState(false);
+  /** P4.1：本地就绪即可放行（不再等 pending 冲刷） */
+  const [bootReady, setBootReady] = useState(false);
   const deferredStartedRef = useRef(false);
-  const hasBeenBlockedRef = useRef(false);
-  const flushReadyRef = useRef(false);
+  const bootReadyRef = useRef(false);
   const blockingErrorRef = useRef(false);
-  /** 用户已选择进入：后续冲刷失败不再全屏阻断 */
-  const admittedDespitePendingRef = useRef(false);
 
-  /** pending 冲刷成功（或用户主动进入）后启动 SyncManager；Push 调度会继续后台上传。 */
+  /** 本地就绪后启动 SyncManager（pull/SSE）与其它后台初始化。 */
   const runDeferredBootstrapOnce = () => {
     if (deferredStartedRef.current) return;
     deferredStartedRef.current = true;
@@ -256,91 +242,24 @@ function RootLayoutInner() {
     });
   };
 
-  /** 立刻放行主界面，并把遗留 pending 交给后台静默推送（不再 await）。 */
-  const admitAppAndSyncInBackground = () => {
-    admittedDespitePendingRef.current = true;
-    clearPendingFlushBlock();
-    hasBeenBlockedRef.current = false;
+  /** P4.1：立刻放行主界面（不再后台冲刷 pending）。 */
+  const admitApp = () => {
     blockingErrorRef.current = false;
-    setFlushError(null);
-    setFlushStatus(null);
-    setFlushRetrying(false);
-    flushReadyRef.current = true;
-    setFlushReady(true);
+    bootReadyRef.current = true;
+    setBootReady(true);
     runDeferredBootstrapOnce();
-    void runStartupPendingFlush({ blockOnFailure: false }).then(result => {
-      if (__DEV__) {
-        console.log('[bootstrap] 后台 pending 冲刷', {
-          ok: result.ok,
-          skipped: result.skipped,
-          remaining: result.inventoryAfter.total,
-        });
-      }
-    });
-  };
-
-  const runPendingFlushGate = async (): Promise<boolean> => {
-    setFlushStatus('正在同步未上传的本地修改…');
-    setFlushError(null);
-    blockingErrorRef.current = false;
-    try {
-      const result = await Promise.race([
-        runStartupPendingFlush(),
-        new Promise<never>((_, reject) => {
-          setTimeout(
-            () => reject(new Error('同步超时，请检查网络后重试')),
-            PENDING_FLUSH_MAX_MS,
-          );
-        }),
-      ]);
-      if (!result.ok) {
-        if (admittedDespitePendingRef.current) {
-          admitAppAndSyncInBackground();
-          return true;
-        }
-        flushReadyRef.current = false;
-        setFlushReady(false);
-        blockingErrorRef.current = true;
-        setFlushError(result.error ?? '有未同步到服务器的本地修改，请保持网络后重试');
-        if (__DEV__) {
-          console.warn('[bootstrap] pending 冲刷未完成', result.inventoryAfter);
-        }
-        return false;
-      }
-      setFlushError(null);
-      blockingErrorRef.current = false;
-      flushReadyRef.current = true;
-      setFlushReady(true);
-      runDeferredBootstrapOnce();
-      return true;
-    } catch (e) {
-      console.warn('[bootstrap] pending 冲刷异常', e);
-      if (admittedDespitePendingRef.current) {
-        admitAppAndSyncInBackground();
-        return true;
-      }
-      flushReadyRef.current = false;
-      setFlushReady(false);
-      blockingErrorRef.current = true;
-      setFlushError(formatPendingFlushError(e));
-      return false;
-    } finally {
-      setFlushStatus(null);
-    }
   };
 
   const handleDbRetry = async () => {
     setDbError(null);
-    setFlushError(null);
     blockingErrorRef.current = false;
     try {
       await initDatabase();
       await hydratePageApiSession();
       await hydrateCloudDirtyFromStorage();
       await hydrateApiDirtyFromStorage();
-      await markAllPendingTablesDirty();
       setIsDbReady(true);
-      await runPendingFlushGate();
+      admitApp();
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
       console.warn('数据库初始化失败', detail, e);
@@ -352,12 +271,6 @@ function RootLayoutInner() {
           : '数据库初始化失败，请重试。',
       );
     }
-  };
-
-  /** 冲刷失败后的「进入应用」：立刻放行，同步改后台静默，不再卡在开屏。 */
-  const handleFlushRetry = () => {
-    if (flushRetrying) return;
-    admitAppAndSyncInBackground();
   };
 
   useEffect(() => {
@@ -378,7 +291,7 @@ function RootLayoutInner() {
       }
 
       await hydratePageApiSession();
-      // P0-03：历史 Worker 脏表迁入 API Outbox；日常写入只走 markApiTableDirty
+      // P3.3/P3.4：历史 Worker 脏键一次性迁入 API Outbox；日常 SQL 旁路不再自动 markApiTableDirty
       await hydrateCloudDirtyFromStorage();
       await hydrateApiDirtyFromStorage();
     };
@@ -397,16 +310,16 @@ function RootLayoutInner() {
           setDbError(null);
           setIsDbReady(true);
         }
-        // 体感：开屏不再 await pending 冲刷（可到 20s）；本地就绪即进主界面，冲刷改后台
-        admitAppAndSyncInBackground();
+        // P4.1：本地就绪即进主界面，不再冲刷 pending
+        admitApp();
       } catch (e) {
         if (e instanceof Error && e.message === 'BOOTSTRAP_TIMEOUT') {
-          console.warn('启动初始化超时，仍继续后台冲刷 pending');
+          console.warn('启动初始化超时，仍放行主界面');
           if (mounted) {
             setSyncProgress(null);
             setIsDbReady(true);
           }
-          admitAppAndSyncInBackground();
+          admitApp();
           return;
         }
 
@@ -432,28 +345,6 @@ function RootLayoutInner() {
   }, []);
 
   useEffect(() => {
-    return subscribePendingFlushBlock((blocked, message) => {
-      if (blocked) {
-        // 用户已选择进入后，登录后二次冲刷失败也不再全屏挡住
-        if (admittedDespitePendingRef.current) return;
-        hasBeenBlockedRef.current = true;
-        flushReadyRef.current = false;
-        blockingErrorRef.current = true;
-        setFlushReady(false);
-        setFlushError(message);
-        return;
-      }
-      if (!hasBeenBlockedRef.current) return;
-      hasBeenBlockedRef.current = false;
-      blockingErrorRef.current = false;
-      setFlushError(null);
-      flushReadyRef.current = true;
-      setFlushReady(true);
-      runDeferredBootstrapOnce();
-    });
-  }, []);
-
-  useEffect(() => {
     if (Platform.OS === 'web') return;
     const sub = AppState.addEventListener('change', next => {
       if (next !== 'active') return;
@@ -471,18 +362,15 @@ function RootLayoutInner() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (flushReadyRef.current || blockingErrorRef.current) return;
+      if (bootReadyRef.current || blockingErrorRef.current) return;
       setIsDbReady(true);
-      flushReadyRef.current = false;
-      setFlushReady(false);
       blockingErrorRef.current = true;
-      setFlushError('启动超时，请检查网络后重试');
+      setDbError('启动超时，请检查网络后重试');
     }, STARTUP_WATCHDOG_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  const splashExitReady =
-    fontsReady && isDbReady && flushReady && !dbError && !flushError;
+  const splashExitReady = fontsReady && isDbReady && bootReady && !dbError;
 
   // 开屏仍可退出前先挂主界面，让首页骨架/首屏请求在遮罩下跑完，淡出时不再露空底
   useEffect(() => {
@@ -605,13 +493,6 @@ function RootLayoutInner() {
             <AppDialogHost />
             <PointsEarnedToastHost />
             <CompletionCelebrationHost />
-            {flushError ? (
-              <PendingFlushBlockOverlay
-                message={flushError}
-                retrying={flushRetrying}
-                onRetry={handleFlushRetry}
-              />
-            ) : null}
           </View>
         ) : null}
         {!splashDone ? (
@@ -619,22 +500,14 @@ function RootLayoutInner() {
             // 等主界面已挂上再开始淡出，避免「开屏卸掉 ↔ 主树首帧」之间的空窗
             exitReady={splashExitReady && showMainApp}
             onFinish={() => setSplashDone(true)}
-            dbError={dbError ?? flushError}
+            dbError={dbError}
             syncProgress={syncProgress}
-            statusText={flushStatus}
-            retrying={flushRetrying}
-            actionLabel={!dbError && flushError ? '进入应用' : '重试'}
-            actionHint={
-              !dbError && flushError
-                ? '可先进入应用，未上传的修改会在后台继续同步。'
-                : null
-            }
+            statusText={null}
+            retrying={false}
+            actionLabel="重试"
+            actionHint={null}
             onRetry={() => {
-              if (dbError) {
-                void handleDbRetry();
-                return;
-              }
-              handleFlushRetry();
+              void handleDbRetry();
             }}
           />
         ) : null}

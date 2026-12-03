@@ -143,47 +143,11 @@ export async function adjustPointsBalance(input: {
     notifyPointsMutation({ balance, delta: appliedDelta });
     return { balance, delta: appliedDelta, ledger_id: ledgerId };
   } catch (e) {
+    const { isInsufficientBalanceApiError } = await import('@/lib/api/http-errors');
+    if (isInsufficientBalanceApiError(e)) throw e;
     if (e instanceof Error && /积分不足/.test(e.message)) throw e;
-    if (__DEV__) console.warn('[points] adjust API failed, local fallback', e);
-  }
-
-  const nowIso = pointsAuditNowIso();
-  const db = await getDatabase();
-  await db.execAsync('BEGIN IMMEDIATE');
-  try {
-    await db.runAsync(
-      `INSERT OR IGNORE INTO points_wallet (id, balance, created_at, updated_at, sync_status)
-       VALUES (?, 0, ?, ?, 'synced')`,
-      [POINTS_WALLET_ID, nowIso, nowIso],
-    );
-    const wallet = await db.getFirstAsync<{ balance: number }>(
-      'SELECT balance FROM points_wallet WHERE id = ?',
-      [POINTS_WALLET_ID],
-    );
-    const balance = asPoints(wallet?.balance);
-    const next = asPoints(balance + delta);
-    await db.runAsync(
-      `UPDATE points_wallet SET
-        balance = ?,
-        updated_at = ?,
-        sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_create' ELSE 'pending_update' END
-       WHERE id = ?`,
-      [next, nowIso, POINTS_WALLET_ID],
-    );
-    const ledgerId = createPointsLedgerId();
-    await db.runAsync(
-      `INSERT INTO points_ledger (
-        id, delta, balance_after, reason, ref_type, ref_id,
-        created_at, updated_at, sync_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_create')`,
-      [ledgerId, delta, next, reason, refType, refId, nowIso, nowIso],
-    );
-    await db.execAsync('COMMIT');
-    notifyPointsMutation({ balance: next, delta });
-    return { balance: next, delta, ledger_id: ledgerId };
-  } catch (e) {
-    await db.execAsync('ROLLBACK');
-    throw e;
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    throw formatServerFirstWriteError('积分', e);
   }
 }
 
@@ -243,20 +207,9 @@ export async function resetPointsBalance(): Promise<{
       notifyPointsMutation({ balance });
       return { balance, delta, ledger_id: ledgerId };
     } catch (e) {
-      if (__DEV__) console.warn('[points] reset API failed, local fallback', e);
+      const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+      throw formatServerFirstWriteError('积分重置', e);
     }
-
-    const balance = await getLocalPointsBalance();
-    if (balance === 0) {
-      notifyPointsMutation({ balance: 0 });
-      return { balance: 0, delta: 0, ledger_id: null };
-    }
-    return adjustPointsBalance({
-      delta: -balance,
-      reason: 'points_reset',
-      ref_type: 'points_wallet',
-      ref_id: POINTS_WALLET_ID,
-    });
   });
 }
 
@@ -295,7 +248,7 @@ export async function deletePointsLedgerRecord(
       `UPDATE points_wallet SET
         balance = ?,
         updated_at = ?,
-        sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_create' ELSE 'pending_update' END
+        sync_status = 'synced'
        WHERE id = ?`,
       [balance, nowIso, POINTS_WALLET_ID],
     );
@@ -305,7 +258,7 @@ export async function deletePointsLedgerRecord(
           status = 'active',
           redeemed_at = NULL,
           updated_at = ?,
-          sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_create' ELSE 'pending_update' END
+          sync_status = 'synced'
          WHERE id = ?
            AND wish_type = 'once'
            AND status = 'redeemed'`,

@@ -82,6 +82,8 @@ export type GlobalSettingsPanelBodyProps = {
   cloudBackupBusy: boolean;
   cloudRestoreBusy: boolean;
   localDbClearBusy: boolean;
+  pendingResidualBusy: boolean;
+  pendingResidualStatus: string;
   cloudOpBusy: boolean;
   backupProgress: string | null;
   restoreProgress: string | null;
@@ -89,6 +91,7 @@ export type GlobalSettingsPanelBodyProps = {
   requestCloudBackup: () => void;
   requestCloudRestore: () => void;
   requestLocalDatabaseClear: () => void;
+  requestPendingResidualFlush: () => void;
   cloudDiagModal: { visible: boolean; title: string; subtitle: string; body: string };
   setCloudDiagModal: React.Dispatch<
     React.SetStateAction<{ visible: boolean; title: string; subtitle: string; body: string }>
@@ -130,6 +133,8 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
     cloudBackupBusy,
     cloudRestoreBusy,
     localDbClearBusy,
+    pendingResidualBusy,
+    pendingResidualStatus,
     cloudOpBusy,
     backupProgress,
     restoreProgress,
@@ -137,6 +142,7 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
     requestCloudBackup,
     requestCloudRestore,
     requestLocalDatabaseClear,
+    requestPendingResidualFlush,
     cloudDiagModal,
     setCloudDiagModal,
   } = p;
@@ -154,6 +160,17 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
           keyboardShouldPersistTaps="handled">
           <View>
             <SectionTitle title="个人管理" color={palette.inkSoft} />
+            <View style={{ marginBottom: 10 }}>
+              <ProfilePointsPane
+                pointsBalance={incentive.pointsBalance}
+                redeemableCount={incentive.redeemableCount}
+                weekEarned={incentive.weekEarned}
+                weekSpent={incentive.weekSpent}
+                wishLine={incentive.wishLine}
+                animate={incentive.animate}
+                onOpenWishBoard={() => go('/wish-board')}
+              />
+            </View>
             <GroupCard palette={palette}>
               <NavRow
                 icon="restaurant-menu"
@@ -182,17 +199,6 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
                 palette={palette}
               />
             </GroupCard>
-            <View style={{ marginBottom: 10 }}>
-              <ProfilePointsPane
-                pointsBalance={incentive.pointsBalance}
-                redeemableCount={incentive.redeemableCount}
-                weekEarned={incentive.weekEarned}
-                weekSpent={incentive.weekSpent}
-                wishLine={incentive.wishLine}
-                animate={incentive.animate}
-                onOpenWishBoard={() => go('/wish-board')}
-              />
-            </View>
             <GroupCard palette={palette}>
               <NavRow
                 icon="notifications-none"
@@ -510,6 +516,18 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
               status={restoreProgress}
               busy={cloudRestoreBusy}
               onPress={requestCloudRestore}
+              disabled={cloudOpBusy}
+              palette={palette}
+              progressColor={palette.pine}
+            />
+            <ActionRow
+              icon="sync"
+              tone="pine"
+              title="同步残留"
+              hint="上传本机历史 pending（日常保存已服务器优先）"
+              status={pendingResidualBusy ? '正在上传残留…' : pendingResidualStatus}
+              busy={pendingResidualBusy}
+              onPress={requestPendingResidualFlush}
               disabled={cloudOpBusy}
               palette={palette}
               progressColor={palette.pine}

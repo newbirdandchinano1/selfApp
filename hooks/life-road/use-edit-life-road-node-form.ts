@@ -40,6 +40,7 @@ import type {
   LifeRoadNodeKind,
   LifeRoadNodeStatus,
 } from '@/lib/life-road/life-road-node-model';
+import { normalizeRewardPoints } from '@/lib/reward-points';
 import { useCallback, useMemo, useState } from 'react';
 
 export type UseEditLifeRoadNodeFormResult = {
@@ -52,6 +53,8 @@ export type UseEditLifeRoadNodeFormResult = {
   title: string;
   note: string;
   status: LifeRoadNodeStatus;
+  rewardPoints: number;
+  rewardPointsText: string;
   acceptance: LifeRoadAcceptanceItem[];
   weekGoals: LifeRoadWeekGoalsMap;
   extraDataBase: string | null;
@@ -80,6 +83,7 @@ export type UseEditLifeRoadNodeFormResult = {
   onChangeTitle: (text: string) => void;
   onChangeNote: (text: string) => void;
   onChangeStatus: (status: LifeRoadNodeStatus) => void;
+  onChangeRewardPointsText: (text: string) => void;
   onChangeWeekGoals: (next: LifeRoadWeekGoalsMap) => void;
   onChangeAcceptance: (items: LifeRoadAcceptanceItem[]) => void;
   onApplyAccept: (items: LifeRoadAcceptanceItem[]) => void;
@@ -120,6 +124,7 @@ export function useEditLifeRoadNodeForm(
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [status, setStatus] = useState<LifeRoadNodeStatus>('on_track');
+  const [rewardPointsText, setRewardPointsText] = useState('0');
   const [acceptance, setAcceptance] = useState<LifeRoadAcceptanceItem[]>([]);
   const [weekGoals, setWeekGoals] = useState<LifeRoadWeekGoalsMap>({});
   const [extraDataBase, setExtraDataBase] = useState<string | null>(null);
@@ -145,6 +150,7 @@ export function useEditLifeRoadNodeForm(
       setTitle(snapshot.title);
       setNote(snapshot.note);
       setStatus(snapshot.status);
+      setRewardPointsText(String(normalizeRewardPoints(snapshot.rewardPoints)));
       setExtraDataBase(snapshot.extraDataBase);
       setAcceptance(snapshot.acceptance);
       setWeekGoals(snapshot.weekGoals);
@@ -153,11 +159,17 @@ export function useEditLifeRoadNodeForm(
     [],
   );
 
+  const rewardPoints = useMemo(
+    () => normalizeRewardPoints(rewardPointsText),
+    [rewardPointsText],
+  );
+
   const markClean = useCallback(() => {
     setBaseline(
-      buildEditNodeBaseline(title, note, status, acceptance, weekGoals),
+      buildEditNodeBaseline(title, note, status, acceptance, weekGoals, rewardPoints),
     );
-  }, [acceptance, note, status, title, weekGoals]);
+    setRewardPointsText(String(rewardPoints));
+  }, [acceptance, note, rewardPoints, status, title, weekGoals]);
 
   const acceptanceKey = useMemo(
     () => acceptanceFingerprint(acceptance),
@@ -174,8 +186,9 @@ export function useEditLifeRoadNodeForm(
         status,
         acceptanceKey,
         weekGoalsKey,
+        rewardPoints,
       ),
-    [acceptanceKey, baseline, note, status, title, weekGoalsKey],
+    [acceptanceKey, baseline, note, rewardPoints, status, title, weekGoalsKey],
   );
 
   const slotLabel = useMemo(
@@ -203,6 +216,10 @@ export function useEditLifeRoadNodeForm(
     setNote(clampEditNodeNote(t));
   }, []);
 
+  const onChangeRewardPointsText = useCallback((text: string) => {
+    setRewardPointsText(text);
+  }, []);
+
   const onApplyNodeUpdate = useCallback((patch: AiLifeRoadNodeUpdateApply) => {
     if (patch.title) {
       setTitle((prev) =>
@@ -213,6 +230,9 @@ export function useEditLifeRoadNodeForm(
       setNote((prev) =>
         applyAiNodeUpdateFields({ title: '', note: prev }, patch).note,
       );
+    }
+    if (patch.status) {
+      setStatus(patch.status);
     }
     if (patch.acceptanceItems?.length) {
       setAcceptance((prev) => mergeAcceptanceItems(prev, patch.acceptanceItems!));
@@ -239,6 +259,8 @@ export function useEditLifeRoadNodeForm(
     title,
     note,
     status,
+    rewardPoints,
+    rewardPointsText,
     acceptance,
     weekGoals,
     extraDataBase,
@@ -265,6 +287,7 @@ export function useEditLifeRoadNodeForm(
     onChangeTitle,
     onChangeNote,
     onChangeStatus: setStatus,
+    onChangeRewardPointsText,
     onChangeWeekGoals: setWeekGoals,
     onChangeAcceptance: setAcceptance,
     onApplyAccept,

@@ -9,6 +9,7 @@ export type WeatherAtmosphereWebpId =
   | 'cloudy'
   | 'overcast'
   | 'fog'
+  | 'haze'
   | 'rain-light'
   | 'rain'
   | 'rain-heavy'
@@ -23,6 +24,7 @@ export const WEATHER_ATMOSPHERE_WEBP_IDS: readonly WeatherAtmosphereWebpId[] = [
   'cloudy',
   'overcast',
   'fog',
+  'haze',
   'rain-light',
   'rain',
   'rain-heavy',
@@ -35,6 +37,7 @@ export const WEATHER_ATMOSPHERE_WEBP_LABELS: Record<WeatherAtmosphereWebpId, str
   cloudy: '多云',
   overcast: '阴',
   fog: '雾',
+  haze: '霾',
   'rain-light': '小雨',
   rain: '中雨',
   'rain-heavy': '暴雨',
@@ -76,6 +79,7 @@ export function resolveWeatherAtmosphereWebpId(input: {
   if (scene === 'cloudy') return 'cloudy';
   if (scene === 'overcast') return 'overcast';
   if (scene === 'fog') return 'fog';
+  if (scene === 'haze') return 'haze';
   if (scene === 'snow') return 'snow';
 
   if (scene === 'rain') {

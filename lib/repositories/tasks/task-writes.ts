@@ -123,19 +123,29 @@ export async function clearProjectTasksCategoryIds(
 ): Promise<void> {
   const db = await getDatabase();
   if (!db) return;
-  await db.runAsync(
-    `UPDATE tasks
-     SET category_id = NULL,
-         updated_at = ?,
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE project_id = ?
-       AND category_id IS NOT NULL`,
-    [sqlLocalNow(), projectId],
-  );
-  if (!opts?.deferSync) {
-    const { requestPush } = await import('@/lib/sync-manager');
-    // SQL 脏标已会 requestPush；此处仅兜底后台推，勿 awaitSync 阻塞 UI
-    void requestPush();
+  // P3.5：无调用方；若再启用须改逐条 server-first，禁止翻 pending + requestPush
+  if (opts?.deferSync) {
+    await db.runAsync(
+      `UPDATE tasks
+       SET category_id = NULL,
+           updated_at = ?,
+           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
+       WHERE project_id = ?
+         AND category_id IS NOT NULL`,
+      [sqlLocalNow(), projectId],
+    );
+    return;
+  }
+  const rows =
+    (await db.getAllAsync<{ id: string }>(
+      `SELECT id FROM tasks
+       WHERE project_id = ?
+         AND category_id IS NOT NULL
+         AND sync_status != 'pending_delete'`,
+      [projectId],
+    )) ?? [];
+  for (const row of rows) {
+    await updateTask(row.id, { category_id: null });
   }
 }
 
@@ -438,7 +448,7 @@ export async function assignProjectIdToTaskSubtree(rootTaskId: string, projectId
 }
 
 export async function deleteTask(id: string) {
-  await requireLocalRowForWrite('tasks', id);
+  const root = await requireLocalRowForWrite<TaskRow>('tasks', id);
 
   const all = await loadAllTasks();
   const subtreeIds = collectSubtreeIds(all, id);
@@ -448,25 +458,25 @@ export async function deleteTask(id: string) {
   }
 
   const db = await getDatabase();
-  const nowLocal = sqlLocalNow();
-  const result = await db.runAsync(
-    `WITH RECURSIVE subtree(id) AS (
-        SELECT id FROM tasks WHERE id = ?
-        UNION ALL
-        SELECT t.id
-          FROM tasks t
-          JOIN subtree s ON t.parent_task_id = s.id
-     )
-     UPDATE tasks
-        SET updated_at = ?,
-            sync_status = 'pending_delete'
-      WHERE id IN (SELECT id FROM subtree)`,
-    [id, nowLocal],
-  );
-  if ((result.changes ?? 0) === 0) {
-    throw new Error('任务尚未同步到本地，请返回列表刷新后重试');
+  const rootWasNeverSynced = root.sync_status === 'pending_create';
+
+  if (!rootWasNeverSynced) {
+    const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    try {
+      await ensureApiLoggedIn();
+      // 后端 deleteTaskCascade 会级联子树
+      try {
+        await apiDeleteRecord('tasks', id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError('待办删除', e);
+    }
   }
-  invalidateInflightApiTableFetch('tasks');
 
   try {
     const { softDeleteTagLinksForEntity } = await import('@/lib/repositories/tags/tag');
@@ -477,28 +487,10 @@ export async function deleteTask(id: string) {
     /* 标签表尚未迁移时可忽略 */
   }
 
-  const rootRow = await db.getFirstAsync<{ sync_status: string | null }>(
-    `SELECT sync_status FROM tasks WHERE id = ? LIMIT 1`,
-    [id],
-  );
-  const rootWasNeverSynced = rootRow?.sync_status === 'pending_create';
-
-  if (!rootWasNeverSynced) {
-    const { apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
-    try {
-      await apiDeleteRecord('tasks', id);
-    } catch (e) {
-      if (e instanceof ApiRequestError && e.httpStatus === 404) {
-        // 服务端已删除，继续清理本地子树
-      } else {
-        const { requestPush } = await import('@/lib/sync-manager');
-        await requestPush({ awaitSync: true });
-        throw e;
-      }
-    }
-  }
-
   const idList = [...subtreeIds];
-  const placeholders = idList.map(() => '?').join(', ');
-  await db.runAsync(`DELETE FROM tasks WHERE id IN (${placeholders})`, idList);
+  if (idList.length > 0) {
+    const placeholders = idList.map(() => '?').join(', ');
+    await db.runAsync(`DELETE FROM tasks WHERE id IN (${placeholders})`, idList);
+  }
+  invalidateInflightApiTableFetch('tasks');
 }

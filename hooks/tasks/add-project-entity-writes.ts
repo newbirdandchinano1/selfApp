@@ -1,6 +1,7 @@
 /**
- * add-project 页实体读/写门面（项目/任务/习惯/道路/附图/同步）。
- * Screen 经此调用，不再直连 repository / note-images / sync-manager。
+ * add-project 页实体读/写门面（项目/任务/习惯/道路/附图）。
+ * Screen 经此调用，不再直连 repository / note-images。
+ * 项目主写已是 server-first；创建成功即返回，不再 await 脏表推送。
  */
 import { bindNoteImages, ensureNoteImagesRemote } from '@/lib/memo/note-images';
 import { getHabits } from '@/lib/repositories/habits/habit';
@@ -13,19 +14,6 @@ import {
   isProjectNameDuplicate,
 } from '@/lib/repositories/projects/project';
 import { createTask } from '@/lib/repositories/tasks/task';
-import { flushPendingTables } from '@/lib/services/page-dirty-push';
-
-export const ADD_PROJECT_SAVE_SYNC_TABLES = [
-  'projects',
-  'project_categories',
-  'tags',
-  'tag_links',
-] as const;
-
-export const ADD_PROJECT_SAVE_WITH_TASKS_SYNC_TABLES = [
-  ...ADD_PROJECT_SAVE_SYNC_TABLES,
-  'tasks',
-] as const;
 
 export async function loadProjectCategories() {
   return getProjectCategories();
@@ -70,16 +58,4 @@ export async function ensureOwnerNoteImagesRemote(
 
 export async function bindOwnerNoteImages(...args: Parameters<typeof bindNoteImages>) {
   return bindNoteImages(...args);
-}
-
-export async function syncAddProjectCreation(hasInitialTasks: boolean) {
-  const tables = hasInitialTasks
-    ? [...ADD_PROJECT_SAVE_WITH_TASKS_SYNC_TABLES]
-    : [...ADD_PROJECT_SAVE_SYNC_TABLES];
-  await flushPendingTables(tables, {
-    awaitSync: true,
-    rethrow: true,
-    quiet: true,
-    onlyTables: tables,
-  });
 }

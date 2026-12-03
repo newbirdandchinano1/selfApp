@@ -4,7 +4,6 @@
 import type { TaskPlanProjectJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import { makeTimestampEntityId } from '@/lib/entity-id';
-import { flushPendingTables } from '@/hooks/bridges/services/page-dirty-push';
 import { createTask } from '@/hooks/bridges/repositories/tasks/task';
 import type { TaskPriority } from '@/hooks/bridges/repositories/tasks/task.types';
 import { getDayBoundarySync, getLogicalLocalYmd } from '@/hooks/bridges/tasks-logical-day';
@@ -133,7 +132,6 @@ export function useAiPlanProjectSheet({
           });
         }
       }
-      await flushPendingTables(['tasks']);
       toast.success(`已创建 ${chosen.length} 个里程碑`);
       onCreated?.();
       onClose();

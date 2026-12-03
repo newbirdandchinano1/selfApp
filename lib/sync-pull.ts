@@ -1,29 +1,11 @@
 import { isApiReadableTable } from '@/lib/api-allowed-tables';
 import { apiRequest } from '@/lib/api/http';
+import type { SyncChangeEvent, SyncChangesPayload } from '@/lib/api/types/sync';
 import { getApiAuthToken } from '@/lib/api-config';
 import { clearSyncChangeCursor, getSyncChangeCursor, setSyncChangeCursor } from '@/lib/sync-cursor';
 import { applyOneEvent, decide, readLocalRowState } from '@/lib/sync-apply';
 
-export type SyncChangeEvent = {
-  id: number;
-  table: string;
-  pk: string;
-  op: 'upsert' | 'delete';
-  updatedAt: string | null;
-  deviceId: string | null;
-  serverRev: number | null;
-  mutationId: string | null;
-  row: Record<string, unknown> | null;
-};
-
-export type SyncChangesPayload = {
-  serverTime: string;
-  cursor: number;
-  hasMore: boolean;
-  needFullSync: boolean;
-  events: SyncChangeEvent[];
-  dirtyTables: string[];
-};
+export type { SyncChangeEvent, SyncChangesPayload } from '@/lib/api/types/sync';
 
 export type SyncPullResult = {
   applied: boolean;

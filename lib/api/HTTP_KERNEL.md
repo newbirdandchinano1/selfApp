@@ -48,6 +48,8 @@
 | HTTP 429/500/502/503 且业务码非 0 | `ApiRequestError.retryable=true`，可带 `retryAfterSec` |
 | POST 409 唯一冲突 | `isDuplicateRecordApiError` → upsert 改 PUT，不弹全局错误 |
 
+**优先 `apiCode`（`ApiErrorCode` / CONTRACT §2.1）做机器分支**；中文 `message` 正则仅作旧后端回退，禁止新增。镜像常量：`lib/api/api-error-codes.ts`。
+
 用户可见文案统一走 `formatApiErrorMessage` → `toUserMessage`，勿在 endpoint 里硬编码另一套。
 
 ## 调用方向
@@ -61,3 +63,7 @@ endpoints/* / page-api / sync
 ```
 
 禁止：`http*` import `hooks/` / `screens/` / `components/` / `*-page-api` 业务编排。
+
+## 列表响应（新接口）
+
+**新增**业务列表接口的成功 `data` 遵循后端 [`API_CONTRACT.md`](../../../self_app_back/API_CONTRACT.md) **§1.1**：`{ items, nextCursor?, total? }`；禁止无登记的新顶层裸数组。旧聚合口不在本层强行改形。

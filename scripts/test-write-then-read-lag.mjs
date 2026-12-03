@@ -71,17 +71,17 @@ function testSourceInvariants() {
   );
 
   const addTask = read('hooks/tasks/use-add-task-screen.ts');
-  // 新建/保存后作用域 await 推送，避免重开 App 丢失未上云 pending
-  assert(/flushAddTaskCreation\(/.test(addTask), 'add-task 保存后应 flushAddTaskCreation');
-  assert(!/void pushAddTaskSync\(\)/.test(addTask), 'add-task 不得再 void 后台 push 后立即返回');
+  // P4.3：主写 API-first 后不再冲刷附属 pending
+  assert(!/flushAddTaskCreation\(/.test(addTask), 'add-task 不得再调用 flushAddTaskCreation');
+  assert(!/awaitSync:\s*true/.test(addTask), 'add-task 不得 awaitSync: true');
   const addTaskWrites = read('hooks/tasks/add-task-entity-writes.ts');
   assert(
-    /export async function flushAddTaskCreation[\s\S]*awaitSync:\s*true/.test(addTaskWrites),
-    'flushAddTaskCreation 须 awaitSync: true + onlyTables',
+    !/from ['"]@\/lib\/services\/page-dirty-push['"]/.test(addTaskWrites),
+    'add-task-entity-writes 不得依赖 page-dirty-push（P4.3）',
   );
   assert(
-    /onlyTables:\s*unique/.test(addTaskWrites),
-    'flushAddTaskCreation 须 onlyTables 作用域推送',
+    !/export async function flushAddTaskCreation[\s\S]*awaitSync:\s*true/.test(addTaskWrites),
+    'flushAddTaskCreation 禁止 awaitSync: true',
   );
 
   const focusReload = read('hooks/use-page-focus-reload.ts');

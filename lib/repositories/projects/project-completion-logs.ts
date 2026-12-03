@@ -101,35 +101,61 @@ export async function insertProjectCompletionLog(
     throw new Error('完成日格式无效');
   }
 
-  const db = await getDatabase();
   const id = makeTimestampEntityId('pcl_', 8);
   const completedAt = input.completedAt?.trim() || formatTaskAuditDatetimeLocal();
   const createdAt = formatTaskAuditDatetimeLocal();
-  await db.runAsync(
-    `INSERT INTO project_completion_logs (
-      id, project_id, name, completed_ymd, completed_at,
-      task_count, done_task_count, points_delta, tag_names, note, source,
-      created_at, sync_status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_create')`,
-    [
-      id,
-      input.projectId?.trim() || null,
-      name,
-      ymd,
-      completedAt,
-      Math.max(0, Math.round(input.taskCount ?? 0)),
-      Math.max(0, Math.round(input.doneTaskCount ?? 0)),
-      Number.isFinite(input.pointsDelta) ? Number(input.pointsDelta) : 0,
-      serializeTagNames(input.tagNames),
-      truncateNote(input.note),
-      input.source ?? 'archive',
-      createdAt,
-    ],
-  );
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id,
+    project_id: input.projectId?.trim() || null,
+    name,
+    completed_ymd: ymd,
+    completed_at: completedAt,
+    task_count: Math.max(0, Math.round(input.taskCount ?? 0)),
+    done_task_count: Math.max(0, Math.round(input.doneTaskCount ?? 0)),
+    points_delta: Number.isFinite(input.pointsDelta) ? Number(input.pointsDelta) : 0,
+    tag_names: serializeTagNames(input.tagNames),
+    note: truncateNote(input.note),
+    source: input.source ?? 'archive',
+    created_at: createdAt,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>(
+        'project_completion_logs',
+        payload,
+      );
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>(
+        'project_completion_logs',
+        id,
+        payload,
+      );
+    }
+    assertCrudRowPersisted(serverRow, '项目完成履历');
+    await hydrateLocalFromServerRow('project_completion_logs', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('项目完成履历', e);
+  }
 
   invalidateInflightApiTableFetch('project_completion_logs');
-  const { requestPush } = await import('@/lib/sync-manager');
-  await requestPush({ awaitSync: true });
   return id;
 }
 

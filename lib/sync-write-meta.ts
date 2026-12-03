@@ -54,10 +54,13 @@ export function isSyncOccConflictApiError(err: unknown): err is Error & {
   data?: unknown;
 } {
   if (!err || typeof err !== 'object') return false;
+  const apiCode = (err as { apiCode?: number }).apiCode;
+  if (apiCode === 40902) return true;
   const httpStatus = (err as { httpStatus?: number }).httpStatus;
   if (httpStatus !== 409) return false;
   const data = (err as { data?: unknown }).data;
   if (data && typeof data === 'object' && (data as SyncOccPayload).conflict === true) return true;
+  // TODO(S3): message 回退
   const message = err instanceof Error ? err.message : String(err);
   return /tombstone|expected_rev|版本冲突|已删除（tombstone）/.test(message);
 }

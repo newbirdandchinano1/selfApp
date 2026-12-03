@@ -4,7 +4,8 @@
  * 年/季/月：从上至下按 P0–P3 分层列表（旧月四象限数据 P4 仍可读）。
  * 层层指派：季条目可 `link_item_id` 指向年清单任意一层；月条目指向季清单任意一层。
  * 下层可自命名，语义挂上层；旧 `link_quarter` / `link_month` 仅兼容读。
- * 月可嵌套子任务；叶子后可快速建项目。不进任务日历 / 积分 / 截止日期。
+ * 月可嵌套子任务；叶子后可快速建项目。不进任务日历 / 截止日期。
+ * 完成加分：条目可选 `reward_points`；勾选完成时发放（见 life-road-points-grant）。
  */
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import {
@@ -13,6 +14,7 @@ import {
   quarterLabel,
   type LifeRoadNodeKind,
 } from '@/lib/life-road/life-road-node-model';
+import { normalizeRewardPoints } from '@/lib/reward-points';
 
 export const LIFE_ROAD_ACCEPTANCE_EXTRA_KEY = 'acceptance_criteria';
 export const LIFE_ROAD_ACCEPTANCE_MAX_ITEMS = 40;
@@ -89,6 +91,11 @@ export type LifeRoadAcceptanceItem = {
   done: boolean;
   /** 顶层优先级：列表分层常用 P0–P3 */
   priority: LifeRoadAcceptancePriority;
+  /**
+   * 完成该条目时的奖励积分（可负）；0 / 省略表示不加分。
+   * 与任务/项目 `extra_data.reward_points` 同口径。
+   */
+  reward_points?: number;
   /**
    * 指向上一层达标清单中的任意条目 id（季→年、月→季）。
    * 本层 `text` 可另取名；语义归属靠此引用。
@@ -201,6 +208,7 @@ function normalizeItem(
     const n = normalizeItem(child, depth + 1);
     if (n) children.push(n);
   }
+  const rewardPoints = normalizeRewardPoints(o.reward_points);
   const item: LifeRoadAcceptanceItem = {
     id: id.slice(0, 36),
     text: text.slice(0, LIFE_ROAD_ACCEPTANCE_TEXT_MAX),
@@ -209,6 +217,7 @@ function normalizeItem(
     priority: depth === 1 ? parsePriority(o.priority) : 'p1',
     children,
   };
+  if (rewardPoints !== 0) item.reward_points = rewardPoints;
   if (link_item_id != null) item.link_item_id = link_item_id;
   if (link_quarter != null) item.link_quarter = link_quarter;
   if (link_month != null) item.link_month = link_month;
@@ -352,6 +361,7 @@ export function updateAcceptanceById(
       | 'text'
       | 'done'
       | 'priority'
+      | 'reward_points'
       | 'link_item_id'
       | 'link_quarter'
       | 'link_month'
@@ -403,6 +413,8 @@ function serializeItem(it: LifeRoadAcceptanceItem): Record<string, unknown> {
     done: it.done,
     priority: parsePriority(it.priority),
   };
+  const rewardPoints = normalizeRewardPoints(it.reward_points);
+  if (rewardPoints !== 0) row.reward_points = rewardPoints;
   if (it.link_item_id != null && String(it.link_item_id).trim()) {
     row.link_item_id = String(it.link_item_id).trim().slice(0, 36);
   }

@@ -26,6 +26,9 @@ export function meteoconSlugForScene(
       return 'snow';
     case 'fog':
       return night ? 'fog-night' : 'fog-day';
+    case 'haze':
+      // meteocons 无独立霾动画时回退雾，卡面色板仍走 haze
+      return night ? 'fog-night' : 'fog-day';
     default:
       return night ? 'partly-cloudy-night' : 'partly-cloudy-day';
   }

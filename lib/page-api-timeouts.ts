@@ -9,6 +9,8 @@ export const PAGE_API_TIMEOUTS_MS = {
   projects: 12_000,
   habits: 12_000,
   heatmap: 12_000,
+  /** 编辑任务专用 PATCH：等接口返回，超时失败弹框（禁止无限卡死） */
+  editTaskSave: 12_000,
   /** 后台表同步 / 无 taskView 遗留路径 */
   backgroundSync: 20_000,
 } as const;

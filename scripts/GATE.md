@@ -42,7 +42,7 @@ npm run test:gate:p0
 | 跨层 import、`lib/LAYERS.md`、layer allowlist、把 helpers/styles 在 UI↔Domain 间搬 | `check:layers` | 已编入 `test:gate:p0` 最前；`lint` 也会跑 |
 | 跨域 import、`lib/DOMAINS.md`、域 public/internal 边界 | `check:domains` | 已编入 `lint`；再按触及域补对应 `test:gate:*` |
 | 往 `app|screens|components|hooks|features` 加代码、拆胖文件、改 `file-size-allowlist` | `check:file-size` | 已编入 `test:gate:p0` 与 `lint`；≥1500 须拆或封顶 allowlist（禁无 plan） |
-| `lib/repositories/**` 写路径、`api-row-upsert*`、`sync-manager*`、`cloud-sql-sync*`、`lib/services/page-dirty-push*`、脏标 / `TABLE_TAB_DIRTY_MAP` | `test:gate:sync` | 改仓库 upsert / 同步内核必跑 |
+| `lib/repositories/**` 写路径、`api-row-upsert*`、`sync-manager*`、`cloud-sql-sync*`、`lib/services/page-dirty-push*`、脏标 / `TABLE_TAB_DIRTY_MAP` | `test:gate:sync` | 改仓库 upsert / 同步内核必跑；含 `check:await-sync-hooks` + `check:p3-pending-clear`（禁业务 await flush / 衣橱删后 pending_delete） |
 | `hooks/tasks/**`、`lib/repositories/{tasks,habits,projects,points,progress}/**`、任务 entity-writes、完成/inbox/积分/习惯打卡·提醒 | `test:gate:tasks` | 子集：`test:tasks-completion-inbox` / `test:habit-check-in-reminder` |
 | `hooks/finance/**`、`lib/repositories/finance/**`、`lib/*finance*page-api*`、自动记账 runner / 预扣 / 余额 | `test:gate:finance` | 子集：`test:finance-auto-ledger` |
 | `lib/schedule/**`、`lib/repositories/schedule/**`、青蛙课表 / WeeklyFrog / placement·timeline·axis（含第 7 步大拆） | `test:gate:schedule` | 含 `timed-virtual-long-span` + `frog-invariants` |

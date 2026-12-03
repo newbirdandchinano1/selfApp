@@ -1,4 +1,10 @@
-import { ensureLocalRowPresent, requireLocalRowForWrite } from '@/lib/api-local-row';
+import {
+  ensureLocalRowPresent,
+  readLocalRowForWrite,
+  requireLocalRowForWrite,
+} from '@/lib/api-local-row';
+import { invalidateInflightApiTableFetch } from '@/lib/api-read';
+import { formatTaskAuditDatetimeLocal } from '@/lib/api-mysql-datetime';
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import { getDatabase } from '../../database.native';
 import type {
@@ -10,6 +16,10 @@ import type {
   UpdateTagInput,
 } from './tag.types';
 import { DEFAULT_TAG_COLOR } from './tag.types';
+
+function sqlLocalNow(): string {
+  return formatTaskAuditDatetimeLocal();
+}
 
 const ENTITY_TABLE: Record<TagEntityType, string> = {
   project: 'projects',
@@ -61,27 +71,35 @@ export async function repairTagDomainsFromLinks(): Promise<number> {
     `UPDATE tags SET domain = 'task'
      WHERE domain IS NULL OR trim(domain) = '' OR domain NOT IN ('task', 'memo')`,
   );
-  const result = await db.runAsync(
-    `UPDATE tags
-     SET domain = 'memo',
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE sync_status != 'pending_delete'
-       AND (domain IS NULL OR domain != 'memo')
-       AND id IN (
-         SELECT DISTINCT tl.tag_id
-         FROM tag_links tl
-         WHERE tl.sync_status != 'pending_delete'
-           AND tl.entity_type = 'memo'
-           AND tl.tag_id NOT IN (
-             SELECT DISTINCT tl2.tag_id
-             FROM tag_links tl2
-             WHERE tl2.sync_status != 'pending_delete'
-               AND tl2.entity_type IN ('project', 'habit', 'task')
-           )
-       )`,
-  );
-  return result.changes ?? 0;
+  // P3.5：需要改 domain 的走 updateTag（A），禁止本地翻 pending_update
+  const rows =
+    (await db.getAllAsync<{ id: string }>(
+      `SELECT id FROM tags
+       WHERE sync_status != 'pending_delete'
+         AND (domain IS NULL OR domain != 'memo')
+         AND id IN (
+           SELECT DISTINCT tl.tag_id
+           FROM tag_links tl
+           WHERE tl.sync_status != 'pending_delete'
+             AND tl.entity_type = 'memo'
+             AND tl.tag_id NOT IN (
+               SELECT DISTINCT tl2.tag_id
+               FROM tag_links tl2
+               WHERE tl2.sync_status != 'pending_delete'
+                 AND tl2.entity_type IN ('project', 'habit', 'task')
+             )
+         )`,
+    )) ?? [];
+  let changed = 0;
+  for (const row of rows) {
+    try {
+      await updateTag(row.id, { domain: 'memo' });
+      changed += 1;
+    } catch (e) {
+      if (__DEV__) console.warn('[tags] repair domain via API failed', row.id, e);
+    }
+  }
+  return changed;
 }
 
 function sortTagsByWeightDesc(rows: TagRow[]): TagRow[] {
@@ -114,22 +132,54 @@ export async function createTag(input: CreateTagInput) {
   const name = normalizeTagName(input.name);
   if (!name) throw new Error('标签名称不能为空');
 
+  const existing = await readLocalRowForWrite<TagRow>('tags', input.id);
+  if (existing) return;
+
   const domain = normalizeTagDomain(input.domain);
-  const db = await getDatabase();
-  await db.runAsync(
-    `INSERT INTO tags (
-      id, name, color, description, weight, domain, created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', ?)`,
-    [
-      input.id,
-      name,
-      normalizeTagColor(input.color),
-      input.description?.trim() || null,
-      normalizeTagWeight(input.weight),
-      domain,
-      input.extra_data ?? null,
-    ],
-  );
+  const nowLocal = sqlLocalNow();
+  const payloadBase = {
+    id: input.id,
+    name,
+    color: normalizeTagColor(input.color),
+    description: input.description?.trim() || null,
+    weight: normalizeTagWeight(input.weight),
+    domain,
+    created_at: nowLocal,
+    updated_at: nowLocal,
+    extra_data: input.extra_data ?? null,
+  };
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields(payloadBase);
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>('tags', payload);
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>('tags', input.id, payload);
+    }
+    assertCrudRowPersisted(serverRow, '标签');
+    await hydrateLocalFromServerRow('tags', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('标签', e);
+  }
+  invalidateInflightApiTableFetch('tags');
 }
 
 /** @param domain 传入则只返回该域；不传则返回全部（兼容旧调用） */
@@ -192,63 +242,150 @@ export async function updateTag(id: string, input: UpdateTagInput) {
   const nextName = input.name !== undefined ? normalizeTagName(input.name) : current.name;
   if (!nextName) throw new Error('标签名称不能为空');
 
-  const result = await db.runAsync(
-    `UPDATE tags
-     SET name = ?, color = ?, description = ?, weight = ?, domain = ?, extra_data = ?,
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [
-      nextName,
-      input.color !== undefined ? normalizeTagColor(input.color) : current.color,
-      input.description !== undefined
-        ? input.description?.trim() || null
-        : current.description,
-      input.weight !== undefined ? normalizeTagWeight(input.weight) : current.weight,
-      input.domain !== undefined
-        ? normalizeTagDomain(input.domain)
-        : normalizeTagDomain(current.domain),
-      input.extra_data !== undefined ? input.extra_data : current.extra_data,
-      id,
-    ],
-  );
-  if ((result.changes ?? 0) === 0) {
-    throw new Error('标签保存失败，请返回列表刷新后重试');
+  const nowLocal = sqlLocalNow();
+  const nextColor =
+    input.color !== undefined ? normalizeTagColor(input.color) : current.color;
+  const nextDescription =
+    input.description !== undefined
+      ? input.description?.trim() || null
+      : current.description;
+  const nextWeight =
+    input.weight !== undefined ? normalizeTagWeight(input.weight) : current.weight;
+  const nextDomain =
+    input.domain !== undefined
+      ? normalizeTagDomain(input.domain)
+      : normalizeTagDomain(current.domain);
+  const nextExtra =
+    input.extra_data !== undefined ? input.extra_data : current.extra_data;
+
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM tags WHERE id = ? LIMIT 1`, [id]);
+
+  const payload = attachPushOccFields({
+    id,
+    name: nextName,
+    color: nextColor,
+    description: nextDescription,
+    weight: nextWeight,
+    domain: nextDomain,
+    extra_data: nextExtra,
+    created_at: current.created_at,
+    updated_at: nowLocal,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('tags', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('tags', id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('tags', id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('tags', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '标签');
+    await hydrateLocalFromServerRow('tags', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('标签', e);
   }
+  invalidateInflightApiTableFetch('tags');
 }
 
 export async function deleteTag(id: string) {
-  await requireLocalRowForWrite('tags', id);
+  const current = await requireLocalRowForWrite<TagRow>('tags', id);
   const db = await getDatabase();
-  await db.runAsync(
-    `UPDATE tag_links
-     SET updated_at = datetime('now'), sync_status = 'pending_delete'
-     WHERE tag_id = ? AND sync_status != 'pending_delete'`,
-    [id],
-  );
-  const result = await db.runAsync(
-    `UPDATE tags
-     SET updated_at = datetime('now'), sync_status = 'pending_delete'
-     WHERE id = ?`,
-    [id],
-  );
-  if ((result.changes ?? 0) === 0) {
-    throw new Error('标签删除失败，请返回列表刷新后重试');
+
+  if (current.sync_status !== 'pending_create') {
+    const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    try {
+      await ensureApiLoggedIn();
+      // 后端删 tags 会级联硬删 tag_links
+      try {
+        await apiDeleteRecord('tags', id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError('标签删除', e);
+    }
   }
+
+  await db.runAsync(`DELETE FROM tag_links WHERE tag_id = ?`, [id]);
+  await db.runAsync(`DELETE FROM tags WHERE id = ?`, [id]);
+  invalidateInflightApiTableFetch('tags');
+  invalidateInflightApiTableFetch('tag_links');
 }
 
-/** 删除实体时同步软删标签关联 */
+/** 删除实体时同步删标签关联（server-first） */
 export async function softDeleteTagLinksForEntity(
   entityType: TagEntityType,
   entityId: string,
 ): Promise<void> {
   const db = await getDatabase();
+  const links =
+    (await db.getAllAsync<TagLinkRow>(
+      `SELECT * FROM tag_links
+       WHERE entity_type = ? AND entity_id = ? AND sync_status != 'pending_delete'`,
+      [entityType, entityId],
+    )) ?? [];
+
+  if (links.length === 0) return;
+
+  const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+  const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+
+  try {
+    await ensureApiLoggedIn();
+    for (const link of links) {
+      if (link.sync_status === 'pending_create') continue;
+      try {
+        await apiDeleteRecord('tag_links', link.id);
+      } catch (e) {
+        if (e instanceof ApiRequestError && e.httpStatus === 404) continue;
+        throw e;
+      }
+    }
+  } catch (e) {
+    throw formatServerFirstWriteError('标签关联删除', e);
+  }
+
   await db.runAsync(
-    `UPDATE tag_links
-     SET updated_at = datetime('now'), sync_status = 'pending_delete'
-     WHERE entity_type = ? AND entity_id = ? AND sync_status != 'pending_delete'`,
+    `DELETE FROM tag_links WHERE entity_type = ? AND entity_id = ?`,
     [entityType, entityId],
   );
+  invalidateInflightApiTableFetch('tag_links');
 }
 
 export async function getTagIdsByEntity(
@@ -322,12 +459,13 @@ export async function setEntityTagIds(
 
   const uniqueDesired = [...new Set(tagIds.map((id) => id.trim()).filter(Boolean))];
 
-  const existingLinks = await db.getAllAsync<TagLinkRow>(
-    `SELECT * FROM tag_links
-     WHERE entity_type = ? AND entity_id = ? AND sync_status != 'pending_delete'`,
-    [entityType, entityId],
-  );
-  const existingByTagId = new Map((existingLinks ?? []).map((l) => [l.tag_id, l]));
+  const existingLinks =
+    (await db.getAllAsync<TagLinkRow>(
+      `SELECT * FROM tag_links
+       WHERE entity_type = ? AND entity_id = ? AND sync_status != 'pending_delete'`,
+      [entityType, entityId],
+    )) ?? [];
+  const existingByTagId = new Map(existingLinks.map((l) => [l.tag_id, l]));
 
   const candidateTags = await getTagsByIds(uniqueDesired);
   const tagById = new Map(candidateTags.map((t) => [t.id, t]));
@@ -340,25 +478,57 @@ export async function setEntityTagIds(
   });
   const finalSet = new Set(finalIds);
 
-  for (const link of existingLinks ?? []) {
-    if (finalSet.has(link.tag_id)) continue;
-    await db.runAsync(
-      `UPDATE tag_links
-       SET updated_at = datetime('now'), sync_status = 'pending_delete'
-       WHERE id = ?`,
-      [link.id],
-    );
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiDeleteRecord,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  try {
+    await ensureApiLoggedIn();
+
+    for (const link of existingLinks) {
+      if (finalSet.has(link.tag_id)) continue;
+      if (link.sync_status !== 'pending_create') {
+        try {
+          await apiDeleteRecord('tag_links', link.id);
+        } catch (e) {
+          if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) throw e;
+        }
+      }
+      await db.runAsync(`DELETE FROM tag_links WHERE id = ?`, [link.id]);
+    }
+
+    for (const tagId of finalIds) {
+      if (existingByTagId.has(tagId)) continue;
+      await ensureLocalRowPresent('tags', tagId);
+      const nowLocal = sqlLocalNow();
+      const linkId = makeTimestampEntityId('tl_', 8);
+      const payload = attachPushOccFields({
+        id: linkId,
+        entity_type: entityType,
+        entity_id: entityId,
+        tag_id: tagId,
+        created_at: nowLocal,
+        updated_at: nowLocal,
+      });
+      delete payload.sync_status;
+      const serverRow = await apiCreateRecord<Record<string, unknown>>('tag_links', payload);
+      assertCrudRowPersisted(serverRow, '标签关联');
+      await hydrateLocalFromServerRow('tag_links', serverRow);
+    }
+  } catch (e) {
+    throw formatServerFirstWriteError('标签关联', e);
   }
 
-  for (const tagId of finalIds) {
-    if (existingByTagId.has(tagId)) continue;
-    await db.runAsync(
-      `INSERT INTO tag_links (
-        id, entity_type, entity_id, tag_id, created_at, updated_at, sync_status
-      ) VALUES (?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create')`,
-      [makeTimestampEntityId('tl_', 8), entityType, entityId, tagId],
-    );
-  }
+  invalidateInflightApiTableFetch('tag_links');
 }
 
 // —— 项目侧薄封装（保持旧调用方 API）——

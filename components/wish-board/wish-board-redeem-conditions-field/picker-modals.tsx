@@ -14,8 +14,150 @@ import DateTimePicker, {
 import React from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { countSubtreeProgress, draftCount } from './helpers';
-import type { DraftBind, PickerTab } from './types';
+import type { DraftBind, PickerTab, RoadBindTreeNode } from './types';
 import type { ProjectRow } from '@/lib/repositories/projects/project.types';
+
+function isSelectableRoadNodeId(id: string): boolean {
+  return Boolean(id) && !id.startsWith('slot-');
+}
+
+export function RedeemRoadTreeNodes({
+  nodes,
+  depth,
+  expandedIds,
+  draft,
+  styles,
+  c,
+  toggleExpanded,
+  toggleLifeRoadNode,
+  toggleLifeRoadAcceptance,
+}: {
+  nodes: RoadBindTreeNode[];
+  depth: number;
+  expandedIds: Set<string>;
+  draft: DraftBind;
+  styles: any;
+  c: WishBoxPalette;
+  toggleExpanded: (key: string) => void;
+  toggleLifeRoadNode: (id: string) => void;
+  toggleLifeRoadAcceptance: (id: string) => void;
+}): React.ReactNode {
+  return nodes.map(node => {
+    const key = `${node.kind}:${node.id}`;
+    const hasChildren = node.children.length > 0;
+    const expanded = expandedIds.has(key);
+    const selectable =
+      node.kind === 'acceptance' || isSelectableRoadNodeId(node.id);
+    const picked =
+      node.kind === 'node'
+        ? draft.lifeRoadNodeIds.includes(node.id)
+        : draft.lifeRoadAcceptanceIds.includes(node.id);
+    return (
+      <View key={key}>
+        <View style={[styles.optRow, depth > 0 ? { paddingLeft: 8 + depth * 12 } : null]}>
+          {hasChildren ? (
+            <Pressable
+              onPress={() => toggleExpanded(key)}
+              hitSlop={8}
+              style={styles.expandHit}
+              accessibilityRole="button"
+              accessibilityLabel={expanded ? '收起' : '展开'}>
+              <MaterialIcons
+                name={expanded ? 'expand-more' : 'chevron-right'}
+                size={20}
+                color={c.muted}
+              />
+            </Pressable>
+          ) : (
+            <View style={styles.expandSpacer} />
+          )}
+          <View style={styles.optSelect}>
+            <MaterialIcons
+              name={node.kind === 'node' ? 'alt-route' : 'checklist'}
+              size={20}
+              color={c.pri}
+            />
+            <View style={styles.optBody}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View
+                  style={{
+                    paddingHorizontal: 6,
+                    paddingVertical: 2,
+                    borderRadius: 6,
+                    backgroundColor: node.kind === 'node' ? c.priSoft : c.amberSoft,
+                  }}>
+                  <Text style={[styles.optSub, { color: c.pri, fontWeight: '700' }]}>
+                    {node.badge}
+                  </Text>
+                </View>
+                <Text style={styles.optTitle} numberOfLines={2}>
+                  {node.title}
+                </Text>
+              </View>
+              {node.kind === 'acceptance' && node.ownerTitle ? (
+                <Text style={styles.optSub} numberOfLines={1}>
+                  所属 · {node.ownerTitle}
+                </Text>
+              ) : (
+                <Text style={styles.optSub}>
+                  {node.kind === 'node'
+                    ? node.done
+                      ? '节点已抵达'
+                      : '节点未抵达'
+                    : node.done
+                      ? '验收已完成'
+                      : '验收未完成'}
+                </Text>
+              )}
+            </View>
+          </View>
+          {selectable ? (
+            <Pressable
+              onPress={() =>
+                node.kind === 'node'
+                  ? toggleLifeRoadNode(node.id)
+                  : toggleLifeRoadAcceptance(node.id)
+              }
+              hitSlop={8}
+              style={styles.checkHit}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: picked }}
+              accessibilityLabel={
+                picked
+                  ? node.kind === 'node'
+                    ? '取消绑定此道路节点'
+                    : '取消绑定此验收'
+                  : node.kind === 'node'
+                    ? '绑定此道路节点'
+                    : '绑定此验收'
+              }>
+              {picked ? (
+                <MaterialIcons name="check-circle" size={21} color={c.pri} />
+              ) : (
+                <MaterialIcons name="radio-button-unchecked" size={21} color={c.muted} />
+              )}
+            </Pressable>
+          ) : (
+            <View style={styles.checkHit} />
+          )}
+        </View>
+        {hasChildren && expanded ? (
+          <RedeemRoadTreeNodes
+            nodes={node.children}
+            depth={depth + 1}
+            expandedIds={expandedIds}
+            draft={draft}
+            styles={styles}
+            c={c}
+            toggleExpanded={toggleExpanded}
+            toggleLifeRoadNode={toggleLifeRoadNode}
+            toggleLifeRoadAcceptance={toggleLifeRoadAcceptance}
+          />
+        ) : null}
+      </View>
+    );
+  });
+}
 
 export function RedeemTaskTreeNodes({
   nodes,
@@ -229,6 +371,7 @@ export function BindPickerModal(props: {
     showProject: boolean;
     taskRoots: TaskTreeNode[];
   }>;
+  roadTreeRoots: RoadBindTreeNode[];
   habitOptions: Array<{
     id: string;
     title: string;
@@ -251,6 +394,8 @@ export function BindPickerModal(props: {
   toggleTask: (id: string, projectId: string | null | undefined) => void;
   toggleHabit: (id: string) => void;
   toggleTodo: (id: string) => void;
+  toggleLifeRoadNode: (id: string) => void;
+  toggleLifeRoadAcceptance: (id: string) => void;
 }) {
   const {
     visible,
@@ -260,6 +405,7 @@ export function BindPickerModal(props: {
     draft,
     expandedIds,
     projectTreeSections,
+    roadTreeRoots,
     habitOptions,
     todoOptions,
     styles,
@@ -276,6 +422,8 @@ export function BindPickerModal(props: {
     toggleTask,
     toggleHabit,
     toggleTodo,
+    toggleLifeRoadNode,
+    toggleLifeRoadAcceptance,
   } = props;
   const selectedCount = draftCount(draft);
 
@@ -286,19 +434,20 @@ export function BindPickerModal(props: {
         <View style={[styles.pickerSheet, { paddingBottom: Math.max(bottomInset, 18) }]}>
           <View style={styles.handle} />
           <View style={styles.pickerHead}>
-            <Text style={styles.pickerTitle}>绑定项目 / 任务 / 待办</Text>
+            <Text style={styles.pickerTitle}>绑定条件</Text>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="关闭">
               <MaterialIcons name="close" size={21} color={c.ink2} />
             </Pressable>
           </View>
           <Text style={styles.pickerHint}>
-            点名称进详情；右侧勾选绑定。项目与旗下任务互斥
+            项目与旗下任务互斥；道路节点与其下验收互斥。验收显示所属节点
           </Text>
 
           <View style={styles.tabs}>
             {(
               [
                 { key: 'tree' as const, label: '项目树' },
+                { key: 'road' as const, label: '道路' },
                 { key: 'habit' as const, label: '小习惯' },
                 { key: 'todo' as const, label: '待办' },
               ] as const
@@ -410,6 +559,27 @@ export function BindPickerModal(props: {
                     </View>
                   );
                 })}
+              </ScrollView>
+            )
+          ) : pickerTab === 'road' ? (
+            roadTreeRoots.length === 0 ? (
+              <Text style={styles.pickerEmpty}>暂无可绑定的道路节点</Text>
+            ) : (
+              <ScrollView
+                style={styles.pickerList}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}>
+                <RedeemRoadTreeNodes
+                  nodes={roadTreeRoots}
+                  depth={0}
+                  expandedIds={expandedIds}
+                  draft={draft}
+                  styles={styles}
+                  c={c}
+                  toggleExpanded={toggleExpanded}
+                  toggleLifeRoadNode={toggleLifeRoadNode}
+                  toggleLifeRoadAcceptance={toggleLifeRoadAcceptance}
+                />
               </ScrollView>
             )
           ) : pickerTab === 'habit' ? (

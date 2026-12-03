@@ -40,6 +40,12 @@ import {
   formatCloudBackupProgressLine,
   formatZhFullBackupTime,
 } from '@/hooks/settings/global-settings-panel-helpers';
+import {
+  collectPendingFlushInventory,
+  formatPendingFlushInventoryLine,
+  runManualPendingFlush,
+  type PendingFlushInventory,
+} from '@/hooks/bridges/pending-flush-gate';
 import type {
   GlobalSettingsPanelProps,
   ScrollHandle,
@@ -47,13 +53,15 @@ import type {
 
 export type GlobalSettingsPanelModel = ReturnType<typeof useGlobalSettingsPanel>;
 
+const EMPTY_PENDING_INVENTORY: PendingFlushInventory = { tableCounts: {}, total: 0 };
+
 export function useGlobalSettingsPanel({
   initialSection,
   onSectionScrolled,
   panCloseGesture,
 }: GlobalSettingsPanelProps) {
   const router = useRouter();
-  const { close: closeSettingsDrawer } = useSettingsDrawer();
+  const { isOpen: settingsDrawerOpen, close: closeSettingsDrawer } = useSettingsDrawer();
   const incentive = useProfileIncentiveCard();
   const { preference, colorScheme, setPreference } = useThemePreference();
   const { palette, fold, isDark } = useFoldTheme();
@@ -88,12 +96,15 @@ export function useGlobalSettingsPanel({
   const [cloudBackupProgress, setCloudBackupProgress] = useState<CloudSyncProgress | null>(null);
   const [cloudRestoreBusy, setCloudRestoreBusy] = useState(false);
   const [localDbClearBusy, setLocalDbClearBusy] = useState(false);
+  const [pendingResidual, setPendingResidual] = useState<PendingFlushInventory>(EMPTY_PENDING_INVENTORY);
+  const [pendingResidualBusy, setPendingResidualBusy] = useState(false);
   const cloudOpAbortRef = useRef<AbortController | null>(null);
   /** 同步标记：备份/同步进行中（不依赖 setState，避免连点竞态） */
   const cloudOpInFlightRef = useRef(false);
   const lastCloudBackupPressAtRef = useRef(0);
 
-  const cloudOpBusy = cloudBackupBusy || cloudRestoreBusy || localDbClearBusy;
+  const cloudOpBusy =
+    cloudBackupBusy || cloudRestoreBusy || localDbClearBusy || pendingResidualBusy;
   const [lastFullCloudBackupAtIso, setLastFullCloudBackupAtIso] = useState<string | null>(null);
   const [cloudDiagModal, setCloudDiagModal] = useState<{
     visible: boolean;
@@ -122,10 +133,24 @@ export function useGlobalSettingsPanel({
     setCloudTokenDraft(custom ?? '');
   }, []);
 
+  const refreshPendingResidual = useCallback(async () => {
+    try {
+      const inventory = await collectPendingFlushInventory();
+      setPendingResidual(inventory);
+    } catch {
+      setPendingResidual(EMPTY_PENDING_INVENTORY);
+    }
+  }, []);
+
   useEffect(() => {
     void loadLastFullCloudBackupMeta();
     void refreshCloudTokenFromStorage();
   }, [loadLastFullCloudBackupMeta, refreshCloudTokenFromStorage]);
+
+  useEffect(() => {
+    if (!settingsDrawerOpen) return;
+    void refreshPendingResidual();
+  }, [settingsDrawerOpen, refreshPendingResidual]);
 
   const saveCloudToken = useCallback(async () => {
     setCloudTokenSaving(true);
@@ -355,6 +380,60 @@ export function useGlobalSettingsPanel({
     );
   }, [cloudOpBusy, runLocalDatabaseClear]);
 
+  const runPendingResidualFlushRef = useRef<() => void>(() => {});
+
+  const runPendingResidualFlush = useCallback(async () => {
+    if (cloudOpInFlightRef.current || pendingResidualBusy) return;
+    cloudOpInFlightRef.current = true;
+    setPendingResidualBusy(true);
+    try {
+      const result = await runManualPendingFlush();
+      setPendingResidual(result.inventoryAfter);
+      if (result.inventoryAfter.total === 0) {
+        toast.success(result.skipped ? '没有待上传的本地修改' : '残留已全部同步');
+        return;
+      }
+      const leftover = formatPendingFlushInventoryLine(result.inventoryAfter);
+      Alert.alert(
+        result.ok ? '仍有残留未清零' : '同步残留未完成',
+        `${result.error ? `${result.error}\n\n` : ''}仍待上传：${leftover}\n\n请保持网络后重试。成功归零前不要拆旧推送引擎。`,
+        [
+          { text: '稍后', style: 'cancel' },
+          { text: '重试', onPress: () => runPendingResidualFlushRef.current() },
+        ],
+      );
+    } catch (e) {
+      Alert.alert('同步残留失败', toUserMessage(e, '请检查网络后重试'));
+      void refreshPendingResidual();
+    } finally {
+      setPendingResidualBusy(false);
+      cloudOpInFlightRef.current = false;
+    }
+  }, [pendingResidualBusy, refreshPendingResidual]);
+
+  runPendingResidualFlushRef.current = () => {
+    void runPendingResidualFlush();
+  };
+
+  const requestPendingResidualFlush = useCallback(() => {
+    if (cloudOpInFlightRef.current || cloudOpBusy) return;
+    if (pendingResidual.total <= 0) {
+      void (async () => {
+        await refreshPendingResidual();
+        toast.success('没有待上传的本地修改');
+      })();
+      return;
+    }
+    Alert.alert(
+      '同步残留',
+      `将把本机尚未上传的修改推到服务器（${formatPendingFlushInventoryLine(pendingResidual)}）。\n日常新建/保存已走服务器优先；自动脏表推送已退役，此项为手动清历史债。`,
+      [
+        { text: '取消', style: 'cancel' },
+        { text: '开始同步', onPress: () => void runPendingResidualFlush() },
+      ],
+    );
+  }, [cloudOpBusy, pendingResidual, refreshPendingResidual, runPendingResidualFlush]);
+
   const saveDayBoundary = useCallback(async () => {
     try {
       await persistDayBoundary(draftBoundary);
@@ -423,6 +502,10 @@ export function useGlobalSettingsPanel({
 
   const backupProgress = cloudBackupBusy ? formatCloudBackupProgressLine(cloudBackupProgress) : null;
   const restoreProgress = cloudRestoreBusy ? formatCloudBackupProgressLine(cloudBackupProgress) : null;
+  const pendingResidualStatus =
+    pendingResidual.total > 0
+      ? `待上传：${formatPendingFlushInventoryLine(pendingResidual)}`
+      : '无待上传残留';
 
   return {
     scrollGesture,
@@ -458,6 +541,8 @@ export function useGlobalSettingsPanel({
     cloudBackupBusy,
     cloudRestoreBusy,
     localDbClearBusy,
+    pendingResidualBusy,
+    pendingResidualStatus,
     cloudOpBusy,
     backupProgress,
     restoreProgress,
@@ -465,6 +550,7 @@ export function useGlobalSettingsPanel({
     requestCloudBackup,
     requestCloudRestore,
     requestLocalDatabaseClear,
+    requestPendingResidualFlush,
     cloudDiagModal,
     setCloudDiagModal,
   };

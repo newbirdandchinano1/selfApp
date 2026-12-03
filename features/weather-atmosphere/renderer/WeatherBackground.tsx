@@ -60,7 +60,7 @@ export type WeatherBackgroundProps = {
   thunderstorm?: boolean;
   celestial?: CelestialKind;
   showStars?: boolean;
-  mistKind?: 'cloud' | 'fog' | null;
+  mistKind?: 'cloud' | 'fog' | 'haze' | null;
   readabilityMask?: boolean | { heightRatio?: number };
   style?: StyleProp<ViewStyle>;
   debugShowSize?: boolean;
@@ -142,17 +142,25 @@ function WeatherBackgroundInner({
 
   const contentVeilColors = useMemo(() => {
     const raining = particleKind === 'rain' || thunderstorm;
+    const hazy = mistKind === 'haze' || scene === 'haze';
     if (period === 'night') {
       if (raining) {
         return ['rgba(6, 10, 18, 0.42)', 'rgba(6, 10, 18, 0.5)', 'rgba(6, 10, 18, 0.58)'];
+      }
+      if (hazy) {
+        return ['rgba(28, 18, 10, 0.22)', 'rgba(36, 24, 12, 0.3)', 'rgba(42, 28, 14, 0.36)'];
       }
       return ['rgba(6, 10, 18, 0.18)', 'rgba(6, 10, 18, 0.22)', 'rgba(6, 10, 18, 0.28)'];
     }
     if (raining) {
       return ['rgba(255, 255, 255, 0.1)', 'rgba(255, 255, 255, 0.14)', 'rgba(255, 255, 255, 0.18)'];
     }
+    if (hazy) {
+      // 日间霾：整屏淡黄褐尘幕，和雾的冷灰拉开
+      return ['rgba(196, 160, 96, 0.12)', 'rgba(180, 140, 72, 0.18)', 'rgba(168, 124, 56, 0.24)'];
+    }
     return null;
-  }, [period, particleKind, thunderstorm]);
+  }, [period, particleKind, thunderstorm, mistKind, scene]);
 
   const fxOpacity = useDerivedValue(() => transition.particleOpacity.value);
 
@@ -211,12 +219,14 @@ function WeatherBackgroundInner({
               opacity={fxOpacity}
               parallaxX={gyro.x}
               parallaxY={gyro.y}
-              behindClouds={celestial === 'sun' && mistKind === 'cloud'}
+              behindClouds={
+                celestial === 'sun' && (mistKind === 'cloud' || mistKind === 'haze')
+              }
             />
           ) : null}
         </Canvas>
 
-        {/* 中层：实拍云/雾（盖在日月上，透出天空） */}
+        {/* 中层：实拍云/雾/霾（盖在日月上，透出天空） */}
         {showMist && mistKind ? (
           <PhotoMistOverlay
             mistKind={mistKind}

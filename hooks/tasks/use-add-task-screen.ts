@@ -32,7 +32,6 @@ import {
   ensureTaskLocalRow,
   isTaskTerminalStatus,
   loadProjectById,
-  flushAddTaskCreation,
   mergeProgressCountersIntoExtraDataString,
   parseProgressCounters,
   releaseOwnerRemovedNoteImages,
@@ -544,7 +543,6 @@ export function useAddTaskScreen(): AddTaskScreenModel {
           }
         }
 
-        await flushAddTaskCreation(['tasks', 'tags', 'tag_links']);
         notifyAncestorsDataChanged();
         toast.success(editTaskId ? '已保存' : '已创建');
         router.back();
@@ -617,7 +615,6 @@ export function useAddTaskScreen(): AddTaskScreenModel {
         if (nextNoteImages.length > 0) {
           await bindOwnerNoteImages({ table: 'tasks', id }, nextNoteImages);
         }
-        await flushAddTaskCreation(['tasks', 'projects']);
         notifyAncestorsDataChanged();
         toast.success('已创建');
         router.back();
@@ -769,7 +766,6 @@ export function useAddTaskScreen(): AddTaskScreenModel {
           try {
             setIsSubmitting(true);
             await deleteTaskEntity(editTaskId);
-            await flushAddTaskCreation(['tasks']);
             notifyAncestorsDataChanged();
             router.back();
           } catch (error) {

@@ -17,35 +17,12 @@ export type ProjectApiPatch = {
   priority?: number;
 };
 
-/** server-authoritative：先写本地 SQLite，再由脏表队列推送；否则 PATCH 后拉回 */
+/** server-first：走 updateProject（apiUpdate + hydrate），成功即落库 */
 export async function persistProjectPatchToApi(
   projectId: string,
   patch: ProjectApiPatch,
-  projectRowSnapshot?: Record<string, unknown> | null,
+  _projectRowSnapshot?: Record<string, unknown> | null,
 ): Promise<void> {
-  if (true) {
-    await updateProject(projectId, patch as UpdateProjectInput);
-    invalidateInflightApiTableFetch('projects');
-    const { markCloudSqliteTableDirty } = await import('@/lib/cloud-sql-dirty-track');
-    markCloudSqliteTableDirty('projects');
-    return;
-  }
-
-  const { apiPatchRecord, ensureApiLoggedIn } = await import('@/lib/api-client');
-  const { fetchApiRecordByPk } = await import('@/lib/api-read');
-  const { syncApiReadResultToLocal } = await import('@/lib/api-read-local-sync');
-
-  await ensureApiLoggedIn();
-  await apiPatchRecord('projects', projectId, patch);
+  await updateProject(projectId, patch as UpdateProjectInput);
   invalidateInflightApiTableFetch('projects');
-
-  try {
-    await fetchApiRecordByPk('projects', projectId);
-  } catch (e) {
-    if (__DEV__) console.warn('[project-api-write] 拉取服务端项目同步本地失败，尝试快照', e);
-    if (projectRowSnapshot) {
-      const row = { ...projectRowSnapshot, id: projectId, ...patch };
-      await syncApiReadResultToLocal('projects', row);
-    }
-  }
 }

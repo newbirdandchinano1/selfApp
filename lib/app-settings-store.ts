@@ -1,11 +1,15 @@
 /**
  * app_settings 键值持久化门面（含 AsyncStorage → SQLite 迁移）。
  * 2.H.1：跨页共享数据门面（日界/提醒/偏好等）；非页 Hook，禁止塞入 UI 态。
+ * P2.8：可同步键服务器优先（通用 data CRUD）；设备本地缓存键不走脏表推送。
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchApiRecordByPk } from '@/lib/api-read';
+import {
+  beginCloudSqliteDirtyIgnoreBatch,
+  endCloudSqliteDirtyIgnoreBatch,
+} from '@/lib/cloud-sql-dirty-track';
 import { getDatabase } from '@/lib/database';
-import { markCloudSqliteTableDirty } from '@/lib/cloud-sql-dirty-track';
 
 /** 云端已确认缺失的 key → 过期时间；避免可选偏好反复 GET 404 挤兑队列 */
 const MISSING_SETTING_TTL_MS = 30 * 60 * 1000;
@@ -125,13 +129,52 @@ const MIGRATION_ASYNC_KEYS: string[] = Object.values(AppSettingKey);
 
 const APP_SETTINGS_ASYNC_MIGRATED_META = 'app_settings_async_migrated_v1';
 
-function markAppSettingsDirty(): void {
-  markCloudSqliteTableDirty('app_settings');
-}
+/**
+ * 仅本机缓存：不同步上云、不打脏表。
+ * （投递计数 / AI 文案缓存 / inbox 游标 / 日程迁移标记等）
+ */
+const LOCAL_ONLY_APP_SETTING_KEYS = new Set<string>([
+  AppSettingKey.notificationAiCopyCache,
+  AppSettingKey.notificationDailyBudget,
+  AppSettingKey.reminderInboxUpdatedSince,
+  AppSettingKey.schedulePlacementMinutesBackfillV1,
+  AppSettingKey.scheduleSlotReminderMinutesResyncV1,
+]);
 
 function serializeValue(value: unknown): string {
   if (typeof value === 'string') return value;
   return JSON.stringify(value);
+}
+
+function coerceValueJsonForLocal(raw: unknown): string {
+  if (typeof raw === 'string') return raw;
+  if (raw == null) return '';
+  return serializeValue(raw);
+}
+
+/** 接口成功后 / 本地-only：写入 synced，不触发脏表推送 */
+export async function writeAppSettingLocalSynced(
+  key: string,
+  value: unknown,
+): Promise<void> {
+  clearAppSettingMissing(key);
+  await migrateAppSettingsFromAsyncStorageIfNeeded();
+  const db = await getDatabase();
+  const value_json = serializeValue(value);
+  const now = new Date().toISOString();
+  beginCloudSqliteDirtyIgnoreBatch();
+  try {
+    await db.runAsync(
+      `INSERT INTO app_settings (key, value_json, updated_at, sync_status) VALUES (?, ?, ?, 'synced')
+       ON CONFLICT(key) DO UPDATE SET
+         value_json = excluded.value_json,
+         updated_at = excluded.updated_at,
+         sync_status = 'synced'`,
+      [key, value_json, now],
+    );
+  } finally {
+    endCloudSqliteDirtyIgnoreBatch();
+  }
 }
 
 function parseStoredValue(raw: string): unknown {
@@ -215,19 +258,20 @@ export async function getAppSettingRaw(key: string): Promise<string | null> {
   const cachedRaw = await readAppSettingRawFromCache(key);
   if (cachedRaw != null) {
     clearAppSettingMissing(key);
-    return cachedRaw;
+    return coerceValueJsonForLocal(cachedRaw);
   }
   // 已确认云端无行：同会话 / TTL 内不再打 REST（可选偏好默认值场景）
   if (isKnownMissingAppSetting(key)) return null;
+  if (LOCAL_ONLY_APP_SETTING_KEYS.has(key)) return null;
 
   try {
-    const row = await fetchApiRecordByPk<{ value_json: string }>('app_settings', key);
-    if (!row?.value_json) {
+    const row = await fetchApiRecordByPk<{ value_json: unknown }>('app_settings', key);
+    if (row?.value_json == null || row.value_json === '') {
       markAppSettingMissing(key);
       return null;
     }
     clearAppSettingMissing(key);
-    return row.value_json;
+    return coerceValueJsonForLocal(row.value_json);
   } catch {
     // 网络失败不记负缓存，下次仍可再探
     return null;
@@ -238,7 +282,7 @@ export async function getAppSettingRaw(key: string): Promise<string | null> {
 export async function getAppSettingFromCache<T>(key: string): Promise<T | null> {
   const raw = await readAppSettingRawFromCache(key);
   if (raw == null) return null;
-  return parseStoredValue(raw) as T;
+  return parseStoredValue(coerceValueJsonForLocal(raw)) as T;
 }
 
 export async function getAppSetting<T>(key: string): Promise<T | null> {
@@ -247,16 +291,20 @@ export async function getAppSetting<T>(key: string): Promise<T | null> {
   return parseStoredValue(raw) as T;
 }
 
+/**
+ * 写入设置：可同步键先 REST 落库再 hydrate；本机缓存键只写本地 synced。
+ * 失败抛错，不允许「本地假成功 + dirty push」。
+ */
 export async function setAppSetting(key: string, value: unknown): Promise<void> {
   clearAppSettingMissing(key);
-  const db = await getDatabase();
   await migrateAppSettingsFromAsyncStorageIfNeeded();
+  const db = await getDatabase();
   const value_json = serializeValue(value);
   const existing = await db.getFirstAsync<{ value_json: string; sync_status: string }>(
     'SELECT value_json, sync_status FROM app_settings WHERE key = ? LIMIT 1',
     [key],
   );
-  // 值未变且非删除态：跳过，避免 ensure* / 偏好回写反复 pending 推送
+  // 值未变且非删除态：跳过，避免 ensure* / 偏好回写反复打接口
   if (
     existing &&
     existing.sync_status !== 'pending_delete' &&
@@ -264,24 +312,115 @@ export async function setAppSetting(key: string, value: unknown): Promise<void> 
   ) {
     return;
   }
+
+  if (LOCAL_ONLY_APP_SETTING_KEYS.has(key)) {
+    await writeAppSettingLocalSynced(key, value);
+    return;
+  }
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertAppSettingRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const neverSynced =
+    !existing ||
+    existing.sync_status === 'pending_create' ||
+    existing.sync_status === 'pending_delete';
   const now = new Date().toISOString();
-  await db.runAsync(
-    `INSERT INTO app_settings (key, value_json, updated_at, sync_status) VALUES (?, ?, ?, 'pending_create')
-     ON CONFLICT(key) DO UPDATE SET
-       value_json = excluded.value_json,
-       updated_at = excluded.updated_at,
-       sync_status = CASE
-         WHEN app_settings.sync_status = 'synced' THEN 'pending_update'
-         ELSE app_settings.sync_status
-       END`,
-    [key, value_json, now],
-  );
-  markAppSettingsDirty();
+  const payload = attachPushOccFields({
+    key,
+    value_json,
+    updated_at: now,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('app_settings', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(
+          'app_settings',
+          key,
+          payload,
+        );
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(
+          'app_settings',
+          key,
+          payload,
+        );
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('app_settings', payload);
+      }
+    }
+    assertAppSettingRowPersisted(serverRow, '设置');
+    await hydrateLocalFromServerRow('app_settings', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('设置', e);
+  }
 }
 
 export async function removeAppSetting(key: string): Promise<void> {
-  const db = await getDatabase();
   await migrateAppSettingsFromAsyncStorageIfNeeded();
-  await db.runAsync('DELETE FROM app_settings WHERE key = ?', [key]);
-  markAppSettingsDirty();
+  const db = await getDatabase();
+
+  if (LOCAL_ONLY_APP_SETTING_KEYS.has(key)) {
+    beginCloudSqliteDirtyIgnoreBatch();
+    try {
+      await db.runAsync('DELETE FROM app_settings WHERE key = ?', [key]);
+    } finally {
+      endCloudSqliteDirtyIgnoreBatch();
+    }
+    markAppSettingMissing(key);
+    return;
+  }
+
+  const existing = await db.getFirstAsync<{ sync_status: string }>(
+    'SELECT sync_status FROM app_settings WHERE key = ? LIMIT 1',
+    [key],
+  );
+
+  const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import(
+    '@/lib/api-client'
+  );
+  const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+
+  try {
+    if (existing && existing.sync_status !== 'pending_create') {
+      await ensureApiLoggedIn();
+      try {
+        await apiDeleteRecord('app_settings', key);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) throw e;
+      }
+    }
+    beginCloudSqliteDirtyIgnoreBatch();
+    try {
+      await db.runAsync('DELETE FROM app_settings WHERE key = ?', [key]);
+    } finally {
+      endCloudSqliteDirtyIgnoreBatch();
+    }
+    markAppSettingMissing(key);
+  } catch (e) {
+    throw formatServerFirstWriteError('设置删除', e);
+  }
 }

@@ -32,6 +32,10 @@ export type WishBoardRedeemConditions = {
    * 周期配额不纳入；非当日打卡。
    */
   habit_ids: string[];
+  /** 须状态为 arrived 的道路节点 */
+  life_road_node_ids: string[];
+  /** 须 done 的道路验收项 */
+  life_road_acceptance_ids: string[];
   /** 当前净资产须 ≥ 该值（与资产页「当前净资产」同一公式）；null 表示不限制 */
   min_net_worth: number | null;
   /**
@@ -46,6 +50,8 @@ export type WishBoardRedeemConditionKind =
   | 'task'
   | 'todo'
   | 'habit'
+  | 'life_road_node'
+  | 'life_road_acceptance'
   | 'net_worth'
   | 'available_from';
 
@@ -64,6 +70,8 @@ export type WishBoardRedeemConditionCheck = {
   habit_kind?: Extract<HabitKind, 'build' | 'break'> | null;
   /** 小习惯未设周期目标，无法作为门槛 */
   ineligible?: boolean;
+  /** 验收所属道路节点标题（仅 kind=life_road_acceptance） */
+  owner_title?: string | null;
 };
 
 function parseExtraObject(extraData: string | null | undefined): Record<string, unknown> {
@@ -190,6 +198,8 @@ export function emptyWishBoardRedeemConditions(): WishBoardRedeemConditions {
     task_ids: [],
     todo_ids: [],
     habit_ids: [],
+    life_road_node_ids: [],
+    life_road_acceptance_ids: [],
     min_net_worth: null,
     available_from: null,
   };
@@ -209,6 +219,8 @@ export function parseWishBoardRedeemConditions(
     task_ids: normalizeIdList(obj.task_ids),
     todo_ids: normalizeIdList(obj.todo_ids),
     habit_ids: normalizeIdList(obj.habit_ids),
+    life_road_node_ids: normalizeIdList(obj.life_road_node_ids),
+    life_road_acceptance_ids: normalizeIdList(obj.life_road_acceptance_ids),
     min_net_worth: normalizeMinNetWorth(obj.min_net_worth),
     available_from: normalizeAvailableFrom(obj.available_from),
   };
@@ -225,6 +237,8 @@ export function mergeWishBoardRedeemConditions(
         task_ids: normalizeIdList(conditions.task_ids),
         todo_ids: normalizeIdList(conditions.todo_ids),
         habit_ids: normalizeIdList(conditions.habit_ids),
+        life_road_node_ids: normalizeIdList(conditions.life_road_node_ids),
+        life_road_acceptance_ids: normalizeIdList(conditions.life_road_acceptance_ids),
         min_net_worth: normalizeMinNetWorth(conditions.min_net_worth),
         available_from: normalizeAvailableFrom(conditions.available_from),
       }
@@ -235,6 +249,8 @@ export function mergeWishBoardRedeemConditions(
     next.task_ids.length === 0 &&
     next.todo_ids.length === 0 &&
     next.habit_ids.length === 0 &&
+    next.life_road_node_ids.length === 0 &&
+    next.life_road_acceptance_ids.length === 0 &&
     next.min_net_worth == null &&
     next.available_from == null
   ) {
@@ -245,6 +261,8 @@ export function mergeWishBoardRedeemConditions(
       task_ids: next.task_ids,
       todo_ids: next.todo_ids,
       habit_ids: next.habit_ids,
+      life_road_node_ids: next.life_road_node_ids,
+      life_road_acceptance_ids: next.life_road_acceptance_ids,
     };
     if (next.min_net_worth != null) payload.min_net_worth = next.min_net_worth;
     if (next.available_from != null) payload.available_from = next.available_from;
@@ -261,6 +279,8 @@ export function countWishBoardRedeemConditions(conditions: WishBoardRedeemCondit
     conditions.task_ids.length +
     conditions.todo_ids.length +
     conditions.habit_ids.length +
+    conditions.life_road_node_ids.length +
+    conditions.life_road_acceptance_ids.length +
     (conditions.min_net_worth != null ? 1 : 0) +
     (conditions.available_from != null ? 1 : 0)
   );
@@ -334,6 +354,18 @@ export function isTaskRedeemConditionMet(task: Pick<TaskRow, 'status'> | null | 
   return task?.status === 'done';
 }
 
+export function isLifeRoadNodeRedeemConditionMet(
+  status: string | null | undefined,
+): boolean {
+  return status === 'arrived';
+}
+
+export function isLifeRoadAcceptanceRedeemConditionMet(
+  done: boolean | null | undefined,
+): boolean {
+  return Boolean(done);
+}
+
 /** 供选择器过滤：归属项目的任务（含任意层级子任务）vs 独立待办 */
 export function isProjectBoundTask(task: Pick<TaskRow, 'project_id' | 'parent_task_id'>): boolean {
   return Boolean(task.project_id);
@@ -349,6 +381,8 @@ export function formatWishBoardRedeemConditionsSummary(
     projectsById?: Map<string, { name: string }>;
     tasksById?: Map<string, { title: string }>;
     habitsById?: Map<string, { name: string }>;
+    lifeRoadNodesById?: Map<string, { title: string }>;
+    lifeRoadAcceptancesById?: Map<string, { text: string }>;
   },
 ): string | null {
   if (!hasWishBoardRedeemConditions(conditions)) return null;
@@ -371,6 +405,12 @@ export function formatWishBoardRedeemConditionsSummary(
   if (conditions.habit_ids.length > 0) {
     parts.push(`${conditions.habit_ids.length} 个小习惯`);
   }
+  if (conditions.life_road_node_ids.length > 0) {
+    parts.push(`${conditions.life_road_node_ids.length} 个道路节点`);
+  }
+  if (conditions.life_road_acceptance_ids.length > 0) {
+    parts.push(`${conditions.life_road_acceptance_ids.length} 条道路验收`);
+  }
   const countLabel = parts.join(' · ');
   if (!lookups) return `另需：${countLabel}`;
 
@@ -392,6 +432,14 @@ export function formatWishBoardRedeemConditionsSummary(
   for (const id of conditions.habit_ids) {
     const name = lookups.habitsById?.get(id)?.name?.trim();
     if (name) names.push(name);
+  }
+  for (const id of conditions.life_road_node_ids) {
+    const title = lookups.lifeRoadNodesById?.get(id)?.title?.trim();
+    if (title) names.push(title);
+  }
+  for (const id of conditions.life_road_acceptance_ids) {
+    const text = lookups.lifeRoadAcceptancesById?.get(id)?.text?.trim();
+    if (text) names.push(text);
   }
   if (names.length === 0) return `另需：${countLabel}`;
   if (names.length <= 2) return `另需：${names.join('、')}`;

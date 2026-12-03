@@ -1,57 +1,53 @@
 /**
- * 跨页「脏表标记 + 推送」Service（2.H.2）。
- * Hook / entity-writes 经此调用；禁止散落直连 markPendingTablesDirty / requestPush。
- * 本文件不 import hooks / components / screens。
- * 边界：IMPORT_RULES.md
+ * P4.3：脏表推送业务入口已退役。
+ * 导出保留以免旧接线编译失败；push / Outbox dirty 均为 no-op。
+ * `flushPendingTables` 抛错以暴露残留 await 调用。
+ * 历史债清扫仅设置页 `runManualPendingFlush` → `flushApiDirtyTablesNow`。
  */
-import { markPendingTablesDirty } from '@/lib/api-incremental-sync';
 import { markCloudSqliteTableDirty } from '@/lib/cloud-sql-dirty-track';
-import { requestPush, type RequestPushOpts } from '@/lib/sync-manager';
+import type { RequestPushOpts } from '@/lib/sync-manager';
 
 export type { RequestPushOpts };
 
-/** 仅标记有 pending 行的表为脏（不推送） */
-export async function markTablesDirty(tables: Iterable<string>): Promise<void> {
-  await markPendingTablesDirty(tables);
+/** @deprecated P4.3：不再标记 API Outbox 脏表 */
+export async function markTablesDirty(_tables: Iterable<string>): Promise<void> {
+  // no-op
 }
 
-/** 单表脏标（SQL 写入旁路 / 设置类） */
+/** 单表会话缓存失效（Tab dirty；不进 API Outbox） */
 export function markTableDirty(table: string): void {
   markCloudSqliteTableDirty(table);
 }
 
-/** 请求推送（可选 await / quiet / onlyTables） */
-export async function pushPending(opts?: RequestPushOpts): Promise<void> {
-  return requestPush(opts);
+/** @deprecated P4.3：requestPush 已退役 */
+export async function pushPending(_opts?: RequestPushOpts): Promise<void> {
+  // no-op
 }
 
-/** 脏标 + 推送（写操作后标准收口） */
+/**
+ * @deprecated P4.3：禁止业务再 await 脏表推送。
+ * 调用即抛错，便于门禁与漏网暴露。
+ */
 export async function flushPendingTables(
-  tables: string[],
-  opts?: {
+  _tables: string[],
+  _opts?: {
     awaitSync?: boolean;
     rethrow?: boolean;
     quiet?: boolean;
-    /** 传入则只推送这些表；省略则推送全部脏表（与历史行为一致） */
     onlyTables?: string[];
   },
 ): Promise<void> {
-  await markPendingTablesDirty(tables);
-  await requestPush({
-    awaitSync: opts?.awaitSync,
-    rethrow: opts?.rethrow,
-    quiet: opts?.quiet,
-    onlyTables: opts?.onlyTables,
-  });
+  throw new Error(
+    '[page-dirty-push] P4.3: flushPendingTables 已退役；业务写须 server-first，历史债请用设置页「同步残留」',
+  );
 }
 
-/** 加载路径后台安静推送（不 await） */
+/** @deprecated P4.3 */
 export function requestQuietPush(): void {
-  void requestPush({ quiet: true });
+  // no-op
 }
 
-/** 脏标后后台推送（不 await） */
-export async function markDirtyAndPushQuiet(tables: string[]): Promise<void> {
-  await markPendingTablesDirty(tables);
-  void requestPush();
+/** @deprecated P4.3 */
+export async function markDirtyAndPushQuiet(_tables: string[]): Promise<void> {
+  // no-op
 }

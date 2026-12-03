@@ -287,7 +287,6 @@ function resolveWishBoardExtraData(
 
 export async function createWishBoardItem(input: CreateWishBoardItemInput): Promise<string> {
   assertWishBoardPayload(input);
-  const db = await getDatabase();
   const id = input.id?.trim() || createWishBoardItemId();
   const title = input.title.trim();
   const cost = assertNonNegativeCostPoints(input.cost_points);
@@ -296,15 +295,49 @@ export async function createWishBoardItem(input: CreateWishBoardItemInput): Prom
   const wishType = normalizeWishType(input.wish_type);
   const sortOrder = input.sort_order ?? 1000;
   const extraData = resolveWishBoardExtraData(null, input);
+  const nowLocal = pointsAuditNowIso();
 
-  await db.runAsync(
-    `INSERT INTO wish_board_items (
-      id, title, description, note, icon_key, wish_type, cost_points, status, redeemed_at, sort_order,
-      created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, datetime('now'), datetime('now'), 'pending_create', ?)`,
-    [id, title, description, description, iconKey, wishType, cost, sortOrder, extraData],
-  );
+  const { ensureApiLoggedIn } = await import('@/lib/api-client');
+  const { appDomainCreateRecord } = await import('@/lib/api-app-domain');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
+
+  const payload = attachPushOccFields({
+    id,
+    title,
+    description,
+    note: description,
+    icon_key: iconKey,
+    wish_type: wishType,
+    cost_points: cost,
+    status: 'active',
+    redeemed_at: null,
+    sort_order: sortOrder,
+    extra_data: extraData,
+    created_at: nowLocal,
+    updated_at: nowLocal,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    const serverRow = await appDomainCreateRecord<Record<string, unknown>>(
+      'wish_board_items',
+      payload,
+    );
+    assertCrudRowPersisted(serverRow, '心愿');
+    await hydrateLocalFromServerRow('wish_board_items', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('心愿', e);
+  }
+
   await bindWishDescriptionImages(id, description);
+  invalidateInflightApiTableFetch('wish_board_items');
   return id;
 }
 
@@ -343,43 +376,102 @@ export async function updateWishBoardItem(id: string, input: UpdateWishBoardItem
   const redeemedAt =
     input.redeemed_at !== undefined ? input.redeemed_at : mapped.redeemed_at;
   const extraData = resolveWishBoardExtraData(mapped.extra_data, input);
+  const nowLocal = pointsAuditNowIso();
+
+  const { ensureApiLoggedIn, ApiRequestError } = await import('@/lib/api-client');
+  const { appDomainUpdateRecord, appDomainCreateRecord } = await import('@/lib/api-app-domain');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
 
   const db = await getDatabase();
-  await db.runAsync(
-    `UPDATE wish_board_items SET
-      title = ?, description = ?, note = ?, icon_key = ?, wish_type = ?, cost_points = ?,
-      status = ?, redeemed_at = ?, sort_order = ?, extra_data = ?,
-      updated_at = datetime('now'),
-      sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_create' ELSE 'pending_update' END
-     WHERE id = ?`,
-    [
-      title,
-      description,
-      description,
-      iconKey,
-      wishType,
-      cost,
-      status,
-      redeemedAt,
-      sortOrder,
-      extraData,
-      id,
-    ],
-  );
+  const localOcc = db
+    ? await db.getFirstAsync<{
+        server_rev?: number | null;
+        sync_status?: string | null;
+      }>(`SELECT server_rev, sync_status FROM wish_board_items WHERE id = ? LIMIT 1`, [id])
+    : null;
+
+  const payload = attachPushOccFields({
+    id,
+    title,
+    description,
+    note: description,
+    icon_key: iconKey,
+    wish_type: wishType,
+    cost_points: cost,
+    status,
+    redeemed_at: redeemedAt,
+    sort_order: sortOrder,
+    extra_data: extraData,
+    created_at: mapped.created_at,
+    updated_at: nowLocal,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      serverRow = await appDomainCreateRecord<Record<string, unknown>>('wish_board_items', payload);
+    } else {
+      try {
+        serverRow = await appDomainUpdateRecord<Record<string, unknown>>(
+          'wish_board_items',
+          id,
+          payload,
+        );
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await appDomainCreateRecord<Record<string, unknown>>(
+          'wish_board_items',
+          payload,
+        );
+      }
+    }
+    assertCrudRowPersisted(serverRow, '心愿');
+    await hydrateLocalFromServerRow('wish_board_items', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('心愿', e);
+  }
+
   if (input.description !== undefined || input.note !== undefined) {
     await releaseRemovedWishImages(mapped.description, description);
     await bindWishDescriptionImages(id, description);
   }
+  invalidateInflightApiTableFetch('wish_board_items');
 }
 
 export async function deleteWishBoardItem(id: string): Promise<void> {
   const wishId = id.trim();
   if (!wishId) throw new Error('缺少心愿 id');
   const existing = await getWishBoardItemById(wishId);
-  await ensureLocalRowForWrite('wish_board_items', wishId);
+  const local = await ensureLocalRowForWrite('wish_board_items', wishId);
+  const neverSynced =
+    local &&
+    typeof local === 'object' &&
+    (local as { sync_status?: string }).sync_status === 'pending_create';
 
-  const { appWishBoardDeleteItem } = await import('@/lib/api-app-domain');
-  await appWishBoardDeleteItem(wishId);
+  if (!neverSynced) {
+    const { appWishBoardDeleteItem } = await import('@/lib/api-app-domain');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    const { ApiRequestError } = await import('@/lib/api-client');
+    try {
+      await appWishBoardDeleteItem(wishId);
+    } catch (e) {
+      if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+        throw formatServerFirstWriteError('心愿删除', e);
+      }
+    }
+  }
 
   const db = await getDatabase();
   const { beginCloudSqliteDirtyIgnoreBatch, endCloudSqliteDirtyIgnoreBatch } = await import(
@@ -394,11 +486,13 @@ export async function deleteWishBoardItem(id: string): Promise<void> {
   if (existing?.description) {
     await releaseWishDescriptionImages(existing.description);
   }
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
+  invalidateInflightApiTableFetch('wish_board_items');
 }
 
 /**
- * 兑换心愿：优先 `POST /api/app/wish-board/redeem`，成功后用返回余额刷新本地；
- * 离线/失败时回退本地事务（再经表同步推送）。
+ * 兑换心愿：`POST /api/app/wish-board/redeem` 成功后再刷新本地钱包/心愿状态。
+ * 失败直接抛错，禁止本地 pending 假成功。
  */
 export async function redeemWishBoardItem(id: string): Promise<{ balance: number }> {
   // 本地先校验绑定条件，避免服务端未支持多重条件时误兑
@@ -412,160 +506,79 @@ export async function redeemWishBoardItem(id: string): Promise<{ balance: number
   await assertWishBoardRedeemEligible(preItem, preBalance);
   const costPoints = asPoints(preItem.cost_points);
 
+  const { appWishBoardRedeem } = await import('@/lib/api-app-domain');
+  const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+  let result: { balance?: number; item?: Record<string, unknown> };
   try {
-    const { appWishBoardRedeem } = await import('@/lib/api-app-domain');
-    const result = await appWishBoardRedeem(id);
-    const balance = asPoints(result.balance);
-    const nowIso = pointsAuditNowIso();
-    const db = await getDatabase();
-    const { beginCloudSqliteDirtyIgnoreBatch, endCloudSqliteDirtyIgnoreBatch } = await import(
-      '@/lib/cloud-sql-dirty-track'
-    );
-    beginCloudSqliteDirtyIgnoreBatch();
-    try {
-      await db.runAsync(
-        `INSERT OR IGNORE INTO points_wallet (id, balance, created_at, updated_at, sync_status)
-         VALUES (?, ?, ?, ?, 'synced')`,
-        [POINTS_WALLET_ID, balance, nowIso, nowIso],
-      );
-      await db.runAsync(
-        `UPDATE points_wallet SET balance = ?, updated_at = ?, sync_status = 'synced' WHERE id = ?`,
-        [balance, nowIso, POINTS_WALLET_ID],
-      );
-
-      const serverItem = result.item;
-      if (serverItem && typeof serverItem === 'object') {
-        const status = serverItem.status === 'redeemed' ? 'redeemed' : 'active';
-        const redeemedAt =
-          typeof serverItem.redeemed_at === 'string' ? serverItem.redeemed_at : nowIso;
-        await db.runAsync(
-          `UPDATE wish_board_items SET
-            status = ?,
-            redeemed_at = ?,
-            updated_at = ?,
-            sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_create' ELSE 'synced' END
-           WHERE id = ?`,
-          [status, redeemedAt, nowIso, id],
-        );
-      } else {
-        const item = mapWishBoardRow(
-          await requireLocalRowForWrite<WishBoardItemRow>('wish_board_items', id, '心愿'),
-        );
-        if (item.wish_type === 'repeat') {
-          await db.runAsync(
-            `UPDATE wish_board_items SET
-              status = 'active', redeemed_at = ?, updated_at = ?,
-              sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_create' ELSE 'synced' END
-             WHERE id = ?`,
-            [nowIso, nowIso, id],
-          );
-        } else {
-          await db.runAsync(
-            `UPDATE wish_board_items SET
-              status = 'redeemed', redeemed_at = ?, updated_at = ?,
-              sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_create' ELSE 'synced' END
-             WHERE id = ?`,
-            [nowIso, nowIso, id],
-          );
-        }
-      }
-    } finally {
-      endCloudSqliteDirtyIgnoreBatch();
-    }
-    const appliedDelta = asPoints(balance - preBalance);
-    notifyPointsMutation({
-      balance,
-      delta: appliedDelta !== 0 ? appliedDelta : costPoints !== 0 ? -costPoints : undefined,
-    });
-    return { balance };
+    result = await appWishBoardRedeem(id);
   } catch (e) {
-    // 业务错误（积分不足、绑定未完成等）直接抛出；网络类错误走本地回退
+    const { isWishBoardBusinessApiError } = await import('@/lib/api/http-errors');
+    if (isWishBoardBusinessApiError(e)) throw e;
     if (
       e instanceof Error &&
       /积分不足|已兑换|不存在|无效|未完成|兑换条件|绑定/.test(e.message)
     ) {
       throw e;
     }
-    if (__DEV__) console.warn('[wish-board] redeem API failed, local fallback', e);
+    throw formatServerFirstWriteError('心愿兑换', e);
   }
 
-  const item = mapWishBoardRow(
-    await requireLocalRowForWrite<WishBoardItemRow>('wish_board_items', id, '心愿'),
-  );
-  if (item.wish_type === 'once' && item.status === 'redeemed') {
-    throw new Error('该心愿已兑换');
-  }
-
-  const cost = asPoints(item.cost_points);
-  // 事务外先校验绑定条件，避免 IMMEDIATE 事务中嵌套读项目/任务表
-  {
-    const previewBalance = await getLocalPointsBalance();
-    await assertWishBoardRedeemEligible(item, previewBalance);
-  }
-
+  const balance = asPoints(result.balance);
   const nowIso = pointsAuditNowIso();
   const db = await getDatabase();
-  await db.execAsync('BEGIN IMMEDIATE');
+  const { beginCloudSqliteDirtyIgnoreBatch, endCloudSqliteDirtyIgnoreBatch } = await import(
+    '@/lib/cloud-sql-dirty-track'
+  );
+  beginCloudSqliteDirtyIgnoreBatch();
   try {
     await db.runAsync(
       `INSERT OR IGNORE INTO points_wallet (id, balance, created_at, updated_at, sync_status)
-       VALUES (?, 0, ?, ?, 'synced')`,
-      [POINTS_WALLET_ID, nowIso, nowIso],
+       VALUES (?, ?, ?, ?, 'synced')`,
+      [POINTS_WALLET_ID, balance, nowIso, nowIso],
     );
-    const wallet = await db.getFirstAsync<{ balance: number }>(
-      'SELECT balance FROM points_wallet WHERE id = ?',
-      [POINTS_WALLET_ID],
-    );
-    const balance = asPoints(wallet?.balance);
-    if (cost > 0 && balance < cost) {
-      throw new Error(`积分不足（需要 ${cost}，当前 ${balance}）`);
-    }
-    const next = balance - cost;
     await db.runAsync(
-      `UPDATE points_wallet SET
-        balance = ?,
-        updated_at = ?,
-        sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_create' ELSE 'pending_update' END
-       WHERE id = ?`,
-      [next, nowIso, POINTS_WALLET_ID],
-    );
-    const ledgerId = createPointsLedgerId();
-    await db.runAsync(
-      `INSERT INTO points_ledger (
-        id, delta, balance_after, reason, ref_type, ref_id,
-        created_at, updated_at, sync_status
-      ) VALUES (?, ?, ?, 'wish_redeem', 'wish_board_item', ?, ?, ?, 'pending_create')`,
-      [ledgerId, -cost, next, id, nowIso, nowIso],
+      `UPDATE points_wallet SET balance = ?, updated_at = ?, sync_status = 'synced' WHERE id = ?`,
+      [balance, nowIso, POINTS_WALLET_ID],
     );
 
-    if (item.wish_type === 'repeat') {
+    const serverItem = result.item;
+    if (serverItem && typeof serverItem === 'object') {
+      const status = serverItem.status === 'redeemed' ? 'redeemed' : 'active';
+      const redeemedAt =
+        typeof serverItem.redeemed_at === 'string' ? serverItem.redeemed_at : nowIso;
       await db.runAsync(
         `UPDATE wish_board_items SET
-          status = 'active',
+          status = ?,
           redeemed_at = ?,
           updated_at = ?,
-          sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_create' ELSE 'pending_update' END
+          sync_status = 'synced'
+         WHERE id = ?`,
+        [status, redeemedAt, nowIso, id],
+      );
+    } else if (preItem.wish_type === 'repeat') {
+      await db.runAsync(
+        `UPDATE wish_board_items SET
+          status = 'active', redeemed_at = ?, updated_at = ?, sync_status = 'synced'
          WHERE id = ?`,
         [nowIso, nowIso, id],
       );
     } else {
       await db.runAsync(
         `UPDATE wish_board_items SET
-          status = 'redeemed',
-          redeemed_at = ?,
-          updated_at = ?,
-          sync_status = CASE WHEN sync_status = 'pending_create' THEN 'pending_create' ELSE 'pending_update' END
+          status = 'redeemed', redeemed_at = ?, updated_at = ?, sync_status = 'synced'
          WHERE id = ?`,
         [nowIso, nowIso, id],
       );
     }
-    await db.execAsync('COMMIT');
-    notifyPointsMutation({ balance: next, delta: cost !== 0 ? -cost : undefined });
-    return { balance: next };
-  } catch (e) {
-    await db.execAsync('ROLLBACK');
-    throw e;
+  } finally {
+    endCloudSqliteDirtyIgnoreBatch();
   }
+  const appliedDelta = asPoints(balance - preBalance);
+  notifyPointsMutation({
+    balance,
+    delta: appliedDelta !== 0 ? appliedDelta : costPoints !== 0 ? -costPoints : undefined,
+  });
+  return { balance };
 }
 
 /** 兑换语义别名：与 grant/adjust 并列的 PointsService 入口 */

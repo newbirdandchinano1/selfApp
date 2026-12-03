@@ -94,12 +94,13 @@ async function tightenNodeAndDescendants(
 export async function tightenDescendantTasksOf(
   parentTaskId: string,
   frame: DateLimitYmd,
+  writeOpts?: TaskWriteOptions,
 ): Promise<number> {
   if (!hasDateLimitBounds(frame)) return 0;
   const children = await getChildTasksByParentTaskId(parentTaskId);
   let count = 0;
   for (const child of children) {
-    count += await tightenNodeAndDescendants(child, frame);
+    count += await tightenNodeAndDescendants(child, frame, writeOpts);
   }
   return count;
 }

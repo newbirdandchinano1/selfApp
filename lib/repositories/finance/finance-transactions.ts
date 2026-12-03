@@ -1,10 +1,14 @@
 /**
  * 财务流水 CRUD / 转账 / 余额校正（3.C.1）
+ * 写路径：服务器优先（`/api/app/pages/finance/transactions` + hydrate）。
  * 对外仍经 `@/lib/repositories/finance/finance` 再导出。
  */
 
 import { makeTimestampEntityId } from '@/lib/entity-id';
-import { ensureLocalRowForWrite } from '@/lib/api-local-row';
+import {
+  ensureLocalRowForWrite,
+  readLocalRowForWrite,
+} from '@/lib/api-local-row';
 import { invalidateInflightApiTableFetch, readApiRecord } from '@/lib/api-read';
 import { ymdFromDatetime } from '@/lib/api-read-helpers';
 import { formatFinanceHappenedAt } from '@/lib/api-mysql-datetime';
@@ -37,17 +41,56 @@ import {
 import {
   getFinanceAccountById,
   loadFinanceTransactionsForActiveAccounts,
-  pushFinanceChangesToApi,
 } from './finance-local';
+
+async function postFinanceTransactionServerFirst(
+  input: CreateFinanceTransactionInput,
+  opts?: { skipBalanceCheck?: boolean },
+): Promise<Record<string, unknown>> {
+  const {
+    ensureApiLoggedIn,
+  } = await import('@/lib/api-client');
+  const { appDomainCreateRecord } = await import('@/lib/api-app-domain');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id: input.id,
+    name: input.name,
+    happened_at: input.happened_at,
+    account_id: input.account_id,
+    ai_comment: input.ai_comment ?? null,
+    transaction_type: input.transaction_type ?? 'expense',
+    flow_category_id: input.flow_category_id ?? null,
+    amount: input.amount,
+    note: input.note ?? null,
+    extra_data: input.extra_data ?? null,
+    ...(opts?.skipBalanceCheck ? { skip_balance_check: true } : {}),
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    const serverRow = await appDomainCreateRecord<Record<string, unknown>>(
+      'finance_transactions',
+      payload,
+    );
+    assertCrudRowPersisted(serverRow, '财务流水');
+    await hydrateLocalFromServerRow('finance_transactions', serverRow);
+    return serverRow;
+  } catch (e) {
+    throw formatServerFirstWriteError('财务流水', e);
+  }
+}
 
 export async function createFinanceTransaction(
   input: CreateFinanceTransactionInput,
   opts?: {
     skipBalanceRecheck?: boolean;
-    awaitSync?: boolean;
-    wrapLocalSavedSyncError?: boolean;
-    /** 只写本地并标脏，由调用方自行 push（余额校正需失败回滚） */
-    skipPush?: boolean;
   },
 ) {
   await assertTransactionAmountSign(input.account_id, input.amount);
@@ -74,25 +117,7 @@ export async function createFinanceTransaction(
     });
   }
 
-  const db = await getDatabase();
-  await db.runAsync(
-    `INSERT INTO finance_transactions (
-      id, name, happened_at, account_id, ai_comment, transaction_type, flow_category_id, amount, note,
-      created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', ?)`,
-    [
-      input.id,
-      input.name,
-      input.happened_at,
-      input.account_id,
-      input.ai_comment ?? null,
-      input.transaction_type ?? 'expense',
-      input.flow_category_id ?? null,
-      input.amount,
-      input.note ?? null,
-      input.extra_data ?? null,
-    ]
-  );
+  await postFinanceTransactionServerFirst(input);
   invalidateInflightApiTableFetch('finance_transactions');
   applyFinanceAccountBalanceDelta(
     input.account_id,
@@ -102,18 +127,6 @@ export async function createFinanceTransaction(
       input.extra_data ?? null,
     ),
   );
-  if (opts?.skipPush) {
-    const { markApiTableDirty } = await import('@/lib/api-incremental-sync');
-    markApiTableDirty('finance_accounts');
-    markApiTableDirty('finance_transactions');
-  } else if (opts?.awaitSync) {
-    await pushFinanceChangesToApi({
-      awaitSync: true,
-      wrapLocalSavedSyncError: opts.wrapLocalSavedSyncError,
-    });
-  } else {
-    void pushFinanceChangesToApi();
-  }
 
   const txnType = input.transaction_type ?? 'expense';
   if (txnType === 'expense' || txnType === 'income') {
@@ -234,56 +247,62 @@ export async function createFinanceTransferTransactions(input: CreateFinanceTran
     await assertTransactionAmountSign(input.fromAccountId, signedFee);
   }
 
-  const db = await getDatabase();
   const note = input.note ?? null;
-  const insertSql = `INSERT INTO finance_transactions (
-      id, name, happened_at, account_id, ai_comment, transaction_type, flow_category_id, amount, note,
-      created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', ?)`;
+  const createdIds: string[] = [];
+  const { appDomainDeleteRecord } = await import('@/lib/api-app-domain');
+  const { ApiRequestError } = await import('@/lib/api-client');
 
-  await db.execAsync('BEGIN IMMEDIATE');
-  try {
-    await db.runAsync(insertSql, [
-      input.idOut,
-      outName,
-      input.happenedAt,
-      input.fromAccountId,
-      null,
-      'transfer',
-      null,
-      signedNetFrom,
-      note,
-      extraOut,
-    ]);
-    await db.runAsync(insertSql, [
-      input.idIn,
-      inName,
-      input.happenedAt,
-      input.toAccountId,
-      null,
-      'transfer',
-      null,
-      signedNetTo,
-      note,
-      extraIn,
-    ]);
-    if (hasFee && input.idFee && extraFee) {
-      await db.runAsync(insertSql, [
-        input.idFee,
-        '转账手续费',
-        input.happenedAt,
-        input.fromAccountId,
-        null,
-        'expense',
-        null,
-        signedFee,
-        note,
-        extraFee,
-      ]);
+  const rollbackCreated = async () => {
+    for (const createdId of [...createdIds].reverse()) {
+      try {
+        await appDomainDeleteRecord('finance_transactions', createdId);
+      } catch (e) {
+        if (e instanceof ApiRequestError && e.httpStatus === 404) continue;
+        if (__DEV__) console.warn('[finance] 转账回滚删除失败', createdId, e);
+      }
     }
-    await db.execAsync('COMMIT');
+  };
+
+  try {
+    await postFinanceTransactionServerFirst({
+      id: input.idOut,
+      name: outName,
+      happened_at: input.happenedAt,
+      account_id: input.fromAccountId,
+      transaction_type: 'transfer',
+      amount: signedNetFrom,
+      note,
+      extra_data: extraOut,
+    });
+    createdIds.push(input.idOut);
+
+    await postFinanceTransactionServerFirst({
+      id: input.idIn,
+      name: inName,
+      happened_at: input.happenedAt,
+      account_id: input.toAccountId,
+      transaction_type: 'transfer',
+      amount: signedNetTo,
+      note,
+      extra_data: extraIn,
+    });
+    createdIds.push(input.idIn);
+
+    if (hasFee && input.idFee && extraFee) {
+      await postFinanceTransactionServerFirst({
+        id: input.idFee,
+        name: '转账手续费',
+        happened_at: input.happenedAt,
+        account_id: input.fromAccountId,
+        transaction_type: 'expense',
+        amount: signedFee,
+        note,
+        extra_data: extraFee,
+      });
+      createdIds.push(input.idFee);
+    }
   } catch (e) {
-    await db.execAsync('ROLLBACK');
+    await rollbackCreated();
     throw e;
   }
 
@@ -291,7 +310,6 @@ export async function createFinanceTransferTransactions(input: CreateFinanceTran
   // 扣款合计减少 absAmount（净转出 + 手续费）；入账仅增加净额（负债入账即减少欠款）
   applyFinanceAccountBalanceDelta(input.fromAccountId, -absAmount);
   applyFinanceAccountBalanceDelta(input.toAccountId, netAmount);
-  void pushFinanceChangesToApi();
 }
 
 const FINANCE_BALANCE_ADJUST_EPS = 1e-4;
@@ -531,13 +549,20 @@ export async function getFinanceDailySummariesByDateRange(
 
 export async function updateFinanceTransaction(id: string, input: UpdateFinanceTransactionInput) {
   const db = await getDatabase();
+  if (!db) throw new Error('本地数据库不可用，无法更新流水');
   const current = await ensureLocalRowForWrite<FinanceTransactionRow>('finance_transactions', id);
   if (!current) return;
 
   const nextAccountId = input.account_id ?? current.account_id;
   const nextAmount = input.amount ?? current.amount;
   const nextType = input.transaction_type ?? current.transaction_type;
-  const nextExtra = input.extra_data ?? current.extra_data;
+  const nextExtra = input.extra_data !== undefined ? input.extra_data : current.extra_data;
+  const nextName = input.name ?? current.name;
+  const nextHappenedAt = input.happened_at ?? current.happened_at;
+  const nextAiComment = input.ai_comment !== undefined ? input.ai_comment : current.ai_comment;
+  const nextFlowCategoryId =
+    input.flow_category_id !== undefined ? input.flow_category_id : current.flow_category_id;
+  const nextNote = input.note !== undefined ? input.note : current.note;
   await assertTransactionAmountSign(nextAccountId, nextAmount);
 
   const oldEffect = computeTransactionLedgerEffect(current.transaction_type, current.amount, current.extra_data);
@@ -574,25 +599,65 @@ export async function updateFinanceTransaction(id: string, input: UpdateFinanceT
     }
   }
 
-  await db.runAsync(
-    `UPDATE finance_transactions
-     SET name = ?, happened_at = ?, account_id = ?, ai_comment = ?, transaction_type = ?, flow_category_id = ?, amount = ?, note = ?, extra_data = ?,
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [
-      input.name ?? current.name,
-      input.happened_at ?? current.happened_at,
-      nextAccountId,
-      input.ai_comment ?? current.ai_comment,
-      nextType,
-      input.flow_category_id ?? current.flow_category_id,
-      nextAmount,
-      input.note ?? current.note,
-      nextExtra,
-      id,
-    ]
-  );
+  const { ensureApiLoggedIn, ApiRequestError } = await import('@/lib/api-client');
+  const { appDomainUpdateRecord, appDomainCreateRecord } = await import('@/lib/api-app-domain');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM finance_transactions WHERE id = ? LIMIT 1`, [id]);
+
+  const payload = attachPushOccFields({
+    id,
+    name: nextName,
+    happened_at: nextHappenedAt,
+    account_id: nextAccountId,
+    ai_comment: nextAiComment,
+    transaction_type: nextType,
+    flow_category_id: nextFlowCategoryId,
+    amount: nextAmount,
+    note: nextNote,
+    extra_data: nextExtra,
+    created_at: current.created_at,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      serverRow = await appDomainCreateRecord<Record<string, unknown>>('finance_transactions', payload);
+    } else {
+      try {
+        serverRow = await appDomainUpdateRecord<Record<string, unknown>>(
+          'finance_transactions',
+          id,
+          payload,
+        );
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await appDomainCreateRecord<Record<string, unknown>>(
+          'finance_transactions',
+          payload,
+        );
+      }
+    }
+    assertCrudRowPersisted(serverRow, '财务流水');
+    await hydrateLocalFromServerRow('finance_transactions', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('财务流水', e);
+  }
+
   invalidateInflightApiTableFetch('finance_transactions');
   if (current.account_id === nextAccountId) {
     applyFinanceAccountBalanceDelta(nextAccountId, newEffect - oldEffect);
@@ -600,38 +665,58 @@ export async function updateFinanceTransaction(id: string, input: UpdateFinanceT
     applyFinanceAccountBalanceDelta(current.account_id, -oldEffect);
     applyFinanceAccountBalanceDelta(nextAccountId, newEffect);
   }
-  await pushFinanceChangesToApi();
 }
 
 export async function deleteFinanceTransaction(id: string) {
   const db = await getDatabase();
-  const current = await db.getFirstAsync<FinanceTransactionRow>(
-    'SELECT * FROM finance_transactions WHERE id = ? LIMIT 1',
-    [id]
-  );
-  if (current) {
+  if (!db) throw new Error('本地数据库不可用，无法删除流水');
+  const current =
+    (await readLocalRowForWrite<FinanceTransactionRow>('finance_transactions', id)) ??
+    (await db.getFirstAsync<FinanceTransactionRow>(
+      'SELECT * FROM finance_transactions WHERE id = ? LIMIT 1',
+      [id],
+    ));
+  if (!current) return;
+
+  if (current.sync_status !== 'pending_delete') {
     const acct = await getFinanceAccountById(current.account_id);
     if (acct) {
       const signRule = normalizeFinanceSignRule(acct.sign_rule, acct.account_type);
       const cur = await getFinanceAccountComputedBalance(current.account_id);
-      const oldEffect = computeTransactionLedgerEffect(current.transaction_type, current.amount, current.extra_data);
+      const oldEffect = computeTransactionLedgerEffect(
+        current.transaction_type,
+        current.amount,
+        current.extra_data,
+      );
       assertFinanceBalanceWithinSignRule(signRule, cur - oldEffect, {
         accountName: acct.name,
         delta: -oldEffect,
       });
     }
   }
-  await db.runAsync(
-    `UPDATE finance_transactions
-     SET updated_at = datetime('now'), sync_status = 'pending_delete'
-     WHERE id = ?`,
-    [id]
-  );
-  if (current) {
-    applyFinanceAccountBalanceDelta(
-      current.account_id,
-      -computeTransactionLedgerEffect(current.transaction_type, current.amount, current.extra_data),
-    );
+
+  if (current.sync_status !== 'pending_create') {
+    const { ensureApiLoggedIn, ApiRequestError } = await import('@/lib/api-client');
+    const { appDomainDeleteRecord } = await import('@/lib/api-app-domain');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    try {
+      await ensureApiLoggedIn();
+      try {
+        await appDomainDeleteRecord('finance_transactions', id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError('财务流水删除', e);
+    }
   }
-  await pushFinanceChangesToApi();
+
+  await db.runAsync(`DELETE FROM finance_transactions WHERE id = ?`, [id]);
+  applyFinanceAccountBalanceDelta(
+    current.account_id,
+    -computeTransactionLedgerEffect(current.transaction_type, current.amount, current.extra_data),
+  );
+  invalidateInflightApiTableFetch('finance_transactions');
 }

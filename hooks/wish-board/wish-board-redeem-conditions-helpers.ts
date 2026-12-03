@@ -25,7 +25,14 @@ export function countTaskProgress(tasks: TaskRow[], projectId: string): { done: 
 }
 
 export function emptyDraft(): DraftBind {
-  return { projectIds: [], taskIds: [], todoIds: [], habitIds: [] };
+  return {
+    projectIds: [],
+    taskIds: [],
+    todoIds: [],
+    habitIds: [],
+    lifeRoadNodeIds: [],
+    lifeRoadAcceptanceIds: [],
+  };
 }
 
 export function draftFromValue(
@@ -47,6 +54,8 @@ export function draftFromValue(
     taskIds,
     todoIds: [...value.todo_ids],
     habitIds: [...(value.habit_ids ?? [])],
+    lifeRoadNodeIds: [...(value.life_road_node_ids ?? [])],
+    lifeRoadAcceptanceIds: [...(value.life_road_acceptance_ids ?? [])],
   };
 }
 
@@ -55,7 +64,9 @@ export function draftCount(draft: DraftBind): number {
     draft.projectIds.length +
     draft.taskIds.length +
     draft.todoIds.length +
-    draft.habitIds.length
+    draft.habitIds.length +
+    draft.lifeRoadNodeIds.length +
+    draft.lifeRoadAcceptanceIds.length
   );
 }
 

@@ -5,6 +5,7 @@
 
 export {
   APP_API_PREFIX,
+  ApiErrorCode,
   ApiRequestError,
   ApiUnauthorizedError,
   apiLogin,
@@ -14,6 +15,9 @@ export {
   isApiErrorRetryable,
   isApiResponseSuccess,
   isDuplicateRecordApiError,
+  isGenericWriteForbiddenApiError,
+  isInsufficientBalanceApiError,
+  isWishBoardBusinessApiError,
   normalizeAppApiPath,
   prepareRowBodyForApi,
   serializeApiErrorForDiagnostic,

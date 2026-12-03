@@ -3,6 +3,7 @@
  * 差别主要是表名与主键列（哪一天 / 哪周 / 哪月）；日·月 body 同构，周刊走 extra_data + legacy 列。
  *
  * 2.H.1：名是 store、实为 repository（复盘域数据层）；业务经 review hooks / page-api，勿当跨页 UI Store。
+ * P2.6：日/月刊写路径服务器优先（通用 data CRUD + hydrate）；禁止 pending_* 成功态。
  */
 import { getDatabase } from '../../database.native';
 import type { DailyReviewJournalRow } from './daily-review-journal.types';
@@ -80,6 +81,13 @@ export async function getReviewJournalByPeriod<S extends ReviewJournalScope>(
   );
 }
 
+type LocalJournalOcc = {
+  id: string;
+  created_at?: string | null;
+  server_rev?: number | null;
+  sync_status?: string | null;
+};
+
 /**
  * 日 / 月 body 同构写入。周刊请用 upsertWeeklyReviewJournal（含 legacy 列与 adjust 标志）。
  */
@@ -92,29 +100,66 @@ export async function upsertBodyReviewJournal(
   if (!db) throw new Error('database not available');
   const { table, periodColumn } = REVIEW_JOURNAL_SCOPE[scope];
   const id = journalIdForPeriod(scope, periodYmd);
+  const label = scope === 'daily' ? '日复盘' : '月复盘';
 
-  const existing = await db.getFirstAsync<{ id: string }>(
-    `SELECT id FROM ${table} WHERE ${periodColumn} = ? LIMIT 1`,
+  const existing = await db.getFirstAsync<LocalJournalOcc>(
+    `SELECT id, created_at, server_rev, sync_status FROM ${table} WHERE ${periodColumn} = ? LIMIT 1`,
     [periodYmd],
   );
 
-  if (existing) {
-    await db.runAsync(
-      `UPDATE ${table} SET
-         body = ?,
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE id = ?`,
-      [body || null, existing.id],
-    );
-    return;
-  }
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const { formatTaskAuditDatetimeLocal } = await import('@/lib/api-mysql-datetime');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
 
-  await db.runAsync(
-    `INSERT INTO ${table} (
-      id, ${periodColumn}, body,
-      created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, datetime('now'), datetime('now'), 'pending_create', NULL)`,
-    [id, periodYmd, body || null],
-  );
+  const nowLocal = formatTaskAuditDatetimeLocal();
+  const rowId = existing?.id ?? id;
+  const payload = attachPushOccFields({
+    id: rowId,
+    [periodColumn]: periodYmd,
+    body: body || null,
+    created_at: existing?.created_at ?? nowLocal,
+    updated_at: nowLocal,
+    expected_rev: Number(existing?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = !existing || existing.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>(table, payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(table, rowId, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(table, existing.id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>(table, payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, label);
+    await hydrateLocalFromServerRow(table, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError(label, e);
+  }
+  invalidateInflightApiTableFetch(table);
 }

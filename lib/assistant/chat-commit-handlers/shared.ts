@@ -49,11 +49,7 @@ export function dueYmdToDueDate(ymd: string): string | null {
   return `${m[1]}-${m[2]}-${m[3]} 12:00:00`;
 }
 
+/** @deprecated P4.3：脏表推送已退役；助手主写已 server-first，此函数 no-op */
 export async function requestPushPending(): Promise<void> {
-  try {
-    const { requestPush } = await import('@/lib/sync-manager');
-    void requestPush();
-  } catch {
-    /* ignore */
-  }
+  // no-op
 }

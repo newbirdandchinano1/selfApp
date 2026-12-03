@@ -150,40 +150,59 @@ async function insertFinanceScheduledExpenseRow(input: CreateFinanceScheduledExp
   const accountId = input.account_id.trim();
   if (!accountId) throw new Error('定时支出账户无效');
 
-  const db = await getDatabase();
-  if (!db) throw new Error('数据库未就绪');
+  const nowLocal = formatWallClockDatetimeLocal();
+  const createdAt = input.created_at?.trim() || nowLocal;
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
 
-  const createdAt = input.created_at?.trim() || null;
-  await db.runAsync(
-    `INSERT INTO ${TABLE} (
-      id, name, amount, account_id, repeat_option, weekly_days, monthly_days,
-      hour, minute, times_per_day, flow_category_id, category_key, category_label,
-      include_in_budget, enabled, created_at, updated_at, sync_status, extra_data
-    ) VALUES (
-      ?, ?, ?, ?, ?, ?, ?,
-      ?, ?, ?, ?, ?, ?,
-      ?, ?, COALESCE(?, datetime('now')), datetime('now'), 'pending_create', ?
-    )`,
-    [
-      input.id,
-      name,
-      input.amount,
-      accountId,
-      input.repeat_option || 'daily',
-      input.weekly_days ?? null,
-      input.monthly_days ?? null,
-      input.hour ?? 8,
-      input.minute ?? 0,
-      input.times_per_day ?? 1,
-      input.flow_category_id ?? null,
-      input.category_key ?? null,
-      input.category_label ?? null,
-      input.include_in_budget ?? 1,
-      input.enabled ?? 1,
-      createdAt,
-      input.extra_data ?? null,
-    ],
-  );
+  const payload = attachPushOccFields({
+    id: input.id,
+    name,
+    amount: input.amount,
+    account_id: accountId,
+    repeat_option: input.repeat_option || 'daily',
+    weekly_days: input.weekly_days ?? null,
+    monthly_days: input.monthly_days ?? null,
+    hour: input.hour ?? 8,
+    minute: input.minute ?? 0,
+    times_per_day: input.times_per_day ?? 1,
+    flow_category_id: input.flow_category_id ?? null,
+    category_key: input.category_key ?? null,
+    category_label: input.category_label ?? null,
+    include_in_budget: input.include_in_budget ?? 1,
+    enabled: input.enabled ?? 1,
+    extra_data: input.extra_data ?? null,
+    created_at: createdAt,
+    updated_at: nowLocal,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>(TABLE, payload);
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>(TABLE, input.id, payload);
+    }
+    assertCrudRowPersisted(serverRow, '定时支出');
+    await hydrateLocalFromServerRow(TABLE, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('定时支出', e);
+  }
+  invalidateInflightApiTableFetch(TABLE);
 }
 
 async function updateFinanceScheduledExpenseRow(
@@ -207,57 +226,112 @@ async function updateFinanceScheduledExpenseRow(
     input.account_id !== undefined ? input.account_id.trim() : current.account_id;
   if (!nextAccountId) throw new Error('定时支出账户无效');
 
-  await db.runAsync(
-    `UPDATE ${TABLE}
-     SET name = ?,
-         amount = ?,
-         account_id = ?,
-         repeat_option = ?,
-         weekly_days = ?,
-         monthly_days = ?,
-         hour = ?,
-         minute = ?,
-         times_per_day = ?,
-         flow_category_id = ?,
-         category_key = ?,
-         category_label = ?,
-         include_in_budget = ?,
-         enabled = ?,
-         extra_data = ?,
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [
-      nextName,
-      nextAmount,
-      nextAccountId,
-      input.repeat_option !== undefined ? input.repeat_option : current.repeat_option,
-      input.weekly_days !== undefined ? input.weekly_days : current.weekly_days,
-      input.monthly_days !== undefined ? input.monthly_days : current.monthly_days,
-      input.hour !== undefined ? input.hour : current.hour,
-      input.minute !== undefined ? input.minute : current.minute,
-      input.times_per_day !== undefined ? input.times_per_day : current.times_per_day,
+  const nowLocal = formatWallClockDatetimeLocal();
+  const next = {
+    name: nextName,
+    amount: nextAmount,
+    account_id: nextAccountId,
+    repeat_option: input.repeat_option !== undefined ? input.repeat_option : current.repeat_option,
+    weekly_days: input.weekly_days !== undefined ? input.weekly_days : current.weekly_days,
+    monthly_days: input.monthly_days !== undefined ? input.monthly_days : current.monthly_days,
+    hour: input.hour !== undefined ? input.hour : current.hour,
+    minute: input.minute !== undefined ? input.minute : current.minute,
+    times_per_day: input.times_per_day !== undefined ? input.times_per_day : current.times_per_day,
+    flow_category_id:
       input.flow_category_id !== undefined ? input.flow_category_id : current.flow_category_id,
-      input.category_key !== undefined ? input.category_key : current.category_key,
+    category_key: input.category_key !== undefined ? input.category_key : current.category_key,
+    category_label:
       input.category_label !== undefined ? input.category_label : current.category_label,
+    include_in_budget:
       input.include_in_budget !== undefined ? input.include_in_budget : current.include_in_budget,
-      input.enabled !== undefined ? input.enabled : current.enabled,
-      input.extra_data !== undefined ? input.extra_data : current.extra_data,
-      id,
-    ],
-  );
+    enabled: input.enabled !== undefined ? input.enabled : current.enabled,
+    extra_data: input.extra_data !== undefined ? input.extra_data : current.extra_data,
+  };
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM ${TABLE} WHERE id = ? LIMIT 1`, [id]);
+
+  const payload = attachPushOccFields({
+    id,
+    ...next,
+    created_at: current.created_at,
+    updated_at: nowLocal,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>(TABLE, payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(TABLE, id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(TABLE, id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>(TABLE, payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '定时支出');
+    await hydrateLocalFromServerRow(TABLE, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('定时支出', e);
+  }
+  invalidateInflightApiTableFetch(TABLE);
 }
 
 async function softDeleteFinanceScheduledExpenseRow(id: string): Promise<void> {
-  await ensureLocalRowForWrite(TABLE, id);
+  const current = await ensureLocalRowForWrite<FinanceScheduledExpenseRow>(TABLE, id);
+  if (!current) return;
   const db = await getDatabase();
   if (!db) return;
-  await db.runAsync(
-    `UPDATE ${TABLE}
-     SET updated_at = datetime('now'), sync_status = 'pending_delete'
-     WHERE id = ?`,
-    [id],
-  );
+
+  if (current.sync_status !== 'pending_create') {
+    const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    try {
+      await ensureApiLoggedIn();
+      try {
+        await apiDeleteRecord(TABLE, id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError('定时支出删除', e);
+    }
+  }
+
+  await db.runAsync(`DELETE FROM ${TABLE} WHERE id = ?`, [id]);
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
+  invalidateInflightApiTableFetch(TABLE);
 }
 
 function normalizeScheduledExpense(raw: unknown): ScheduledFinanceExpense | null {

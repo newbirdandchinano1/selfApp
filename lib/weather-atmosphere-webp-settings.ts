@@ -12,6 +12,8 @@ const listeners = new Set<() => void>();
 let cachedEnabled = false;
 let cachedPick: WeatherAtmosphereWebpPick = 'auto';
 let hydrated = false;
+/** 防止「先点选、后 hydrate 读库」把内存里的新选景盖回旧值 */
+let writeEpoch = 0;
 
 function notify(): void {
   for (const fn of listeners) {
@@ -67,16 +69,22 @@ export async function loadWeatherAtmosphereWebpBgSettings(): Promise<{
   enabled: boolean;
   pick: WeatherAtmosphereWebpPick;
 }> {
+  const epochAtStart = writeEpoch;
   try {
     const [enabledRaw, pickRaw] = await Promise.all([
       getAppSettingRaw(AppSettingKey.weatherAtmosphereWebpBg),
       getAppSettingRaw(AppSettingKey.weatherAtmosphereWebpPick),
     ]);
-    cachedEnabled = parseEnabled(enabledRaw);
-    cachedPick = parsePick(pickRaw);
+    // 读库期间用户已手动改过：保留内存值，避免把刚点的场景冲掉
+    if (epochAtStart === writeEpoch) {
+      cachedEnabled = parseEnabled(enabledRaw);
+      cachedPick = parsePick(pickRaw);
+    }
   } catch {
-    cachedEnabled = false;
-    cachedPick = 'auto';
+    if (epochAtStart === writeEpoch) {
+      cachedEnabled = false;
+      cachedPick = 'auto';
+    }
   }
   hydrated = true;
   notify();
@@ -90,18 +98,35 @@ export async function loadWeatherAtmosphereWebpBgEnabled(): Promise<boolean> {
 }
 
 export async function saveWeatherAtmosphereWebpBgEnabled(enabled: boolean): Promise<void> {
+  const prev = cachedEnabled;
+  writeEpoch += 1;
   cachedEnabled = enabled;
   hydrated = true;
-  await setAppSetting(AppSettingKey.weatherAtmosphereWebpBg, enabled);
+  // 先通知 UI / Skia，再等落库；否则接口慢时开关和选景都像「没生效」
   notify();
+  try {
+    await setAppSetting(AppSettingKey.weatherAtmosphereWebpBg, enabled);
+  } catch (e) {
+    cachedEnabled = prev;
+    notify();
+    throw e;
+  }
 }
 
 export async function saveWeatherAtmosphereWebpPick(pick: WeatherAtmosphereWebpPick): Promise<void> {
   const next = isWeatherAtmosphereWebpPick(pick) ? pick : 'auto';
+  const prev = cachedPick;
+  writeEpoch += 1;
   cachedPick = next;
   hydrated = true;
-  await setAppSetting(AppSettingKey.weatherAtmosphereWebpPick, next);
   notify();
+  try {
+    await setAppSetting(AppSettingKey.weatherAtmosphereWebpPick, next);
+  } catch (e) {
+    cachedPick = prev;
+    notify();
+    throw e;
+  }
 }
 
 export async function ensureWeatherAtmosphereWebpBgHydrated(): Promise<boolean> {

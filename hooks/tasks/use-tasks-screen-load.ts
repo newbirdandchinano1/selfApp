@@ -17,7 +17,6 @@ import { reactivateInboxCompletedProjectsWithOpenTasks } from '@/hooks/tasks/tas
 import { useLocalQuery } from '@/hooks/use-local-query';
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
 import { usePageFocusReload } from '@/hooks/use-page-focus-reload';
-import { requestQuietPush } from '@/lib/services/page-dirty-push';
 import {
   buildHabitSectionsFromGrid,
   EMPTY_POST_MUTATION_SYNC_PENDING,
@@ -227,7 +226,6 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
       let rows = await getProjects();
       const dueSoonBumped = await applyDueSoonProjectPriorityBump(rows, logicalTodayYmd);
       if (dueSoonBumped > 0) {
-        requestQuietPush();
         rows = await getProjects();
       }
       setProjects(rows);
@@ -320,7 +318,6 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
         const rolled = await applyRepeatingTaskRollovers(rows, logicalToday, dayBoundary);
         const priorityBumped = await applyDeadlineTaskPriorityBumps(rows, logicalToday);
         if (rolled > 0 || priorityBumped > 0) {
-          requestQuietPush();
           if (!opts?.silent) {
             LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
           }
@@ -960,7 +957,6 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
       );
       const taskRolled = rolled + priorityBumped;
       if (taskRolled > 0 || projectPriorityBumped > 0) {
-        requestQuietPush();
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         if (projectPriorityBumped > 0) {
           workingRows = await getProjects();

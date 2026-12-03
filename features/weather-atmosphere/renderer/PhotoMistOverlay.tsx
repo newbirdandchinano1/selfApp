@@ -14,8 +14,10 @@ import Animated, {
 /** partly=多云透日；overcast=阴；storm=雨/雷 */
 export type CloudDensity = 'partly' | 'overcast' | 'storm';
 
+export type MistKind = 'cloud' | 'fog' | 'haze';
+
 export type PhotoMistOverlayProps = {
-  mistKind: 'cloud' | 'fog';
+  mistKind: MistKind;
   cloudDensity?: CloudDensity;
   period: AtmospherePeriod;
   /** 场景切换淡入淡出 */
@@ -33,15 +35,16 @@ const CLOUDY = require('../../../assets/weather-atmosphere/cloudy.webp');
 const OVERCAST = require('../../../assets/weather-atmosphere/overcast.webp');
 const FOG = require('../../../assets/weather-atmosphere/fog.webp');
 
-function resolveSource(mistKind: 'cloud' | 'fog', density: CloudDensity) {
-  if (mistKind === 'fog') return FOG;
+function resolveSource(mistKind: MistKind, density: CloudDensity) {
+  // 霾暂无独立实拍：复用雾层纹理，靠暖色 scrim + 天空色板区分
+  if (mistKind === 'fog' || mistKind === 'haze') return FOG;
   if (density === 'partly') return CLOUDY;
   // 阴天 / 雨暴云幕：用实拍阴天，避免程序化灰团
   return OVERCAST;
 }
 
 function resolveLook(
-  mistKind: 'cloud' | 'fog',
+  mistKind: MistKind,
   density: CloudDensity,
   period: AtmospherePeriod,
 ): {
@@ -54,10 +57,23 @@ function resolveLook(
 
   if (mistKind === 'fog') {
     return {
-      // 雾铺满中下景，略透出天空色
+      // 雾铺满中下景，略透出天空色（冷灰湿润）
       imageOpacity: night ? 0.82 : 0.78,
       scrim: night ? 'rgba(10, 14, 22, 0.28)' : dusk ? 'rgba(40, 44, 52, 0.12)' : 'rgba(200, 208, 216, 0.08)',
       contentPosition: 'bottom',
+    };
+  }
+
+  if (mistKind === 'haze') {
+    return {
+      // 霾更浑、更闷：暖褐尘幕盖满，少透蓝白
+      imageOpacity: night ? 0.88 : 0.84,
+      scrim: night
+        ? 'rgba(42, 28, 14, 0.42)'
+        : dusk
+          ? 'rgba(120, 78, 36, 0.28)'
+          : 'rgba(168, 128, 64, 0.26)',
+      contentPosition: 'center',
     };
   }
 

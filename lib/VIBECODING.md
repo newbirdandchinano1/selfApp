@@ -5,8 +5,9 @@
 | 权威（日常以这些为准） | 历史账本（勿当日常规范） |
 |---|---|
 | [`LAYERS.md`](./LAYERS.md) · [`DOMAINS.md`](./DOMAINS.md) · [`../scripts/GATE.md`](../scripts/GATE.md) | [`../改屎山代码.txt`](../改屎山代码.txt) |
+| **三端 API 联调**：[`API联调与Vibecoding约束.md`](../../API联调与Vibecoding约束.md)（新增/改接口/联调强制） | [`../../API现状与改进意见.md`](../../API现状与改进意见.md) |
 
-Cursor 始终注入：`.cursor/rules/architecture-guardrails.mdc`（指向本文 + 上表）。
+Cursor 始终注入：`.cursor/rules/architecture-guardrails.mdc`（分层）+ `api-contract-guardrails.mdc`（三端 API）。
 
 ---
 
@@ -99,8 +100,10 @@ components/<domain>/xxx-*-pane.tsx    → 可复用纯展示块
 | 单表 CRUD | `lib/repositories/<sub>/`（经 repo public / index） |
 | 页级「拉网 + 落库 + 页 DTO」 | `lib/<domain>/*-page-api*`（不含 UI 文案/组件态） |
 | HTTP 细节 | `lib/api/http*` · `lib/api/endpoints/*` |
+| 新增/改后端接口的客户端接线 | 先填根目录 `API联调与Vibecoding约束.md` §1；经 endpoints → page-api / entity-writes；场景 AI 走 `ai-api-client` |
 
-Screen / 纯 UI 组件：**禁止**直接调上表 Data；只消费 Hook 传来的 data + callbacks。
+Screen / 纯 UI 组件：**禁止**直接调上表 Data；只消费 Hook 传来的 data + callbacks。  
+**禁止** Screen 直打 `apiRequest` / 手写 URL；**禁止**新增以中文 `message` 正则为协议；后端字段变更须与 endpoints/page-api 同批改。
 
 ### 3.3 纯 UI / 纯计算
 
@@ -208,7 +211,7 @@ npm run test:gate:p0
 | 跨层 import / 分层映射 | `npm run check:layers` |
 | 跨域 import / public 边界 | `npm run check:domains` |
 | UI/Domain 加行、拆胖文件 | `npm run check:file-size` |
-| 仓库 upsert / sync / dirty | `npm run test:gate:sync` |
+| 仓库 upsert / sync / dirty | `npm run test:gate:sync`（**禁止**再引入 `awaitSync` / `flushPendingTables` / 业务 `requestPush`；写须 server-first） |
 | 任务完成/打卡/积分/inbox | `npm run test:gate:tasks` |
 | 财务记账/自动记账/余额 | `npm run test:gate:finance` |
 | 日程/青蛙/placement | `npm run test:gate:schedule` |

@@ -14,8 +14,28 @@ import {
   StyleSheet,
   Text,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
+import Reanimated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+
+/** 侧滑操作条随 progress 显隐，避免半透明/透明行底透出删除钮 */
+function LedgerSwipeActionsReveal({
+  progress,
+  style,
+  children,
+}: {
+  progress: SharedValue<number>;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const p = Math.min(1, Math.max(0, progress.value));
+    return { opacity: p <= 0.02 ? 0 : Math.min(1, (p - 0.02) / 0.28) };
+  });
+  return <Reanimated.View style={[style, animatedStyle]}>{children}</Reanimated.View>;
+}
 
 export type FinanceLedgerHistorySection = {
   dayKey: string;
@@ -25,8 +45,10 @@ export type FinanceLedgerHistorySection = {
 };
 
 export type FinanceLedgerPaneProps = {
-  bg: string;
-  swipeBg: string;
+  /** 兼容旧调用；流水组已与分区同底，不再铺色 */
+  bg?: string;
+  /** 兼容旧调用；侧滑前景已透明 */
+  swipeBg?: string;
   text: string;
   subtle: string;
   ink2: string;
@@ -78,8 +100,6 @@ function SwipeDeleteActions({
 }
 
 export function FinanceLedgerPane({
-  bg,
-  swipeBg,
   text,
   subtle,
   ink2,
@@ -110,7 +130,8 @@ export function FinanceLedgerPane({
         <Text style={[styles.txnSwipeHint, { color: subtle }]}>左滑删除</Text>
       </View>
       <View style={styles.dayGroups}>
-        <View style={[styles.ledgerGroup, { backgroundColor: bg }]}>
+        {/* 与分区壳同底：勿再铺异色直角块 */}
+        <View style={styles.ledgerGroup}>
           <View style={styles.ledgerGroupH}>
             <Text style={[styles.ledgerGroupTitle, { color: ink2 }]}>{todayTitle}</Text>
             <Text style={[styles.ledgerGroupSum, { color: subtle, fontFamily: monoFont }]}>
@@ -134,7 +155,6 @@ export function FinanceLedgerPane({
                 <Animated.View
                   style={[
                     styles.txnSwipeForeground,
-                    { backgroundColor: bg },
                     t.isPendingPlaceholder ? styles.txnSwipeForegroundPending : null,
                   ]}>
                   <FinanceTxnItem
@@ -181,13 +201,15 @@ export function FinanceLedgerPane({
                   friction={2}
                   overshootRight={false}
                   rightThreshold={40}
-                  childrenContainerStyle={{ backgroundColor: swipeBg }}
-                  renderRightActions={() => (
-                    <SwipeDeleteActions
-                      clay2={clay2}
-                      title={t.title}
-                      onDelete={() => onDeleteTxn(t.id, t.title)}
-                    />
+                  childrenContainerStyle={styles.swipeChildTransparent}
+                  renderRightActions={(progress) => (
+                    <LedgerSwipeActionsReveal progress={progress}>
+                      <SwipeDeleteActions
+                        clay2={clay2}
+                        title={t.title}
+                        onDelete={() => onDeleteTxn(t.id, t.title)}
+                      />
+                    </LedgerSwipeActionsReveal>
                   )}>
                   {rowBody}
                 </Swipeable>
@@ -202,7 +224,7 @@ export function FinanceLedgerPane({
             ? `${section.date.getMonth() + 1}月${section.date.getDate()}日 · 昨天`
             : `${section.date.getMonth() + 1}月${section.date.getDate()}日 · ${weekdayLabels[section.date.getDay()]}`;
           return (
-            <View key={section.dayKey} style={[styles.ledgerGroup, { backgroundColor: bg }]}>
+            <View key={section.dayKey} style={styles.ledgerGroup}>
               <View style={styles.ledgerGroupH}>
                 <Text style={[styles.ledgerGroupTitle, { color: ink2 }]}>{dayTitle}</Text>
                 <Text style={[styles.ledgerGroupSum, { color: subtle, fontFamily: monoFont }]}>
@@ -215,15 +237,17 @@ export function FinanceLedgerPane({
                   friction={2}
                   overshootRight={false}
                   rightThreshold={40}
-                  childrenContainerStyle={{ backgroundColor: swipeBg }}
-                  renderRightActions={() => (
-                    <SwipeDeleteActions
-                      clay2={clay2}
-                      title={t.title}
-                      onDelete={() => onDeleteTxn(t.id, t.title)}
-                    />
+                  childrenContainerStyle={styles.swipeChildTransparent}
+                  renderRightActions={(progress) => (
+                    <LedgerSwipeActionsReveal progress={progress}>
+                      <SwipeDeleteActions
+                        clay2={clay2}
+                        title={t.title}
+                        onDelete={() => onDeleteTxn(t.id, t.title)}
+                      />
+                    </LedgerSwipeActionsReveal>
                   )}>
-                  <Animated.View style={[styles.txnSwipeForeground, { backgroundColor: swipeBg }]}>
+                  <Animated.View style={styles.txnSwipeForeground}>
                     <FinanceTxnItem
                       themeText={text}
                       themeSubtle={subtle}
@@ -323,9 +347,13 @@ const styles = StyleSheet.create({
   },
   txnSwipeForeground: {
     overflow: 'hidden',
+    backgroundColor: 'transparent',
   },
   txnSwipeForegroundPending: {
     opacity: 0.92,
+  },
+  swipeChildTransparent: {
+    backgroundColor: 'transparent',
   },
   pendingAutoLedgerCancelBtn: {
     alignSelf: 'flex-end',

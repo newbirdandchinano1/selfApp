@@ -25,13 +25,6 @@ import {
   type TaskStatus,
 } from '@/lib/repositories/tasks/task.types';
 import type { CreateTaskInput, UpdateTaskInput } from '@/lib/repositories/tasks/task.types';
-import {
-  markDirtyAndPushQuiet,
-  markTablesDirty,
-  pushPending,
-  type RequestPushOpts,
-} from '@/lib/services/page-dirty-push';
-
 export const ADD_TASK_INBOX_PROJECT_CATEGORY_ID = INBOX_PROJECT_CATEGORY_ID;
 
 export type { ProgressCounter, TaskPriority, TaskRow, TaskStatus };
@@ -87,27 +80,22 @@ export async function releaseOwnerRemovedNoteImages(
   return releaseRemovedNoteImages(...args);
 }
 
-export async function markAddTaskTablesDirty(tables: string[]) {
-  await markTablesDirty(tables);
+/** @deprecated P4.3：脏表推送已退役 */
+export async function markAddTaskTablesDirty(_tables: string[]) {
+  // no-op
 }
 
-export async function pushAddTaskSync(opts?: RequestPushOpts) {
-  return pushPending(opts);
+/** @deprecated P4.3 */
+export async function pushAddTaskSync(_opts?: { quiet?: boolean; awaitSync?: boolean }) {
+  // no-op
 }
 
-/** 新建/保存后：作用域 await 推送，避免杀进程或重开 App 时本地 pending 未上云被服务端快照冲掉 */
-export async function syncAddTaskAfterSave(tables: string[]) {
-  await markDirtyAndPushQuiet(tables);
+/** @deprecated P4.3 */
+export async function syncAddTaskAfterSave(_tables: string[]) {
+  // no-op
 }
 
-export async function flushAddTaskCreation(tables: string[]) {
-  const unique = [...new Set(tables.map((t) => t.trim()).filter(Boolean))];
-  if (unique.length === 0) return;
-  await markTablesDirty(unique);
-  await pushPending({
-    awaitSync: true,
-    rethrow: true,
-    quiet: true,
-    onlyTables: unique,
-  });
+/** @deprecated P4.3：主写已 server-first，不再冲刷附属 pending */
+export async function flushAddTaskCreation(_tables: string[]) {
+  // no-op
 }

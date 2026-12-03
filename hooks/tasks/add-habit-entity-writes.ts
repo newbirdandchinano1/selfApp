@@ -1,6 +1,7 @@
 /**
- * add-habit 页实体写/读操作门面（习惯新建 / 编辑 / 删除 / 同步 / 提醒）。
- * Screen 经此调用，不再直连 repository / page-api / 通知；第 2 步 Hook 可继续收口业务规则。
+ * add-habit 页实体写/读操作门面（习惯新建 / 编辑 / 删除 / 提醒）。
+ * Screen 经此调用，不再直连 repository / page-api / 通知。
+ * 习惯主写已是 server-first；保存成功即返回，不再 await 脏表推送。
  */
 import { createHabit, deleteHabit, getHabitById, updateHabit } from '@/lib/repositories/habits/habit';
 import { getCheckInsMapByHabitId } from '@/lib/repositories/habits/habit-check-in';
@@ -9,10 +10,7 @@ import {
   cancelHabitReminder,
   syncHabitReminder as syncHabitReminderService,
 } from '@/lib/services/habit-reminder';
-import { flushPendingTables, markTablesDirty, requestQuietPush } from '@/lib/services/page-dirty-push';
 import { syncScheduleSlotRemindersForHabit } from '@/lib/tasks/schedule-slot-reminder-notifications';
-
-const HABIT_SAVE_SYNC_TABLES = ['habits', 'tags', 'tag_links'] as const;
 
 export async function loadHabitContexts() {
   return getHabitContexts();
@@ -34,24 +32,6 @@ export async function deleteHabitEntity(habitId: string) {
   return deleteHabit(habitId);
 }
 
-export async function markHabitTablesDirty() {
-  await markTablesDirty([...HABIT_SAVE_SYNC_TABLES]);
-}
-
-export async function pushSync() {
-  requestQuietPush();
-}
-
-/** 后端权威：习惯新建/编辑必须确认上云后才算成功 */
-export async function flushHabitCreation() {
-  await flushPendingTables([...HABIT_SAVE_SYNC_TABLES], {
-    awaitSync: true,
-    rethrow: true,
-    quiet: true,
-    onlyTables: [...HABIT_SAVE_SYNC_TABLES],
-  });
-}
-
 export async function getCheckInsByHabit(habitId: string) {
   return getCheckInsMapByHabitId(habitId);
 }
@@ -64,6 +44,9 @@ export async function syncHabitReminder(
 
 export { cancelHabitReminder };
 
-export async function syncScheduleRemindersForHabit(habitId: string, checkIns: Awaited<ReturnType<typeof getCheckInsMapByHabitId>>) {
+export async function syncScheduleRemindersForHabit(
+  habitId: string,
+  checkIns: Awaited<ReturnType<typeof getCheckInsMapByHabitId>>,
+) {
   return syncScheduleSlotRemindersForHabit(habitId, { checkIns });
 }

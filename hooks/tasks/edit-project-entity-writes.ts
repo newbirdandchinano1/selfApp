@@ -1,8 +1,8 @@
 /**
- * edit-project 页实体读/写门面（项目/任务/习惯/道路/附图/同步/事务）。
- * Screen 经此调用，不再直连 repository / database / sync / note-images。
+ * edit-project 页实体读/写门面（项目/任务/习惯/道路/附图）。
+ * Screen 经此调用，不再直连 repository / note-images。
+ * 项目主写已是 server-first；保存/删除不再 await 脏表推送。
  */
-import { getDatabase } from '@/lib/database.native';
 import {
   bindNoteImages,
   ensureNoteImagesRemote,
@@ -29,19 +29,7 @@ import {
   updateTask,
 } from '@/lib/repositories/tasks/task';
 import type { CreateTaskInput, UpdateTaskInput } from '@/lib/repositories/tasks/task.types';
-import { markTablesDirty, pushPending } from '@/lib/services/page-dirty-push';
 import { applyProjectScheduleToAllTasks } from '@/lib/tasks/tighten-task-schedules';
-
-const PROJECT_SAVE_SYNC_TABLES = [
-  'projects',
-  'project_categories',
-  'tasks',
-  'task_categories',
-  'tags',
-  'tag_links',
-] as const;
-
-const PROJECT_DELETE_SYNC_TABLES = ['projects', 'tasks'] as const;
 
 export async function loadProjectById(projectId: string) {
   return getProjectById(projectId);
@@ -123,49 +111,8 @@ export async function releaseOwnerNoteImagesRemoved(
   return releaseRemovedNoteImages(...args);
 }
 
-export async function beginProjectDbTransaction() {
-  const db = await getDatabase();
-  await db.execAsync('BEGIN IMMEDIATE');
-}
-
-export async function commitProjectDbTransaction() {
-  const db = await getDatabase();
-  await db.execAsync('COMMIT');
-}
-
-export async function rollbackProjectDbTransaction() {
-  const db = await getDatabase();
-  await db.execAsync('ROLLBACK');
-}
-
 export async function applyInheritedScheduleToProjectTasks(
   ...args: Parameters<typeof applyProjectScheduleToAllTasks>
 ) {
   return applyProjectScheduleToAllTasks(...args);
-}
-
-export async function markProjectSaveTablesDirty() {
-  await markTablesDirty([...PROJECT_SAVE_SYNC_TABLES]);
-}
-
-export async function markProjectDeleteTablesDirty() {
-  await markTablesDirty([...PROJECT_DELETE_SYNC_TABLES]);
-}
-
-export async function pushProjectSaveSync() {
-  await pushPending({
-    awaitSync: true,
-    rethrow: true,
-    quiet: true,
-    onlyTables: [...PROJECT_SAVE_SYNC_TABLES],
-  });
-}
-
-export async function pushProjectDeleteSync() {
-  await pushPending({
-    awaitSync: true,
-    rethrow: true,
-    quiet: true,
-    onlyTables: [...PROJECT_DELETE_SYNC_TABLES],
-  });
 }

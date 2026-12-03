@@ -19,6 +19,12 @@ export {
   resolveMonthParentId,
 } from './life-road-node';
 
+export {
+  applyLifeRoadNodeArrivalPointsReward,
+  applyLifeRoadAcceptancePointsReward,
+  syncLifeRoadPointsAfterSave,
+} from './life-road-points-grant';
+
 export type {
   LifeDirectionRow,
   UpsertLifeDirectionInput,

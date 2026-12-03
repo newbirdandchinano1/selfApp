@@ -32,6 +32,7 @@ import {
 } from '@/lib/api/http-errors';
 
 export {
+  ApiErrorCode,
   ApiRequestError,
   ApiUnauthorizedError,
   extractEnvelope,
@@ -39,9 +40,13 @@ export {
   isApiErrorRetryable,
   isApiResponseSuccess,
   isDuplicateRecordApiError,
+  isGenericWriteForbiddenApiError,
+  isInsufficientBalanceApiError,
+  isWishBoardBusinessApiError,
   parseResponseBody,
   serializeApiErrorForDiagnostic,
   type ApiEnvelope,
+  type ApiErrorCodeValue,
 } from '@/lib/api/http-errors';
 
 export { apiLogin, ensureApiLoggedIn } from '@/lib/api/http-auth';

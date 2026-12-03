@@ -2,6 +2,7 @@
  * 达标清单条目详情：四象限优先级 / 子标准（不挤在主列表里）。
  * 上层指派在创建时完成（AcceptanceAssignFromParentSheet）；此处只读展示。
  */
+import { RewardPointsStepper } from '@/components/ui/reward-points-stepper';
 import {
   LIFE_ROAD_ACCEPTANCE_MAX_DEPTH,
   LIFE_ROAD_ACCEPTANCE_MAX_ITEMS,
@@ -22,7 +23,8 @@ import {
   type LifeRoadAcceptancePriority,
   type LifeRoadItemNoun,
 } from '@/lib/life-road/life-road-acceptance';
-import React, { useState } from 'react';
+import { normalizeRewardPoints } from '@/lib/reward-points';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -126,6 +128,12 @@ export function AcceptanceItemDetailSheet({
 }: AcceptanceItemDetailSheetProps) {
   const insets = useSafeAreaInsets();
   const [childDraft, setChildDraft] = useState('');
+  const [rewardText, setRewardText] = useState('0');
+
+  useEffect(() => {
+    if (!item) return;
+    setRewardText(String(normalizeRewardPoints(item.reward_points)));
+  }, [item?.id, item?.reward_points]);
 
   if (!item) return null;
 
@@ -275,6 +283,33 @@ export function AcceptanceItemDetailSheet({
                 </View>
               </>
             ) : null}
+
+            <Text style={[styles.sectionLabel, { color: muted2, marginTop: 16 }]}>
+              完成奖励
+            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                marginTop: 6,
+              }}>
+              <Text style={{ flex: 1, fontSize: 12, color: muted }}>
+                勾选完成该{itemNoun}时结算
+              </Text>
+              <RewardPointsStepper
+                value={rewardText}
+                onChange={(next) => {
+                  setRewardText(next);
+                  onChange(
+                    updateAcceptanceById(roots, item.id, {
+                      reward_points: normalizeRewardPoints(next),
+                    }),
+                  );
+                }}
+                accessibilityLabel={`${itemNoun}完成奖励积分`}
+              />
+            </View>
 
             {canNest ? (
               <>

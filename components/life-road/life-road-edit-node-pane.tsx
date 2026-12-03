@@ -15,7 +15,10 @@ import type {
   LifeRoadAcceptanceItem,
   LifeRoadAcceptancePriority,
 } from '@/lib/life-road/life-road-acceptance';
-import type { LifeRoadNodeKind } from '@/lib/life-road/life-road-node-model';
+import type {
+  LifeRoadNodeKind,
+  LifeRoadNodeStatus,
+} from '@/lib/life-road/life-road-node-model';
 import type { LifeRoadWeekGoalsMap } from '@/lib/life-road/life-road-weeks';
 import React from 'react';
 import { ScrollView } from 'react-native';
@@ -26,6 +29,8 @@ export type LifeRoadEditNodePaneProps = {
   paddingBottom: number;
   title: string;
   note: string;
+  status: LifeRoadNodeStatus;
+  rewardPointsText: string;
   titleLen: number;
   noteLen: number;
   showQuarterNav: boolean;
@@ -41,6 +46,8 @@ export type LifeRoadEditNodePaneProps = {
   itemNoun: '目标' | '任务';
   onChangeTitle: (text: string) => void;
   onChangeNote: (text: string) => void;
+  onChangeStatus: (status: LifeRoadNodeStatus) => void;
+  onChangeRewardPointsText: (text: string) => void;
   onPressAiUpdate: () => void;
   onPressQuarterNav: () => void;
   onChangeWeekGoals: (next: LifeRoadWeekGoalsMap) => void;
@@ -55,6 +62,8 @@ export function LifeRoadEditNodePane({
   paddingBottom,
   title,
   note,
+  status,
+  rewardPointsText,
   titleLen,
   noteLen,
   showQuarterNav,
@@ -70,6 +79,8 @@ export function LifeRoadEditNodePane({
   itemNoun,
   onChangeTitle,
   onChangeNote,
+  onChangeStatus,
+  onChangeRewardPointsText,
   onPressAiUpdate,
   onPressQuarterNav,
   onChangeWeekGoals,
@@ -88,10 +99,14 @@ export function LifeRoadEditNodePane({
         motionOn={motionOn}
         title={title}
         note={note}
+        status={status}
+        rewardPointsText={rewardPointsText}
         titleLen={titleLen}
         noteLen={noteLen}
         onChangeTitle={onChangeTitle}
         onChangeNote={onChangeNote}
+        onChangeStatus={onChangeStatus}
+        onChangeRewardPointsText={onChangeRewardPointsText}
       />
 
       <LifeRoadEditNodeLegacyAcceptance

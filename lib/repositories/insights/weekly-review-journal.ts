@@ -22,6 +22,16 @@ export async function listWeeklyReviewsBetween(
   return listReviewJournalsBetween('weekly', startYmd, endYmd);
 }
 
+const WEEKLY_TABLE = 'weekly_review_journal';
+
+type LocalWeeklyOcc = {
+  id: string;
+  created_at?: string | null;
+  server_rev?: number | null;
+  sync_status?: string | null;
+};
+
+/** P2.6：周刊写路径服务器优先；禁止 pending_* 成功态。 */
 export async function upsertWeeklyReviewJournal(input: UpsertWeeklyReviewJournalInput): Promise<void> {
   const db = await getDatabase();
   if (!db) throw new Error('database not available');
@@ -32,116 +42,150 @@ export async function upsertWeeklyReviewJournal(input: UpsertWeeklyReviewJournal
   const adjustSavings = input.adjust_savings ? 1 : 0;
   const adjustPlans = input.adjust_plans ? 1 : 0;
 
-  const existing = await db.getFirstAsync<{ id: string }>(
-    `SELECT id FROM weekly_review_journal WHERE week_start_ymd = ? LIMIT 1`,
+  const existing = await db.getFirstAsync<LocalWeeklyOcc>(
+    `SELECT id, created_at, server_rev, sync_status FROM ${WEEKLY_TABLE} WHERE week_start_ymd = ? LIMIT 1`,
     [input.week_start_ymd],
   );
 
-  if (existing) {
-    const touchAi = input.ai_coaching !== undefined;
-    if (touchAi) {
-      await db.runAsync(
-        `UPDATE weekly_review_journal SET
-           section_summary = ?,
-           section_plans = ?,
-           section_reflect = ?,
-           section_learnings = ?,
-           section_next_week = ?,
-           execution_score = ?,
-           ai_coaching = ?,
-           adjust_tasks = ?,
-           adjust_savings = ?,
-           adjust_plans = ?,
-           extra_data = ?,
-           updated_at = datetime('now'),
-           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-         WHERE id = ?`,
-        [
-          legacy.section_summary || null,
-          legacy.section_plans || null,
-          legacy.section_reflect || null,
-          legacy.section_learnings || null,
-          legacy.section_next_week || null,
-          input.execution_score,
-          input.ai_coaching ?? null,
-          adjustTasks,
-          adjustSavings,
-          adjustPlans,
-          extra_data,
-          existing.id,
-        ],
-      );
-    } else {
-      await db.runAsync(
-        `UPDATE weekly_review_journal SET
-           section_summary = ?,
-           section_plans = ?,
-           section_reflect = ?,
-           section_learnings = ?,
-           section_next_week = ?,
-           execution_score = ?,
-           adjust_tasks = ?,
-           adjust_savings = ?,
-           adjust_plans = ?,
-           extra_data = ?,
-           updated_at = datetime('now'),
-           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-         WHERE id = ?`,
-        [
-          legacy.section_summary || null,
-          legacy.section_plans || null,
-          legacy.section_reflect || null,
-          legacy.section_learnings || null,
-          legacy.section_next_week || null,
-          input.execution_score,
-          adjustTasks,
-          adjustSavings,
-          adjustPlans,
-          extra_data,
-          existing.id,
-        ],
-      );
-    }
-    return;
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const { formatTaskAuditDatetimeLocal } = await import('@/lib/api-mysql-datetime');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
+
+  const nowLocal = formatTaskAuditDatetimeLocal();
+  const rowId = existing?.id ?? id;
+  const payloadBase: Record<string, unknown> = {
+    id: rowId,
+    week_start_ymd: input.week_start_ymd,
+    section_summary: legacy.section_summary || null,
+    section_plans: legacy.section_plans || null,
+    section_reflect: legacy.section_reflect || null,
+    section_learnings: legacy.section_learnings || null,
+    section_next_week: legacy.section_next_week || null,
+    execution_score: input.execution_score,
+    adjust_tasks: adjustTasks,
+    adjust_savings: adjustSavings,
+    adjust_plans: adjustPlans,
+    extra_data,
+    created_at: existing?.created_at ?? nowLocal,
+    updated_at: nowLocal,
+    expected_rev: Number(existing?.server_rev ?? 0) || 0,
+  };
+  if (input.ai_coaching !== undefined) {
+    payloadBase.ai_coaching = input.ai_coaching ?? null;
+  } else if (!existing) {
+    payloadBase.ai_coaching = null;
   }
 
-  await db.runAsync(
-    `INSERT INTO weekly_review_journal (
-      id, week_start_ymd,
-      section_summary, section_plans, section_reflect, section_learnings, section_next_week,
-      execution_score, ai_coaching, adjust_tasks, adjust_savings, adjust_plans,
-      created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create', ?)`,
-    [
-      id,
-      input.week_start_ymd,
-      legacy.section_summary || null,
-      legacy.section_plans || null,
-      legacy.section_reflect || null,
-      legacy.section_learnings || null,
-      legacy.section_next_week || null,
-      input.execution_score,
-      input.ai_coaching ?? null,
-      adjustTasks,
-      adjustSavings,
-      adjustPlans,
-      extra_data,
-    ],
-  );
+  const payload = attachPushOccFields(payloadBase);
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = !existing || existing.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>(WEEKLY_TABLE, payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(WEEKLY_TABLE, rowId, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(WEEKLY_TABLE, existing.id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>(WEEKLY_TABLE, payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '周复盘');
+    await hydrateLocalFromServerRow(WEEKLY_TABLE, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('周复盘', e);
+  }
+  invalidateInflightApiTableFetch(WEEKLY_TABLE);
 }
 
 /** 写入 AI 建议正文（不修改调整意向勾选） */
 export async function setWeeklyReviewCoachingText(weekStartYmd: string, ai_coaching: string): Promise<void> {
+  const current = await getWeeklyReviewJournalByWeek(weekStartYmd);
+  if (!current) return;
+
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const { formatTaskAuditDatetimeLocal } = await import('@/lib/api-mysql-datetime');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
+
   const db = await getDatabase();
-  if (!db) throw new Error('database not available');
-  await db.runAsync(
-    `UPDATE weekly_review_journal SET
-       ai_coaching = ?,
-       updated_at = datetime('now'),
-       sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE week_start_ymd = ?`,
-    [ai_coaching, weekStartYmd],
-  );
+  const localOcc = db
+    ? await db.getFirstAsync<{ server_rev?: number | null; sync_status?: string | null }>(
+        `SELECT server_rev, sync_status FROM ${WEEKLY_TABLE} WHERE id = ? LIMIT 1`,
+        [current.id],
+      )
+    : null;
+
+  const nowLocal = formatTaskAuditDatetimeLocal();
+  const payload = attachPushOccFields({
+    id: current.id,
+    week_start_ymd: current.week_start_ymd,
+    section_summary: current.section_summary,
+    section_plans: current.section_plans,
+    section_reflect: current.section_reflect,
+    section_learnings: current.section_learnings,
+    section_next_week: current.section_next_week,
+    execution_score: current.execution_score,
+    ai_coaching,
+    adjust_tasks: current.adjust_tasks,
+    adjust_savings: current.adjust_savings,
+    adjust_plans: current.adjust_plans,
+    extra_data: current.extra_data,
+    created_at: current.created_at,
+    updated_at: nowLocal,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiUpdateRecord<Record<string, unknown>>(WEEKLY_TABLE, current.id, payload);
+    } catch (updateErr) {
+      if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+        throw updateErr;
+      }
+      serverRow = await apiCreateRecord<Record<string, unknown>>(WEEKLY_TABLE, payload);
+    }
+    assertCrudRowPersisted(serverRow, '周复盘 AI 建议');
+    await hydrateLocalFromServerRow(WEEKLY_TABLE, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('周复盘 AI 建议', e);
+  }
+  invalidateInflightApiTableFetch(WEEKLY_TABLE);
 }
 
 /** 仅更新「是否愿意调整…」勾选 */
@@ -149,16 +193,68 @@ export async function updateWeeklyReviewAdjustFlags(
   weekStartYmd: string,
   flags: { adjust_tasks: boolean; adjust_savings: boolean; adjust_plans: boolean },
 ): Promise<void> {
+  const current = await getWeeklyReviewJournalByWeek(weekStartYmd);
+  if (!current) return;
+
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const { formatTaskAuditDatetimeLocal } = await import('@/lib/api-mysql-datetime');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
+
   const db = await getDatabase();
-  if (!db) throw new Error('database not available');
-  await db.runAsync(
-    `UPDATE weekly_review_journal SET
-       adjust_tasks = ?,
-       adjust_savings = ?,
-       adjust_plans = ?,
-       updated_at = datetime('now'),
-       sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE week_start_ymd = ?`,
-    [flags.adjust_tasks ? 1 : 0, flags.adjust_savings ? 1 : 0, flags.adjust_plans ? 1 : 0, weekStartYmd],
-  );
+  const localOcc = db
+    ? await db.getFirstAsync<{ server_rev?: number | null }>(
+        `SELECT server_rev FROM ${WEEKLY_TABLE} WHERE id = ? LIMIT 1`,
+        [current.id],
+      )
+    : null;
+
+  const nowLocal = formatTaskAuditDatetimeLocal();
+  const payload = attachPushOccFields({
+    id: current.id,
+    week_start_ymd: current.week_start_ymd,
+    section_summary: current.section_summary,
+    section_plans: current.section_plans,
+    section_reflect: current.section_reflect,
+    section_learnings: current.section_learnings,
+    section_next_week: current.section_next_week,
+    execution_score: current.execution_score,
+    ai_coaching: current.ai_coaching,
+    adjust_tasks: flags.adjust_tasks ? 1 : 0,
+    adjust_savings: flags.adjust_savings ? 1 : 0,
+    adjust_plans: flags.adjust_plans ? 1 : 0,
+    extra_data: current.extra_data,
+    created_at: current.created_at,
+    updated_at: nowLocal,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiUpdateRecord<Record<string, unknown>>(WEEKLY_TABLE, current.id, payload);
+    } catch (updateErr) {
+      if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+        throw updateErr;
+      }
+      serverRow = await apiCreateRecord<Record<string, unknown>>(WEEKLY_TABLE, payload);
+    }
+    assertCrudRowPersisted(serverRow, '周复盘调整意向');
+    await hydrateLocalFromServerRow(WEEKLY_TABLE, serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('周复盘调整意向', e);
+  }
+  invalidateInflightApiTableFetch(WEEKLY_TABLE);
 }

@@ -1,4 +1,5 @@
 import { apiRequest } from '@/lib/api/http';
+import type { SyncSnapshotMeta as SnapshotMeta } from '@/lib/api/types/sync';
 import type { ApiRequestPriority } from '@/lib/api-request-queue';
 import { readAppMeta, writeAppMeta } from '@/lib/api-local-bootstrap';
 import { sqliteBindingFromJson } from '@/lib/cloud-sql-sync-util';
@@ -52,7 +53,6 @@ async function setPhase(p: BootstrapPhase): Promise<void> {
   await writeAppMeta(BOOTSTRAP_PHASE_KEY, p);
 }
 
-type SnapshotMeta = { syncCursor: number; serverTime: string };
 type SnapshotPage = {
   table: string;
   rows: Record<string, unknown>[];

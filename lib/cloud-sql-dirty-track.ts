@@ -2,8 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { newMutationId } from '@/lib/sync-write-meta';
 
 /**
- * 本地 SQL 写入 → API Outbox（markApiTableDirty）+ Tab 缓存失效。
- * Worker / D1 不再由脏表驱动增量推送（周期全量备份见 cloud-sync-scheduler）。
+ * 本地 SQL 写入旁路：只失效 Tab/页面会话缓存（markTabPagesDirtyForTable）。
+ * P3.4：不再自动 markApiTableDirty / requestPush；P4.1/P4.2 自动推送已拆，遗留 pending 仅设置页手动清债。
+ * Worker / D1 不由脏表驱动增量推送（周期全量备份见 cloud-sync-scheduler）。
  */
 
 const LEGACY_DIRTY_KEYS = [
@@ -36,44 +37,12 @@ export function markCloudSqliteTableDirty(table: string): void {
   if (ignoreMutationDepth > 0) return;
   if (t.startsWith('sqlite_')) return;
   void import('@/lib/page-api-session').then(m => m.markTabPagesDirtyForTable(t));
-  void import('@/lib/api-incremental-sync').then(m => m.markApiTableDirty(t));
 }
 
-function parseDirtyTableNames(raw: string | null): string[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    const arr = Array.isArray(parsed)
-      ? parsed
-      : parsed && typeof parsed === 'object'
-        ? (parsed as { sqlite?: unknown }).sqlite
-        : null;
-    if (!Array.isArray(arr)) return [];
-    const out: string[] = [];
-    for (const x of arr) {
-      if (typeof x === 'string' && isSafeTableName(x) && !x.startsWith('sqlite_')) {
-        if (x === 'ON' || x === 'on') continue;
-        out.push(x);
-      }
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
-/** 启动时把历史 Worker 脏表迁进 API Outbox，并清掉旧存储键。 */
+/** P4.3：只清历史 Worker 脏键；不再迁入 API Outbox（自动推送已退役）。 */
 export async function hydrateCloudDirtyFromStorage(): Promise<void> {
   try {
-    const migrated = new Set<string>();
-    for (const key of LEGACY_DIRTY_KEYS) {
-      const raw = await AsyncStorage.getItem(key);
-      for (const t of parseDirtyTableNames(raw)) migrated.add(t);
-      if (raw != null) await AsyncStorage.removeItem(key);
-    }
-    if (migrated.size === 0) return;
-    const { markApiTableDirty } = await import('@/lib/api-incremental-sync');
-    for (const t of migrated) markApiTableDirty(t);
+    await AsyncStorage.multiRemove([...LEGACY_DIRTY_KEYS]);
   } catch {
     /* ignore */
   }

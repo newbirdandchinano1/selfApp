@@ -17,8 +17,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
+import { HBT_KIND_META, formatSignedPoints } from '@/hooks/tasks/habit-kind-meta';
 
-export { HBT_KIND_META } from '@/hooks/tasks/habit-kind-meta';
+export { HBT_KIND_META, formatSignedPoints };
 
 export const HBT_SUM: Record<HabitKind, { title: string; cells: { b: string; s: string }[] }> = {
   build: {
@@ -81,8 +82,6 @@ const CTX_TONES = [
 export function contextTone(index: number) {
   return CTX_TONES[index % CTX_TONES.length];
 }
-
-export { formatSignedPoints } from '@/hooks/tasks/habit-kind-meta';
 
 /** 设计稿 .hbt-caret 闪烁 */
 export function HabitNameCaret({ visible }: { visible: boolean }) {

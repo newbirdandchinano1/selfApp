@@ -25,6 +25,7 @@ export function EditLifeRoadNodeScreenView({
   title,
   note,
   status,
+  rewardPointsText,
   titleLen,
   noteLen,
   kind,
@@ -48,6 +49,8 @@ export function EditLifeRoadNodeScreenView({
   onDelete,
   onChangeTitle,
   onChangeNote,
+  onChangeStatus,
+  onChangeRewardPointsText,
   onPressAiUpdate,
   onPressQuarterNav,
   onChangeWeekGoals,
@@ -88,6 +91,8 @@ export function EditLifeRoadNodeScreenView({
             paddingBottom={Math.max(insetsBottom, 16) + 24}
             title={title}
             note={note}
+            status={status}
+            rewardPointsText={rewardPointsText}
             titleLen={titleLen}
             noteLen={noteLen}
             showQuarterNav={showQuarterNav}
@@ -103,6 +108,8 @@ export function EditLifeRoadNodeScreenView({
             itemNoun={itemNoun as '目标' | '任务'}
             onChangeTitle={onChangeTitle}
             onChangeNote={onChangeNote}
+            onChangeStatus={onChangeStatus}
+            onChangeRewardPointsText={onChangeRewardPointsText}
             onPressAiUpdate={onPressAiUpdate}
             onPressQuarterNav={onPressQuarterNav}
             onChangeWeekGoals={onChangeWeekGoals}

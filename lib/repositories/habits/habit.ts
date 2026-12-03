@@ -1,8 +1,16 @@
-import { requireLocalRowForWrite } from '@/lib/api-local-row';
+import {
+  readLocalRowForWrite,
+  requireLocalRowForWrite,
+} from '@/lib/api-local-row';
 import { invalidateInflightApiTableFetch } from '@/lib/api-read';
 import { sortByUpdatedDesc } from '@/lib/api-read-helpers';
+import { formatTaskAuditDatetimeLocal } from '@/lib/api-mysql-datetime';
 import { getDatabase } from '../../database.native';
 import type { CreateHabitInput, HabitRow, UpdateHabitInput } from './habit.types';
+
+function sqlLocalNow(): string {
+  return formatTaskAuditDatetimeLocal();
+}
 
 async function readLocalHabitsVisible(): Promise<HabitRow[]> {
   const db = await getDatabase();
@@ -13,38 +21,53 @@ async function readLocalHabitsVisible(): Promise<HabitRow[]> {
   return rows ?? [];
 }
 
-async function pushHabitChangesToApi(): Promise<void> {
-  const { markApiTableDirty } = await import('@/lib/api-incremental-sync');
-  markApiTableDirty('habits');
-  // 与 createTask 一致：本地已落库，后台推送即可，勿 awaitSync 阻塞新建/编辑页返回
-  const { requestPush } = await import('@/lib/sync-manager');
-  void requestPush();
-}
-
 export async function createHabit(input: CreateHabitInput) {
-  const db = await getDatabase();
-  if (!db) {
-    throw new Error('本地数据库不可用，无法保存习惯');
+  const existing = await readLocalRowForWrite<HabitRow>('habits', input.id);
+  if (existing) return;
+
+  const nowLocal = sqlLocalNow();
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id: input.id,
+    context: input.context,
+    name: input.name,
+    tag: input.tag ?? null,
+    icon: input.icon,
+    tone: input.tone ?? null,
+    note: input.note ?? null,
+    extra_data: input.extra_data ?? null,
+    created_at: nowLocal,
+    updated_at: nowLocal,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>('habits', payload);
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>('habits', input.id, payload);
+    }
+    assertCrudRowPersisted(serverRow, '习惯');
+    await hydrateLocalFromServerRow('habits', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('习惯', e);
   }
-  await db.runAsync(
-    `INSERT INTO habits (
-      id, context, name, tag, icon, tone, note, extra_data,
-      created_at, updated_at, sync_status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?,
-      datetime('now'), datetime('now'), 'pending_create')`,
-    [
-      input.id,
-      input.context,
-      input.name,
-      input.tag ?? null,
-      input.icon,
-      input.tone ?? null,
-      input.note ?? null,
-      input.extra_data ?? null,
-    ]
-  );
   invalidateInflightApiTableFetch('habits');
-  await pushHabitChangesToApi();
 }
 
 export async function getHabitById(id: string) {
@@ -65,7 +88,7 @@ export async function getHabits() {
 
 export async function getHabitsByContext(context: string) {
   const rows = await readLocalHabitsVisible();
-  return sortByUpdatedDesc(rows.filter(r => r.context === context));
+  return sortByUpdatedDesc(rows.filter((r) => r.context === context));
 }
 
 export async function updateHabit(id: string, input: UpdateHabitInput) {
@@ -74,66 +97,143 @@ export async function updateHabit(id: string, input: UpdateHabitInput) {
     throw new Error('本地数据库不可用，无法保存习惯');
   }
   const current = await requireLocalRowForWrite<HabitRow>('habits', id, '习惯');
+  const nowLocal = sqlLocalNow();
+  const next = {
+    context: input.context ?? current.context,
+    name: input.name ?? current.name,
+    tag: input.tag !== undefined ? input.tag : current.tag,
+    icon: input.icon ?? current.icon,
+    tone: input.tone !== undefined ? input.tone : current.tone,
+    note: input.note !== undefined ? input.note : current.note,
+    extra_data: input.extra_data !== undefined ? input.extra_data : current.extra_data,
+  };
 
-  const result = await db.runAsync(
-    `UPDATE habits
-      SET context = ?, name = ?, tag = ?, icon = ?, tone = ?, note = ?, extra_data = ?,
-          updated_at = datetime('now'),
-          sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-      WHERE id = ?`,
-    [
-      input.context ?? current.context,
-      input.name ?? current.name,
-      input.tag ?? current.tag,
-      input.icon ?? current.icon,
-      input.tone ?? current.tone,
-      input.note !== undefined ? input.note : current.note,
-      input.extra_data ?? current.extra_data,
-      id,
-    ]
-  );
-  if ((result.changes ?? 0) === 0) {
-    throw new Error('习惯保存失败，请返回列表刷新后重试');
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM habits WHERE id = ? LIMIT 1`, [id]);
+
+  const payload = attachPushOccFields({
+    id,
+    ...next,
+    created_at: current.created_at,
+    updated_at: nowLocal,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('habits', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('habits', id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('habits', id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('habits', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '习惯');
+    await hydrateLocalFromServerRow('habits', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('习惯', e);
   }
   invalidateInflightApiTableFetch('habits');
-  await pushHabitChangesToApi();
 }
 
 export async function deleteHabit(id: string) {
-  await requireLocalRowForWrite('habits', id, '习惯');
+  const current = await requireLocalRowForWrite<HabitRow>('habits', id, '习惯');
   const db = await getDatabase();
   if (!db) {
     throw new Error('本地数据库不可用，无法删除习惯');
   }
-  const result = await db.runAsync(
-    `UPDATE habits
-      SET updated_at = datetime('now'),
-          sync_status = 'pending_delete'
-      WHERE id = ?`,
-    [id]
-  );
-  if ((result.changes ?? 0) === 0) {
-    throw new Error('习惯尚未同步到本地，请返回列表刷新后重试');
+
+  if (current.sync_status !== 'pending_create') {
+    const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    try {
+      await ensureApiLoggedIn();
+
+      // 先删打卡行（通用 CRUD 无级联）
+      let checkIns: { id: string; sync_status: string | null }[] = [];
+      try {
+        checkIns =
+          (await db.getAllAsync<{ id: string; sync_status: string | null }>(
+            `SELECT id, sync_status FROM habit_check_ins WHERE habit_id = ?`,
+            [id],
+          )) ?? [];
+      } catch {
+        /* 旧库尚无 habit_check_ins 表 */
+      }
+      for (const row of checkIns) {
+        if (row.sync_status === 'pending_create') continue;
+        try {
+          await apiDeleteRecord('habit_check_ins', row.id);
+        } catch (e) {
+          if (e instanceof ApiRequestError && e.httpStatus === 404) continue;
+          throw e;
+        }
+      }
+
+      try {
+        await softDeleteTagLinksSafe(id);
+      } catch {
+        /* 标签失败不阻断习惯删除主路径 */
+      }
+
+      try {
+        await apiDeleteRecord('habits', id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError('习惯删除', e);
+    }
+  } else {
+    try {
+      await softDeleteTagLinksSafe(id);
+    } catch {
+      /* ignore */
+    }
   }
+
   try {
-    await db.runAsync(
-      `UPDATE habit_check_ins
-        SET updated_at = datetime('now'),
-            sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_delete' ELSE sync_status END
-        WHERE habit_id = ?`,
-      [id]
-    );
+    await db.runAsync(`DELETE FROM habit_check_ins WHERE habit_id = ?`, [id]);
   } catch {
     /* 旧库尚无 habit_check_ins 表 */
   }
-  try {
-    const { softDeleteTagLinksForEntity } = await import('@/lib/repositories/tags/tag');
-    await softDeleteTagLinksForEntity('habit', id);
-  } catch {
-    /* 标签表尚未迁移时可忽略 */
-  }
+  await db.runAsync(`DELETE FROM habits WHERE id = ?`, [id]);
   invalidateInflightApiTableFetch('habits');
   invalidateInflightApiTableFetch('habit_check_ins');
-  await pushHabitChangesToApi();
 }
 
+async function softDeleteTagLinksSafe(habitId: string): Promise<void> {
+  const { softDeleteTagLinksForEntity } = await import('@/lib/repositories/tags/tag');
+  await softDeleteTagLinksForEntity('habit', habitId);
+}

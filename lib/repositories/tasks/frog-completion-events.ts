@@ -99,7 +99,7 @@ function filterNetCompletedFrogEvents<T extends FrogCompletionEventRow>(events: 
 }
 
 /**
- * 记录青蛙完成/重开。
+ * 记录青蛙完成/重开（服务器优先）。
  * `subjectId` 可以是任务 id，也可以是「无子任务项目青蛙」的 project id。
  * 字段名仍为 task_id（历史契约），项目青蛙写入 project id。
  */
@@ -119,28 +119,67 @@ export async function insertFrogCompletionEvent(
     throw new Error('任务或项目尚未同步到本地，无法记录青蛙完成事件');
   }
 
-  const db = await getDatabase();
   const eventId = makeTimestampEntityId('fevt_', 8);
   const createdAt = formatTaskAuditDatetimeLocal();
-  const params = [eventId, id, ymd, action, createdAt, title?.trim() || null] as const;
-  const sql = `INSERT INTO frog_completion_events (id, task_id, assigned_ymd, action, created_at, task_title, sync_status)
-     VALUES (?, ?, ?, ?, ?, ?, 'pending_create')`;
+  const taskTitle = title?.trim() || null;
 
-  // 本地表 FK 仅指向 tasks；项目青蛙的 subjectId 是 project id，需短暂关闭外键
-  if (!taskReady && projectReady) {
-    await db.execAsync('PRAGMA foreign_keys = OFF');
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    apiUpdateRecord,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id: eventId,
+    task_id: id,
+    assigned_ymd: ymd,
+    action,
+    created_at: createdAt,
+    task_title: taskTitle,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
     try {
-      await db.runAsync(sql, [...params]);
-    } finally {
-      await db.execAsync('PRAGMA foreign_keys = ON');
+      serverRow = await apiCreateRecord<Record<string, unknown>>(
+        'frog_completion_events',
+        payload,
+      );
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>(
+        'frog_completion_events',
+        eventId,
+        payload,
+      );
     }
-  } else {
-    await db.runAsync(sql, [...params]);
+    assertCrudRowPersisted(serverRow, '青蛙完成事件');
+    // 本地表 FK 仅指向 tasks；项目青蛙的 subjectId 是 project id，hydrate 时短暂关外键
+    if (!taskReady && projectReady) {
+      const db = await getDatabase();
+      await db.execAsync('PRAGMA foreign_keys = OFF');
+      try {
+        await hydrateLocalFromServerRow('frog_completion_events', serverRow);
+      } finally {
+        await db.execAsync('PRAGMA foreign_keys = ON');
+      }
+    } else {
+      await hydrateLocalFromServerRow('frog_completion_events', serverRow);
+    }
+  } catch (e) {
+    throw formatServerFirstWriteError('青蛙完成事件', e);
   }
 
   invalidateInflightApiTableFetch('frog_completion_events');
-  const { requestPush } = await import('@/lib/sync-manager');
-  void requestPush();
 }
 
 /** 按指派日返回已完成青蛙的 task_id / project_id 集合（与热力图口径一致，仅计 net completed） */

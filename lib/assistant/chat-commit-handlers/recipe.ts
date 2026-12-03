@@ -4,7 +4,7 @@
  */
 
 import type { ChatCommitHandler, ChatCommitHandlerResult } from '@/lib/assistant/chat-commit';
-import { draftString, fail, ok, requestPushPending } from './shared';
+import { draftString, fail, ok } from './shared';
 
 function parseIngredientsText(text: string): Array<{
   name: string;
@@ -147,7 +147,6 @@ async function moveRecipesToCategory(opts: {
   if (moved === 0) {
     return fail('recipe_missing', '找不到要移动的菜谱');
   }
-  await requestPushPending();
   const srcHint = opts.fromCategoryName
     ? `「${opts.fromCategoryName.slice(0, 40)}」`
     : '';
@@ -299,7 +298,6 @@ export async function commitRecipe(
     if (!updated) {
       return fail('recipe_missing', '找不到要更新的菜谱，请改为新建或打开菜谱页');
     }
-    await requestPushPending();
     const movedOnly =
       Boolean(patch.category_id) &&
       !patch.title &&
@@ -357,7 +355,6 @@ export async function commitRecipe(
     ...(notes ? { notes } : {}),
     finished_image_uri: finishedImage,
   });
-  await requestPushPending();
   return ok(item.id, `已保存菜谱「${item.title.slice(0, 40)}」`);
 }
 
@@ -441,7 +438,6 @@ export async function commitRecipeDelete(
   const { deleteRecipe } = await import('@/lib/home/recipes');
   const deleted = await deleteRecipe(ref.id);
   if (!deleted) return fail('recipe_missing', '找不到要删除的菜谱');
-  await requestPushPending();
   return ok(ref.id, `已删除菜谱「${ref.title.slice(0, 40)}」`);
 }
 
@@ -493,7 +489,6 @@ export async function commitRecipeCategoryDelete(
   } catch {
     /* ignore meta cleanup */
   }
-  await requestPushPending();
   const childHint =
     children.length > 0 ? `（含其下 ${children.length} 道菜）` : '';
   return ok(ref.id, `已删除菜谱分类「${ref.name.slice(0, 40)}」${childHint}`);

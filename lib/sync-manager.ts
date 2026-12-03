@@ -4,18 +4,14 @@
  * 失效：SSE / 回前台 / 轮询 pullChanges、用户下拉 refreshFromUser、本机写成功后 UPSERT。
  * 丢弃：登出清 token 时 discard 本地业务表。
  *
- * 3.A.3：本文件只做队列/运行时；脏表与行上传见 SYNC_KERNEL.md。
- * 业务写请走 `@/lib/services/page-dirty-push` 或 `requestPush`，禁止私自 flush。
+ * P4.2：脏表推送调度已退役——requestPush / startSyncPushScheduler 为 no-op（DEV 告警）。
+ * 日常对齐 = 写时 server-first + pull/SSE；设置页残留清债见 pending-flush-gate.runManualPendingFlush。
  */
 import { AppState, type AppStateStatus } from 'react-native';
 
-import { withApiWriteLoading } from '@/lib/api-loading-tracker';
-import { isSkeletonLoadingTabActive } from '@/lib/page-api-health-ui';
 import { SYNC_PULL_POLL_INTERVAL_MS, type SyncPullResult } from '@/lib/sync-pull';
 import { startSyncSse, stopSyncSse } from '@/lib/sync-sse';
 
-const PUSH_COALESCE_MS = 300;
-const MAX_PUSH_BACKOFF_MS = 30_000;
 /** 极短后台（通知栏 / 权限弹窗）回来不 pull，避免无意义闪「正在同步数据…」 */
 const SHORT_BACKGROUND_SKIP_MS = 2_500;
 /** 与桌面端一致：回前台 pull 冷却，防止 focus/visibility 连打 */
@@ -34,104 +30,49 @@ export function isSyncSseEnabled(): boolean {
 }
 
 export type RequestPushOpts = {
-  /** 为 true 时等待推送完成；默认后台执行不阻塞 UI */
+  /** @deprecated P4.2 推送已退役；保留字段兼容旧调用方 */
   awaitSync?: boolean;
-  /** 等待推送但不挂全局加载蒙层（后台静默同步等） */
+  /** @deprecated P4.2 */
   quiet?: boolean;
+  /** @deprecated P4.2 */
   rethrow?: boolean;
-  /** 仅推送这些表（及其 FK 父表）；避免项目写操作被无关财务脏表失败污染 */
+  /** @deprecated P4.2 */
   onlyTables?: string[];
 };
 
-let pushChain: Promise<void> = Promise.resolve();
-let pushDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-let pushBackoffMs = PUSH_COALESCE_MS;
-
-function clearPushDebounce(): void {
-  if (pushDebounceTimer) {
-    clearTimeout(pushDebounceTimer);
-    pushDebounceTimer = null;
-  }
-}
-
-/** 骨架 Tab 首屏加载中：拉长 debounce，让 page GET 先吃到读保留槽 */
-const SKELETON_TAB_PUSH_DEBOUNCE_MS = 1_800;
-
-function armPushTimer(delayMs: number): void {
-  clearPushDebounce();
-  const delay =
-    isSkeletonLoadingTabActive() ? Math.max(delayMs, SKELETON_TAB_PUSH_DEBOUNCE_MS) : delayMs;
-  pushDebounceTimer = setTimeout(() => {
-    pushDebounceTimer = null;
-    const task = pushChain.then(() => runFlush({}));
-    pushChain = task.catch(() => {});
-    void task.catch(e => {
-      if (__DEV__) console.warn('[sync-manager] 后台推送失败', e);
-    });
-  }, delay);
-}
-
-async function runFlush(opts?: RequestPushOpts): Promise<void> {
-  const flush = async () => {
-    const { flushApiDirtyTablesNow } = await import('@/lib/api-incremental-sync');
-    const { withSuppressedApiWriteOverlay } = await import('@/lib/api-loading-tracker');
-    await withSuppressedApiWriteOverlay(async () => {
-      await flushApiDirtyTablesNow({
-        rethrow: opts?.rethrow ?? false,
-        onlyTables: opts?.onlyTables,
-      });
-    });
-  };
-
-  const showGlobalLoading =
-    opts?.awaitSync === true && !opts?.quiet && !isSkeletonLoadingTabActive();
-  if (showGlobalLoading) {
-    await withApiWriteLoading(flush);
-    return;
-  }
-
-  await flush();
-}
+let warnedRequestPushRetired = false;
 
 /**
- * 遗留 pending 冲刷入口（业务写不再依赖）。合并 debounce 后 flush。
+ * P4.2：遗留推送入口已退役（no-op）。
+ * 漏网调用不会再上云——业务写须 server-first；历史债走设置页「同步残留」。
  */
-export async function requestPush(opts?: RequestPushOpts): Promise<void> {
-  if (opts?.awaitSync) {
-    clearPushDebounce();
-    const task = pushChain.then(() => runFlush(opts));
-    pushChain = task.catch(() => {});
-    await task;
-    return;
+export async function requestPush(_opts?: RequestPushOpts): Promise<void> {
+  if (__DEV__ && !warnedRequestPushRetired) {
+    warnedRequestPushRetired = true;
+    console.warn(
+      '[sync-manager] P4.2: requestPush 已退役（不应再依赖脏表推送；写路径请 server-first）',
+    );
   }
-
-  armPushTimer(PUSH_COALESCE_MS);
 }
 
-/** 推送失败后的退避重试，仍走同一队列（不另开 timer 体系） */
+/** @deprecated P4.2：推送退避重试已冻结 */
 export function requestRetryAfterFailure(): void {
-  pushBackoffMs = Math.min(Math.max(PUSH_COALESCE_MS, pushBackoffMs * 2), MAX_PUSH_BACKOFF_MS);
-  armPushTimer(pushBackoffMs);
+  // no-op
 }
 
+/** @deprecated P4.2：推送 backoff 已冻结 */
 export function resetPushBackoff(): void {
-  pushBackoffMs = PUSH_COALESCE_MS;
+  // no-op
 }
 
 /**
- * 启动后扫描 SQLite pending + 课表 outbox，再挂上同一队列（杀进程 / 超时进 App 仍能推）。
+ * P4.2：启动不再扫描 pending + requestPush。
+ * 保留函数名以免旧接线炸；读同步由 startSyncRuntime → startNotifyChannels 负责。
  */
 export function startSyncPushScheduler(): void {
-  void (async () => {
-    try {
-      const { markAllPendingTablesDirty } = await import('@/lib/api-incremental-sync');
-      await markAllPendingTablesDirty();
-    } catch (e) {
-      if (__DEV__) console.warn('[sync-manager] 启动扫描 pending 失败', e);
-    }
-    // 不 awaitSync：避免冷启动把写槽打满，任务/财务首屏 GET 排不上队一直骨架屏
-    requestPush({ quiet: true });
-  })();
+  if (__DEV__) {
+    console.log('[sync-manager] P4.2: startSyncPushScheduler 已跳过');
+  }
 }
 
 export async function pullChanges(opts?: { signal?: AbortSignal }): Promise<SyncPullResult> {
@@ -216,12 +157,11 @@ function startNotifyChannels(): void {
 }
 
 /**
- * 进程级同步运行时：pending 扫描 + Push 队列 + 一个 poll + 可选 SSE + 回前台一次 pull。
+ * 进程级同步运行时：pull / 可选 SSE / 回前台 pull（P4.2 不再挂脏表推送调度）。
  */
 export function startSyncRuntime(): void {
   if (syncRuntimeStarted) return;
   syncRuntimeStarted = true;
-  startSyncPushScheduler();
   startNotifyChannels();
   appStateSub?.remove();
   appStateSub = AppState.addEventListener('change', onAppStateChange);

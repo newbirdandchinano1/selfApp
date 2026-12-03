@@ -81,51 +81,13 @@ export function isFinanceTransactionVisible(t: FinanceTransactionRow): boolean {
   return syncStatus !== 'pending_delete';
 }
 
-let financeApiSyncChain: Promise<void> = Promise.resolve();
-
-const FINANCE_SYNC_TABLES = [
-  'finance_accounts',
-  'finance_transactions',
-  'finance_scheduled_expenses',
-] as const;
-
-/** 本地写入后推送到 REST；默认后台执行，不阻塞记账 UI。仅推财务表，避免其它脏表失败污染记账/余额校正。 */
-export async function pushFinanceChangesToApi(opts?: {
+/** @deprecated P4.3：财务主写已 API-first；脏表推送退役，此 helper 为 no-op */
+export async function pushFinanceChangesToApi(_opts?: {
   awaitSync?: boolean;
-  /** awaitSync 失败时是否包装成「本地已保存但同步失败」（余额校正会自行回滚，应关掉） */
+  /** @deprecated */
   wrapLocalSavedSyncError?: boolean;
 }): Promise<void> {
-  const run = async () => {
-    const { markApiTableDirty } = await import('@/lib/api-incremental-sync');
-    markApiTableDirty('finance_accounts');
-    markApiTableDirty('finance_transactions');
-    markApiTableDirty('finance_scheduled_expenses');
-    const { requestPush } = await import('@/lib/sync-manager');
-    await requestPush({
-      awaitSync: true,
-      rethrow: true,
-      quiet: true,
-      onlyTables: [...FINANCE_SYNC_TABLES],
-    });
-  };
-
-  const task = financeApiSyncChain.then(run);
-  financeApiSyncChain = task.catch(() => {});
-
-  if (opts?.awaitSync) {
-    try {
-      await task;
-    } catch (e) {
-      if (opts.wrapLocalSavedSyncError === false) throw e;
-      const detail = e instanceof Error && e.message.trim() ? e.message : '未知错误';
-      throw new Error(`本地已保存，但同步到服务器失败：${detail}\n请检查网络或 API 登录状态后重试。`);
-    }
-    return;
-  }
-
-  void task.catch(e => {
-    if (__DEV__) console.warn('[finance] 后台同步到服务器失败', e);
-  });
+  // no-op
 }
 
 export async function loadFinanceAccounts(): Promise<FinanceAccountRow[]> {

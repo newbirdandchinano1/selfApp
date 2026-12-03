@@ -51,17 +51,37 @@ check('专用域表仍可进脏表（finance_transactions）', /'finance_transac
 check('shouldSkipGenericRestUpload / isPendingFlushTrackedTable 存在', 
   /export function shouldSkipGenericRestUpload/.test(apiDirty) &&
   /export function isPendingFlushTrackedTable/.test(apiDirty));
-check('markApiTableDirty → scheduleUnifiedPush → requestPush', 
+check('markApiTableDirty 仅内存集合、不调度 requestPush（P4.3）', 
   /export function markApiTableDirty/.test(apiDirty) &&
-  /function scheduleUnifiedPush/.test(apiDirty) &&
-  /requestPush/.test(apiDirty) &&
-  /apiDirtyTables\.add/.test(apiDirty));
+  /apiDirtyTables\.add/.test(apiDirty) &&
+  !/scheduleUnifiedPush/.test(apiDirty) &&
+  !/m\.requestPush|import\('@\/lib\/sync-manager'\)/.test(apiDirty) &&
+  /hydrateApiDirtyFromStorage/.test(apiDirty) &&
+  /removeItem\(API_DIRTY_STATE_KEY\)/.test(apiDirty));
 
 const dirtyTrack = read('lib/cloud-sql-dirty-track.ts');
-check('markCloudSqliteTableDirty → markApiTableDirty + markTabPagesDirtyForTable',
-  /markApiTableDirty/.test(dirtyTrack) &&
-  /markTabPagesDirtyForTable/.test(dirtyTrack) &&
-  /ignoreMutationDepth/.test(dirtyTrack));
+{
+  const markFnStart = dirtyTrack.indexOf('export function markCloudSqliteTableDirty');
+  const markFnEnd = dirtyTrack.indexOf('\nexport ', markFnStart + 1);
+  const markFnBody =
+    markFnStart >= 0
+      ? dirtyTrack.slice(markFnStart, markFnEnd > markFnStart ? markFnEnd : undefined)
+      : '';
+  const hydrateStart = dirtyTrack.indexOf('export async function hydrateCloudDirtyFromStorage');
+  const hydrateEnd = dirtyTrack.indexOf('\nexport ', hydrateStart + 1);
+  const hydrateBody =
+    hydrateStart >= 0
+      ? dirtyTrack.slice(hydrateStart, hydrateEnd > hydrateStart ? hydrateEnd : undefined)
+      : '';
+  check('markCloudSqliteTableDirty → 仅 markTabPagesDirtyForTable（P3.4 不再自动 markApiTableDirty）',
+    /markTabPagesDirtyForTable/.test(markFnBody) &&
+    /ignoreMutationDepth/.test(dirtyTrack) &&
+    !/markApiTableDirty/.test(markFnBody));
+  check('hydrateCloudDirtyFromStorage 只清旧键、不迁入 Outbox（P4.3）',
+    /export async function hydrateCloudDirtyFromStorage/.test(dirtyTrack) &&
+    /multiRemove/.test(hydrateBody) &&
+    !/markApiTableDirty/.test(hydrateBody));
+}
 check(
   'SQL 变更解析 extractMutationTablesFromSql 覆盖 insert/update/delete',
   dirtyTrack.includes('extractMutationTablesFromSql') &&
@@ -102,18 +122,49 @@ check(
     !/await requestPush\(/.test(update),
 );
 
+const projectRepo = read('lib/repositories/projects/project.ts');
+check(
+  'createProject API-first（apiCreateRecord + hydrate）',
+  /export async function createProject[\s\S]*?apiCreateRecord/.test(projectRepo) &&
+    /hydrateLocalFromServerRow/.test(projectRepo) &&
+    !/await requestPush\(\{\s*awaitSync:\s*true/.test(projectRepo),
+);
+
+const habitRepo = read('lib/repositories/habits/habit.ts');
+check(
+  'createHabit API-first（apiCreateRecord + hydrate）',
+  /export async function createHabit[\s\S]*?apiCreateRecord/.test(habitRepo) &&
+    /hydrateLocalFromServerRow/.test(habitRepo) &&
+    !/await requestPush\(\{\s*awaitSync:\s*true/.test(habitRepo),
+);
+
 const mgr = read('lib/sync-manager.ts');
-check('SyncManager.requestPush 仍是推送入口', /export async function requestPush/.test(mgr));
+check(
+  'SyncManager.requestPush 已退役为 no-op（P4.2）',
+  /export async function requestPush/.test(mgr) &&
+    /P4\.2/.test(mgr) &&
+    /已退役/.test(mgr) &&
+    !/flushApiDirtyTablesNow/.test(mgr) &&
+    !/armPushTimer/.test(mgr),
+);
+check(
+  'startSyncRuntime 不再挂脏表推送调度（P4.2）',
+  /export function startSyncRuntime/.test(mgr) &&
+    /startNotifyChannels/.test(mgr) &&
+    !/startSyncPushScheduler\(\);\s*\n\s*startNotifyChannels/.test(mgr),
+);
 
 const svc = read('lib/services/page-dirty-push.ts');
 check(
-  'page-dirty-push Service 出口齐全',
+  'page-dirty-push Service 出口齐全（P4.3 退役）',
   /export async function markTablesDirty/.test(svc) &&
     /export function markTableDirty/.test(svc) &&
     /export async function pushPending/.test(svc) &&
     /export async function flushPendingTables/.test(svc) &&
     /export function requestQuietPush/.test(svc) &&
-    /export async function markDirtyAndPushQuiet/.test(svc),
+    /export async function markDirtyAndPushQuiet/.test(svc) &&
+    /P4\.3/.test(svc) &&
+    /throw new Error/.test(svc),
 );
 check(
   'page-dirty-push 不反向依赖 UI',
@@ -131,19 +182,42 @@ check(
     /habits:\s*\[TAB_PAGE_KEYS\.tasks\]/.test(scope),
 );
 
-/** entity-writes 写后须走 Service，禁止散落 markPendingTablesDirty / 直连 requestPush */
-const entityWrites = [
+/** P4.3：任务 entity-writes 不再依赖脏表推送 */
+const retiredPushEntityWrites = [
   'hooks/tasks/add-task-entity-writes.ts',
   'hooks/tasks/edit-task-entity-writes.ts',
+];
+for (const rel of retiredPushEntityWrites) {
+  const src = read(rel);
+  check(
+    `${rel} 不依赖 page-dirty-push（P4.3）`,
+    !/from ['"]@\/lib\/services\/page-dirty-push['"]/.test(src),
+  );
+  check(
+    `${rel} 不直连 markPendingTablesDirty`,
+    !/markPendingTablesDirty/.test(src),
+  );
+  check(
+    `${rel} 无 awaitSync / flushPendingTables`,
+    !/awaitSync:\s*true/.test(src) && !/flushPendingTables/.test(src),
+  );
+}
+
+/** P1 server-first：项目/习惯 entity-writes 不再依赖脏表推送，也禁止 await flush */
+const serverFirstEntityWrites = [
   'hooks/tasks/add-project-entity-writes.ts',
   'hooks/tasks/edit-project-entity-writes.ts',
   'hooks/tasks/add-habit-entity-writes.ts',
 ];
-for (const rel of entityWrites) {
+for (const rel of serverFirstEntityWrites) {
   const src = read(rel);
   check(
-    `${rel} 经 page-dirty-push`,
-    /from ['"]@\/lib\/services\/page-dirty-push['"]/.test(src),
+    `${rel} 不依赖 page-dirty-push（主写已 A）`,
+    !/from ['"]@\/lib\/services\/page-dirty-push['"]/.test(src),
+  );
+  check(
+    `${rel} 无 awaitSync / flushPendingTables`,
+    !/awaitSync:\s*true/.test(src) && !/flushPendingTables/.test(src),
   );
   check(
     `${rel} 不直连 markPendingTablesDirty`,

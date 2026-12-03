@@ -3,7 +3,11 @@
  * 纯规则在 `@/lib/datetime/logical-day-pure`；本文件管缓存 / 订阅 / 读写设置。
  */
 
-import { AppSettingKey, getAppSetting, setAppSetting } from '@/lib/app-settings-store';
+import {
+  AppSettingKey,
+  getAppSetting,
+  writeAppSettingLocalSynced,
+} from '@/lib/app-settings-store';
 import {
   DEFAULT_DAY_BOUNDARY_PAGES,
   DEFAULT_TASKS_DAY_BOUNDARY,
@@ -13,6 +17,41 @@ import {
   type DayBoundaryPageId,
   type TasksDayBoundary,
 } from '@/lib/datetime/logical-day-pure';
+
+async function persistDayBoundaryViaApi(input: {
+  hour?: number;
+  minute?: number;
+  pages?: DayBoundaryPageId[];
+  boundaryOnly?: boolean;
+}): Promise<{
+  configured: TasksDayBoundary;
+  pages: DayBoundaryPageId[];
+}> {
+  const { ensureApiLoggedIn } = await import('@/lib/api-client');
+  const { apiPutDayBoundarySettings } = await import('@/lib/api/endpoints/tasks');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+
+  try {
+    await ensureApiLoggedIn();
+    const raw: Record<string, unknown> = {};
+    if (input.hour != null) raw.hour = input.hour;
+    if (input.minute != null) raw.minute = input.minute;
+    if (input.pages) raw.pages = input.pages;
+    if (input.boundaryOnly === true) raw.boundaryOnly = true;
+    const body = attachPushOccFields(raw);
+    const data = await apiPutDayBoundarySettings(body);
+    const configured = normalizeTasksDayBoundary(data.configured);
+    const pages = normalizeDayBoundaryPages(data.pages);
+    const boundaryKey = data.keys?.boundary || AppSettingKey.tasksCompletionDayStart;
+    const pagesKey = data.keys?.pages || AppSettingKey.dayBoundaryPages;
+    await writeAppSettingLocalSynced(boundaryKey, configured);
+    await writeAppSettingLocalSynced(pagesKey, pages);
+    return { configured, pages };
+  } catch (e) {
+    throw formatServerFirstWriteError('日界设置', e);
+  }
+}
 
 export {
   DEFAULT_DAY_BOUNDARY_PAGES,
@@ -127,8 +166,13 @@ export const loadAppDayBoundary = loadConfiguredDayBoundary;
 
 export async function saveConfiguredDayBoundary(boundary: TasksDayBoundary): Promise<void> {
   const x = normalizeTasksDayBoundary(boundary);
-  cachedConfiguredBoundary = x;
-  await setAppSetting(AppSettingKey.tasksCompletionDayStart, x);
+  const data = await persistDayBoundaryViaApi({
+    hour: x.hour,
+    minute: x.minute,
+    boundaryOnly: true,
+  });
+  cachedConfiguredBoundary = data.configured;
+  cachedPages = data.pages;
   notifyDayBoundaryListeners();
 }
 
@@ -141,8 +185,9 @@ export const saveAppDayBoundary = saveConfiguredDayBoundary;
 
 export async function saveDayBoundaryPages(pages: readonly DayBoundaryPageId[]): Promise<void> {
   const next = normalizeDayBoundaryPages(pages);
-  cachedPages = next;
-  await setAppSetting(AppSettingKey.dayBoundaryPages, next);
+  const data = await persistDayBoundaryViaApi({ pages: next });
+  cachedConfiguredBoundary = data.configured;
+  cachedPages = data.pages;
   notifyDayBoundaryListeners();
 }
 

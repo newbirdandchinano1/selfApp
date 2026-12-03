@@ -16,7 +16,25 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import Reanimated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+
+/** 侧滑操作条随 progress 显隐，避免半透明行底透出删除钮 */
+function IntakeSwipeActionsReveal({
+  progress,
+  style,
+  children,
+}: {
+  progress: SharedValue<number>;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const p = Math.min(1, Math.max(0, progress.value));
+    return { opacity: p <= 0.02 ? 0 : Math.min(1, (p - 0.02) / 0.28) };
+  });
+  return <Reanimated.View style={[style, animatedStyle]}>{children}</Reanimated.View>;
+}
 
 export type HomeIntakeListLine = {
   key: string;
@@ -45,7 +63,7 @@ export type HomeIntakeListPreview = {
   showEmpty: boolean;
 };
 
-/** 设计稿 tl-amt：数值与单位分行；合并行则整段作 value */
+/** 右侧量：拆成数值 + 单位，同一行展示；合并行无数字前缀时整段作 value */
 export function splitHomeIntakeAmountRight(
   amountRight: string,
 ): { value: string; unit: string } | null {
@@ -68,7 +86,6 @@ export type HomeIntakeListPaneProps = {
   timelineEnterAnims: Animated.Value[];
   dangerColor: string;
   onPrimaryColor: string;
-  paperColor: string;
   onOpenWrapup: () => void;
   onOpenSuggestMeal: () => void;
   onOpenHistory: () => void;
@@ -88,7 +105,6 @@ export function HomeIntakeListPane({
   timelineEnterAnims,
   dangerColor,
   onPrimaryColor,
-  paperColor,
   onOpenWrapup,
   onOpenSuggestMeal,
   onOpenHistory,
@@ -154,7 +170,7 @@ export function HomeIntakeListPane({
           <View
             style={[
               styles.intakeEmptyBox,
-              { backgroundColor: isDark ? hh.card : hh.cardMuted, borderColor: hh.line },
+              { backgroundColor: hh.cardMuted, borderColor: hh.line },
             ]}>
             <Text style={[styles.intakeEmptyText, { color: hh.muted }]}>
               暂无摄入记录。可点上方快捷卡一键加量，或点右下角 + 手动 / AI / 拍照记录
@@ -170,12 +186,9 @@ export function HomeIntakeListPane({
           </View>
         ) : (
           <View style={styles.intakeList}>
-            <View
-              pointerEvents="none"
-              style={[styles.intakeListRail, { backgroundColor: hh.lineStrong }]}
-            />
             {intakeListPreview.lines.map((line, lineIndex) => {
               const amountParts = splitHomeIntakeAmountRight(line.amountRight);
+              const isLastLine = lineIndex === intakeListPreview.lines.length - 1;
               const rowEnterAnim =
                 timelineEnterAnims[lineIndex] ??
                 timelineEnterAnims[timelineEnterAnims.length - 1];
@@ -205,15 +218,19 @@ export function HomeIntakeListPane({
                       ]}>
                       <MaterialIcons name={line.icon} size={12} color={line.iconColor} />
                     </View>
+                    {!isLastLine || intakeListPreview.hasMore ? (
+                      <View style={[styles.intakeRailSeg, { backgroundColor: hh.lineStrong }]} />
+                    ) : null}
                   </View>
                   <View
                     style={[
                       styles.intakeRow,
                       {
+                        // 夜间与分区同底（透明），只留圆角描边；日间仍用 cardMuted 浅底
                         backgroundColor: line.isPlaceholder
                           ? 'rgba(224, 179, 90, 0.14)'
                           : isDark
-                            ? hh.card
+                            ? 'transparent'
                             : hh.cardMuted,
                         borderColor: line.isPlaceholder ? 'rgba(196, 120, 82, 0.55)' : hh.line,
                         borderStyle: line.isPlaceholder ? 'dashed' : 'solid',
@@ -258,7 +275,7 @@ export function HomeIntakeListPane({
                         </Text>
                       ) : null}
                     </View>
-                    {line.isPlaceholder ? <HealthShimmerOverlay active borderRadius={14} /> : null}
+                    {line.isPlaceholder ? <HealthShimmerOverlay active borderRadius={Radius.lg} /> : null}
                   </View>
                   {amountParts || line.isPlaceholder ? (
                     <View style={styles.intakeAmtCol}>
@@ -289,18 +306,19 @@ export function HomeIntakeListPane({
                   key={line.key}
                   overshootRight={false}
                   rightThreshold={44}
-                  childrenContainerStyle={{
-                    backgroundColor: isDark ? 'rgb(24, 34, 30)' : paperColor,
-                  }}
-                  renderRightActions={() => (
-                    <Pressable
-                      onPress={() => onDeleteRecord(line.recordId)}
-                      style={[styles.swipeDeleteAction, { backgroundColor: dangerColor }]}
-                      accessibilityRole="button"
-                      accessibilityLabel="删除这条摄入记录">
-                      <MaterialIcons name="delete" size={22} color={onPrimaryColor} />
-                      <Text style={[styles.swipeDeleteText, { color: onPrimaryColor }]}>删除</Text>
-                    </Pressable>
+                  // 禁止给整行铺不透明直角底；否则夜间会盖住卡片圆角，看起来像色块硬贴
+                  childrenContainerStyle={styles.swipeChildTransparent}
+                  renderRightActions={(progress) => (
+                    <IntakeSwipeActionsReveal progress={progress} style={styles.swipeDeleteReveal}>
+                      <Pressable
+                        onPress={() => onDeleteRecord(line.recordId)}
+                        style={[styles.swipeDeleteAction, { backgroundColor: dangerColor }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="删除这条摄入记录">
+                        <MaterialIcons name="delete" size={22} color={onPrimaryColor} />
+                        <Text style={[styles.swipeDeleteText, { color: onPrimaryColor }]}>删除</Text>
+                      </Pressable>
+                    </IntakeSwipeActionsReveal>
                   )}>
                   <Pressable
                     onPress={() => onOpenRecord(line)}
@@ -318,7 +336,7 @@ export function HomeIntakeListPane({
                 onPress={onOpenHistory}
                 style={[
                   styles.intakeMoreBtn,
-                  { backgroundColor: isDark ? hh.card : hh.cardMuted, borderColor: hh.line },
+                  { backgroundColor: hh.cardMuted, borderColor: hh.line },
                 ]}>
                 <Text style={[styles.intakeMoreHint, { color: hh.pine }]}>
                   还有 {intakeListPreview.total - intakeListPreview.lines.length} 条 · 查看全部 ›
@@ -390,22 +408,12 @@ const styles = StyleSheet.create({
   intakeList: {
     gap: 0,
     marginBottom: 0,
-    position: 'relative',
-  },
-  intakeListRail: {
-    position: 'absolute',
-    left: 54,
-    top: 14,
-    bottom: 18,
-    width: 1,
-    zIndex: 0,
   },
   intakeTimelineRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 7,
+    alignItems: 'stretch',
+    gap: 8,
     paddingVertical: 4,
-    position: 'relative',
   },
   intakeRailCol: {
     width: 22,
@@ -415,20 +423,35 @@ const styles = StyleSheet.create({
   intakeRailIcon: {
     width: 22,
     height: 22,
-    borderRadius: 7,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    zIndex: 1,
+  },
+  /** 轨只画在 icon 下方，避免与 icon 穿模 */
+  intakeRailSeg: {
+    width: 1.5,
+    flex: 1,
+    marginTop: 4,
+    minHeight: 12,
+    borderRadius: 1,
   },
   intakeRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    borderRadius: 10,
+    borderRadius: Radius.lg,
+    borderCurve: 'continuous',
     paddingVertical: 7,
     paddingHorizontal: 9,
     borderWidth: StyleSheet.hairlineWidth,
     minWidth: 0,
+  },
+  /** 侧滑前景必须透明，圆角卡片才不会被直角底托住 */
+  swipeChildTransparent: {
+    backgroundColor: 'transparent',
+  },
+  swipeDeleteReveal: {
+    alignSelf: 'stretch',
   },
   intakeRowText: {
     flex: 1,
@@ -472,25 +495,25 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   intakeAmtCol: {
-    width: 56,
     flexGrow: 0,
     flexShrink: 0,
-    alignItems: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'flex-end',
+    gap: 3,
     paddingTop: 5,
+    maxWidth: 84,
   },
   intakeRowAmount: {
-    width: '100%',
     fontSize: 13,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
   },
   intakeRowAmountUnit: {
-    width: '100%',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '500',
     textAlign: 'right',
-    marginTop: 1,
   },
   intakeMoreBtn: {
     alignSelf: 'center',

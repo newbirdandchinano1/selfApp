@@ -240,7 +240,6 @@ export async function commitTaskCategory(
   const { createTaskCategory, updateTaskCategory } = await import('@/lib/repositories/tasks/task');
   if (existingId) {
     await updateTaskCategory(existingId, { name: name.slice(0, 40) });
-    await requestPushPending();
     return ok(existingId, `已重命名任务分类「${name.slice(0, 40)}」`);
   }
   const id = makeTimestampEntityId('tcat_', 8);
@@ -249,7 +248,6 @@ export async function commitTaskCategory(
     name: name.slice(0, 40),
     extra_data: JSON.stringify({ source: 'assistant_chat_commit' }),
   });
-  await requestPushPending();
   return ok(id, `已创建任务分类「${name.slice(0, 40)}」`);
 }
 
@@ -266,7 +264,6 @@ export async function commitProjectCategory(
   );
   if (existingId) {
     await updateProjectCategory(existingId, { name: name.slice(0, 40) });
-    await requestPushPending();
     return ok(existingId, `已重命名项目分类「${name.slice(0, 40)}」`);
   }
   const id = makeTimestampEntityId('pcat_', 8);
@@ -275,7 +272,6 @@ export async function commitProjectCategory(
     name: name.slice(0, 40),
     extra_data: JSON.stringify({ source: 'assistant_chat_commit' }),
   });
-  await requestPushPending();
   return ok(id, `已创建项目分类「${name.slice(0, 40)}」`);
 }
 

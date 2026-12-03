@@ -2,7 +2,6 @@
  * 分类 / AI 入口 / mutation overlay 弹层状态机：open/close + 提交协调（不含 UI）。
  * 优先级 sheet 已在 use-tasks-todo-actions；主 Hook 只接线本 Hook 导出。
  */
-import { flushPendingTables } from '@/lib/services/page-dirty-push';
 import {
   writeProjectCategoryCreate,
   writeProjectCategoryDelete,
@@ -146,7 +145,6 @@ export function useTasksOverlays(params: UseTasksOverlaysParams) {
             await writeProjectCategoryUpdate(activeCategoryId, { name });
             await loadProjectCategories();
           }
-          await flushPendingTables(['project_categories'], { awaitSync: true, rethrow: true });
           closeCategoryEditor();
         },
         categoryEditorTitle.includes('新建') ? '分类已新建' : '分类已修改',
@@ -204,10 +202,6 @@ export function useTasksOverlays(params: UseTasksOverlaysParams) {
                 markPageDirty();
                 await writeProjectCategoryDelete(activeCategoryId);
                 await loadProjectCategories();
-                await flushPendingTables(['project_categories'], {
-                  awaitSync: true,
-                  rethrow: true,
-                });
                 if (projectTab === activeCategoryId) setProjectTab('all');
                 closeCategoryMenu();
               },

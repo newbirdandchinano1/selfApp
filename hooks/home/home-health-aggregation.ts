@@ -164,7 +164,7 @@ export function combinedIntakeListTitle(
   return qa?.label ?? '合并摄入';
 }
 
-/** 设计稿合并行右侧只展示主值（优先热量），单位另起一行，避免挤压中间卡片 */
+/** 合并行右侧只展示主值（优先热量）；数值与单位同一行 */
 function formatCombinedListAmountRight(row: HealthRecordRow): string {
   if (row.calories > 0) return formatIntakeAmount(row.calories, 'kcal');
   if (row.hydration > 0) return formatIntakeAmount(row.hydration, 'ml');

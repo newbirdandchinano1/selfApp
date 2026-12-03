@@ -41,7 +41,7 @@ import type { ProjectCategoryRow, ProjectRow } from '@/lib/repositories/projects
 import { mergeRewardPointsIntoExtraData, normalizeRewardPoints } from '@/lib/reward-points';
 import { dueDateFromScheduleMeta } from '@/hooks/bridges/schedule-inherit';
 import { normalizeRouteParam } from '@/hooks/bridges/schedule-picker-bridge';
-import { addProjectEntity, addProjectNameDuplicate, addTaskEntity, bindOwnerNoteImages, ensureOwnerNoteImagesRemote, loadHabitContexts, loadHabits, loadMonthGoals, loadProjectCategories, loadProjects, syncAddProjectCreation } from '@/hooks/tasks/add-project-entity-writes';
+import { addProjectEntity, addProjectNameDuplicate, addTaskEntity, bindOwnerNoteImages, ensureOwnerNoteImagesRemote, loadHabitContexts, loadHabits, loadMonthGoals, loadProjectCategories, loadProjects } from '@/hooks/tasks/add-project-entity-writes';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';

@@ -3,6 +3,7 @@
  * 对齐 self_app_back routes/app/wardrobe.ts
  */
 import { APP_API_PREFIX, apiRequest } from '@/lib/api/http';
+import type { WardrobeCreateItemBody } from '@/lib/api/types/wardrobe-create-item';
 
 function buildQuery(params: Record<string, string | number | boolean | null | undefined>): string {
   const qs = new URLSearchParams();
@@ -162,7 +163,7 @@ export async function apiWardrobeGetItem(id: string, opts?: { signal?: AbortSign
 }
 
 export async function apiWardrobeCreateItem(
-  body: Record<string, unknown>,
+  body: WardrobeCreateItemBody | Record<string, unknown>,
   opts?: { signal?: AbortSignal },
 ) {
   return apiRequest(`${APP_API_PREFIX}/wardrobe/items`, {

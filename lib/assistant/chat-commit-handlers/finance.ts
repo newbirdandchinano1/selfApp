@@ -529,7 +529,6 @@ export async function commitFinanceCashFlow(
     return fail('incomplete_draft', applied.error);
   }
   await persistCashFlowState(applied.state);
-  await requestPushPending();
   const title = draftString(draft, 'name_hint') || draftString(draft, 'name') || '现金流条目';
   return ok(applied.entityId, `已记入现金流「${title}」`);
 }
@@ -934,7 +933,6 @@ export async function commitSavingsPlan(
       start_date: start,
       end_date: end,
     });
-    await requestPushPending();
     return ok(existingId, `已更新储蓄计划「${name.slice(0, 40)}」`);
   }
 
@@ -947,7 +945,6 @@ export async function commitSavingsPlan(
     target_amount: Math.abs(target),
     extra_data: JSON.stringify({ source: 'assistant_chat_commit' }),
   });
-  await requestPushPending();
   return ok(id, `已创建储蓄计划「${name.slice(0, 40)}」`);
 }
 
@@ -995,7 +992,6 @@ export async function commitSavingsDeposit(
     note: draftString(draft, 'note') || null,
     extra_data: JSON.stringify({ source: 'assistant_chat_commit' }),
   });
-  await requestPushPending();
   return ok(id, `已存入 ¥${Math.abs(amount)}`);
 }
 

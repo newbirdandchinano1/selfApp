@@ -21,7 +21,7 @@ export const REST_SKIP_TABLES = new Set([
   'notification_inbox',
 ]);
 
-/** 禁止通用写、但可由 api-app-domain 专用接口上传的表（仍进脏表推送） */
+/** 禁止通用写、但可由 api-app-domain 专用接口上传的表（手动清债仍可进脏集合） */
 export const APP_DOMAIN_GENERIC_WRITE_FORBIDDEN = new Set([
   'wish_board_items',
   'memos',
@@ -49,15 +49,15 @@ export function shouldSkipGenericRestUpload(table: string): boolean {
   return false;
 }
 
-/** 启动闸门只统计真正会走推送的表，避免冲不掉的历史行冒充「没网」。 */
+/** 启动闸门/手动清债只统计真正会走推送的表，避免冲不掉的历史行冒充「没网」。 */
 export function isPendingFlushTrackedTable(table: string): boolean {
   return !shouldSkipGenericRestUpload(table) || APP_DOMAIN_GENERIC_WRITE_FORBIDDEN.has(table);
 }
 
 const API_DIRTY_STATE_KEY = 'selfapp:api-dirty-tables-v1';
 
+/** P4.3：仅内存集合，供设置页手动 flush；不再持久化 / 自动 requestPush */
 const apiDirtyTables = new Set<string>();
-let apiPersistTimer: ReturnType<typeof setTimeout> | null = null;
 
 const SQLITE_RESERVED_TABLE_NAMES = new Set(['on', 'off', 'begin', 'end', 'commit', 'rollback']);
 
@@ -71,67 +71,27 @@ export function quoteIdent(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
 }
 
-/** 脏表标记后走 SyncManager 单一队列（不再自建 50ms timer） */
-function scheduleUnifiedPush(): void {
-  void import('@/lib/sync-manager').then(m => m.requestPush());
-}
-
+/**
+ * P4.3：只写入内存脏集合（给 markAllPendingTablesDirty → 手动清债用）。
+ * 不再持久化、不再调度 requestPush。
+ */
 export function markApiTableDirty(table: string): void {
   const t = table.trim();
   if (!t || !isSafeTableName(t)) return;
   if (shouldSkipGenericRestUpload(t) && !APP_DOMAIN_GENERIC_WRITE_FORBIDDEN.has(t)) return;
   if (t.startsWith('sqlite_')) return;
-  // P0-03：单一在线 Outbox（MySQL /api）；Worker 备份不经此队列
   apiDirtyTables.add(t);
   invalidateInflightApiTableFetch(t);
-  schedulePersistApiDirty();
-  scheduleUnifiedPush();
 }
 
-function schedulePersistApiDirty(): void {
-  if (apiPersistTimer) clearTimeout(apiPersistTimer);
-  apiPersistTimer = setTimeout(() => {
-    apiPersistTimer = null;
-    void persistApiDirtyNow();
-  }, 400);
-}
-
-async function persistApiDirtyNow(): Promise<void> {
-  try {
-    const sqlite = [...apiDirtyTables].sort();
-    if (sqlite.length === 0) {
-      await AsyncStorage.removeItem(API_DIRTY_STATE_KEY);
-      return;
-    }
-    await AsyncStorage.setItem(API_DIRTY_STATE_KEY, JSON.stringify({ sqlite }));
-  } catch {
-    /* 非致命 */
-  }
-}
-
+/** P4.3：清空持久化脏键；不再恢复进内存 / 触发推送 */
 export async function hydrateApiDirtyFromStorage(): Promise<void> {
   try {
-    const raw = await AsyncStorage.getItem(API_DIRTY_STATE_KEY);
-    if (!raw) return;
-    const o = JSON.parse(raw) as unknown;
-    if (o && typeof o === 'object' && !Array.isArray(o)) {
-      const sqliteRaw = (o as Record<string, unknown>).sqlite;
-      if (Array.isArray(sqliteRaw)) {
-        for (const x of sqliteRaw) {
-          if (typeof x === 'string' && isSafeTableName(x) && !REST_SKIP_TABLES.has(x)) {
-            apiDirtyTables.add(x);
-          }
-        }
-      }
-    }
-    apiDirtyTables.delete('ON');
-    apiDirtyTables.delete('on');
-    for (const t of REST_SKIP_TABLES) apiDirtyTables.delete(t);
-    if (apiDirtyTables.size > 0) scheduleUnifiedPush();
-    else void persistApiDirtyNow();
+    await AsyncStorage.removeItem(API_DIRTY_STATE_KEY);
   } catch {
     /* ignore */
   }
+  apiDirtyTables.clear();
 }
 
 export function peekApiDirtyTables(): string[] {
@@ -140,10 +100,9 @@ export function peekApiDirtyTables(): string[] {
 
 export function clearApiDirtyTables(tables: Iterable<string>): void {
   for (const t of tables) apiDirtyTables.delete(t);
-  void persistApiDirtyNow();
 }
 
 export function clearAllApiDirtyTables(): void {
   apiDirtyTables.clear();
-  void persistApiDirtyNow();
+  void AsyncStorage.removeItem(API_DIRTY_STATE_KEY).catch(() => {});
 }

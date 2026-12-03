@@ -1,7 +1,6 @@
 /**
- * 阶段 1：上线前冲刷遗留 pending。
- * 首次失败可提示；用户选择进入后不再硬阻断，改由 SyncManager 后台静默推送。
- * 课表 outbox 已拆除，不再作为闸门条件。
+ * P4.1：启动冲刷已退役（不再阻断 / 全量推）。
+ * 设置页「同步残留」仍可手动清历史 pending（直调 flush，不经 SyncManager 推送队列）；P4.3 再拆该入口。
  */
 
 export const PENDING_FLUSH_BLOCK_MESSAGE =
@@ -16,7 +15,7 @@ export type PendingFlushInventory = {
 
 export type PendingFlushResult = {
   ok: boolean;
-  /** 启动时本来就没有待上传数据 */
+  /** 启动时本来就没有待上传数据；或启动冲刷已跳过 */
   skipped: boolean;
   inventoryBefore: PendingFlushInventory;
   inventoryAfter: PendingFlushInventory;
@@ -25,8 +24,7 @@ export type PendingFlushResult = {
 
 export type RunStartupPendingFlushOpts = {
   /**
-   * 失败时是否把 blocked 状态通知给 UI（默认 true）。
-   * 用户已选择进入应用后的后台重试应传 false，避免再次全屏挡住。
+   * @deprecated P4.1 启动冲刷已 no-op，此选项无效。
    */
   blockOnFailure?: boolean;
 };
@@ -70,7 +68,7 @@ function setBlockedFromFailedFlush(blocked: boolean, message?: string | null): v
 }
 
 /**
- * 订阅冲刷失败阻断状态（启动闸门与登录后二次冲刷共用）。
+ * 订阅冲刷失败阻断状态（P4.1 后启动不再阻断；保留 API 以免设置/旧接线报错）。
  */
 export function subscribePendingFlushBlock(listener: BlockListener): () => void {
   blockListeners.add(listener);
@@ -88,7 +86,7 @@ export function isPendingFlushBlocked(): boolean {
   return blockedFromFailedFlush;
 }
 
-/** 清除冲刷失败阻断（用户选择先进入应用时调用）。 */
+/** 清除冲刷失败阻断（兼容旧调用；P4.1 后启动不再置 blocked）。 */
 export function clearPendingFlushBlock(): void {
   setBlockedFromFailedFlush(false);
 }
@@ -105,20 +103,47 @@ export async function collectPendingFlushInventory(): Promise<PendingFlushInvent
   };
 }
 
+/** 设置页 / toast 用：`tasks×2、memos×1`；空则为「无残留」。 */
+export function formatPendingFlushInventoryLine(inventory: PendingFlushInventory): string {
+  if (inventory.total <= 0) return '无残留';
+  const leftover = Object.entries(inventory.tableCounts)
+    .filter(([, n]) => n > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([table, n]) => `${table}×${n}`)
+    .join('、');
+  return leftover || `共 ${inventory.total} 条`;
+}
+
 /**
- * 启动或登录后强制把本地 pending 推到服务器。
- * 失败保持队列；默认通知 UI（可 blockOnFailure:false 改为静默）。
+ * P4.1：启动冲刷退役——不再 mark dirty / requestPush / 阻断 UI。
+ * 仍返回 ok，便于残留调用方与类型兼容。
  */
 export async function runStartupPendingFlush(
-  opts?: RunStartupPendingFlushOpts,
+  _opts?: RunStartupPendingFlushOpts,
 ): Promise<PendingFlushResult> {
-  if (inflight) return inflight;
+  setBlockedFromFailedFlush(false);
+  const empty: PendingFlushInventory = { tableCounts: {}, total: 0 };
+  if (__DEV__) {
+    console.log('[pending-flush] P4.1: 启动冲刷已跳过');
+  }
+  return {
+    ok: true,
+    skipped: true,
+    inventoryBefore: empty,
+    inventoryAfter: empty,
+  };
+}
 
-  const blockOnFailure = opts?.blockOnFailure !== false;
+/**
+ * 设置页手动冲刷：直调 flushApiDirtyTablesNow（不经 SyncManager 推送队列）。
+ * P4.3 拆增量推送实现时再移除此入口。
+ */
+export async function runManualPendingFlush(): Promise<PendingFlushResult> {
+  if (inflight) return inflight;
 
   inflight = (async (): Promise<PendingFlushResult> => {
     const before = await collectPendingFlushInventory();
-    logPendingFlushInventory('启动扫描', before);
+    logPendingFlushInventory('手动扫描', before);
 
     if (before.total === 0) {
       setBlockedFromFailedFlush(false);
@@ -132,22 +157,18 @@ export async function runStartupPendingFlush(
 
     try {
       const { getDatabase } = await import('@/lib/database');
-      const { markAllPendingTablesDirty, slimPendingExtraDataInSqlite } = await import(
-        '@/lib/api-incremental-sync'
-      );
-      const { requestPush } = await import('@/lib/sync-manager');
+      const { markAllPendingTablesDirty, slimPendingExtraDataInSqlite, flushApiDirtyTablesNow } =
+        await import('@/lib/api-incremental-sync');
       if (!(await getDatabase())) {
         throw new Error('本地数据库未就绪，请稍后重试');
       }
       await slimPendingExtraDataInSqlite();
       await markAllPendingTablesDirty();
-      await requestPush({ awaitSync: true, rethrow: true, quiet: true });
+      await flushApiDirtyTablesNow({ rethrow: true });
 
       const after = await collectPendingFlushInventory();
-      logPendingFlushInventory('冲刷后', after);
+      logPendingFlushInventory('手动冲刷后', after);
 
-      // 可上传 pending 数量没有下降：飞行模式/请求被吞掉时不得当成功
-      // 有网时若部分上传成功（after < before），即使 OCC 残留也不按断网拦住
       if (after.total > 0 && after.total >= before.total) {
         const leftover = Object.entries(after.tableCounts)
           .map(([table, n]) => `${table}×${n}`)
@@ -156,14 +177,7 @@ export async function runStartupPendingFlush(
           ? `${PENDING_FLUSH_BLOCK_MESSAGE}\n仍待上传：${leftover}`
           : PENDING_FLUSH_BLOCK_MESSAGE;
         if (__DEV__) {
-          console.warn(
-            '[pending-flush] 冲刷后可上传 pending 未减少',
-            blockOnFailure ? '（可阻断 UI）' : '（后台静默）',
-            after.tableCounts,
-          );
-        }
-        if (blockOnFailure) {
-          setBlockedFromFailedFlush(true, error);
+          console.warn('[pending-flush] 手动冲刷后可上传 pending 未减少', after.tableCounts);
         }
         return {
           ok: false,
@@ -185,17 +199,10 @@ export async function runStartupPendingFlush(
       const after = await collectPendingFlushInventory().catch(
         (): PendingFlushInventory => before,
       );
-      logPendingFlushInventory('冲刷失败', after);
+      logPendingFlushInventory('手动冲刷失败', after);
       const error = formatFlushBlockMessage(e);
       if (__DEV__) {
-        console.warn(
-          '[pending-flush] 冲刷抛错',
-          blockOnFailure ? '（可阻断 UI）' : '（后台静默）',
-          e,
-        );
-      }
-      if (blockOnFailure) {
-        setBlockedFromFailedFlush(true, error);
+        console.warn('[pending-flush] 手动冲刷抛错', e);
       }
       return {
         ok: false,
@@ -213,16 +220,10 @@ export async function runStartupPendingFlush(
 }
 
 /**
- * 登录拿到新 token 后再次冲刷（与启动闸门去重；失败不挡主界面）。
+ * P4.1：登录后冲刷已退役（业务写 server-first；残留靠设置页手动清）。
  */
 export function schedulePendingFlushAfterLogin(): void {
-  void runStartupPendingFlush({ blockOnFailure: false }).then(result => {
-    if (__DEV__) {
-      console.log('[pending-flush] 登录后冲刷', {
-        ok: result.ok,
-        skipped: result.skipped,
-        remaining: result.inventoryAfter.total,
-      });
-    }
-  });
+  if (__DEV__) {
+    console.log('[pending-flush] P4.1: 登录后冲刷已跳过');
+  }
 }

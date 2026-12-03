@@ -39,7 +39,7 @@ import type { ProjectCategoryRow, ProjectRow } from '@/lib/repositories/projects
 import { mergeRewardPointsIntoExtraData, normalizeRewardPoints } from '@/lib/reward-points';
 import { dueDateFromScheduleMeta } from '@/lib/tasks/schedule-inherit';
 import { normalizeRouteParam } from '@/lib/tasks/schedule-picker-bridge';
-import { addProjectEntity, addProjectNameDuplicate, addTaskEntity, bindOwnerNoteImages, ensureOwnerNoteImagesRemote, loadHabitContexts, loadHabits, loadMonthGoals, loadProjectCategories, loadProjects, syncAddProjectCreation } from '@/hooks/tasks/add-project-entity-writes';
+import { addProjectEntity, addProjectNameDuplicate, addTaskEntity, bindOwnerNoteImages, ensureOwnerNoteImagesRemote, loadHabitContexts, loadHabits, loadMonthGoals, loadProjectCategories, loadProjects } from '@/hooks/tasks/add-project-entity-writes';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
@@ -417,7 +417,6 @@ const createProjectRecord = React.useCallback(async () => {
         }) : null
       });
     }
-    await syncAddProjectCreation(seededTasks.length > 0);
     notifyAncestorsDataChanged();
     toast.success(seededTasks.length > 0 ? `已创建 · ${trimmedTitle} · ${seededTasks.length} 个初始任务` : `已创建 · ${trimmedTitle}`);
     router.back();

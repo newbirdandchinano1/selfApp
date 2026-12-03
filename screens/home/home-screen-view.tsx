@@ -270,7 +270,6 @@ export function HomeScreenView({
           timelineEnterAnims={timelineEnterAnimsRef.current}
           dangerColor={colors.danger}
           onPrimaryColor={colors.onPrimary}
-          paperColor={hh.paper}
           onOpenWrapup={() => setDailyWrapupOpen(true)}
           onOpenSuggestMeal={() => setSuggestMealOpen(true)}
           onOpenHistory={() =>
@@ -456,6 +455,6 @@ export function HomeScreenView({
         }}
       />
     </SafeAreaView>
-    </View>
+    </View>
   );
 }

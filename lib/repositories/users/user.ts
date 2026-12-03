@@ -113,13 +113,21 @@ export async function getDefaultUser() {
 
   const computed = computeAgeFromBirthdayIso(withPortrait.birthday);
   if (withPortrait.age !== computed) {
+    // 读路径本地修年龄：不翻 pending，避免打开资料页就造 Outbox 债
     const db = await getDatabase();
-    await db.runAsync(
-      `UPDATE users SET age = ?, updated_at = datetime('now'),
-       sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE id = ?`,
-      [computed, 'default'],
-    );
+    const {
+      beginCloudSqliteDirtyIgnoreBatch,
+      endCloudSqliteDirtyIgnoreBatch,
+    } = await import('@/lib/cloud-sql-dirty-track');
+    beginCloudSqliteDirtyIgnoreBatch();
+    try {
+      await db.runAsync(
+        `UPDATE users SET age = ?, updated_at = datetime('now') WHERE id = ?`,
+        [computed, 'default'],
+      );
+    } finally {
+      endCloudSqliteDirtyIgnoreBatch();
+    }
     notifyDefaultUserUpdated();
     return { ...withPortrait, age: computed };
   }
@@ -155,47 +163,86 @@ export async function updateDefaultUser(input: UpdateDefaultUserInput) {
   await ensureUserColumn('birthday');
   await ensureUserColumn('persona_portrait');
 
+  const current = (await readLocalDefaultUser()) ?? (await ensureLocalDefaultUserSeed());
   const computedAge = computeAgeFromBirthdayIso(input.birthday);
   const personaPortrait =
     input.persona_portrait == null ? null : String(input.persona_portrait).trim().slice(0, 500);
+  const workoutJson = input.workout_days ?? '[]';
+  const restJson = columnSet.has('rest_days')
+    ? serializeWeekDays(deriveRestDaysFromWorkoutDays(parseUserWeekDaysJson(workoutJson)))
+    : undefined;
 
-  const updatable: Array<{ sql: string; value: string | number | null }> = [
-    { sql: 'name = ?', value: input.name },
-    { sql: 'height = ?', value: input.height },
-    { sql: 'weight = ?', value: input.weight },
-    { sql: 'age = ?', value: computedAge },
-  ];
-  if (input.avatar_uri !== undefined) {
-    updatable.push({ sql: 'avatar_uri = ?', value: input.avatar_uri ?? null });
-  }
-  if (columnSet.has('persona_portrait')) {
-    updatable.push({ sql: 'persona_portrait = ?', value: personaPortrait });
-  }
-  if (columnSet.has('gender')) updatable.push({ sql: 'gender = ?', value: input.gender });
-  if (columnSet.has('lifestyle')) updatable.push({ sql: 'lifestyle = ?', value: input.lifestyle });
-  if (columnSet.has('goal')) updatable.push({ sql: 'goal = ?', value: input.goal });
-  if (columnSet.has('workout_days')) {
-    const workoutJson = input.workout_days ?? '[]';
-    updatable.push({ sql: 'workout_days = ?', value: workoutJson });
-    if (columnSet.has('rest_days')) {
-      const rest = deriveRestDaysFromWorkoutDays(parseUserWeekDaysJson(workoutJson));
-      updatable.push({ sql: 'rest_days = ?', value: serializeWeekDays(rest) });
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM users WHERE id = ? LIMIT 1`, ['default']);
+
+  const payload = attachPushOccFields({
+    id: 'default',
+    name: input.name,
+    height: input.height,
+    weight: input.weight,
+    age: computedAge,
+    avatar_uri: input.avatar_uri !== undefined ? (input.avatar_uri ?? null) : current.avatar_uri,
+    persona_portrait: columnSet.has('persona_portrait')
+      ? personaPortrait
+      : (current.persona_portrait ?? null),
+    gender: columnSet.has('gender') ? input.gender : (current.gender ?? null),
+    lifestyle: columnSet.has('lifestyle') ? input.lifestyle : (current.lifestyle ?? null),
+    goal: columnSet.has('goal') ? input.goal : (current.goal ?? null),
+    workout_days: columnSet.has('workout_days') ? workoutJson : (current.workout_days ?? '[]'),
+    rest_days: columnSet.has('rest_days')
+      ? (restJson ?? current.rest_days ?? '[]')
+      : (current.rest_days ?? null),
+    birthday: columnSet.has('birthday') ? (input.birthday ?? null) : (current.birthday ?? null),
+    created_at: current.created_at,
+    updated_at: new Date().toISOString(),
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('users', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('users', 'default', payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('users', 'default', payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('users', payload);
+      }
     }
+    assertCrudRowPersisted(serverRow, '个人资料');
+    await hydrateLocalFromServerRow('users', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('个人资料', e);
   }
-  if (columnSet.has('birthday')) updatable.push({ sql: 'birthday = ?', value: input.birthday ?? null });
-
-  const assignments = [
-    ...updatable.map((f) => f.sql),
-    "updated_at = datetime('now')",
-    "sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END",
-  ].join(', ');
-  const values = [...updatable.map((f) => f.value), 'default'];
-  await db.runAsync(
-    `UPDATE users
-     SET ${assignments}
-     WHERE id = ?`,
-    values
-  );
+  invalidateInflightApiTableFetch('users');
 
   const weightNum = Number(input.weight);
   if (Number.isFinite(weightNum) && weightNum > 0) {

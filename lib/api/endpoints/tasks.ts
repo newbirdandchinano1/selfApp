@@ -1,5 +1,5 @@
 /**
- * 任务域专用 endpoints：青蛙 / catalog / calendar / bootstrap / habits / heatmap / overview / projects。
+ * 任务域专用 endpoints：青蛙 / catalog / calendar / bootstrap / habits / heatmap / overview / projects / edit。
  */
 import { apiRequest } from '@/lib/api/http';
 import { buildQuery, type ApiListPagination } from '@/lib/api/query';
@@ -9,6 +9,85 @@ import type {
   TasksCalendarGridResponse,
   TasksCalendarResponse,
 } from '@/lib/tasks/tasks-calendar-data';
+
+/** 编辑任务页 PATCH：只传变更字段（与后端白名单对齐） */
+export type EditTaskPatchBody = {
+  title?: string;
+  description?: string | null;
+  note?: string | null;
+  status?: string;
+  priority?: number;
+  due_date?: string | null;
+  completed_at?: string | null;
+  extra_data?: string | null;
+  mutation_id?: string;
+  expected_rev?: number;
+  mutationId?: string;
+  expectedRev?: number;
+};
+
+/** GET/PUT `/api/app/pages/tasks/day-boundary` 响应 */
+export type DayBoundarySettingsPayload = {
+  configured: { hour: number; minute: number };
+  pages: Array<'health' | 'tasks' | 'finance' | 'review'>;
+  tasksEffective: { hour: number; minute: number };
+  keys: { boundary: string; pages: string };
+};
+
+export type DayBoundaryPutBody = {
+  hour?: number;
+  minute?: number;
+  pages?: Array<'health' | 'tasks' | 'finance' | 'review'> | string[];
+  /** 只改时刻，不碰 pages */
+  boundaryOnly?: boolean;
+  mutation_id?: string;
+  mutationId?: string;
+};
+
+/** GET /api/app/pages/tasks/day-boundary */
+export async function apiGetDayBoundarySettings(opts?: {
+  signal?: AbortSignal;
+}): Promise<DayBoundarySettingsPayload> {
+  return apiRequest<DayBoundarySettingsPayload>('/api/app/pages/tasks/day-boundary', {
+    method: 'GET',
+    signal: opts?.signal,
+  });
+}
+
+/**
+ * PUT /api/app/pages/tasks/day-boundary — 专用日界写（写入 app_settings 并打 Change Log）。
+ */
+export async function apiPutDayBoundarySettings(
+  body: DayBoundaryPutBody,
+  opts?: { signal?: AbortSignal },
+): Promise<DayBoundarySettingsPayload> {
+  return apiRequest<DayBoundarySettingsPayload>('/api/app/pages/tasks/day-boundary', {
+    method: 'PUT',
+    body,
+    signal: opts?.signal,
+    maxAttempts: 2,
+  });
+}
+
+/**
+ * PATCH /api/app/pages/tasks/item/:id — 编辑页专用部分更新（非通用 CRUD）。
+ * 单次超时 PAGE_API_TIMEOUTS_MS.editTaskSave；写超时不重试。
+ */
+export async function apiPatchEditTask(
+  taskId: string,
+  body: EditTaskPatchBody,
+  opts?: { signal?: AbortSignal },
+): Promise<Record<string, unknown>> {
+  const id = encodeURIComponent(String(taskId ?? '').trim());
+  return apiRequest<Record<string, unknown>>(`/api/app/pages/tasks/item/${id}`, {
+    method: 'PATCH',
+    body,
+    signal: opts?.signal,
+    perAttemptTimeoutMs: PAGE_API_TIMEOUTS_MS.editTaskSave,
+    // 写：超时不重试；429/503 最多再试 1 次，避免一直转圈
+    maxAttempts: 2,
+  });
+}
 
 export type FrogCandidateApiItem = {
   kind: 'task' | 'project';
@@ -94,6 +173,7 @@ export async function apiPostFrogAssign(body: {
   return data;
 }
 
+/** 与 self_app_back/src/schemas/tasks-catalog.ts（S7）对齐；消费端仍容忍缺键 */
 export type TasksCatalogTableVersion = {
   count?: number;
   version?: string | null;
@@ -102,6 +182,7 @@ export type TasksCatalogTableVersion = {
 
 export type TasksCatalogMeta = {
   serverTime?: string;
+  syncMode?: 'full' | 'delta';
   /** false 时 APP 应跳过 catalog 写入并降级逐表 List */
   catalogComplete?: boolean;
   tablesVersion?: Record<string, TasksCatalogTableVersion>;

@@ -8,7 +8,12 @@ import {
 } from '@/lib/repositories/points/points';
 import { getDatabase } from '@/lib/database';
 
-export type PointsRewardRefType = 'habit' | 'task' | 'project';
+export type PointsRewardRefType =
+  | 'habit'
+  | 'task'
+  | 'project'
+  | 'life_road_node'
+  | 'life_road_acceptance';
 
 async function sumLedgerDeltaForRef(refType: string, refId: string): Promise<number> {
   const db = await getDatabase();
@@ -34,6 +39,15 @@ async function resolveExtraData(opts: {
   if (opts.refType === 'project') {
     const row = await getProjectById(opts.refId);
     return row?.extra_data ?? null;
+  }
+  if (opts.refType === 'life_road_node') {
+    const { getLifeRoadNodeById } = await import('@/lib/repositories/life-road/life-road-node');
+    const row = await getLifeRoadNodeById(opts.refId);
+    return row?.extra_data ?? null;
+  }
+  if (opts.refType === 'life_road_acceptance') {
+    // 验收分值存在条目上，调用方应传入 points / 临时 extraData
+    return null;
   }
   const { getHabitById } = await import('@/lib/repositories/habits/habit');
   const row = await getHabitById(opts.refId);

@@ -29,6 +29,8 @@ export {
   hasWishBoardRedeemConditions,
   isProjectRedeemConditionMet,
   isTaskRedeemConditionMet,
+  isLifeRoadNodeRedeemConditionMet,
+  isLifeRoadAcceptanceRedeemConditionMet,
   isProjectBoundTask,
   isTodoBoundTask,
   formatWishBoardRedeemConditionsSummary,
@@ -39,4 +41,5 @@ export {
   loadWishBoardCurrentNetWorth,
   evaluateWishBoardRedeemEligibility,
   assertWishBoardRedeemEligible,
+  findLifeRoadAcceptanceAcrossNodes,
 } from './wish-board-redeem-conditions-evaluate';

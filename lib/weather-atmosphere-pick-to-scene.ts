@@ -18,6 +18,8 @@ export function weatherAtmospherePickToScene(
       return 'overcast';
     case 'fog':
       return 'fog';
+    case 'haze':
+      return 'haze';
     case 'rain-light':
     case 'rain':
     case 'rain-heavy':

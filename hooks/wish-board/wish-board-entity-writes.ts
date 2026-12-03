@@ -10,6 +10,7 @@ import {
   getPointsBalance,
   getPointsEarnedThisMonth,
 } from '@/lib/repositories/points/points';
+import { getLifeRoadNodes } from '@/lib/repositories/life-road';
 import { getProjects } from '@/lib/repositories/projects/project';
 import { buildTaskTreeFromRows, getTasks, type TaskTreeNode } from '@/lib/repositories/tasks/task';
 import { getDefaultUser } from '@/lib/repositories/users/user';
@@ -101,6 +102,12 @@ export async function loadWishBoardProjects(...args: Parameters<typeof getProjec
 
 export async function loadWishBoardTasks(...args: Parameters<typeof getTasks>) {
   return getTasks(...args);
+}
+
+export async function loadWishBoardLifeRoadNodes(
+  ...args: Parameters<typeof getLifeRoadNodes>
+) {
+  return getLifeRoadNodes(...args);
 }
 
 export async function loadWishBoardDefaultUser(

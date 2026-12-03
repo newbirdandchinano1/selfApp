@@ -47,6 +47,7 @@ import {
   countIncompleteDescendantTasks,
   createTaskEntity,
   deleteTaskEntity,
+  EditTaskSaveTimeoutError,
   ensureOwnerNoteImagesRemote,
   insertTaskExecutionEventEntity,
   isTaskShelvedStatus,
@@ -55,11 +56,10 @@ import {
   loadHabits,
   loadProjectById,
   loadTaskById,
-  markTaskTablesDirty,
   mergeBoundHabitIdsIntoExtraData,
   mergeProgressCountersIntoExtraDataString,
   normalizeTaskPriority,
-  pushTaskSync,
+  patchEditTaskEntity,
   releaseOwnerNoteImagesRemoved,
   resyncTaskDeadlineReminder,
   stampProgressCountersSinceYmd,
@@ -73,6 +73,7 @@ import {
   type TaskRow,
   type TaskStatus,
 } from '@/hooks/tasks/edit-task-entity-writes';
+import type { UpdateTaskInput } from '@/lib/repositories/tasks/task.types';
 import {
   buildFormSnapshotFromFields,
   fromTaskPriority,
@@ -143,9 +144,45 @@ export type SaveEditTaskOk = {
 
 export type SaveEditTaskFail = {
   ok: false;
-  reason: 'empty_title' | 'counters' | 'error';
+  reason: 'empty_title' | 'counters' | 'timeout' | 'error';
   message?: string;
 };
+
+function sameTaskField(a: unknown, b: unknown): boolean {
+  if (a == null && b == null) return true;
+  if (a == null || b == null) return false;
+  return String(a) === String(b);
+}
+
+/** 相对 snapshot 只收集变更字段，供专用 PATCH（禁止整行覆写） */
+function buildChangedEditTaskPatch(
+  snapshot: TaskRow,
+  next: {
+    title: string;
+    description: string | null;
+    note: string | null;
+    status: TaskStatus;
+    priority: number;
+    due_date: string | null;
+    completed_at?: string | null;
+    extra_data: string | null;
+  },
+): UpdateTaskInput {
+  const patch: UpdateTaskInput = {};
+  if (!sameTaskField(snapshot.title, next.title)) patch.title = next.title;
+  if (!sameTaskField(snapshot.description, next.description)) patch.description = next.description;
+  if (!sameTaskField(snapshot.note, next.note)) patch.note = next.note;
+  if (!sameTaskField(snapshot.status, next.status)) patch.status = next.status;
+  if (normalizeTaskPriority(snapshot.priority) !== normalizeTaskPriority(next.priority)) {
+    patch.priority = normalizeTaskPriority(next.priority);
+  }
+  if (!sameTaskField(snapshot.due_date, next.due_date)) patch.due_date = next.due_date;
+  if (next.completed_at !== undefined && !sameTaskField(snapshot.completed_at, next.completed_at)) {
+    patch.completed_at = next.completed_at;
+  }
+  if (!sameTaskField(snapshot.extra_data, next.extra_data)) patch.extra_data = next.extra_data;
+  return patch;
+}
 
 export type SaveEditTaskResult = SaveEditTaskOk | SaveEditTaskFail;
 
@@ -219,7 +256,6 @@ export async function applyEditTaskParentChange(input: {
 }): Promise<{ parent: TaskRow | null; parentDateLimit: DateLimitYmd }> {
   const { taskId, nextParentId, projectDateLimit } = input;
   await updateTaskEntity(taskId, { parent_task_id: nextParentId });
-  await pushTaskSync();
 
   if (!nextParentId) {
     return { parent: null, parentDateLimit: {} };
@@ -377,7 +413,7 @@ export async function saveEditTask(input: SaveEditTaskInput): Promise<SaveEditTa
         ? null
         : undefined;
 
-    await updateTaskEntity(taskId, {
+    const nextFields = {
       title: trimmedTitle,
       description: acceptanceText || null,
       note: noteToSave,
@@ -386,7 +422,12 @@ export async function saveEditTask(input: SaveEditTaskInput): Promise<SaveEditTa
       due_date: dueDate,
       completed_at: nextCompletedAt,
       extra_data: mergedExtra,
-    });
+    };
+    const changedPatch = buildChangedEditTaskPatch(snapshot, nextFields);
+    // 专用 PATCH：只提交变更字段；无变更则跳过远端（本地副作用仍可跑）
+    if (Object.keys(changedPatch).length > 0) {
+      await patchEditTaskEntity(taskId, changedPatch);
+    }
     await bindOwnerNoteImages({ table: 'tasks', id: taskId }, nextNoteImages);
     await releaseOwnerNoteImagesRemoved(previousNoteImages, nextNoteImages);
 
@@ -408,24 +449,22 @@ export async function saveEditTask(input: SaveEditTaskInput): Promise<SaveEditTa
     const wasTerminal = isTaskTerminalStatus(prevStatus);
     const nowTerminal = isTaskTerminalStatus(nextStatus);
     if (prevStatus !== nextStatus && wasTerminal !== nowTerminal) {
-      try {
-        await cascadeParentTaskStatusAfterChildChange(taskId, nowTerminal);
-      } catch (cascadeErr) {
+      // 级联父任务仍可能打远端；不阻塞保存成功路径（主任务已专用 PATCH）
+      void cascadeParentTaskStatusAfterChildChange(taskId, nowTerminal).catch((cascadeErr) => {
         console.warn('级联更新父任务状态失败', cascadeErr);
-      }
+      });
     }
 
-    if (!snapshot.parent_task_id) {
-      await markTaskTablesDirty();
-    }
     const parentFrame = mergeDateLimit(scheduleMetaToDateLimit(meta), {
       end: toYmd(dueDate ?? undefined) ?? undefined,
     });
     const tightenFrame = mergeDateLimit(parentFrame, projectDateLimit);
     if (!nextInheritsSchedule && !shelving) {
-      await tightenDescendantTasks(taskId, tightenFrame);
+      // 子任务收紧走服务器优先；失败不阻塞主任务已保存成功
+      void tightenDescendantTasks(taskId, tightenFrame).catch((tightenErr) => {
+        console.warn('收紧子任务日程失败', tightenErr);
+      });
     }
-    await pushTaskSync();
 
     try {
       await resyncTaskDeadlineReminder(taskId);
@@ -489,10 +528,19 @@ export async function saveEditTask(input: SaveEditTaskInput): Promise<SaveEditTa
     };
   } catch (error) {
     console.warn('更新任务失败', error);
+    if (error instanceof EditTaskSaveTimeoutError || /保存超时|请求超时|AbortError/i.test(
+      error instanceof Error ? error.message : String(error),
+    )) {
+      return {
+        ok: false,
+        reason: 'timeout',
+        message: '保存超时，请检查网络后重试。',
+      };
+    }
     const detail = formatWriteError(error, '任务保存失败，请稍后重试。');
     const syncHint = /同步|服务器|网络|登录/i.test(detail)
       ? detail
-      : `${detail} 若仅本机已保存，请检查网络与登录状态后重试。`;
+      : `${detail} 请检查网络与登录状态后重试。`;
     return { ok: false, reason: 'error', message: syncHint };
   }
 }

@@ -54,14 +54,15 @@ check('中文：雪 / 雨夹雪 / 冰雹 → snow', () => {
   assert.equal(resolveWeatherSceneKey({ text: '冰雹' }), 'snow');
 });
 
-check('中文：雾 / 霾 / 沙 / 尘 → fog', () => {
+check('中文：雾 → fog；霾 / 沙 / 尘 → haze', () => {
   assert.equal(resolveWeatherSceneKey({ text: '雾' }), 'fog');
-  assert.equal(resolveWeatherSceneKey({ text: '霾' }), 'fog');
-  assert.equal(resolveWeatherSceneKey({ text: '沙尘' }), 'fog');
-  assert.equal(resolveWeatherSceneKey({ text: '浮尘' }), 'fog');
+  assert.equal(resolveWeatherSceneKey({ text: '薄雾' }), 'fog');
+  assert.equal(resolveWeatherSceneKey({ text: '霾' }), 'haze');
+  assert.equal(resolveWeatherSceneKey({ text: '沙尘' }), 'haze');
+  assert.equal(resolveWeatherSceneKey({ text: '浮尘' }), 'haze');
 });
 
-check('英文：clear / cloudy / overcast / rain / snow / fog', () => {
+check('英文：clear / cloudy / overcast / rain / snow / fog / haze', () => {
   assert.equal(resolveWeatherSceneKey({ text: 'Sunny' }), 'clear');
   assert.equal(resolveWeatherSceneKey({ text: 'Clear' }), 'clear');
   assert.equal(resolveWeatherSceneKey({ text: 'Partly cloudy' }), 'cloudy');
@@ -73,7 +74,8 @@ check('英文：clear / cloudy / overcast / rain / snow / fog', () => {
   assert.equal(resolveWeatherSceneKey({ text: 'Sleet' }), 'snow');
   assert.equal(resolveWeatherSceneKey({ text: 'Mist' }), 'fog');
   assert.equal(resolveWeatherSceneKey({ text: 'Fog' }), 'fog');
-  assert.equal(resolveWeatherSceneKey({ text: 'Haze' }), 'fog');
+  assert.equal(resolveWeatherSceneKey({ text: 'Haze' }), 'haze');
+  assert.equal(resolveWeatherSceneKey({ text: 'Dust' }), 'haze');
 });
 
 check('icon：和风码优先于空文案', () => {
@@ -83,6 +85,8 @@ check('icon：和风码优先于空文案', () => {
   assert.equal(resolveWeatherSceneKey({ text: '', icon: '305' }), 'rain');
   assert.equal(resolveWeatherSceneKey({ text: '', icon: '400' }), 'snow');
   assert.equal(resolveWeatherSceneKey({ text: '', icon: '501' }), 'fog');
+  assert.equal(resolveWeatherSceneKey({ text: '', icon: '502' }), 'haze');
+  assert.equal(resolveWeatherSceneKey({ text: '', icon: '504' }), 'haze');
 });
 
 check('icon：WeatherAPI code', () => {
@@ -109,6 +113,7 @@ check('日夜跟随主题 scheme', () => {
 check('isWeatherSceneKey', () => {
   assert.equal(isWeatherSceneKey('clear'), true);
   assert.equal(isWeatherSceneKey('rain'), true);
+  assert.equal(isWeatherSceneKey('haze'), true);
   assert.equal(isWeatherSceneKey('windy'), false);
   assert.equal(isWeatherSceneKey(null), false);
 });

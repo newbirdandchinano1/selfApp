@@ -1,5 +1,6 @@
 import type { WishBoardRedeemConditions } from '@/hooks/wish-board/wish-board-entity-writes';
 import type { HabitRow } from '@/lib/repositories/habits/habit.types';
+import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import type { ProjectRow } from '@/lib/repositories/projects/project.types';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import type { WishBoardWishType } from '@/lib/repositories/wish-board/wish-board.types';
@@ -32,6 +33,7 @@ export type Props = {
   projects: ProjectRow[];
   tasks: TaskRow[];
   habits?: HabitRow[];
+  lifeRoadNodes?: LifeRoadNodeRow[];
   currentNetWorth?: number | null;
   conditionsLoading?: boolean;
   saving?: boolean;

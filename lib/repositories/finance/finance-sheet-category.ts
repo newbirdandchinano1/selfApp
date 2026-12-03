@@ -104,11 +104,13 @@ export async function createFinanceSheetCustomCategory(
     icon: iconName,
   });
 
-  await db.runAsync(
-    `INSERT INTO finance_flow_categories (
-      id, name, parent_id, sort_order, is_builtin, created_at, updated_at, sync_status, extra_data
-    ) VALUES (?, ?, NULL, ?, 0, datetime('now'), datetime('now'), 'pending_create', ?)`,
-    [id, trimmed, nextSort, extra_data],
-  );
+  const { createFinanceFlowCategory } = await import('./finance-categories');
+  await createFinanceFlowCategory({
+    id,
+    name: trimmed,
+    sort_order: nextSort,
+    is_builtin: 0,
+    extra_data,
+  });
   return id;
 }

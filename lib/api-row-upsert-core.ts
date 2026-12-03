@@ -6,6 +6,7 @@ import {
     apiUpdateRecord,
     isDuplicateRecordApiError,
 } from '@/lib/api-client';
+import { isGenericWriteForbiddenApiError } from '@/lib/api/http-errors';
 import { isApiGenericWriteForbidden } from '@/lib/api-allowed-tables';
 import { shouldPreserveForeignKeyOnUpload } from '@/lib/api-fk-preserve';
 import { isAbortError } from '@/lib/cloud-fetch-retry';
@@ -38,15 +39,10 @@ async function upsertPointsWalletRowToApi(
 
 /** 后端 403 / 客户端拦截：高危表禁止通用写（或专用接口未覆盖该操作） */
 function isGenericWriteForbiddenClientError(err: unknown): boolean {
+  if (isGenericWriteForbiddenApiError(err)) return true;
   if (!(err instanceof Error)) return false;
+  // TODO(S3): 本地跳过文案回退
   if (/禁止通过通用 CRUD|App domain fallback/i.test(err.message)) return true;
-  if (
-    err instanceof ApiRequestError &&
-    err.httpStatus === 403 &&
-    /禁止通过|专用业务|writeForbidden/i.test(err.message)
-  ) {
-    return true;
-  }
   return false;
 }
 

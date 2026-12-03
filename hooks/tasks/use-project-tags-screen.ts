@@ -19,7 +19,6 @@ import {
 } from '@/lib/repositories/projects/project-tag';
 import type { ProjectTagRow, TagDomain } from '@/lib/repositories/projects/project-tag.types';
 import { DEFAULT_PROJECT_TAG_COLOR } from '@/lib/repositories/projects/project-tag.types';
-import { flushPendingTables } from '@/lib/services/page-dirty-push';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -195,17 +194,6 @@ export function useProjectTagsScreen(): ProjectTagsScreenModel {
       setEditorVisible(false);
       await load();
       toast.success('已保存');
-      try {
-        const tagSyncTables = ['tags', 'tag_links'];
-        await flushPendingTables(tagSyncTables, {
-          awaitSync: true,
-          rethrow: true,
-          quiet: true,
-          onlyTables: tagSyncTables,
-        });
-      } catch (syncErr) {
-        console.warn('标签保存后同步失败', syncErr);
-      }
     } catch (err) {
       console.warn('保存标签失败', err);
       toast.error(formatWriteError(err, '标签保存失败，请稍后重试。'));
@@ -220,17 +208,6 @@ export function useProjectTagsScreen(): ProjectTagsScreenModel {
       setPendingDeleteId(null);
       await load();
       toast.success('已删除');
-      try {
-        const tagSyncTables = ['tags', 'tag_links'];
-        await flushPendingTables(tagSyncTables, {
-          awaitSync: true,
-          rethrow: true,
-          quiet: true,
-          onlyTables: tagSyncTables,
-        });
-      } catch (syncErr) {
-        console.warn('标签删除后同步失败', syncErr);
-      }
     } catch (err) {
       console.warn('删除标签失败', err);
       toast.error(formatWriteError(err, '标签删除失败，请稍后重试。'));

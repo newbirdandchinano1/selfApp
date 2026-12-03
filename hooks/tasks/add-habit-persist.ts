@@ -10,7 +10,6 @@ import type { TaskRepeatPeriod } from '@/lib/repositories/habits/habit-task-peri
 import {
   cancelHabitReminder,
   deleteHabitEntity,
-  flushHabitCreation,
   getCheckInsByHabit,
   loadHabitById,
   loadHabitContexts,
@@ -114,7 +113,6 @@ export async function saveAddHabit(input: SaveAddHabitInput): Promise<SaveAddHab
       });
       savedHabitId = id;
     }
-    await flushHabitCreation();
   } catch (err) {
     return { ok: false, reason: 'write', error: err };
   }
@@ -165,7 +163,6 @@ export async function deleteAddHabit(
 ): Promise<{ ok: true } | { ok: false; error: unknown }> {
   try {
     await deleteHabitEntity(habitId);
-    await flushHabitCreation();
     void cancelHabitReminder(habitId);
     return { ok: true };
   } catch (error) {

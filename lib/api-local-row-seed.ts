@@ -198,6 +198,12 @@ async function sanitizeRecipeItemRowForLocalSeed(
 ): Promise<Record<string, unknown>> {
   const next = { ...row };
   await preserveFkColumnWhenMissing(next, 'category_id', 'recipe_categories', allowNetwork);
+  // 专用接口 formatRecipe 常返回已 parse 的数组；本地列是 TEXT
+  if ('ingredients_json' in next) next.ingredients_json = stringifyJsonField(next.ingredients_json);
+  if ('steps_json' in next) next.steps_json = stringifyJsonField(next.steps_json);
+  delete next.category;
+  delete next.version;
+  delete next.deleted_at;
   return next;
 }
 

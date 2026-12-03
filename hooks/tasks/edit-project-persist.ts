@@ -13,10 +13,6 @@ import {
   type AcceptanceCriterionItem,
 } from '@/lib/acceptance-criteria';
 import {
-  beginCloudSqliteDirtyIgnoreBatch,
-  endCloudSqliteDirtyIgnoreBatch,
-} from '@/lib/cloud-sql-dirty-track';
-import {
   DEFAULT_PROJECT_ICON,
   DEFAULT_TODO_ICON,
   mergeIconIntoExtraObject,
@@ -85,9 +81,7 @@ import type { TaskTreeNode } from '@/lib/repositories/tasks/task';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import {
   applyInheritedScheduleToProjectTasks,
-  beginProjectDbTransaction,
   bindOwnerNoteImages,
-  commitProjectDbTransaction,
   countIncompleteProjectTasks,
   createTaskEntity,
   deleteProjectEntity,
@@ -100,12 +94,7 @@ import {
   loadProjects,
   loadRecentExecutionEvents,
   loadTasksByProjectId,
-  markProjectDeleteTablesDirty,
-  markProjectSaveTablesDirty,
-  pushProjectDeleteSync,
-  pushProjectSaveSync,
   releaseOwnerNoteImagesRemoved,
-  rollbackProjectDbTransaction,
   updateProjectEntity,
   updateTaskEntity,
 } from '@/hooks/tasks/edit-project-entity-writes';
@@ -365,17 +354,13 @@ export async function saveEditProject(input: SaveEditProjectInput): Promise<Save
     input.progressCounters,
   );
 
-  let committed = false;
   let nextNoteImages = input.isLongTermProject ? [] : [...input.noteImageUris];
   let nextExtraAfterTasks = '';
 
-  beginCloudSqliteDirtyIgnoreBatch();
   try {
-    await beginProjectDbTransaction();
     const normalizedCategoryId = input.categoryTouched
       ? resolveProjectCategoryIdForSave(input.selectedCategoryId, input.snapshotCategoryId, true)
       : null;
-    const writeOpts = { deferSync: true as const };
     const scheduleToSave = ensureProjectScheduleMetaForSave(input.scheduleMeta, input.deadlineText);
     const previousNoteImages = parseNoteImageUrisFromObject(
       input.projectExtraData as Record<string, unknown>,
@@ -513,19 +498,16 @@ export async function saveEditProject(input: SaveEditProjectInput): Promise<Save
           !isProjectSubtaskUnchanged(existingTask, subtask, parent_task_id) ||
           existingTask.priority !== projectPriorityValue
         ) {
-          await updateTaskEntity(subtask.id, payload, writeOpts);
+          await updateTaskEntity(subtask.id, payload);
           await bindOwnerNoteImages({ table: 'tasks', id: subtask.id }, nextTaskNoteImages);
           await releaseOwnerNoteImagesRemoved(previousTaskNoteImages, nextTaskNoteImages);
         }
       } else {
-        await createTaskEntity(
-          {
-            id: subtask.id,
-            ...payload,
-            category_id: null,
-          },
-          writeOpts,
-        );
+        await createTaskEntity({
+          id: subtask.id,
+          ...payload,
+          category_id: null,
+        });
         if (nextTaskNoteImages.length > 0) {
           await bindOwnerNoteImages({ table: 'tasks', id: subtask.id }, nextTaskNoteImages);
         }
@@ -535,7 +517,7 @@ export async function saveEditProject(input: SaveEditProjectInput): Promise<Save
     for (const [tid, existingTask] of existingTaskById) {
       if (editedSubtaskIds.has(tid)) continue;
       if (existingTask.priority !== projectPriorityValue) {
-        await updateTaskEntity(tid, { priority: projectPriorityValue }, writeOpts);
+        await updateTaskEntity(tid, { priority: projectPriorityValue });
       }
     }
     const scheduleForInherit = scheduleMetaHasConcreteDates(scheduleToSave)
@@ -544,49 +526,23 @@ export async function saveEditProject(input: SaveEditProjectInput): Promise<Save
         ? resolveInheritedDefaultSchedule(scheduleToSave, projectFrame)
         : null;
     if (scheduleForInherit) {
-      await applyInheritedScheduleToProjectTasks(input.projectId, scheduleForInherit, writeOpts);
+      await applyInheritedScheduleToProjectTasks(input.projectId, scheduleForInherit);
     }
-    await commitProjectDbTransaction();
-    committed = true;
   } catch (error) {
-    try {
-      await rollbackProjectDbTransaction();
-    } catch {
-      /* 无活动事务时 ROLLBACK 可能失败，忽略 */
-    }
     return { ok: false, stage: 'write', error };
-  } finally {
-    endCloudSqliteDirtyIgnoreBatch();
-  }
-
-  if (!committed) return { ok: false, stage: 'write' };
-
-  let syncFailed = false;
-  try {
-    await markProjectSaveTablesDirty();
-    await pushProjectSaveSync();
-  } catch (syncErr) {
-    console.warn('项目保存后同步到服务器失败', syncErr);
-    syncFailed = true;
   }
 
   return {
     ok: true,
     nextNoteImages,
     nextExtraData: parseProjectExtraData(nextExtraAfterTasks),
-    syncFailed,
+    syncFailed: false,
   };
 }
 
 export async function deleteEditProject(projectId: string): Promise<{ ok: true } | { ok: false; error: unknown }> {
   try {
     await deleteProjectEntity(projectId);
-    try {
-      await markProjectDeleteTablesDirty();
-      await pushProjectDeleteSync();
-    } catch (syncErr) {
-      console.warn('项目删除后同步到服务器失败', syncErr);
-    }
     return { ok: true };
   } catch (error) {
     return { ok: false, error };

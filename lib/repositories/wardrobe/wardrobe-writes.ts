@@ -59,6 +59,25 @@ async function upsertMany(table: string, rows: unknown[]) {
   );
 }
 
+/** API 删除已确认后硬删本地；禁止留下 pending_delete 进 Outbox 库存 */
+async function hardDeleteLocalAfterApi(
+  statements: Array<{ sql: string; params: unknown[] }>,
+): Promise<void> {
+  const {
+    beginCloudSqliteDirtyIgnoreBatch,
+    endCloudSqliteDirtyIgnoreBatch,
+  } = await import('@/lib/cloud-sql-dirty-track');
+  const db = await getDatabase();
+  beginCloudSqliteDirtyIgnoreBatch();
+  try {
+    for (const s of statements) {
+      await db.runAsync(s.sql, s.params);
+    }
+  } finally {
+    endCloudSqliteDirtyIgnoreBatch();
+  }
+}
+
 export type WardrobeWriteResult = { ok: boolean; id?: string; error?: string };
 
 export type CreateWardrobeItemInput = {
@@ -211,15 +230,13 @@ export async function deleteWardrobeItem(id: string): Promise<WardrobeWriteResul
   if (!itemId) return { ok: false, error: '缺少单品 id' };
   try {
     await apiWardrobeDeleteItem(itemId);
-    const db = await getDatabase();
-    await db.runAsync(
-      `UPDATE wardrobe_items SET sync_status = 'pending_delete', updated_at = datetime('now') WHERE id = ?`,
-      [itemId],
-    );
-    await db.runAsync(
-      `UPDATE wardrobe_outfit_items SET sync_status = 'pending_delete', updated_at = datetime('now') WHERE item_id = ?`,
-      [itemId],
-    );
+    await hardDeleteLocalAfterApi([
+      {
+        sql: `DELETE FROM wardrobe_outfit_items WHERE item_id = ?`,
+        params: [itemId],
+      },
+      { sql: `DELETE FROM wardrobe_items WHERE id = ?`, params: [itemId] },
+    ]);
     return { ok: true, id: itemId };
   } catch (e) {
     return { ok: false, error: errMsg(e) };
@@ -277,11 +294,9 @@ export async function deleteWardrobeCategory(id: string): Promise<WardrobeWriteR
   if (catId === 'wcat_uncategorized') return { ok: false, error: '「未分类」不可编辑' };
   try {
     await apiWardrobeDeleteCategory(catId);
-    const db = await getDatabase();
-    await db.runAsync(
-      `UPDATE wardrobe_categories SET sync_status = 'pending_delete', updated_at = datetime('now') WHERE id = ?`,
-      [catId],
-    );
+    await hardDeleteLocalAfterApi([
+      { sql: `DELETE FROM wardrobe_categories WHERE id = ?`, params: [catId] },
+    ]);
     return { ok: true, id: catId };
   } catch (e) {
     return { ok: false, error: errMsg(e) };
@@ -343,11 +358,12 @@ export async function updateWardrobeOutfit(
     await upsert('wardrobe_outfits', row);
     const detail = await apiWardrobeGetOutfit(outfitId);
     const links = asRecordList(detail.outfit_items);
-    const db = await getDatabase();
-    await db.runAsync(
-      `UPDATE wardrobe_outfit_items SET sync_status = 'pending_delete', updated_at = datetime('now') WHERE outfit_id = ?`,
-      [outfitId],
-    );
+    await hardDeleteLocalAfterApi([
+      {
+        sql: `DELETE FROM wardrobe_outfit_items WHERE outfit_id = ?`,
+        params: [outfitId],
+      },
+    ]);
     await upsertMany('wardrobe_outfit_items', links);
     return { ok: true, id: outfitId };
   } catch (e) {
@@ -360,15 +376,13 @@ export async function deleteWardrobeOutfit(id: string): Promise<WardrobeWriteRes
   if (!outfitId) return { ok: false, error: '缺少搭配 id' };
   try {
     await apiWardrobeDeleteOutfit(outfitId);
-    const db = await getDatabase();
-    await db.runAsync(
-      `UPDATE wardrobe_outfits SET sync_status = 'pending_delete', updated_at = datetime('now') WHERE id = ?`,
-      [outfitId],
-    );
-    await db.runAsync(
-      `UPDATE wardrobe_outfit_items SET sync_status = 'pending_delete', updated_at = datetime('now') WHERE outfit_id = ?`,
-      [outfitId],
-    );
+    await hardDeleteLocalAfterApi([
+      {
+        sql: `DELETE FROM wardrobe_outfit_items WHERE outfit_id = ?`,
+        params: [outfitId],
+      },
+      { sql: `DELETE FROM wardrobe_outfits WHERE id = ?`, params: [outfitId] },
+    ]);
     return { ok: true, id: outfitId };
   } catch (e) {
     return { ok: false, error: errMsg(e) };
@@ -407,11 +421,9 @@ export async function deleteWardrobeOccasion(id: string): Promise<WardrobeWriteR
   if (!occId) return { ok: false, error: '缺少场合 id' };
   try {
     await apiWardrobeDeleteOccasion(occId);
-    const db = await getDatabase();
-    await db.runAsync(
-      `UPDATE wardrobe_occasions SET sync_status = 'pending_delete', updated_at = datetime('now') WHERE id = ?`,
-      [occId],
-    );
+    await hardDeleteLocalAfterApi([
+      { sql: `DELETE FROM wardrobe_occasions WHERE id = ?`, params: [occId] },
+    ]);
     return { ok: true, id: occId };
   } catch (e) {
     return { ok: false, error: errMsg(e) };
@@ -459,11 +471,9 @@ export async function deleteWardrobeCloset(id: string): Promise<WardrobeWriteRes
   if (!closetId) return { ok: false, error: '缺少衣橱 id' };
   try {
     await apiWardrobeDeleteCloset(closetId);
-    const db = await getDatabase();
-    await db.runAsync(
-      `UPDATE wardrobe_closets SET sync_status = 'pending_delete', updated_at = datetime('now') WHERE id = ?`,
-      [closetId],
-    );
+    await hardDeleteLocalAfterApi([
+      { sql: `DELETE FROM wardrobe_closets WHERE id = ?`, params: [closetId] },
+    ]);
     return { ok: true, id: closetId };
   } catch (e) {
     return { ok: false, error: errMsg(e) };
@@ -498,11 +508,9 @@ export async function deleteWardrobeOption(id: string): Promise<WardrobeWriteRes
   if (!optId) return { ok: false, error: '缺少选项 id' };
   try {
     await apiWardrobeDeleteOption(optId);
-    const db = await getDatabase();
-    await db.runAsync(
-      `UPDATE wardrobe_option_values SET sync_status = 'pending_delete', updated_at = datetime('now') WHERE id = ?`,
-      [optId],
-    );
+    await hardDeleteLocalAfterApi([
+      { sql: `DELETE FROM wardrobe_option_values WHERE id = ?`, params: [optId] },
+    ]);
     return { ok: true, id: optId };
   } catch (e) {
     return { ok: false, error: errMsg(e) };

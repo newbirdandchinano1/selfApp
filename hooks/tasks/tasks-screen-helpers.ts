@@ -426,7 +426,7 @@ export async function applyDeadlineTaskPriorityBumps(
       overdue,
     });
     if (next === normalizeTaskPriority(t.priority)) continue;
-    await writeTaskUpdate(t.id, { priority: next }, { deferSync: true });
+    await writeTaskUpdate(t.id, { priority: next });
     count += 1;
   }
   return count;

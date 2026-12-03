@@ -10,6 +10,11 @@ import {
   filterVisibleTaskTree,
   toggleId,
 } from '@/hooks/wish-board/wish-board-redeem-conditions-helpers';
+import {
+  acceptanceIdsUnderNode,
+  buildWishBoardRoadBindTree,
+  ownerNodeIdForAcceptance,
+} from '@/hooks/wish-board/wish-board-road-bind-tree';
 import { makeStyles } from '@/hooks/wish-board/wish-board-redeem-conditions-styles';
 import type {
   DraftBind,
@@ -44,12 +49,17 @@ import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+function isRealLifeRoadNodeId(id: string): boolean {
+  return Boolean(id) && !id.startsWith('slot-');
+}
+
 export function useWishBoardRedeemConditionsField({
   value,
   onChange,
   projects,
   tasks,
   habits = [],
+  lifeRoadNodes = [],
   currentNetWorth = null,
   loading = false,
   disabled = false,
@@ -110,6 +120,10 @@ export function useWishBoardRedeemConditionsField({
   const projectNameById = useMemo(() => new Map(projects.map(p => [p.id, p.name])), [projects]);
   const taskNameById = useMemo(() => new Map(tasks.map(t => [t.id, t.title])), [tasks]);
   const habitNameById = useMemo(() => new Map(habits.map(h => [h.id, h.name])), [habits]);
+  const lifeRoadNodeNameById = useMemo(
+    () => new Map(lifeRoadNodes.map(n => [n.id, n.title])),
+    [lifeRoadNodes],
+  );
 
   const tasksByProjectId = useMemo(() => {
     const map = new Map<string, TaskRow[]>();
@@ -127,7 +141,9 @@ export function useWishBoardRedeemConditionsField({
     value.project_ids.length +
     value.task_ids.length +
     value.todo_ids.length +
-    (value.habit_ids?.length ?? 0);
+    (value.habit_ids?.length ?? 0) +
+    (value.life_road_node_ids?.length ?? 0) +
+    (value.life_road_acceptance_ids?.length ?? 0);
   const bindingOn = boundCount > 0;
   const netWorthOn = value.min_net_worth != null;
   const availableFromOn = value.available_from != null;
@@ -147,9 +163,26 @@ export function useWishBoardRedeemConditionsField({
     for (const id of value.habit_ids ?? []) {
       parts.push(habitNameById.get(id)?.trim() || '已删除的习惯');
     }
+    for (const id of value.life_road_node_ids ?? []) {
+      parts.push(lifeRoadNodeNameById.get(id)?.trim() || '已删除的道路节点');
+    }
+    for (const id of value.life_road_acceptance_ids ?? []) {
+      const ownerId = ownerNodeIdForAcceptance(lifeRoadNodes, id);
+      const owner = ownerId ? lifeRoadNodeNameById.get(ownerId)?.trim() : null;
+      parts.push(owner ? `验收（${owner}）` : '道路验收');
+    }
     if (parts.length <= 2) return parts.join('、');
     return `${parts.slice(0, 2).join('、')} 等 ${parts.length} 项`;
-  }, [boundCount, habitNameById, projectNameById, taskNameById, tasks, value]);
+  }, [
+    boundCount,
+    habitNameById,
+    lifeRoadNodeNameById,
+    lifeRoadNodes,
+    projectNameById,
+    taskNameById,
+    tasks,
+    value,
+  ]);
 
   const availableFromSubtitle = availableFromOn
     ? `自 ${formatAvailableFromLabel(value.available_from)} 起可兑`
@@ -185,9 +218,27 @@ export function useWishBoardRedeemConditionsField({
         }
       }
     }
+    const selectedRoad = new Set([
+      ...nextDraft.lifeRoadNodeIds.map((id) => `node:${id}`),
+      ...nextDraft.lifeRoadAcceptanceIds.map((id) => `acceptance:${id}`),
+    ]);
+    const expandRoadAncestors = (
+      nodes: ReturnType<typeof buildWishBoardRoadBindTree>,
+      ancestors: string[],
+    ) => {
+      for (const n of nodes) {
+        const key = `${n.kind}:${n.id}`;
+        const path = [...ancestors, key];
+        if (selectedRoad.has(key)) {
+          for (const a of path) nextExpanded.add(a);
+        }
+        if (n.children.length) expandRoadAncestors(n.children, path);
+      }
+    };
+    expandRoadAncestors(buildWishBoardRoadBindTree(lifeRoadNodes), []);
     setExpandedIds(nextExpanded);
     setPickerOpen(true);
-  }, [projects, tasksByProjectId, value]);
+  }, [lifeRoadNodes, projects, tasksByProjectId, value]);
 
   const toggleBinding = useCallback(
     (next: boolean) => {
@@ -198,6 +249,8 @@ export function useWishBoardRedeemConditionsField({
           task_ids: [],
           todo_ids: [],
           habit_ids: [],
+          life_road_node_ids: [],
+          life_road_acceptance_ids: [],
         });
         return;
       }
@@ -341,6 +394,55 @@ export function useWishBoardRedeemConditionsField({
     setDraft(prev => ({ ...prev, habitIds: toggleId(prev.habitIds, id) }));
   }, []);
 
+  const toggleLifeRoadNode = useCallback(
+    (id: string) => {
+      if (!isRealLifeRoadNodeId(id)) return;
+      setDraft(prev => {
+        const already = prev.lifeRoadNodeIds.includes(id);
+        if (already) {
+          return {
+            ...prev,
+            lifeRoadNodeIds: prev.lifeRoadNodeIds.filter(x => x !== id),
+          };
+        }
+        const under = acceptanceIdsUnderNode(lifeRoadNodes, id);
+        return {
+          ...prev,
+          lifeRoadNodeIds: [...prev.lifeRoadNodeIds, id],
+          lifeRoadAcceptanceIds:
+            under.size === 0
+              ? prev.lifeRoadAcceptanceIds
+              : prev.lifeRoadAcceptanceIds.filter(aid => !under.has(aid)),
+        };
+      });
+    },
+    [lifeRoadNodes],
+  );
+
+  const toggleLifeRoadAcceptance = useCallback(
+    (id: string) => {
+      setDraft(prev => {
+        const already = prev.lifeRoadAcceptanceIds.includes(id);
+        if (already) {
+          return {
+            ...prev,
+            lifeRoadAcceptanceIds: prev.lifeRoadAcceptanceIds.filter(x => x !== id),
+          };
+        }
+        const ownerId = ownerNodeIdForAcceptance(lifeRoadNodes, id);
+        return {
+          ...prev,
+          lifeRoadAcceptanceIds: [...prev.lifeRoadAcceptanceIds, id],
+          lifeRoadNodeIds:
+            ownerId && prev.lifeRoadNodeIds.includes(ownerId)
+              ? prev.lifeRoadNodeIds.filter(x => x !== ownerId)
+              : prev.lifeRoadNodeIds,
+        };
+      });
+    },
+    [lifeRoadNodes],
+  );
+
   const toggleExpanded = useCallback((key: string) => {
     setExpandedIds(prev => {
       const next = new Set(prev);
@@ -358,6 +460,8 @@ export function useWishBoardRedeemConditionsField({
         task_ids: draft.taskIds,
         todo_ids: draft.todoIds,
         habit_ids: draft.habitIds,
+        life_road_node_ids: draft.lifeRoadNodeIds.filter(isRealLifeRoadNodeId),
+        life_road_acceptance_ids: draft.lifeRoadAcceptanceIds,
       },
       tasksByProjectId,
     );
@@ -367,6 +471,8 @@ export function useWishBoardRedeemConditionsField({
       task_ids: sanitized.taskIds,
       todo_ids: sanitized.todoIds,
       habit_ids: sanitized.habitIds,
+      life_road_node_ids: sanitized.lifeRoadNodeIds,
+      life_road_acceptance_ids: sanitized.lifeRoadAcceptanceIds,
     });
     setPickerOpen(false);
   }, [draft, onChange, tasksByProjectId, value]);
@@ -429,6 +535,11 @@ export function useWishBoardRedeemConditionsField({
         };
       });
   }, [draft.habitIds, habits]);
+
+  const roadTreeRoots = useMemo(
+    () => buildWishBoardRoadBindTree(lifeRoadNodes),
+    [lifeRoadNodes],
+  );
 
   const runAiBind = useCallback(() => {
     if (disabled || loading || aiBindBusy) return;
@@ -504,6 +615,8 @@ export function useWishBoardRedeemConditionsField({
           task_ids: (rc.task_ids ?? []).filter(id => allowedTasks.has(id)).slice(0, 8),
           todo_ids: (rc.todo_ids ?? []).filter(id => allowedTodos.has(id)).slice(0, 8),
           habit_ids: (rc.habit_ids ?? []).filter(id => allowedHabits.has(id)).slice(0, 8),
+          life_road_node_ids: value.life_road_node_ids ?? [],
+          life_road_acceptance_ids: value.life_road_acceptance_ids ?? [],
           min_net_worth: normalizeMinNetWorth(rc.min_net_worth),
           available_from: null,
         };
@@ -534,6 +647,8 @@ export function useWishBoardRedeemConditionsField({
     projects,
     tasks,
     todoTasks,
+    value.life_road_acceptance_ids,
+    value.life_road_node_ids,
   ]);
 
   return {
@@ -573,6 +688,7 @@ export function useWishBoardRedeemConditionsField({
     draft,
     expandedIds,
     projectTreeSections,
+    roadTreeRoots,
     habitOptions,
     todoOptions,
     closePicker,
@@ -586,5 +702,7 @@ export function useWishBoardRedeemConditionsField({
     toggleTask,
     toggleHabit,
     toggleTodo,
+    toggleLifeRoadNode,
+    toggleLifeRoadAcceptance,
   };
 }

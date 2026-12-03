@@ -11,10 +11,12 @@ import {
   getPointsBalance,
   loadWishBoardCurrentNetWorth,
   loadWishBoardHabits,
+  loadWishBoardLifeRoadNodes,
   loadWishBoardProjects,
   loadWishBoardTasks,
 } from '@/hooks/wish-board/wish-board-entity-writes';
 import type { HabitRow } from '@/lib/repositories/habits/habit.types';
+import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import type { ProjectRow } from '@/lib/repositories/projects/project.types';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import { forgetUnusedWishUploads } from '@/hooks/bridges/wish-images';
@@ -37,6 +39,7 @@ export function AddWishBoardModal({ visible, onClose, onCreated, initial = null 
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [habits, setHabits] = useState<HabitRow[]>([]);
+  const [lifeRoadNodes, setLifeRoadNodes] = useState<LifeRoadNodeRow[]>([]);
   const [currentNetWorth, setCurrentNetWorth] = useState<number | null>(null);
   const [openToken, setOpenToken] = useState(0);
   const [lastVisible, setLastVisible] = useState(visible);
@@ -62,11 +65,19 @@ export function AddWishBoardModal({ visible, onClose, onCreated, initial = null 
     let cancelled = false;
     void (async () => {
       try {
-        const [nextBalance, nextProjects, nextTasks, nextHabits, nextNetWorth] = await Promise.all([
+        const [
+          nextBalance,
+          nextProjects,
+          nextTasks,
+          nextHabits,
+          nextLifeRoadNodes,
+          nextNetWorth,
+        ] = await Promise.all([
           getPointsBalance(),
           loadWishBoardProjects(),
           loadWishBoardTasks(),
           loadWishBoardHabits(),
+          loadWishBoardLifeRoadNodes({ cacheOnly: true }),
           loadWishBoardCurrentNetWorth(),
         ]);
         if (cancelled) return;
@@ -74,6 +85,7 @@ export function AddWishBoardModal({ visible, onClose, onCreated, initial = null 
         setProjects(nextProjects);
         setTasks(nextTasks);
         setHabits(nextHabits);
+        setLifeRoadNodes(nextLifeRoadNodes);
         setCurrentNetWorth(nextNetWorth);
       } catch {
         // 上下文缺失时仍允许创建：条件选择暂不可用
@@ -127,6 +139,7 @@ export function AddWishBoardModal({ visible, onClose, onCreated, initial = null 
           projects={projects}
           tasks={tasks}
           habits={habits}
+          lifeRoadNodes={lifeRoadNodes}
           currentNetWorth={currentNetWorth}
           saving={saving}
           onUploadedUri={uri => {

@@ -14,12 +14,21 @@ import type { ProjectRow } from '@/lib/repositories/projects/project.types';
 import { getTaskById } from '@/lib/repositories/tasks/task';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import {
+  findAcceptanceById,
+  flattenAcceptanceItems,
+  parseAcceptanceCriteria,
+  type LifeRoadAcceptanceItem,
+} from '@/lib/life-road/life-road-acceptance';
+import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
+import {
   AVAILABLE_FROM_CHECK_ID,
   NET_WORTH_CHECK_ID,
   formatAvailableFromLabel,
   isAvailableFromMet,
   isHabitEligibleForWishRedeem,
   isHabitWishRedeemConditionMet,
+  isLifeRoadAcceptanceRedeemConditionMet,
+  isLifeRoadNodeRedeemConditionMet,
   isProjectRedeemConditionMet,
   isTaskRedeemConditionMet,
   parseAvailableFromDate,
@@ -65,9 +74,23 @@ function kindLabel(kind: WishBoardRedeemConditionKind): string {
   if (kind === 'project') return '项目';
   if (kind === 'todo') return '待办';
   if (kind === 'habit') return '小习惯';
+  if (kind === 'life_road_node') return '道路节点';
+  if (kind === 'life_road_acceptance') return '道路验收';
   if (kind === 'net_worth') return '净资产';
   if (kind === 'available_from') return '开放时间';
   return '任务';
+}
+
+export function findLifeRoadAcceptanceAcrossNodes(
+  nodes: Iterable<LifeRoadNodeRow>,
+  acceptanceId: string,
+): { item: LifeRoadAcceptanceItem; node: LifeRoadNodeRow } | null {
+  for (const node of nodes) {
+    const items = parseAcceptanceCriteria(node.extra_data);
+    const item = findAcceptanceById(items, acceptanceId);
+    if (item) return { item, node };
+  }
+  return null;
 }
 
 function singlePendingMessage(pending: WishBoardRedeemConditionCheck[]): string | null {
@@ -122,6 +145,7 @@ export function evaluateWishBoardRedeemEligibilitySync(
     projectsById: Map<string, ProjectRow>;
     tasksById: Map<string, TaskRow>;
     habitsById?: Map<string, HabitRow>;
+    lifeRoadNodesById?: Map<string, LifeRoadNodeRow>;
     /** 与资产页「当前净资产」同一口径；未传入且设置了门槛时视为未达标 */
     currentNetWorth?: number;
     /** 全量任务（详情页展示子项进度用）；不传则 check.progress 为 null */
@@ -134,6 +158,8 @@ export function evaluateWishBoardRedeemEligibilitySync(
   const checks: WishBoardRedeemConditionCheck[] = [];
   const allTasks = lookups.allTasks;
   const habitsById = lookups.habitsById ?? new Map<string, HabitRow>();
+  const lifeRoadNodesById =
+    lookups.lifeRoadNodesById ?? new Map<string, LifeRoadNodeRow>();
 
   for (const id of conditions.project_ids) {
     const project = lookups.projectsById.get(id) ?? null;
@@ -182,6 +208,34 @@ export function evaluateWishBoardRedeemEligibilitySync(
       progress: null,
       habit_kind: habitKind,
       ineligible: Boolean(habit && !eligible),
+    });
+  }
+  for (const id of conditions.life_road_node_ids) {
+    const node = lifeRoadNodesById.get(id) ?? null;
+    checks.push({
+      kind: 'life_road_node',
+      id,
+      title: node?.title?.trim() || '未知道路节点',
+      done: isLifeRoadNodeRedeemConditionMet(node?.status),
+      missing: !node,
+      progress: null,
+    });
+  }
+  for (const id of conditions.life_road_acceptance_ids) {
+    const found = findLifeRoadAcceptanceAcrossNodes(lifeRoadNodesById.values(), id);
+    const kids = found ? flattenAcceptanceItems(found.item.children ?? []) : [];
+    const progress =
+      kids.length > 0
+        ? { done: kids.filter((k) => k.done).length, total: kids.length }
+        : null;
+    checks.push({
+      kind: 'life_road_acceptance',
+      id,
+      title: found?.item.text?.trim() || '未知验收项',
+      done: isLifeRoadAcceptanceRedeemConditionMet(found?.item.done),
+      missing: !found,
+      progress,
+      owner_title: found?.node.title?.trim() || null,
     });
   }
   if (conditions.min_net_worth != null) {
@@ -248,6 +302,11 @@ export async function evaluateWishBoardRedeemEligibility(
   const projectsById = new Map<string, ProjectRow>();
   const tasksById = new Map<string, TaskRow>();
   const habitsById = new Map<string, HabitRow>();
+  const lifeRoadNodesById = new Map<string, LifeRoadNodeRow>();
+
+  const needLifeRoad =
+    conditions.life_road_node_ids.length > 0 ||
+    conditions.life_road_acceptance_ids.length > 0;
 
   const [, currentNetWorth] = await Promise.all([
     Promise.all([
@@ -263,6 +322,15 @@ export async function evaluateWishBoardRedeemEligibility(
         const row = await getHabitById(id);
         if (row) habitsById.set(id, row);
       }),
+      ...(needLifeRoad
+        ? [
+            (async () => {
+              const { getLifeRoadNodes } = await import('@/lib/repositories/life-road');
+              const nodes = await getLifeRoadNodes({ cacheOnly: true });
+              for (const node of nodes) lifeRoadNodesById.set(node.id, node);
+            })(),
+          ]
+        : []),
     ]),
     loadWishBoardCurrentNetWorth(),
   ]);
@@ -271,6 +339,7 @@ export async function evaluateWishBoardRedeemEligibility(
     projectsById,
     tasksById,
     habitsById,
+    lifeRoadNodesById,
     currentNetWorth,
   });
 }

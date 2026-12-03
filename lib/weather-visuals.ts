@@ -27,6 +27,7 @@ const SCENE_DEFAULT_ICON: Record<WeatherSceneKey, string> = {
   rain: '305',
   snow: '400',
   fog: '501',
+  haze: '502',
 };
 
 function normalizeWeatherIconCode(icon: string | null | undefined): string | null {
@@ -126,6 +127,13 @@ const DAY_VISUAL: Record<WeatherSceneKey, Omit<WeatherSceneVisual, 'scene'>> = {
     fallbackIcon: 'blur-on',
     label: '雾',
   },
+  haze: {
+    wash: '#D8C8A8',
+    washDeep: '#E8D8B8',
+    accent: '#A88848',
+    fallbackIcon: 'blur-circular',
+    label: '霾',
+  },
 };
 
 const NIGHT_VISUAL: Record<WeatherSceneKey, Omit<WeatherSceneVisual, 'scene'>> = {
@@ -170,6 +178,13 @@ const NIGHT_VISUAL: Record<WeatherSceneKey, Omit<WeatherSceneVisual, 'scene'>> =
     accent: '#A09C90',
     fallbackIcon: 'blur-on',
     label: '雾夜',
+  },
+  haze: {
+    wash: '#2A2218',
+    washDeep: '#3A3020',
+    accent: '#C4A060',
+    fallbackIcon: 'blur-circular',
+    label: '霾夜',
   },
 };
 

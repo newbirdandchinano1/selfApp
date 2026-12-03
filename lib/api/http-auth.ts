@@ -21,6 +21,7 @@ import {
   isApiResponseSuccess,
   parseResponseBody,
 } from '@/lib/api/http-errors';
+import type { AuthLoginData } from '@/lib/api/types/auth-login';
 
 /** 并发 ensureApiLoggedIn 共用一次登录，避免冷启动多请求各自打 /auth/login */
 let loginInflight: Promise<string> | null = null;
@@ -64,7 +65,7 @@ export async function apiLogin(opts?: {
       });
     }
 
-    const token = (envelope.data as { token?: string } | null)?.token;
+    const token = (envelope.data as AuthLoginData | null)?.token;
     if (!token) {
       throw new ApiRequestError('登录响应缺少 token', res.status, envelope.code);
     }

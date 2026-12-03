@@ -1,5 +1,5 @@
 import { ensureLocalRowForWrite } from '@/lib/api-local-row';
-import { readApiRecord, readApiTable } from '@/lib/api-read';
+import { invalidateInflightApiTableFetch, readApiRecord, readApiTable } from '@/lib/api-read';
 import { addDaysToYmd, compareDatetimeDesc, isYmdInRange, sortByNameAsc, sortBySortOrderAsc, sortByUpdatedDesc, ymdFromDatetime } from '@/lib/api-read-helpers';
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import { getDatabase } from '@/lib/database';
@@ -217,9 +217,75 @@ function rowToRecipe(row: RecipeRow): RecipeItem {
   };
 }
 
+/** 仅恢复/迁移旁路；主写已服务器优先，禁止靠脏表上云。 */
 function markRecipesDirty(): void {
   markCloudSqliteTableDirty('recipe_categories');
   markCloudSqliteTableDirty('recipe_items');
+}
+
+function recipeItemFromServerRow(
+  row: Record<string, unknown>,
+  fallback?: RecipeItem | null,
+): RecipeItem {
+  const ingredientsRaw = row.ingredients_json;
+  const stepsRaw = row.steps_json;
+  const ingredientsJson =
+    typeof ingredientsRaw === 'string'
+      ? ingredientsRaw
+      : ingredientsRaw != null
+        ? JSON.stringify(ingredientsRaw)
+        : fallback
+          ? encodeIngredients(fallback.ingredients)
+          : '[]';
+  const stepsJson =
+    typeof stepsRaw === 'string'
+      ? stepsRaw
+      : stepsRaw != null
+        ? JSON.stringify(stepsRaw)
+        : fallback
+          ? encodeLines(fallback.steps)
+          : '[]';
+  return rowToRecipe({
+    id:
+      typeof row.id === 'string' && row.id.trim()
+        ? row.id.trim()
+        : fallback?.id ?? '',
+    category_id:
+      typeof row.category_id === 'string' && row.category_id.trim()
+        ? row.category_id.trim()
+        : fallback?.category_id ?? '',
+    title: typeof row.title === 'string' ? row.title : fallback?.title ?? '',
+    ingredients_json: ingredientsJson,
+    steps_json: stepsJson,
+    notes:
+      typeof row.notes === 'string'
+        ? row.notes
+        : row.notes == null
+          ? null
+          : fallback?.notes ?? null,
+    finished_image_uri:
+      typeof row.finished_image_uri === 'string'
+        ? row.finished_image_uri
+        : row.finished_image_uri == null
+          ? null
+          : fallback?.finished_image_uri ?? null,
+    times_cooked:
+      row.times_cooked != null
+        ? normalizeTimesCooked(row.times_cooked)
+        : fallback?.times_cooked ?? 0,
+    last_cooked_at:
+      typeof row.last_cooked_at === 'string'
+        ? row.last_cooked_at
+        : fallback?.last_cooked_at ?? null,
+    created_at:
+      typeof row.created_at === 'string' && row.created_at.trim()
+        ? row.created_at.trim()
+        : fallback?.created_at ?? '',
+    updated_at:
+      typeof row.updated_at === 'string' && row.updated_at.trim()
+        ? row.updated_at.trim()
+        : fallback?.updated_at ?? '',
+  });
 }
 
 async function loadStoreFromApi(): Promise<RecipeStore> {
@@ -498,19 +564,54 @@ export async function createRecipeCategory(name: string): Promise<RecipeCategory
   if (!trimmed) throw new Error('请输入分类名称');
   const db = await getDatabase();
   const dup = await db.getFirstAsync<{ id: string }>(
-    `SELECT id FROM recipe_categories WHERE name = ? LIMIT 1`,
+    `SELECT id FROM recipe_categories WHERE name = ? AND IFNULL(sync_status,'') != 'pending_delete' LIMIT 1`,
     [trimmed],
   );
   if (dup) throw new Error('已有同名分类');
+
   const now = new Date().toISOString();
-  const cat: RecipeCategory = { id: newId('rcat'), name: trimmed, created_at: now };
-  await db.runAsync(
-    `INSERT INTO recipe_categories (id, name, created_at, updated_at, sync_status)
-     VALUES (?, ?, ?, ?, 'pending_create')`,
-    [cat.id, cat.name, now, now],
-  );
-  markRecipesDirty();
-  return cat;
+  const id = newId('rcat');
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id,
+    name: trimmed,
+    created_at: now,
+    updated_at: now,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>('recipe_categories', payload);
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>(
+        'recipe_categories',
+        id,
+        payload,
+      );
+    }
+    assertCrudRowPersisted(serverRow, '菜谱分类');
+    await hydrateLocalFromServerRow('recipe_categories', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('菜谱分类', e);
+  }
+  invalidateInflightApiTableFetch('recipe_categories');
+  return (await getRecipeCategory(id)) ?? { id, name: trimmed, created_at: now };
 }
 
 export async function renameRecipeCategory(id: string, name: string): Promise<RecipeCategory | null> {
@@ -523,19 +624,76 @@ export async function renameRecipeCategory(id: string, name: string): Promise<Re
   );
   if (!existing) return null;
   const dup = await db.getFirstAsync<{ id: string }>(
-    `SELECT id FROM recipe_categories WHERE name = ? AND id != ? LIMIT 1`,
+    `SELECT id FROM recipe_categories WHERE name = ? AND id != ? AND IFNULL(sync_status,'') != 'pending_delete' LIMIT 1`,
     [trimmed, id],
   );
   if (dup) throw new Error('已有同名分类');
+
   const now = new Date().toISOString();
-  await db.runAsync(
-    `UPDATE recipe_categories SET name = ?, updated_at = ?,
-      sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [trimmed, now, id],
-  );
-  markRecipesDirty();
-  return { id, name: trimmed, created_at: existing.created_at };
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM recipe_categories WHERE id = ? LIMIT 1`, [id]);
+
+  const payload = attachPushOccFields({
+    id,
+    name: trimmed,
+    created_at: existing.created_at,
+    updated_at: now,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('recipe_categories', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(
+          'recipe_categories',
+          id,
+          payload,
+        );
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>(
+          'recipe_categories',
+          id,
+          payload,
+        );
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('recipe_categories', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '菜谱分类');
+    await hydrateLocalFromServerRow('recipe_categories', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('菜谱分类', e);
+  }
+  invalidateInflightApiTableFetch('recipe_categories');
+  return (await getRecipeCategory(id)) ?? { id, name: trimmed, created_at: existing.created_at };
 }
 
 export async function deleteRecipeCategory(id: string): Promise<boolean> {
@@ -545,15 +703,29 @@ export async function deleteRecipeCategory(id: string): Promise<boolean> {
     [id],
   );
   if (!row) return false;
-  if (row.sync_status === 'pending_create') {
-    await db.runAsync('DELETE FROM recipe_categories WHERE id = ?', [id]);
-  } else {
-    await db.runAsync(
-      `UPDATE recipe_categories SET updated_at = datetime('now'), sync_status = 'pending_delete' WHERE id = ?`,
-      [id],
-    );
+
+  if (row.sync_status !== 'pending_create') {
+    const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    try {
+      await ensureApiLoggedIn();
+      try {
+        await apiDeleteRecord('recipe_categories', id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError('菜谱分类删除', e);
+    }
   }
-  markRecipesDirty();
+
+  // 服务端级联软删其子菜谱；本地一并物理清理
+  await db.runAsync(`DELETE FROM recipe_items WHERE category_id = ?`, [id]);
+  await db.runAsync(`DELETE FROM recipe_categories WHERE id = ?`, [id]);
+  invalidateInflightApiTableFetch('recipe_categories');
+  invalidateInflightApiTableFetch('recipe_items');
   return true;
 }
 
@@ -586,52 +758,79 @@ export type CreateRecipeInput = {
 export async function createRecipe(input: CreateRecipeInput): Promise<RecipeItem> {
   const db = await getDatabase();
   const cat = await db.getFirstAsync<{ id: string }>(
-    `SELECT id FROM recipe_categories WHERE id = ?`,
+    `SELECT id FROM recipe_categories WHERE id = ? AND IFNULL(sync_status,'') != 'pending_delete'`,
     [input.category_id],
   );
   if (!cat) throw new Error('分类不存在');
   const now = new Date().toISOString();
   const id = newId('recipe');
   const uploaded = await uploadRecipeFinishedImage(id, input.finished_image_uri);
-  const imageUri = uploaded?.uri ?? (isStoredImageUri(input.finished_image_uri) ? input.finished_image_uri.trim() : null);
-  const item: RecipeItem = {
+  const imageUri =
+    uploaded?.uri ??
+    (isStoredImageUri(input.finished_image_uri) ? input.finished_image_uri.trim() : null);
+  const title = clampTitle(input.title);
+  const ingredients = normalizeIngredients(input.ingredients);
+  const steps = normalizeLineArray(input.steps);
+  const notes = input.notes?.trim() ? clampNotes(input.notes.trim()) : null;
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
     id,
     category_id: input.category_id,
-    title: clampTitle(input.title),
-    ingredients: normalizeIngredients(input.ingredients),
-    steps: normalizeLineArray(input.steps),
+    title,
+    ingredients_json: encodeIngredients(ingredients),
+    steps_json: encodeLines(steps),
+    notes,
+    finished_image_uri: imageUri,
+    times_cooked: 0,
+    last_cooked_at: null,
+    created_at: now,
+    updated_at: now,
+  });
+  delete payload.sync_status;
+
+  let serverRow: Record<string, unknown>;
+  try {
+    await ensureApiLoggedIn();
+    try {
+      serverRow = await apiCreateRecord<Record<string, unknown>>('recipe_items', payload);
+    } catch (createErr) {
+      if (!isDuplicateRecordApiError(createErr)) throw createErr;
+      serverRow = await apiUpdateRecord<Record<string, unknown>>('recipe_items', id, payload);
+    }
+    assertCrudRowPersisted(serverRow, '菜谱');
+    await hydrateLocalFromServerRow('recipe_items', serverRow);
+  } catch (e) {
+    if (uploaded) await deleteStoredImageById(uploaded.id).catch(() => undefined);
+    throw formatServerFirstWriteError('菜谱', e);
+  }
+  invalidateInflightApiTableFetch('recipe_items');
+
+  const fallback: RecipeItem = {
+    id,
+    category_id: input.category_id,
+    title,
+    ingredients,
+    steps,
     times_cooked: 0,
     created_at: now,
     updated_at: now,
-    ...(input.notes?.trim() ? { notes: clampNotes(input.notes.trim()) } : {}),
+    ...(notes ? { notes } : {}),
     ...(imageUri ? { finished_image_uri: imageUri } : {}),
   };
-  try {
-    await db.runAsync(
-      `INSERT INTO recipe_items (
-        id, category_id, title, ingredients_json, steps_json, notes, finished_image_uri,
-        times_cooked, last_cooked_at, created_at, updated_at, sync_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_create')`,
-      [
-        item.id,
-        item.category_id,
-        item.title,
-        encodeIngredients(item.ingredients),
-        encodeLines(item.steps),
-        item.notes ?? null,
-        item.finished_image_uri ?? null,
-        0,
-        null,
-        item.created_at,
-        item.updated_at,
-      ],
-    );
-  } catch (err) {
-    if (uploaded) await deleteStoredImageById(uploaded.id).catch(() => undefined);
-    throw err;
-  }
-  markRecipesDirty();
-  return item;
+  return (await getRecipe(id)) ?? recipeItemFromServerRow(serverRow, fallback);
 }
 
 export type UpdateRecipeInput = {
@@ -650,12 +849,13 @@ export async function updateRecipe(id: string, patch: UpdateRecipeInput): Promis
   if (!prev) return null;
 
   const title = patch.title !== undefined ? clampTitle(patch.title) : prev.title;
-  const ingredients = patch.ingredients !== undefined ? normalizeIngredients(patch.ingredients) : prev.ingredients;
+  const ingredients =
+    patch.ingredients !== undefined ? normalizeIngredients(patch.ingredients) : prev.ingredients;
   const steps = patch.steps !== undefined ? normalizeLineArray(patch.steps) : prev.steps;
   let category_id = prev.category_id;
   if (patch.category_id !== undefined) {
     const cat = await db.getFirstAsync<{ id: string }>(
-      `SELECT id FROM recipe_categories WHERE id = ?`,
+      `SELECT id FROM recipe_categories WHERE id = ? AND IFNULL(sync_status,'') != 'pending_delete'`,
       [patch.category_id],
     );
     if (!cat) throw new Error('分类不存在');
@@ -688,20 +888,71 @@ export async function updateRecipe(id: string, patch: UpdateRecipeInput): Promis
   }
 
   const previousStoredUri = prev.finished_image_uri ?? null;
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM recipe_items WHERE id = ? LIMIT 1`, [id]);
+
+  const payload = attachPushOccFields({
+    id,
+    category_id,
+    title,
+    ingredients_json: encodeIngredients(ingredients),
+    steps_json: encodeLines(steps),
+    notes,
+    finished_image_uri,
+    times_cooked: prev.times_cooked,
+    last_cooked_at: prev.last_cooked_at ?? null,
+    created_at: prev.created_at,
+    updated_at: now,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  let serverRow: Record<string, unknown>;
   try {
-    await db.runAsync(
-      `UPDATE recipe_items SET
-        title = ?, category_id = ?, ingredients_json = ?, steps_json = ?, notes = ?, finished_image_uri = ?, updated_at = ?,
-        sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE id = ?`,
-      [title, category_id, encodeIngredients(ingredients), encodeLines(steps), notes, finished_image_uri, now, id],
-    );
-  } catch (err) {
+    await ensureApiLoggedIn();
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('recipe_items', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('recipe_items', id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('recipe_items', id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('recipe_items', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '菜谱');
+    await hydrateLocalFromServerRow('recipe_items', serverRow);
+  } catch (e) {
     if (uploadedImageId) {
       await deleteStoredImageById(uploadedImageId).catch(() => undefined);
     }
-    throw err;
+    throw formatServerFirstWriteError('菜谱', e);
   }
+
   if (
     previousStoredUri &&
     previousStoredUri !== finished_image_uri &&
@@ -709,22 +960,8 @@ export async function updateRecipe(id: string, patch: UpdateRecipeInput): Promis
   ) {
     await deleteStoredImageByUri(previousStoredUri).catch(() => undefined);
   }
-  markRecipesDirty();
-
-  const next: RecipeItem = {
-    id: prev.id,
-    category_id,
-    title,
-    ingredients,
-    steps,
-    times_cooked: prev.times_cooked,
-    created_at: prev.created_at,
-    updated_at: now,
-  };
-  if (notes) next.notes = notes;
-  if (finished_image_uri) next.finished_image_uri = finished_image_uri;
-  if (prev.last_cooked_at) next.last_cooked_at = prev.last_cooked_at;
-  return next;
+  invalidateInflightApiTableFetch('recipe_items');
+  return (await getRecipe(id)) ?? recipeItemFromServerRow(serverRow, prev);
 }
 
 /** 记一次「做过」：次数 +1，更新最近制作时间（不改菜谱正文） */
@@ -735,19 +972,77 @@ export async function recordRecipeCooked(id: string): Promise<RecipeItem | null>
   if (!prev) return null;
   const now = new Date().toISOString();
   const times = normalizeTimesCooked(prev.times_cooked) + 1;
-  await db.runAsync(
-    `UPDATE recipe_items SET
-      times_cooked = ?, last_cooked_at = ?,
-      sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [times, now, id],
-  );
-  markRecipesDirty();
-  return {
-    ...prev,
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM recipe_items WHERE id = ? LIMIT 1`, [id]);
+
+  const payload = attachPushOccFields({
+    id,
+    category_id: prev.category_id,
+    title: prev.title,
+    ingredients_json: encodeIngredients(prev.ingredients),
+    steps_json: encodeLines(prev.steps),
+    notes: prev.notes ?? null,
+    finished_image_uri: prev.finished_image_uri ?? null,
     times_cooked: times,
     last_cooked_at: now,
-  };
+    created_at: prev.created_at,
+    updated_at: now,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('recipe_items', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('recipe_items', id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('recipe_items', id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('recipe_items', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '菜谱');
+    await hydrateLocalFromServerRow('recipe_items', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('菜谱做过次数', e);
+  }
+  invalidateInflightApiTableFetch('recipe_items');
+  return (
+    (await getRecipe(id)) ?? {
+      ...prev,
+      times_cooked: times,
+      last_cooked_at: now,
+      updated_at: now,
+    }
+  );
 }
 
 export async function deleteRecipe(id: string): Promise<boolean> {
@@ -757,18 +1052,29 @@ export async function deleteRecipe(id: string): Promise<boolean> {
     [id],
   );
   if (!row) return false;
+
+  if (row.sync_status !== 'pending_create') {
+    const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+    const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+    try {
+      await ensureApiLoggedIn();
+      try {
+        await apiDeleteRecord('recipe_items', id);
+      } catch (e) {
+        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) {
+          throw e;
+        }
+      }
+    } catch (e) {
+      throw formatServerFirstWriteError('菜谱删除', e);
+    }
+  }
+
   if (isStoredImageUri(row.finished_image_uri)) {
     await deleteStoredImageByUri(row.finished_image_uri).catch(() => undefined);
   }
-  if (row.sync_status === 'pending_create') {
-    await db.runAsync('DELETE FROM recipe_items WHERE id = ?', [id]);
-  } else {
-    await db.runAsync(
-      `UPDATE recipe_items SET updated_at = datetime('now'), sync_status = 'pending_delete' WHERE id = ?`,
-      [id],
-    );
-  }
-  markRecipesDirty();
+  await db.runAsync('DELETE FROM recipe_items WHERE id = ?', [id]);
+  invalidateInflightApiTableFetch('recipe_items');
   return true;
 }
 

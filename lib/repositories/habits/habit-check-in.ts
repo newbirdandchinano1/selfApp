@@ -13,30 +13,12 @@ export function habitCheckInRowId(habitId: string, recordDateYmd: string): strin
 function notifyHabitsTodayWidget(): void {
 }
 
-/** @deprecated 打卡已改为 API-first；保留给旧调用方兜底推送 */
-export async function pushHabitCheckInChangesToApi(opts?: { awaitSync?: boolean }): Promise<void> {
-  const { markApiTableDirty } = await import('@/lib/api-incremental-sync');
-  markApiTableDirty('habit_check_ins');
-  const { requestPush } = await import('@/lib/sync-manager');
-  const shouldAwait = opts?.awaitSync !== false;
-  if (!shouldAwait) {
-    void requestPush({ quiet: true, onlyTables: ['habit_check_ins', 'habits'] });
-    return;
-  }
-  try {
-    await requestPush({
-      awaitSync: true,
-      rethrow: true,
-      quiet: true,
-      onlyTables: ['habit_check_ins', 'habits'],
-    });
-  } catch (e) {
-    const detail = e instanceof Error && e.message.trim() ? e.message : '未知错误';
-    throw new Error(`打卡未确认落库：${detail}\n请检查网络或登录状态后重试。`);
-  }
+/** @deprecated P4.3：打卡已 API-first；脏表推送退役，此 helper 为 no-op */
+export async function pushHabitCheckInChangesToApi(_opts?: { awaitSync?: boolean }): Promise<void> {
+  // no-op
 }
 
-/** 打卡前确保习惯已在服务端（外键）；pending 时作用域推送习惯表 */
+/** 打卡前确保习惯已在服务端（外键）；pending 时单条 server-first，禁止整表 flush */
 async function ensureHabitOnServerForCheckIn(habitId: string): Promise<void> {
   const { readLocalRowForWrite, ensureLocalRowPresent } = await import('@/lib/api-local-row');
   const local = await readLocalRowForWrite<Record<string, unknown>>('habits', habitId);
@@ -49,13 +31,61 @@ async function ensureHabitOnServerForCheckIn(habitId: string): Promise<void> {
   }
   const status = String(local.sync_status ?? '');
   if (status !== 'pending_create' && status !== 'pending_update') return;
-  const { requestPush } = await import('@/lib/sync-manager');
-  await requestPush({
-    awaitSync: true,
-    rethrow: true,
-    quiet: true,
-    onlyTables: ['habits'],
-  });
+
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    ApiRequestError,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  try {
+    await ensureApiLoggedIn();
+    const payload = attachPushOccFields({
+      id: local.id,
+      context: local.context,
+      name: local.name,
+      tag: local.tag ?? null,
+      icon: local.icon,
+      tone: local.tone ?? null,
+      note: local.note ?? null,
+      extra_data: local.extra_data ?? null,
+      created_at: local.created_at,
+      updated_at: local.updated_at,
+      expected_rev: local.server_rev ?? 0,
+    });
+    delete payload.sync_status;
+
+    let serverRow: Record<string, unknown>;
+    if (status === 'pending_create') {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('habits', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('habits', habitId, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('habits', habitId, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('habits', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '习惯');
+    await hydrateLocalFromServerRow('habits', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('习惯', e);
+  }
 }
 
 async function persistHabitCheckInOnServer(params: {

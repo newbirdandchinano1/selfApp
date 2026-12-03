@@ -32,11 +32,18 @@ import type {
   UpdateLifeRoadNodeInput,
 } from '@/lib/repositories/life-road/life-road-node.types';
 import { buildLifeRoadSlotLabel } from '@/lib/life-road/life-road-screen-rules';
+import {
+  mergeRewardPointsIntoExtraData,
+  normalizeRewardPoints,
+  parseRewardPointsFromExtraData,
+} from '@/lib/reward-points';
 
 export type EditNodeFormBaseline = {
   title: string;
   note: string;
   status: LifeRoadNodeStatus;
+  /** 节点完成奖励积分（抵达时发放） */
+  rewardPoints: number;
   acceptanceKey: string;
   weekGoalsKey: string;
 };
@@ -45,6 +52,7 @@ export type EditNodeFormSnapshot = {
   title: string;
   note: string;
   status: LifeRoadNodeStatus;
+  rewardPoints: number;
   acceptance: LifeRoadAcceptanceItem[];
   weekGoals: LifeRoadWeekGoalsMap;
   extraDataBase: string | null;
@@ -78,7 +86,7 @@ export function acceptanceFingerprint(items: LifeRoadAcceptanceItem[]): string {
   return flattenAcceptanceItems(items)
     .map(
       (it) =>
-        `${it.id}:${it.done ? 1 : 0}:${it.priority ?? 'p1'}:${it.text.trim()}:li${it.link_item_id ?? ''}:q${it.link_quarter ?? ''}:m${it.link_month ?? ''}`,
+        `${it.id}:${it.done ? 1 : 0}:${it.priority ?? 'p1'}:rp${normalizeRewardPoints(it.reward_points)}:${it.text.trim()}:li${it.link_item_id ?? ''}:q${it.link_quarter ?? ''}:m${it.link_month ?? ''}`,
     )
     .join('|');
 }
@@ -88,6 +96,7 @@ export function emptyEditNodeBaseline(): EditNodeFormBaseline {
     title: '',
     note: '',
     status: 'on_track',
+    rewardPoints: 0,
     acceptanceKey: '',
     weekGoalsKey: '',
   };
@@ -99,11 +108,13 @@ export function buildEditNodeBaseline(
   status: LifeRoadNodeStatus,
   acceptance: LifeRoadAcceptanceItem[],
   weekGoals: LifeRoadWeekGoalsMap,
+  rewardPoints = 0,
 ): EditNodeFormBaseline {
   return {
     title,
     note,
     status,
+    rewardPoints: normalizeRewardPoints(rewardPoints),
     acceptanceKey: acceptanceFingerprint(acceptance),
     weekGoalsKey: weekGoalFingerprint(weekGoals),
   };
@@ -116,10 +127,12 @@ export function hydrateEditNodeFromRow(row: LifeRoadNodeRow): {
 } {
   const acceptance = parseAcceptanceCriteria(row.extra_data);
   const weekGoals = parseWeekGoals(row.extra_data);
+  const rewardPoints = parseRewardPointsFromExtraData(row.extra_data);
   const snapshot: EditNodeFormSnapshot = {
     title: row.title,
     note: row.note ?? '',
     status: row.status,
+    rewardPoints,
     acceptance,
     weekGoals,
     extraDataBase: row.extra_data ?? null,
@@ -136,6 +149,7 @@ export function hydrateEditNodeFromRow(row: LifeRoadNodeRow): {
       snapshot.status,
       acceptance,
       weekGoals,
+      rewardPoints,
     ),
   };
 }
@@ -174,12 +188,14 @@ export function isEditNodeDirty(
   status: LifeRoadNodeStatus,
   acceptanceKey: string,
   weekGoalsKey: string,
+  rewardPoints = 0,
 ): boolean {
   if (!baseline) return false;
   return (
     title.trim() !== baseline.title.trim() ||
     note.trim() !== baseline.note.trim() ||
     status !== baseline.status ||
+    normalizeRewardPoints(rewardPoints) !== normalizeRewardPoints(baseline.rewardPoints) ||
     acceptanceKey !== baseline.acceptanceKey ||
     weekGoalsKey !== baseline.weekGoalsKey
   );
@@ -241,17 +257,19 @@ export function clampEditNodeNote(text: string): string {
   return [...text].slice(0, LIFE_ROAD_NOTE_MAX).join('');
 }
 
-/** 验收项 +（月节点）周目标写入 extra_data */
+/** 验收项 + 节点奖励分 +（月节点）周目标写入 extra_data */
 export function buildEditNodeExtraData(
   extraDataBase: string | null,
   acceptance: LifeRoadAcceptanceItem[],
   weekGoals: LifeRoadWeekGoalsMap,
   kind: LifeRoadNodeKind,
+  rewardPoints = 0,
 ): string | null {
   let extra_data = writeAcceptanceCriteria(extraDataBase, acceptance);
   if (kind === 'month') {
     extra_data = writeWeekGoals(extra_data, weekGoals);
   }
+  extra_data = mergeRewardPointsIntoExtraData(extra_data, rewardPoints);
   return extra_data;
 }
 

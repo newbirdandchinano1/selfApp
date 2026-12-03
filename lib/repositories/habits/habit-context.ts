@@ -1,11 +1,12 @@
 import { invalidateInflightApiTableFetch, readApiTable } from '@/lib/api-read';
 import { sortBySortOrderAsc } from '@/lib/api-read-helpers';
+import { formatTaskAuditDatetimeLocal } from '@/lib/api-mysql-datetime';
 import { getDatabase } from '../../database.native';
 import type { HabitContextRow } from './habit-context.types';
+import { updateHabit } from './habit';
 
-async function pushHabitContextChangesToApi(): Promise<void> {
-  const { requestPush } = await import('@/lib/sync-manager');
-  await requestPush({ awaitSync: true });
+function sqlLocalNow(): string {
+  return formatTaskAuditDatetimeLocal();
 }
 
 export async function getHabitContexts() {
@@ -22,46 +23,74 @@ export async function createHabitContext(name: string) {
   if (!trimmed) throw new Error('情境名称不能为空');
 
   const existing = await db.getFirstAsync<{ id: string }>(
-    `SELECT id FROM habit_contexts WHERE name = ? LIMIT 1`,
-    [trimmed]
+    `SELECT id FROM habit_contexts WHERE name = ? AND sync_status != 'pending_delete' LIMIT 1`,
+    [trimmed],
   );
   if (existing) throw new Error('该情境已存在');
 
   const maxRow = await db.getFirstAsync<{ max_sort: number | null }>(
-    `SELECT MAX(COALESCE(sort_order, 1000)) AS max_sort FROM habit_contexts`
+    `SELECT MAX(COALESCE(sort_order, 1000)) AS max_sort FROM habit_contexts`,
   );
   const nextSort = (maxRow?.max_sort ?? 1000) + 10;
-  // Keep id stable & readable; fall back if collision.
   const id = trimmed;
+  const nowLocal = sqlLocalNow();
 
-  const tombstone = await db.getFirstAsync<{ id: string }>(
-    `SELECT id FROM habit_contexts WHERE id = ? LIMIT 1`,
-    [id]
+  const {
+    ensureApiLoggedIn,
+    apiCreateRecord,
+    apiUpdateRecord,
+    isDuplicateRecordApiError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const tombstone = await db.getFirstAsync<{ id: string; sync_status: string | null }>(
+    `SELECT id, sync_status FROM habit_contexts WHERE id = ? LIMIT 1`,
+    [id],
   );
 
-  if (tombstone) {
-    await db.runAsync(
-      `UPDATE habit_contexts
-       SET name = ?,
-           sort_order = ?,
-           is_builtin = 0,
-           updated_at = datetime('now'),
-           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE id = ?`,
-      [trimmed, nextSort, id]
-    );
-  } else {
-    await db.runAsync(
-      `INSERT INTO habit_contexts (
-         id, name, sort_order, is_builtin, extra_data,
-         created_at, updated_at, sync_status
-       ) VALUES (?, ?, ?, 0, NULL,
-         datetime('now'), datetime('now'), 'pending_create')`,
-      [id, trimmed, nextSort]
-    );
+  const payload = attachPushOccFields({
+    id,
+    name: trimmed,
+    sort_order: nextSort,
+    is_builtin: 0,
+    extra_data: null,
+    created_at: nowLocal,
+    updated_at: nowLocal,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    if (tombstone) {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('habit_contexts', id, payload);
+      } catch (updateErr) {
+        const { ApiRequestError } = await import('@/lib/api-client');
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('habit_contexts', payload);
+      }
+    } else {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('habit_contexts', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('habit_contexts', id, payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '习惯情境');
+    await hydrateLocalFromServerRow('habit_contexts', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('习惯情境', e);
   }
   invalidateInflightApiTableFetch('habit_contexts');
-  await pushHabitContextChangesToApi();
 }
 
 /** 删除情境后，仍引用该名称的习惯归入该占位名（若接口无此情境，界面会以 legacy 名展示） */
@@ -75,33 +104,51 @@ export async function deleteHabitContexts(ids: string[]) {
   }
   const placeholders = ids.map(() => '?').join(', ');
 
-  const resolved = await db.getAllAsync<{ name: string }>(
-    `SELECT name FROM habit_contexts WHERE id IN (${placeholders})`,
-    ids
+  const resolved =
+    (await db.getAllAsync<{ id: string; name: string; sync_status: string | null }>(
+      `SELECT id, name, sync_status FROM habit_contexts WHERE id IN (${placeholders})`,
+      ids,
+    )) ?? [];
+  const names = Array.from(
+    new Set(resolved.map((r) => r.name).filter((n): n is string => Boolean(n?.trim()))),
   );
-  const names = Array.from(new Set(resolved.map((r) => r.name).filter((n): n is string => Boolean(n?.trim()))));
-  if (names.length > 0) {
-    const inPh = names.map(() => '?').join(', ');
-    await db.runAsync(
-      `UPDATE habits
-       SET context = ?,
-           updated_at = datetime('now'),
-           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE context IN (${inPh})`,
-      [HABIT_CONTEXT_FALLBACK_NAME, ...names]
-    );
+
+  const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
+  const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
+
+  try {
+    await ensureApiLoggedIn();
+
+    if (names.length > 0) {
+      const habits =
+        (await db.getAllAsync<{ id: string }>(
+          `SELECT id FROM habits
+           WHERE context IN (${names.map(() => '?').join(', ')})
+             AND sync_status != 'pending_delete'`,
+          names,
+        )) ?? [];
+      for (const habit of habits) {
+        await updateHabit(habit.id, { context: HABIT_CONTEXT_FALLBACK_NAME });
+      }
+    }
+
+    for (const row of resolved) {
+      if (row.sync_status !== 'pending_create') {
+        try {
+          await apiDeleteRecord('habit_contexts', row.id);
+        } catch (e) {
+          if (e instanceof ApiRequestError && e.httpStatus === 404) continue;
+          throw e;
+        }
+      }
+      await db.runAsync(`DELETE FROM habit_contexts WHERE id = ?`, [row.id]);
+    }
+  } catch (e) {
+    throw formatServerFirstWriteError('习惯情境删除', e);
   }
 
-  await db.runAsync(
-    `UPDATE habit_contexts
-     SET updated_at = datetime('now'),
-         sync_status = 'pending_delete'
-     WHERE id IN (${placeholders})`,
-    ids
-  );
   invalidateInflightApiTableFetch('habit_contexts');
   invalidateInflightApiTableFetch('habits');
-  await pushHabitContextChangesToApi();
 }
 
 /** 改名：保持 id 稳定，并同步更新仍引用旧名的习惯 */
@@ -113,38 +160,90 @@ export async function renameHabitContext(id: string, newName: string) {
   const trimmed = newName.trim();
   if (!trimmed) throw new Error('情境名称不能为空');
 
-  const current = await db.getFirstAsync<{ id: string; name: string }>(
-    `SELECT id, name FROM habit_contexts WHERE id = ? LIMIT 1`,
-    [id],
-  );
+  const current = await db.getFirstAsync<{
+    id: string;
+    name: string;
+    sort_order: number;
+    is_builtin: number | null;
+    extra_data: string | null;
+    created_at: string;
+    sync_status: string | null;
+    server_rev?: number | null;
+  }>(`SELECT * FROM habit_contexts WHERE id = ? LIMIT 1`, [id]);
   if (!current) throw new Error('情境不存在');
   if (current.name === trimmed) return;
 
   const clash = await db.getFirstAsync<{ id: string }>(
-    `SELECT id FROM habit_contexts WHERE name = ? AND id != ? LIMIT 1`,
+    `SELECT id FROM habit_contexts WHERE name = ? AND id != ? AND sync_status != 'pending_delete' LIMIT 1`,
     [trimmed, id],
   );
   if (clash) throw new Error('该情境已存在');
 
-  await db.runAsync(
-    `UPDATE habits
-     SET context = ?,
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE context = ?`,
-    [trimmed, current.name],
-  );
-  await db.runAsync(
-    `UPDATE habit_contexts
-     SET name = ?,
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-     WHERE id = ?`,
-    [trimmed, id],
-  );
+  const nowLocal = sqlLocalNow();
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
+
+  const payload = attachPushOccFields({
+    id,
+    name: trimmed,
+    sort_order: current.sort_order,
+    is_builtin: current.is_builtin ?? 0,
+    extra_data: current.extra_data,
+    created_at: current.created_at,
+    updated_at: nowLocal,
+    expected_rev: Number(current.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
+
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = current.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('habit_contexts', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('habit_contexts', id, payload);
+      }
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('habit_contexts', id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('habit_contexts', payload);
+      }
+    }
+    assertCrudRowPersisted(serverRow, '习惯情境');
+    await hydrateLocalFromServerRow('habit_contexts', serverRow);
+
+    const habits =
+      (await db.getAllAsync<{ id: string }>(
+        `SELECT id FROM habits WHERE context = ? AND sync_status != 'pending_delete'`,
+        [current.name],
+      )) ?? [];
+    for (const habit of habits) {
+      await updateHabit(habit.id, { context: trimmed });
+    }
+  } catch (e) {
+    throw formatServerFirstWriteError('习惯情境改名', e);
+  }
+
   invalidateInflightApiTableFetch('habit_contexts');
   invalidateInflightApiTableFetch('habits');
-  await pushHabitContextChangesToApi();
 }
 
 export async function updateHabitContextsSortOrder(contextIdsInOrder: string[]) {
@@ -152,21 +251,84 @@ export async function updateHabitContextsSortOrder(contextIdsInOrder: string[]) 
   if (!db) {
     throw new Error('本地数据库不可用，无法更新情境排序');
   }
-  // Keep gaps so manual inserts can be placed between without a full renumber.
   const GAP = 10;
-  for (let i = 0; i < contextIdsInOrder.length; i++) {
-    const id = contextIdsInOrder[i];
-    const sortOrder = (i + 1) * GAP;
-    await db.runAsync(
-      `UPDATE habit_contexts
-       SET sort_order = ?,
-           updated_at = datetime('now'),
-           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE id = ?`,
-      [sortOrder, id]
-    );
-  }
-  invalidateInflightApiTableFetch('habit_contexts');
-  await pushHabitContextChangesToApi();
-}
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
 
+  try {
+    await ensureApiLoggedIn();
+    for (let i = 0; i < contextIdsInOrder.length; i++) {
+      const id = contextIdsInOrder[i];
+      const current = await db.getFirstAsync<{
+        id: string;
+        name: string;
+        sort_order: number;
+        is_builtin: number | null;
+        extra_data: string | null;
+        created_at: string;
+        sync_status: string | null;
+        server_rev?: number | null;
+      }>(`SELECT * FROM habit_contexts WHERE id = ? LIMIT 1`, [id]);
+      if (!current) continue;
+
+      const nowLocal = sqlLocalNow();
+      const sortOrder = (i + 1) * GAP;
+      const payload = attachPushOccFields({
+        id,
+        name: current.name,
+        sort_order: sortOrder,
+        is_builtin: current.is_builtin ?? 0,
+        extra_data: current.extra_data,
+        created_at: current.created_at,
+        updated_at: nowLocal,
+        expected_rev: Number(current.server_rev ?? 0) || 0,
+      });
+      delete payload.sync_status;
+
+      let serverRow: Record<string, unknown>;
+      const neverSynced = current.sync_status === 'pending_create';
+      if (neverSynced) {
+        try {
+          serverRow = await apiCreateRecord<Record<string, unknown>>('habit_contexts', payload);
+        } catch (createErr) {
+          if (!isDuplicateRecordApiError(createErr)) throw createErr;
+          serverRow = await apiUpdateRecord<Record<string, unknown>>(
+            'habit_contexts',
+            id,
+            payload,
+          );
+        }
+      } else {
+        try {
+          serverRow = await apiUpdateRecord<Record<string, unknown>>(
+            'habit_contexts',
+            id,
+            payload,
+          );
+        } catch (updateErr) {
+          if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+            throw updateErr;
+          }
+          serverRow = await apiCreateRecord<Record<string, unknown>>('habit_contexts', payload);
+        }
+      }
+      assertCrudRowPersisted(serverRow, '习惯情境');
+      await hydrateLocalFromServerRow('habit_contexts', serverRow);
+    }
+  } catch (e) {
+    throw formatServerFirstWriteError('习惯情境排序', e);
+  }
+
+  invalidateInflightApiTableFetch('habit_contexts');
+}
