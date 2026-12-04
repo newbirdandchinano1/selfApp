@@ -1,11 +1,21 @@
 /**
- * 全局助手入口：Agent 液态桌宠。
+ * 全局助手入口：Agent 桌宠（Lottie 眨眼 + 可选扒边 peek 图）。
  * 点击进入完整聊天页；深链 / 分享带载荷仍走 openGlobalAssistant。
  */
 import { AgentPet } from '@/components/agent-pet';
-
-const PET_IMAGE = require('@/components/agent-pet/assets/9d439f56-784a-41a9-a057-cecad0adb85b.png');
+import {
+  PET_IMAGE_FALLBACK,
+  PET_LOTTIE_SOURCES,
+  PET_PEEK_IMAGE,
+} from '@/components/agent-pet/assets/pet-lottie-sources';
 
 export function GlobalAssistantHost() {
-  return <AgentPet engine="native" imageSource={PET_IMAGE} />;
+  return (
+    <AgentPet
+      engine="lottie"
+      lottieSources={PET_LOTTIE_SOURCES}
+      imageSource={PET_IMAGE_FALLBACK}
+      peekImageSource={PET_PEEK_IMAGE}
+    />
+  );
 }

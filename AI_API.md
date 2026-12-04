@@ -1,9 +1,10 @@
 # selfApp AI 接口说明（App 端）
 
-> 版本：2.4.0  
-> 更新日期：2026-11-07  
+> 版本：2.4.1  
+> 更新日期：2026-12-04  
 > 适用：React Native / Expo 客户端  
-> 服务端：`selfAPP_AIAgent`（`/api/v1/ai/*` + `/api/v1/agent/chat*`）；备忘落库点评仍经业务后端代调 Agent
+> 服务端：`selfAPP_AIAgent`（`/api/v1/ai/*` + `/api/v1/agent/chat*`）；备忘落库点评仍经业务后端代调 Agent  
+> Agent 分层落点：`selfAPP_AIAgent/AGENT_LAYERS.md` · 改造清单 G0–G9（根目录 `AIAgent分层改造清单.md`）
 
 ---
 
@@ -15,12 +16,27 @@ App（X-API-Key）──► selfAPP_AIAgent /api/v1/ai/*
 
 App（JWT）──► self_app_back /api/app/memos/:id/ai-review
                  └──► Agent /api/v1/ai/memo/review（分析后写库）
+
+App（X-API-Key + metadata.user_access_token）──► /api/v1/agent/chat*
+                       └──► Tool → 业务后端 HTTP 客户端 → self_app_back
 ```
 
 - App **不**持有、不配置智谱 API Key。
 - 场景 AI 鉴权：`X-API-Key`（见 `lib/agent-config.ts`）。
-- 业务 JWT 仅用于 CRUD / 同步 / 备忘落库点评等业务后端接口。
+- 业务 JWT 仅用于 CRUD / 同步 / 备忘落库点评等业务后端接口；全局 Agent 读业务数据经 Agent 转发同一 JWT。
 - 客户端封装：`lib/ai-api-client.ts`；业务门面：`lib/zhipu-image-parse.ts`（返回 `{ ok, ... }` 形态）。
+
+### Agent 服务端落点（拆后路径 · App 契约 URL 未变）
+
+| 主题 | 路径 |
+|------|------|
+| L1 场景路由 | `selfAPP_AIAgent/app/api/ai/<domain>.py`（聚合 `app/api/ai/`） |
+| L1 解析 / 场景编排 | `app/services/zhipu/parse/` · `app/services/zhipu/scenarios/` |
+| 全局 Agent chat | `app/api/agent_chat.py` → `app/agent/runtime*` |
+| 业务后端 HTTP 客户端 | `app/services/spring_client.py`（`BusinessApiClient` / 兼容 `SpringClient`） |
+| Catalog meta | `app/data/agent_catalog/` · 默认 `AGENT_TOOL_MODE=meta` |
+
+智谱密钥与出站报文：根目录 [`智谱Agent接口说明.md`](../智谱Agent接口说明.md)。
 
 ### Base URL（Agent）
 
@@ -1651,6 +1667,8 @@ Agent（`selfAPP_AIAgent`）：
 | `ZHIPU_API_KEY` | 智谱密钥（优先） |
 | `ZHIPU_TEXT_MODEL` | 文本模型，默认 `glm-4-flash` |
 | `ZHIPU_VISION_MODEL` | 视觉模型，默认 `glm-4.6v-flash` |
+| `AGENT_TOOL_MODE` | 默认 `meta`（Catalog 单轨）；历史套件可钉 `legacy` |
+| `SPRING_BASE_URL` | 业务后端根地址（历史键名；经业务后端 HTTP 客户端转发） |
 
 业务后端代调：
 

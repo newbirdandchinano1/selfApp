@@ -12,10 +12,15 @@ export type AgentPetVisualState =
 
 export type AgentPetSide = 'left' | 'right';
 
+/** free = 完整贴边；peek = 半身藏边只露头 */
+export type AgentPetDockMode = 'free' | 'peek';
+
 export type AgentPetPosition = {
   side: AgentPetSide;
   /** 相对安全区顶部的 Y（像素） */
   y: number;
+  /** 藏边露头；缺省视为 free */
+  peeked?: boolean;
 };
 
 export type AgentPetTaskProgress = {
@@ -36,8 +41,13 @@ export type AgentPetQuickAction = {
   icon?: string;
 };
 
-/** 渲染引擎：native MVP；后续可换 rive / skia */
-export type AgentPetRenderEngine = 'native' | 'rive';
+/** 渲染引擎：native 液态 / lottie 角色 / rive 预留 */
+export type AgentPetRenderEngine = 'native' | 'lottie' | 'rive';
+
+/** 各视觉态对应的 Lottie 源（require JSON 或 { uri }） */
+export type AgentPetLottieSources = Partial<
+  Record<AgentPetVisualState, object | { uri: string }>
+>;
 
 export const AGENT_PET_SIZE = 64;
 export const AGENT_PET_HIT_SLOP = 10;

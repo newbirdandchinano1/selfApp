@@ -4,7 +4,7 @@ import { useActivePageApiKey } from '@/hooks/use-active-page-api-key';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { isSkeletonLoadingTabPageKey } from '@/hooks/bridges/page-api-health-ui';
 import { TabHomeUiLoadTimingOverlay } from '@/components/ui/tab-home-ui-load-timing-overlay';
-import { isTabHomeUiLoadTimingEnabled } from '@/lib/page-api-ui-load-timing';
+import { isTabHomeUiLoadTimingEnabled } from '@/hooks/bridges/page-api-ui-load-timing';
 import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,

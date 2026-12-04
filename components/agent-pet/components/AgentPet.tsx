@@ -1,6 +1,6 @@
 /**
- * Agent 桌宠主组件：手势 + 渲染 + 快捷菜单。
- * 点击直接进入完整聊天页。
+ * Agent 桌宠主组件：手势 + Lottie/原生渲染 + 快捷菜单 + 边缘 peek。
+ * free 点按进入完整聊天页；peek 点按先探出。
  */
 import { PetBubble } from '@/components/agent-pet/components/PetBubble';
 import { PetGesture } from '@/components/agent-pet/components/PetGesture';
@@ -10,35 +10,33 @@ import { useAgentPet } from '@/components/agent-pet/hooks/useAgentPet';
 import { useAgentPetAnimation } from '@/components/agent-pet/hooks/useAgentPetAnimation';
 import { useAgentPetPosition } from '@/components/agent-pet/hooks/useAgentPetPosition';
 import type {
+  AgentPetLottieSources,
   AgentPetQuickAction,
   AgentPetRenderEngine,
 } from '@/components/agent-pet/types/agentPet.types';
 import { glassTabBarContentInset } from '@/components/recipe/recipe-glass-tab-bar';
 import { subscribeAgentPetEvents } from '@/hooks/bridges/assistant/agent-pet-events';
-import { createThinkingState } from '@/lib/assistant/agent-thinking-status';
 import { subscribeGlobalAssistant } from '@/hooks/bridges/assistant/host-controller';
-import { useAppTheme } from '@/hooks/use-app-theme';
+import { createThinkingState } from '@/lib/assistant/agent-thinking-status';
 import { usePathname, useRouter } from 'expo-router';
 import React from 'react';
-import { type ImageSourcePropType, Pressable, StyleSheet, View } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import { type ImageSourcePropType, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Props = {
   engine?: AgentPetRenderEngine;
   /**
-   * 自定义桌宠图：传入后替代默认液态精灵。
+   * 自定义桌宠图：Lottie 缺源时兜底。
    * 例：require('../assets/my-pet.png')
    */
   imageSource?: ImageSourcePropType;
+  /** 各态 Lottie JSON（engine=lottie） */
+  lottieSources?: AgentPetLottieSources;
+  /**
+   * 藏边专用姿势：半个脑袋 + 爪子扶着屏幕边。
+   * 没有此图时只能裁切坐姿，做不出「扒边」感。
+   */
+  peekImageSource?: ImageSourcePropType;
 };
 
 function isAssistantRoute(pathname: string | null | undefined): boolean {
@@ -46,73 +44,32 @@ function isAssistantRoute(pathname: string | null | undefined): boolean {
   return pathname === '/assistant' || pathname.startsWith('/assistant/');
 }
 
-/** 隐藏后的边缘休眠态：轻触恢复，保留 Agent 入口 */
-function DormantEdgeNub({
-  side,
-  bottom,
-  onRestore,
-}: {
-  side: 'left' | 'right';
-  bottom: number;
-  onRestore: () => void;
-}) {
-  const { isDark } = useAppTheme();
-  const pulse = useSharedValue(0);
-
-  React.useEffect(() => {
-    pulse.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 1600, easing: Easing.inOut(Easing.sin) }),
-      ),
-      -1,
-      false,
-    );
-    return () => cancelAnimation(pulse);
-  }, [pulse]);
-
-  const style = useAnimatedStyle(() => ({
-    opacity: 0.45 + pulse.value * 0.35,
-    transform: [{ scaleY: 0.92 + pulse.value * 0.12 }],
-  }));
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="恢复 Agent 桌宠"
-      onPress={onRestore}
-      style={[
-        styles.nubHit,
-        side === 'right' ? { right: 0 } : { left: 0 },
-        { bottom },
-      ]}>
-      <Animated.View
-        style={[
-          styles.nub,
-          {
-            backgroundColor: isDark ? '#4A7A68' : '#2F5A4C',
-            borderColor: isDark ? 'rgba(224,176,114,0.45)' : 'rgba(224,179,90,0.5)',
-            ...(side === 'right'
-              ? { borderTopLeftRadius: 10, borderBottomLeftRadius: 10 }
-              : { borderTopRightRadius: 10, borderBottomRightRadius: 10 }),
-          },
-          style,
-        ]}
-      />
-    </Pressable>
-  );
-}
-
-export function AgentPet({ engine = 'native', imageSource }: Props) {
+export function AgentPet({
+  engine = 'native',
+  imageSource,
+  lottieSources,
+  peekImageSource,
+}: Props) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
   const pet = useAgentPet();
+  const { hidePet, showPet, peeked } = pet;
   const anim = useAgentPetAnimation(pet.visualState);
   const bottomReserve = glassTabBarContentInset(insets.bottom) + 24;
+  const onPeekChange = React.useCallback(
+    (next: boolean) => {
+      if (next) hidePet();
+      else showPet();
+    },
+    [hidePet, showPet],
+  );
   const position = useAgentPetPosition({
-    enabled: pet.visible && !pet.menuOpen,
+    enabled: !pet.menuOpen,
     bottomReserve,
+    peeked,
+    onPeekChange,
+    hasPeekArt: !!peekImageSource,
   });
   const [menuAnchorY, setMenuAnchorY] = React.useState(120);
   const onAssistantPage = isAssistantRoute(pathname);
@@ -136,9 +93,11 @@ export function AgentPet({ engine = 'native', imageSource }: Props) {
       switch (action.id) {
         case 'chat':
         case 'settings':
+          pet.showPet();
           pushChat();
           break;
         case 'tasks':
+          pet.showPet();
           router.push('/(tabs)/tasks' as never);
           break;
         case 'hide':
@@ -159,7 +118,7 @@ export function AgentPet({ engine = 'native', imageSource }: Props) {
     return subscribeGlobalAssistant(() => {
       if (isAssistantRoute(pathname)) return;
       const p = petRef.current;
-      if (!p.visible) p.showPet();
+      if (p.peeked) p.showPet();
       pushChat();
     });
   }, [pathname, pushChat]);
@@ -202,44 +161,48 @@ export function AgentPet({ engine = 'native', imageSource }: Props) {
 
   if (onAssistantPage) return null;
 
-  if (!pet.visible) {
-    return (
-      <DormantEdgeNub
-        side={position.side}
-        bottom={bottomReserve + 40}
-        onRestore={pet.showPet}
-      />
-    );
-  }
-
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.host]}>
       <PetGesture
         position={position}
         dragEnabled={!pet.menuOpen}
         onPress={() => {
           pet.dismissBubble();
+          if (peeked) {
+            showPet();
+            return;
+          }
           pushChat();
         }}
         onLongPress={() => {
+          if (peeked) {
+            showPet();
+          }
           setMenuAnchorY(position.y.value);
           pet.openMenu();
         }}>
         <View style={styles.petStack}>
-          <PetBubble
-            bubble={pet.bubble}
-            side={position.side}
-            onPress={() => {
-              pet.dismissBubble();
-              pushChat();
-            }}
-            onDismiss={pet.dismissBubble}
-          />
+          {!peeked ? (
+            <PetBubble
+              bubble={pet.bubble}
+              side={position.side}
+              onPress={() => {
+                pet.dismissBubble();
+                pushChat();
+              }}
+              onDismiss={pet.dismissBubble}
+            />
+          ) : null}
           <PetRenderer
             state={pet.visualState}
             anim={anim}
             engine={engine}
             imageSource={imageSource}
+            lottieSources={lottieSources}
+            peekImageSource={peekImageSource}
+            peeked={peeked}
+            dragging={position.isDragging}
+            side={position.side}
           />
         </View>
       </PetGesture>
@@ -256,21 +219,13 @@ export function AgentPet({ engine = 'native', imageSource }: Props) {
 }
 
 const styles = StyleSheet.create({
+  host: {
+    // 允许 peek 时角色半身画在屏外，由系统裁切形成「藏边」
+    overflow: 'visible',
+    zIndex: 50,
+  },
   petStack: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  nubHit: {
-    position: 'absolute',
-    zIndex: 45,
-    width: 22,
-    height: 48,
-    justifyContent: 'center',
-  },
-  nub: {
-    width: 10,
-    height: 36,
-    borderWidth: 1,
-    alignSelf: 'center',
   },
 });

@@ -2,7 +2,7 @@
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { AppIcon } from '@/components/ui';
 import { foldFonts } from '@/constants/review-fold-theme';
-import { DIETARY_PRESET_TAGS } from '@/lib/home/dietary-prefs';
+import { DIETARY_PRESET_TAGS } from '@/hooks/bridges/dietary-prefs';
 import { editProfileStyles } from './edit-profile-ui';
 import { FieldLabel } from './edit-profile-field-label';
 import { WeightSpark } from './edit-profile-weight-spark';

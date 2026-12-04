@@ -10,6 +10,8 @@ export {
 } from '@/lib/assistant/agent-pet-events';
 export type {
   AgentPetBubble,
+  AgentPetDockMode,
+  AgentPetLottieSources,
   AgentPetPosition,
   AgentPetQuickAction,
   AgentPetRenderEngine,

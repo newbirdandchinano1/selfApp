@@ -1,20 +1,27 @@
 /**
- * 液态能量精灵渲染器（Native MVP）。
- * 预留 engine 接口，后续可用 Rive 替换主体而不改手势/业务层。
+ * 桌宠渲染器：Lottie 角色优先，回退 Image / Native 液态精灵。
+ * 预留 engine=rive，素材就绪后可替换主体而不改手势/业务层。
  */
 import type { AgentPetAnimation } from '@/components/agent-pet/hooks/useAgentPetAnimation';
 import {
   AGENT_PET_SIZE,
+  type AgentPetLottieSources,
   type AgentPetRenderEngine,
   type AgentPetVisualState,
 } from '@/components/agent-pet/types/agentPet.types';
 import { useAppTheme } from '@/hooks/use-app-theme';
+import LottieView from 'lottie-react-native';
 import React from 'react';
 import { Image, type ImageSourcePropType, StyleSheet, View } from 'react-native';
 import Animated, {
+  Easing,
   interpolate,
   interpolateColor,
   useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import Svg, {
   Circle,
@@ -32,10 +39,23 @@ type Props = {
   size?: number;
   state: AgentPetVisualState;
   anim: AgentPetAnimation;
-  /** 预留：'rive' 时走占位/未来实现 */
+  /** native | lottie | rive（rive 未就绪时回退） */
   engine?: AgentPetRenderEngine;
-  /** 自定义图片：有值时用图片主体，仍保留浮动/呼吸动效 */
+  /** 自定义图片：Lottie 缺源时兜底 */
   imageSource?: ImageSourcePropType;
+  /** 各态 Lottie；缺态回退 idle */
+  lottieSources?: AgentPetLottieSources;
+  /**
+   * 藏边专用姿势图：半个脑袋 + 爪子扒着屏幕边（瑞星式）。
+   * 有此图时 peek 不再裁切坐姿全身。
+   */
+  peekImageSource?: ImageSourcePropType;
+  /** 当前是否藏边 */
+  peeked?: boolean;
+  /** 拖动中：强制坐姿，不显示扒边图 */
+  dragging?: boolean;
+  /** 用于左右镜像，让爪子始终扒向屏幕边 */
+  side?: 'left' | 'right';
 };
 
 const PARTICLE_SEEDS = [
@@ -376,19 +396,36 @@ function ImageSpirit({
   size,
   anim,
   source,
+  mirrorX = false,
+  softMotion = true,
 }: {
   size: number;
   anim: AgentPetAnimation;
   source: ImageSourcePropType;
+  /** 左右镜像（扒左边时翻转为爪子朝边） */
+  mirrorX?: boolean;
+  /** peek 扒边图只做轻微浮动，避免形变破坏「扶边」姿态 */
+  softMotion?: boolean;
 }) {
-  const wrapStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: anim.floatY.value },
-      { scale: anim.breathScale.value },
-      { scaleX: anim.squashX.value },
-      { scaleY: anim.squashY.value },
-    ],
-  }));
+  const wrapStyle = useAnimatedStyle(() => {
+    const flip = mirrorX ? -1 : 1;
+    if (!softMotion) {
+      return {
+        transform: [
+          { translateY: anim.floatY.value * 0.35 },
+          { scaleX: flip },
+        ],
+      };
+    }
+    return {
+      transform: [
+        { translateY: anim.floatY.value },
+        { scale: anim.breathScale.value },
+        { scaleX: anim.squashX.value * flip },
+        { scaleY: anim.squashY.value },
+      ],
+    };
+  });
 
   const glowStyle = useAnimatedStyle(() => ({
     opacity: interpolate(anim.breathScale.value, [0.88, 1.2], [0.25, 0.55]),
@@ -400,18 +437,20 @@ function ImageSpirit({
 
   return (
     <View style={[styles.wrap, { width: size, height: size }]} pointerEvents="none">
-      <AnimatedView
-        style={[
-          styles.glow,
-          {
-            width: size * 1.2,
-            height: size * 1.2,
-            borderRadius: size,
-            backgroundColor: 'rgba(127,166,149,0.28)',
-          },
-          glowStyle,
-        ]}
-      />
+      {softMotion ? (
+        <AnimatedView
+          style={[
+            styles.glow,
+            {
+              width: size * 1.2,
+              height: size * 1.2,
+              borderRadius: size,
+              backgroundColor: 'rgba(127,166,149,0.28)',
+            },
+            glowStyle,
+          ]}
+        />
+      ) : null}
       <AnimatedImage
         source={source}
         resizeMode="contain"
@@ -422,33 +461,289 @@ function ImageSpirit({
 }
 
 /**
+ * Lottie 角色：按 visualState 切源；眨眼/表情由 JSON 驱动。
+ * 外层保留轻微 float，避免完全钉死。
+ */
+function LottieSpirit({
+  size,
+  state,
+  anim,
+  sources,
+  imageFallback,
+}: {
+  size: number;
+  state: AgentPetVisualState;
+  anim: AgentPetAnimation;
+  sources: AgentPetLottieSources;
+  imageFallback?: ImageSourcePropType;
+}) {
+  const source = sources[state] ?? sources.idle;
+  const lottieRef = React.useRef<LottieView>(null);
+  const [failed, setFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setFailed(false);
+  }, [source, state]);
+
+  React.useEffect(() => {
+    if (failed || !source) return;
+    const t = setTimeout(() => {
+      try {
+        lottieRef.current?.play();
+      } catch {
+        /* ignore */
+      }
+    }, 80);
+    return () => clearTimeout(t);
+  }, [failed, source, state]);
+
+  const wrapStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: anim.floatY.value * 0.45 }],
+  }));
+
+  if (!source || failed) {
+    if (imageFallback) {
+      return <ImageSpirit size={size} anim={anim} source={imageFallback} />;
+    }
+    return <NativeLiquidSpirit size={size} anim={anim} />;
+  }
+
+  // contain + 略放大：收紧画布留白；overflow 可见避免耳朵硬裁
+  const draw = Math.round(size * 1.14);
+
+  return (
+    <AnimatedView
+      style={[styles.wrap, { width: size, height: size, overflow: 'visible' }, wrapStyle]}
+      pointerEvents="none">
+      <LottieView
+        ref={lottieRef}
+        source={source}
+        autoPlay
+        loop={state !== 'success' && state !== 'error'}
+        resizeMode="contain"
+        style={{
+          width: draw,
+          height: draw,
+          marginLeft: (size - draw) / 2,
+          marginTop: (size - draw) / 2,
+        }}
+        onAnimationFailure={() => setFailed(true)}
+      />
+    </AnimatedView>
+  );
+}
+
+/**
  * Rive 占位：素材就绪后在此接入；当前回退 native。
  */
 function RiveSpiritPlaceholder({ size, anim }: { size: number; anim: AgentPetAnimation }) {
   return <NativeLiquidSpirit size={size} anim={anim} />;
 }
 
-export function PetRenderer({
-  size = AGENT_PET_SIZE,
-  state: _state,
+function SittingSpirit({
+  size,
+  state,
   anim,
-  engine = 'native',
+  engine,
   imageSource,
-}: Props) {
-  // _state：Rive 状态机映射预留；native 路径由 anim 参数连续驱动
+  lottieSources,
+}: Pick<
+  Props,
+  'size' | 'state' | 'anim' | 'engine' | 'imageSource' | 'lottieSources'
+>) {
+  if (engine === 'lottie') {
+    return (
+      <LottieSpirit
+        size={size}
+        state={state}
+        anim={anim}
+        sources={lottieSources ?? {}}
+        imageFallback={imageSource}
+      />
+    );
+  }
   if (imageSource) {
     return <ImageSpirit size={size} anim={anim} source={imageSource} />;
   }
   if (engine === 'rive') {
-    return <RiveSpiritPlaceholder size={size} anim={anim} />;
+    return <RiveSpiritPlaceholder size={size!} anim={anim} />;
   }
-  return <NativeLiquidSpirit size={size} anim={anim} />;
+  return <NativeLiquidSpirit size={size!} anim={anim} />;
+}
+
+/**
+ * 姿态过渡：
+ * - 探出：扒边猫「跳出」屏内（弧线位移 + 交叉淡入）再落成坐姿
+ * - 藏边：坐姿朝边一跃再换成扒边图
+ */
+export function PetRenderer({
+  size = AGENT_PET_SIZE,
+  state,
+  anim,
+  engine = 'native',
+  imageSource,
+  lottieSources,
+  peekImageSource,
+  peeked = false,
+  dragging = false,
+  side = 'right',
+}: Props) {
+  const showPeekArt = !!peeked && !!peekImageSource && !dragging;
+  /** 0 = 坐姿，1 = 扒边 */
+  const pose = useSharedValue(showPeekArt ? 1 : 0);
+  const leapX = useSharedValue(0);
+  const leapY = useSharedValue(0);
+  const prevShowPeek = React.useRef(showPeekArt);
+
+  React.useEffect(() => {
+    const towardCenter = side === 'right' ? -1 : 1;
+    const towardEdge = -towardCenter;
+    const wasPeek = prevShowPeek.current;
+    prevShowPeek.current = showPeekArt;
+
+    if (dragging) {
+      // 拖动：尽快坐姿，不要大跳
+      leapX.value = withTiming(0, { duration: 120 });
+      leapY.value = withTiming(0, { duration: 120 });
+      pose.value = withTiming(0, { duration: 140, easing: Easing.out(Easing.cubic) });
+      return;
+    }
+
+    if (showPeekArt && !wasPeek) {
+      // 坐姿 → 扒边：朝边一跃再贴住
+      leapX.value = 0;
+      leapY.value = 0;
+      leapX.value = withSequence(
+        withTiming(towardEdge * 18, {
+          duration: 160,
+          easing: Easing.out(Easing.cubic),
+        }),
+        withTiming(0, { duration: 220, easing: Easing.inOut(Easing.cubic) }),
+      );
+      leapY.value = withSequence(
+        withTiming(-14, { duration: 140, easing: Easing.out(Easing.cubic) }),
+        withSpring(0, { damping: 14, stiffness: 200 }),
+      );
+      pose.value = withTiming(1, {
+        duration: 380,
+        easing: Easing.inOut(Easing.cubic),
+      });
+      return;
+    }
+
+    if (!showPeekArt && wasPeek) {
+      // 扒边 → 坐姿：轻跳落地，几乎不过冲
+      leapX.value = 0;
+      leapY.value = 0;
+      leapX.value = withSequence(
+        withTiming(towardCenter * 10, {
+          duration: 160,
+          easing: Easing.out(Easing.cubic),
+        }),
+        withTiming(0, {
+          duration: 200,
+          easing: Easing.inOut(Easing.quad),
+        }),
+      );
+      leapY.value = withSequence(
+        withTiming(-10, { duration: 150, easing: Easing.out(Easing.cubic) }),
+        withSpring(0, { damping: 26, stiffness: 120 }),
+      );
+      pose.value = withTiming(0, {
+        duration: 380,
+        easing: Easing.inOut(Easing.cubic),
+      });
+      return;
+    }
+
+    pose.value = withTiming(showPeekArt ? 1 : 0, { duration: 200 });
+    leapX.value = withTiming(0, { duration: 160 });
+    leapY.value = withTiming(0, { duration: 160 });
+  }, [dragging, leapX, leapY, pose, showPeekArt, side]);
+
+  const sitLayerStyle = useAnimatedStyle(() => {
+    const t = pose.value;
+    return {
+      opacity: interpolate(t, [0, 0.4, 1], [1, 0.75, 0]),
+      transform: [
+        { translateX: leapX.value },
+        { translateY: leapY.value },
+        // 跳出中段微放大，落地回 1
+        { scale: interpolate(t, [0, 0.35, 1], [1, 1.02, 0.88]) },
+      ],
+    };
+  });
+
+  const peekLayerStyle = useAnimatedStyle(() => {
+    const t = pose.value;
+    return {
+      opacity: interpolate(t, [0, 0.5, 1], [0, 0.85, 1]),
+      transform: [
+        { translateX: leapX.value },
+        { translateY: leapY.value },
+        { scale: interpolate(t, [0, 0.45, 1], [1.08, 1.14, 1]) },
+      ],
+    };
+  });
+
+  if (!peekImageSource) {
+    return (
+      <SittingSpirit
+        size={size}
+        state={state}
+        anim={anim}
+        engine={engine}
+        imageSource={imageSource}
+        lottieSources={lottieSources}
+      />
+    );
+  }
+
+  return (
+    <View style={[styles.wrap, styles.poseStage, { width: size, height: size }]}>
+      <AnimatedView
+        style={[styles.layer, sitLayerStyle]}
+        pointerEvents="none"
+        collapsable={false}>
+        <SittingSpirit
+          size={size}
+          state={state}
+          anim={anim}
+          engine={engine}
+          imageSource={imageSource}
+          lottieSources={lottieSources}
+        />
+      </AnimatedView>
+      <AnimatedView
+        style={[styles.layer, peekLayerStyle]}
+        pointerEvents="none"
+        collapsable={false}>
+        <ImageSpirit
+          size={size}
+          anim={anim}
+          source={peekImageSource}
+          mirrorX={side === 'left'}
+          softMotion={false}
+        />
+      </AnimatedView>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  poseStage: {
+    // 允许跳出弧线超出 64 盒，避免动画被裁
+    overflow: 'visible',
+  },
+  layer: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'visible',
   },
   glow: {
     position: 'absolute',

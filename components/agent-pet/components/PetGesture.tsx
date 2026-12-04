@@ -1,11 +1,11 @@
 /**
- * 桌宠手势：拖动 / 点击 / 长按；面板打开时禁用拖动。
+ * 桌宠手势：拖动 / 点击 / 长按；peek 时点按探出，面板打开时禁用拖动。
  */
+import type { AgentPetPositionApi } from '@/components/agent-pet/hooks/useAgentPetPosition';
 import {
   AGENT_PET_HIT_SLOP,
   AGENT_PET_SIZE,
 } from '@/components/agent-pet/types/agentPet.types';
-import type { AgentPetPositionApi } from '@/components/agent-pet/hooks/useAgentPetPosition';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -15,6 +15,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 type Props = {
   position: AgentPetPositionApi;
   dragEnabled: boolean;
+  /** peek 态：点按只探出；free 态：进聊天等 */
   onPress: () => void;
   onLongPress: () => void;
   children: React.ReactNode;

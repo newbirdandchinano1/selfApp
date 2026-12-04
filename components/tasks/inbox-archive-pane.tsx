@@ -2,12 +2,10 @@
  * 收集箱归档 UI — 对齐 prototype/收集箱APP局部演示.html
  */
 import { taskFoldFonts, type TaskFoldPalette } from '@/constants/task-fold-theme';
-import { addDaysToYmd, parseYmd, ymdPrefix } from '@/lib/date';
 import { INBOX_PROJECT_FULL_RETENTION_DAYS } from '@/hooks/bridges/repositories/projects/constants';
 import type { ProjectCompletionLogRow } from '@/lib/repositories/projects/project-completion-logs';
 import {
   formatProjectStatusLabel,
-  normalizeProjectStatus,
   type ProjectRow,
 } from '@/hooks/bridges/repositories/projects/project.types';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -35,7 +33,15 @@ export {
   projectMatchesInboxInnerFilter,
 } from '@/hooks/tasks/inbox-archive-helpers';
 
-import { INNER_TABS } from '@/hooks/tasks/inbox-archive-helpers';
+import {
+  type InboxInnerFilter,
+  INNER_TABS,
+  isInboxAbandonedProject,
+  inboxEnteredYmd,
+  getInboxRetentionDaysLeft,
+  formatRelativeDaysAgo,
+  formatLogDateParts,
+} from '@/hooks/tasks/inbox-archive-helpers';
 
 type ArchiveColors = {
   headBg: string;
@@ -343,10 +349,10 @@ export function InboxArchiveProjectCard({
         </View>
         <Pressable
           onPress={onPress}
-          hitSlop={10}
+          hitSlop={8}
           accessibilityLabel="更多"
-          style={({ pressed }) => [{ opacity: pressed ? 0.6 : 1, paddingHorizontal: 4 }]}>
-          <Text style={{ color: c.accent, fontSize: 17, fontWeight: '700' }}>···</Text>
+          style={({ pressed }) => [{ opacity: pressed ? 0.6 : 1, padding: 2 }]}>
+          <MaterialIcons name="more-horiz" size={16} color={c.accent} />
         </Pressable>
       </View>
 

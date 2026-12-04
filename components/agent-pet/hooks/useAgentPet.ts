@@ -8,10 +8,10 @@ import type {
 } from '@/components/agent-pet/types/agentPet.types';
 import {
   canShowAgentPetBubble,
-  loadAgentPetVisible,
+  loadAgentPetPeeked,
   markAgentPetBubbleShown,
-  setAgentPetVisible,
-  subscribeAgentPetVisible,
+  setAgentPetPeeked,
+  subscribeAgentPetPeeked,
 } from '@/hooks/bridges/assistant/agent-pet-prefs';
 import {
   createThinkingState,
@@ -36,7 +36,7 @@ function thinkingToVisual(t: AgentThinkingState | null): AgentPetVisualState {
 }
 
 export function useAgentPet() {
-  const [visible, setVisible] = React.useState(true);
+  const [peeked, setPeeked] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [visualOverride, setVisualOverride] = React.useState<AgentPetVisualState | null>(
     null,
@@ -52,10 +52,10 @@ export function useAgentPet() {
 
   React.useEffect(() => {
     let cancelled = false;
-    void loadAgentPetVisible().then(v => {
-      if (!cancelled) setVisible(v);
+    void loadAgentPetPeeked().then(v => {
+      if (!cancelled) setPeeked(v);
     });
-    return subscribeAgentPetVisible(v => setVisible(v));
+    return subscribeAgentPetPeeked(v => setPeeked(v));
   }, []);
 
   React.useEffect(() => {
@@ -82,13 +82,15 @@ export function useAgentPet() {
     setMenuOpen(false);
   }, []);
 
+  /** 隐藏 = 藏边露头（peek），角色仍渲染 */
   const hidePet = React.useCallback(() => {
     setMenuOpen(false);
-    void setAgentPetVisible(false);
+    void setAgentPetPeeked(true);
   }, []);
 
+  /** 探出到完整贴边 */
   const showPet = React.useCallback(() => {
-    void setAgentPetVisible(true);
+    void setAgentPetPeeked(false);
   }, []);
 
   const flashSuccess = React.useCallback(() => {
@@ -134,7 +136,9 @@ export function useAgentPet() {
   }, []);
 
   return {
-    visible,
+    /** 始终展示角色；peeked 控制是否藏边 */
+    visible: true,
+    peeked,
     menuOpen,
     visualState,
     thinking,
