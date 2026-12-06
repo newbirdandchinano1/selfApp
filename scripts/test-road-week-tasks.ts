@@ -3,7 +3,14 @@
  * 运行：npx --yes tsx scripts/test-road-week-tasks.ts
  */
 import assert from 'node:assert/strict';
-import { formatWeekRangeSlash } from '../lib/life-road/road-week-tasks-core';
+import {
+  resolveWeekSlotByKey,
+  shiftLifeRoadWeekSlot,
+} from '../lib/life-road/life-road-weeks';
+import {
+  formatWeekRangeSlash,
+  groupRoadWeekTasksAsTree,
+} from '../lib/life-road/road-week-tasks-core';
 import {
   isMountedToWeekGoal,
   resolveCurrentMonthWeekSlot,
@@ -151,5 +158,82 @@ assert.equal(
   isMountedToWeekGoal({ extra_data: null }, '2026-12-01', { weekKey: null }),
   false,
 );
+
+// 月初周栏再往前 → 上月最后一周（2026-11-30 周一残段）；指定 weekSlot 取数
+{
+  const decFirst = resolveWeekSlotByKey('2026-12-01');
+  assert.ok(decFirst);
+  const prev = shiftLifeRoadWeekSlot(decFirst!, -1);
+  assert.ok(prev);
+  assert.equal(prev!.weekKey, '2026-11-30');
+  assert.equal(prev!.endYmd, '2026-11-30');
+  const next = shiftLifeRoadWeekSlot(decFirst!, 1);
+  assert.ok(next);
+  assert.equal(next!.weekKey, '2026-12-07');
+
+  const r = selectCurrentMonthWeekTasks({
+    monthGoalId: 'm1',
+    projects: [{ id: 'p1', name: 'A', status: 'active', weekKey: '2026-11-30' }],
+    tasks: [
+      task({
+        id: 't1',
+        title: '上月任务',
+        project_id: 'p1',
+        extra_data: JSON.stringify({ life_week_key: '2026-11-30' }),
+      }),
+    ],
+    now: new Date(2026, 11, 2),
+    weekSlot: prev,
+  });
+  assert.equal(r.tasks.length, 1);
+  assert.equal(r.weekStart, '2026-11-30');
+}
+
+// 本周推进应带出上级周目标名 + 上上级月达标文案
+{
+  const weekKey = '2026-11-23';
+  const monthExtra = JSON.stringify({
+    acceptance_criteria: [{ id: 'acc1', text: '月达标·交付方案', done: false, priority: 'p1' }],
+    week_goals: {
+      [weekKey]: [{ id: 'wg1', text: '本周写完初稿', done: false, link_item_id: 'acc1' }],
+    },
+  });
+  const r = selectCurrentMonthWeekTasks({
+    monthGoalId: 'm1',
+    projects: [
+      {
+        id: 'p1',
+        name: '写作项目',
+        status: 'doing',
+        weekKey,
+        weekGoalId: 'wg1',
+        extraData: JSON.stringify({ life_week_key: weekKey, life_week_goal_id: 'wg1' }),
+      },
+    ],
+    tasks: [
+      task({
+        id: 't-lineage',
+        title: '写大纲',
+        project_id: 'p1',
+      }),
+    ],
+    now: new Date(2026, 10, 25),
+    monthExtraData: monthExtra,
+  });
+  assert.equal(r.tasks.length, 1);
+  assert.equal(r.tasks[0]!.weekGoalId, 'wg1');
+  assert.equal(r.tasks[0]!.weekGoalName, '本周写完初稿');
+  assert.equal(r.tasks[0]!.acceptanceText, '月达标·交付方案');
+  assert.equal(r.tasks[0]!.projectName, '写作项目');
+
+  const tree = groupRoadWeekTasksAsTree(r.tasks);
+  assert.equal(tree.length, 1);
+  assert.equal(tree[0]!.acceptanceText, '月达标·交付方案');
+  assert.equal(tree[0]!.goals.length, 1);
+  assert.equal(tree[0]!.goals[0]!.weekGoalName, '本周写完初稿');
+  assert.equal(tree[0]!.goals[0]!.projects.length, 1);
+  assert.equal(tree[0]!.goals[0]!.projects[0]!.projectName, '写作项目');
+  assert.equal(tree[0]!.goals[0]!.projects[0]!.tasks[0]!.taskId, 't-lineage');
+}
 
 console.log('ok: road-week-tasks');

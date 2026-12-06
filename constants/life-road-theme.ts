@@ -7,6 +7,7 @@ import { Platform, type TextStyle } from 'react-native';
 import {
   BRAND_AMBER_DARK,
   BRAND_INK2_DARK,
+  BRAND_MUTED_DARK,
   BRAND_PAPER_DARK,
   BRAND_PINE_DARK,
 } from '@/constants/brand-shared';
@@ -92,7 +93,10 @@ export const LIFE_ROAD_LIGHT = {
 
 export type LifeRoadPalette = { readonly [K in keyof typeof LIFE_ROAD_LIGHT]: string };
 
-/** 松林夜：对齐 HTML `.theme-dark` */
+/**
+ * 松林夜：对齐 HTML `.theme-dark`。
+ * muted / 嵌套面须保证周目标列表等编辑区可读（勿用过暗灰绿或 ≤6% 白叠）。
+ */
 export const LIFE_ROAD_DARK: LifeRoadPalette = {
   paper: BRAND_PAPER_DARK,
   paper2: '#1E2C25',
@@ -101,9 +105,9 @@ export const LIFE_ROAD_DARK: LifeRoadPalette = {
   white: '#1E2C25',
   ink: BRAND_PINE_DARK,
   ink2: BRAND_INK2_DARK,
-  ink3: '#8AA89A',
-  muted: '#526E60',
-  muted2: '#3E564B',
+  ink3: '#A3B9AE',
+  muted: BRAND_MUTED_DARK,
+  muted2: '#6F7A73',
   pine: BRAND_PINE_DARK,
   pine2: '#8DB5A3',
   pine3: '#6D9482',
@@ -116,9 +120,9 @@ export const LIFE_ROAD_DARK: LifeRoadPalette = {
   amber3: BRAND_AMBER_DARK,
   clay: '#E08B6D',
   clay2: 'rgba(224,139,109,0.2)',
-  line: 'rgba(169,199,185,0.10)',
-  line2: 'rgba(169,199,185,0.16)',
-  line3: 'rgba(169,199,185,0.08)',
+  line: 'rgba(169,199,185,0.16)',
+  line2: 'rgba(169,199,185,0.24)',
+  line3: 'rgba(169,199,185,0.10)',
   roadDeep: '#0D1410',
   roadDeepMid: '#17261F',
   roadDeepEdge: '#121C17',
@@ -129,13 +133,13 @@ export const LIFE_ROAD_DARK: LifeRoadPalette = {
   onRoadFocus: 'rgba(245,243,232,0.9)',
   openAccent: BRAND_PINE_DARK,
   treeCard: '#17211C',
-  softPanel: 'rgba(255,252,245,0.05)',
+  softPanel: '#1E2C25',
   iconBtn: '#1E2C25',
-  chip: 'rgba(255,252,245,0.08)',
-  chipSoft: 'rgba(255,252,245,0.06)',
-  chipGhost: 'rgba(255,252,245,0.05)',
-  checkEmpty: 'rgba(255,252,245,0.06)',
-  emptyPlusBg: 'rgba(255,252,245,0.05)',
+  chip: 'rgba(255,252,245,0.12)',
+  chipSoft: '#1A2620',
+  chipGhost: 'rgba(255,252,245,0.08)',
+  checkEmpty: 'rgba(255,252,245,0.10)',
+  emptyPlusBg: 'rgba(255,252,245,0.08)',
   syncWash: 'rgba(118,153,136,0.14)',
   syncBorder: 'rgba(169,199,185,0.16)',
   currentWash: 'rgba(118,153,136,0.18)',
@@ -150,7 +154,7 @@ export const LIFE_ROAD_DARK: LifeRoadPalette = {
   nowBorder: 'rgba(224,176,114,0.28)',
   nowInk: '#EFC894',
   northOrbit: 'rgba(169,199,185,0.08)',
-  nextYearBg: 'rgba(255,252,245,0.05)',
+  nextYearBg: '#1A2620',
   toneOnTrack: '#A9C7B9',
   toneOnTrackBg: 'rgba(118,153,136,0.22)',
   toneOnTrackBorder: 'rgba(140,173,156,0.28)',

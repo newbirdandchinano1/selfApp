@@ -70,7 +70,9 @@ export async function hydrateLocalFromServerRow(
   table: string,
   row: Record<string, unknown>,
 ): Promise<void> {
-  await syncApiReadResultToLocal(table, row, { throwOnError: true });
+  // overwritePending：pending_create 行经 server-first 落库后必须收敛为 synced，
+  // 否则 merge 会 skip，同步残留永久挂住。
+  await syncApiReadResultToLocal(table, row, { throwOnError: true, overwritePending: true });
 }
 
 export function formatServerFirstWriteError(label: string, err: unknown): Error {

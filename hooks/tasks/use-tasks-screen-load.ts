@@ -490,12 +490,27 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
       }
       if (pending.tasks) {
         await loadTasks(silentTaskOpts);
+        // 日程 subjects 会合并 matrixWeekTasks；他端放弃/会话态写进 SQLite 后必须重读，
+        // 否则仍显示旧 extra_data（loadTasks 只更新 standaloneTodos）。
+        try {
+          const projectsForMatrix = projectsRef.current;
+          const matrix = await fetchMatrixWeekTasks({
+            boundary: dayBoundary,
+            projectIds: resolveMatrixProjectIds(projectsForMatrix),
+            projects: projectsForMatrix,
+            forceLocal: true,
+            serverFallback: true,
+          });
+          setMatrixWeekTasks(matrix.tasks);
+        } catch (err) {
+          console.warn('[tasks] silent matrixWeek 刷新失败', err);
+        }
       }
       if (pending.frogs) {
         notifyFrogScheduleChanged();
       }
     },
-    [loadProjectTasks, loadProjects, loadTasks, reloadProjectTasksFromLocal],
+    [dayBoundary, loadProjectTasks, loadProjects, loadTasks, reloadProjectTasksFromLocal],
   );
 
   const schedulePostMutationSync = React.useCallback(

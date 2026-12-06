@@ -532,9 +532,19 @@ export function useWeeklyFrogSchedule(props: WeeklyFrogScheduleProps) {
       ) {
         return;
       }
+      // 放弃/会话态在 tasks|projects.extra_data：仅 reload placements 不够，
+      // 通知父级重读 subjects，否则周日程仍按旧 abandoned 展示。
+      if (
+        needFullSync ||
+        tables.some(
+          (t) => t === 'tasks' || t === 'projects' || t === 'frog_completion_events',
+        )
+      ) {
+        onChanged?.();
+      }
       void reload(loadDayYmdsRef.current, { silent: true, hydrateRemote: false });
     });
-  }, [reload]);
+  }, [onChanged, reload]);
 
   React.useEffect(() => {
     // 逻辑日跨天时回到「今天居中」

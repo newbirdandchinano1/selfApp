@@ -2,38 +2,24 @@
  * 时间线 / 最简列表指派拉通排序：
  * 小习惯整体垫后；任务 / 项目 / 待办跨类型按 priority↓；
  * 同类型再对齐各类列表内部规则（完成沉底、过期置顶、sort_order 等不变）。
+ *
+ * 标签 / 秩见 assign-kind-label（UI 只取标签时勿 import 本文件）。
  */
 import { compareDatetimeDesc } from '@/lib/api-read-helpers';
 import { parseRewardPointsFromExtraData } from '@/lib/reward-points';
-import type { TimelineEventKind } from '@/lib/schedule/timeline/types';
+import {
+  compareAssignDisplayKind,
+  type AssignDisplayKind,
+} from '@/lib/schedule/assign-kind-label';
 
-/** 与 TimelineEventKind / 课表 blockKind 一致 */
-export type AssignDisplayKind = TimelineEventKind;
+export type { AssignDisplayKind } from '@/lib/schedule/assign-kind-label';
+export {
+  ASSIGN_DISPLAY_KIND_LABEL,
+  ASSIGN_DISPLAY_KIND_RANK,
+  assignDisplayKindLabel,
+  compareAssignDisplayKind,
+} from '@/lib/schedule/assign-kind-label';
 
-/** 越小越靠前：项目 → 任务 → 待办 → 小习惯 */
-export const ASSIGN_DISPLAY_KIND_RANK: Record<AssignDisplayKind, number> = {
-  proj: 0,
-  frog: 1,
-  todo: 2,
-  habit: 3,
-};
-
-export const ASSIGN_DISPLAY_KIND_LABEL: Record<AssignDisplayKind, string> = {
-  proj: '项目',
-  frog: '任务',
-  todo: '待办',
-  habit: '小习惯',
-};
-
-export function assignDisplayKindLabel(kind: AssignDisplayKind): string {
-  return ASSIGN_DISPLAY_KIND_LABEL[kind] ?? '指派';
-}
-
-export function compareAssignDisplayKind(a: AssignDisplayKind, b: AssignDisplayKind): number {
-  const ra = ASSIGN_DISPLAY_KIND_RANK[a] ?? 99;
-  const rb = ASSIGN_DISPLAY_KIND_RANK[b] ?? 99;
-  return ra - rb;
-}
 
 /** 同类型内部排序所需的最小字段（对齐项目/任务/待办/习惯列表） */
 export type AssignSortableItem = {

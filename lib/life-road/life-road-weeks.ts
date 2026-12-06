@@ -326,3 +326,114 @@ export function findWeekContainingYmd(
   if (!key) return null;
   return weeks.find((w) => w.startYmd <= key && key <= w.endYmd) ?? null;
 }
+
+/** 用 weekKey（该周在本月内起始日）找回周栏 */
+export function resolveWeekSlotByKey(weekKey: string): LifeRoadWeekSlot | null {
+  const parts = parseYmdParts(weekKey);
+  if (!parts) return null;
+  const weeks = listWeeksInMonth(parts.y, parts.m);
+  return weeks.find((w) => w.weekKey === weekKey.trim()) ?? null;
+}
+
+/**
+ * 周栏 → 新建项目日程预填（全天；跨日用 range，单日用 date）。
+ * 形状兼容 ScheduleMeta / 桌面 ScheduleDraft 转换。
+ */
+export function weekSlotToScheduleSeed(slot: Pick<LifeRoadWeekSlot, 'startYmd' | 'endYmd'>): {
+  mode: 'date' | 'time';
+  allDay: true;
+  hasExactTime: false;
+  reminderOption: '不提前';
+  repeatOption: '不重复';
+  repeatSummary: '不重复';
+  weeklyDays: number[];
+  monthlyDays: number[];
+  yearlyDate: '';
+  date?: string;
+  range?: { start: string; end: string };
+} {
+  const start = slot.startYmd.trim();
+  const end = slot.endYmd.trim();
+  const base = {
+    allDay: true as const,
+    hasExactTime: false as const,
+    reminderOption: '不提前' as const,
+    repeatOption: '不重复' as const,
+    repeatSummary: '不重复' as const,
+    weeklyDays: [] as number[],
+    monthlyDays: [] as number[],
+    yearlyDate: '' as const,
+  };
+  if (start && end && start !== end) {
+    return {
+      ...base,
+      mode: 'time',
+      range: { start: `${start}T00:00:00`, end: `${end}T23:59:59` },
+    };
+  }
+  const day = start || end;
+  return {
+    ...base,
+    mode: 'date',
+    date: day ? `${day}T12:00:00` : undefined,
+  };
+}
+
+function shiftCalendarMonth(
+  year: number,
+  month: number,
+  delta: number,
+): { year: number; month: number } {
+  let y = year;
+  let m = month + delta;
+  while (m < 1) {
+    m += 12;
+    y -= 1;
+  }
+  while (m > 12) {
+    m -= 12;
+    y += 1;
+  }
+  return { year: y, month: m };
+}
+
+/**
+ * 在月内周栏序列上平移（可跨月：月初再往前 → 上月最后一周）。
+ * delta 通常为 ±1。
+ */
+export function shiftLifeRoadWeekSlot(
+  slot: LifeRoadWeekSlot,
+  delta: number,
+): LifeRoadWeekSlot | null {
+  if (!Number.isFinite(delta) || delta === 0) return slot;
+  const parts = parseYmdParts(slot.weekKey);
+  if (!parts) return null;
+  const weeks = listWeeksInMonth(parts.y, parts.m);
+  const idx = weeks.findIndex((w) => w.weekKey === slot.weekKey);
+  if (idx < 0) return null;
+
+  const step = delta > 0 ? 1 : -1;
+  let remain = Math.abs(Math.trunc(delta));
+  let curYear = parts.y;
+  let curMonth = parts.m;
+  let curIdx = idx;
+  let curWeeks = weeks;
+
+  while (remain > 0) {
+    const nextIdx = curIdx + step;
+    if (nextIdx >= 0 && nextIdx < curWeeks.length) {
+      curIdx = nextIdx;
+      remain -= 1;
+      continue;
+    }
+    const neighbor = shiftCalendarMonth(curYear, curMonth, step);
+    const neighborWeeks = listWeeksInMonth(neighbor.year, neighbor.month);
+    if (neighborWeeks.length === 0) return null;
+    curYear = neighbor.year;
+    curMonth = neighbor.month;
+    curWeeks = neighborWeeks;
+    curIdx = step > 0 ? 0 : neighborWeeks.length - 1;
+    remain -= 1;
+  }
+  return curWeeks[curIdx] ?? null;
+}

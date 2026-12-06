@@ -17,6 +17,10 @@ import {
 } from '@/hooks/entity-form';
 import { useFoldMotionGate } from '@/hooks/fold-motion';
 import { mergeLifeWeekKeyIntoExtraData } from '@/lib/life-road/project-road-link';
+import {
+  resolveWeekSlotByKey,
+  weekSlotToScheduleSeed,
+} from '@/lib/life-road/life-road-weeks';
 import { bumpNonUrgentToUrgentPriority, isNonUrgentPriorityKey, shouldLockNonUrgentPriority } from '@/lib/tasks/due-soon-priority-bump';
 import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks/tasks-logical-day';
 import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
@@ -187,10 +191,19 @@ const {
   reminderText,
   repeatText,
   scheduleMeta,
+  applySchedule,
   openSchedulePicker
 } = useComposerSchedule({
   source: scheduleSource
 });
+const weekScheduleSeededRef = React.useRef(false);
+React.useEffect(() => {
+  if (weekScheduleSeededRef.current || !routeWeekKey) return;
+  const slot = resolveWeekSlotByKey(routeWeekKey);
+  if (!slot) return;
+  weekScheduleSeededRef.current = true;
+  applySchedule(weekSlotToScheduleSeed(slot));
+}, [applySchedule, routeWeekKey]);
 const foldCardBg = isDark ? colors.surfaceMuted : 'rgba(255,252,245,0.86)';
 const foldCardBorder = tf.line2;
 const logicalTodayYmd = React.useMemo(() => getLogicalLocalYmd(new Date(), getDayBoundarySync()), []);

@@ -93,6 +93,8 @@ export const TABLE_CHILD_PAGE_DIRTY_MAP: Record<string, string[]> = {
   life_bets: ['life-road', 'edit-life-bet', 'edit-project', 'add-project'],
   life_road_nodes: ['life-road', 'edit-life-road-node', 'edit-project', 'add-project'],
   projects: ['life-road', 'edit-life-road-node'],
+  /** 本周推进挂载任务；变更需静默重读道路 Hub */
+  tasks: ['life-road', 'edit-life-road-node'],
   memos: ['memo-list', 'memo-view', 'memo-edit'],
   tags: ['memo-list', 'memo-view', 'memo-edit', 'project-tags'],
   tag_links: ['memo-list', 'memo-view', 'memo-edit', 'project-tags'],

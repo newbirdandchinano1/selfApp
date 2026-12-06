@@ -155,7 +155,7 @@ export function MonthWeekProjectsEditor(props: Props) {
             style={[
               styles.weekCard,
               {
-                borderColor: expanded ? lr.pine : lr.line,
+                borderColor: expanded ? lr.pine : lr.line2,
                 backgroundColor: lr.chipSoft,
               },
             ]}>
@@ -166,7 +166,7 @@ export function MonthWeekProjectsEditor(props: Props) {
               accessibilityState={{ expanded }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={[styles.weekTitle, { color: lr.pine, flexShrink: 1 }]} numberOfLines={1}>
+                  <Text style={[styles.weekTitle, { color: lr.ink2, flexShrink: 1 }]} numberOfLines={1}>
                     {week.label}
                   </Text>
                   {isCurrent ? (
@@ -214,7 +214,7 @@ export function MonthWeekProjectsEditor(props: Props) {
                       onChangeText={(t) => setWeekGoalText(week.weekKey, goal.id, t)}
                       onReassign={() => openAssignRe(week.weekKey, goal.id)}
                       onClear={() => clearWeekGoalEntry(week.weekKey, goal.id)}
-                      onCreate={() => openCreate(week, goal.id)}
+                      onCreate={() => openCreate(week, goal)}
                       onImport={() => void openImport(week, goal)}
                       onPressProject={openProject}
                       onPressTask={openTask}

@@ -1,8 +1,8 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { assignDisplayKindLabel } from '@/hooks/bridges/schedule/assign-kind-sort';
-import { scheduleBlockStyle } from './block-style';
+import { assignDisplayKindLabel } from '@/hooks/bridges/schedule/assign-kind-label';
+import { scheduleBlockStyle } from '@/hooks/tasks/weekly-frog-schedule-block-colors';
 import { styles } from './styles';
 import type { ScheduleBlockKind, TodayCompactItem } from './types';
 
@@ -30,6 +30,7 @@ export function WeeklyFrogCompactRow({
   rose,
   onPress,
 }: Props) {
+  'use no memo';
   const kind: ScheduleBlockKind = item.assignKind;
   const kindLabel = assignDisplayKindLabel(kind);
   const abandoned = !!item.abandoned;

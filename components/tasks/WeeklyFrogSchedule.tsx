@@ -30,7 +30,6 @@ import type {
   ScheduleChangedDetail,
   SchedulePendingPlace,
   ScheduleZoomMode,
-  TodayCompactItem,
   WeeklyFrogScheduleProps,
 } from '@/components/tasks/weekly-frog-schedule/types';
 import { dayEditable, runAfterUiSettles, MODAL_HANDOFF_MS } from '@/components/tasks/weekly-frog-schedule/helpers';
@@ -95,36 +94,6 @@ export function WeeklyFrogSchedule(props: WeeklyFrogScheduleProps) {
       />
     );
   };
-
-  const renderCompactRow = (
-    item: TodayCompactItem,
-    index: number,
-    list: TodayCompactItem[],
-    opts?: { dense?: boolean },
-  ) => (
-    <WeeklyFrogCompactRow
-      key={compactRowKey(item)}
-      item={item}
-      index={index}
-      listLength={list.length}
-      dense={opts?.dense}
-      isDark={isDark}
-      outline={outline}
-      primary={primary}
-      rose={tf.rose}
-      onPress={() => {
-        if (item.habit) {
-          tapVirtualHabit(item.habit);
-          return;
-        }
-        if (item.virtualTask) {
-          tapVirtualTask(item.virtualTask);
-          return;
-        }
-        if (item.placement) openDetail(item.placement);
-      }}
-    />
-  );
 
   const zoomSegOptions: { key: ScheduleZoomMode; label: string }[] = [
     { key: 'minimal', label: '最简' },
@@ -440,9 +409,30 @@ export function WeeklyFrogSchedule(props: WeeklyFrogScheduleProps) {
               </View>
               {minimalFocus.items.length > 0 ? (
                 <View style={styles.todayAgenda}>
-                  {minimalFocus.items.map((item, index) =>
-                    renderCompactRow(item, index, minimalFocus.items, { dense: true }),
-                  )}
+                  {minimalFocus.items.map((item, index) => (
+                    <WeeklyFrogCompactRow
+                      key={compactRowKey(item)}
+                      item={item}
+                      index={index}
+                      listLength={minimalFocus.items.length}
+                      dense
+                      isDark={isDark}
+                      outline={outline}
+                      primary={primary}
+                      rose={tf.rose}
+                      onPress={() => {
+                        if (item.habit) {
+                          tapVirtualHabit(item.habit);
+                          return;
+                        }
+                        if (item.virtualTask) {
+                          tapVirtualTask(item.virtualTask);
+                          return;
+                        }
+                        if (item.placement) openDetail(item.placement);
+                      }}
+                    />
+                  ))}
                 </View>
               ) : minimalFocus.kind === 'empty' || minimalFocus.kind === 'finished' ? (
                 <Pressable

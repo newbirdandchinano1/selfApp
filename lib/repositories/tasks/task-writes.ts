@@ -47,14 +47,8 @@ export async function reorderProjectTaskSiblings(
     if (!found) {
       throw new Error(`任务 ${id} 不属于该项目下的该层级，无法调整顺序`);
     }
-    await db.runAsync(
-      `UPDATE tasks
-          SET sort_order = ?,
-              updated_at = ?,
-              sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-        WHERE id = ?`,
-      [i + 1, sqlLocalNow(), id]
-    );
+    // server-first：禁止翻 pending_update（自动推送已退役）
+    await updateTask(id, { sort_order: i + 1 });
   }
 }
 
@@ -425,25 +419,14 @@ export async function assignProjectIdToTaskSubtree(rootTaskId: string, projectId
   if (!projectReady) {
     throw new Error('所属项目尚未同步到本地，请返回任务列表刷新后重试');
   }
-  const db = await getDatabase();
-  const nowLocal = sqlLocalNow();
-  const result = await db.runAsync(
-    `WITH RECURSIVE subtree(id) AS (
-        SELECT id FROM tasks WHERE id = ?
-        UNION ALL
-        SELECT t.id
-          FROM tasks t
-          JOIN subtree s ON t.parent_task_id = s.id
-     )
-     UPDATE tasks
-        SET project_id = ?,
-            updated_at = ?,
-            sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-      WHERE id IN (SELECT id FROM subtree)`,
-    [rootTaskId, projectId, nowLocal],
-  );
-  if ((result.changes ?? 0) === 0) {
+  const all = await loadAllTasks();
+  const subtreeIds = collectSubtreeIds(all, rootTaskId);
+  if (subtreeIds.length === 0) {
     throw new Error('任务尚未同步到本地，请返回列表刷新后重试');
+  }
+  // 逐条 server-first，禁止整树翻 pending_update（自动推送已退役）
+  for (const tid of subtreeIds) {
+    await updateTask(tid, { project_id: projectId });
   }
 }
 

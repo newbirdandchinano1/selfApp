@@ -1,14 +1,18 @@
 /**
  * 道路主页 Hub/全景加载态（2.D.1）。
  * page-api 拉取、本地 rebuild、focus/pull 刷新；主 Hook 只接线。
+ * 已有数据时静默 rebuild，避免「本周推进」列表被 weekLoading 转圈闪一下。
+ * 「本周推进」默认落在本周；左右滑切周时按 centerWeekKey 重装三页切片。
  */
 import {
   fetchLifeRoadPageData,
   formatLifeRoadSyncStamp,
   rebuildLifeRoadSlice,
+  type LifeRoadHubWeekCard,
   type LifeRoadRebuildSlice,
 } from '@/hooks/life-road/life-road-road-aggregation';
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
+import { usePageFocusReload } from '@/hooks/use-page-focus-reload';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import type { RoadMindMapModel } from '@/lib/life-road/life-road-tree';
 import type {
@@ -19,8 +23,7 @@ import type { LifeDirectionRow } from '@/lib/repositories/life-road/life-directi
 import type { RoadProjectTreeItem } from '@/components/life-road/RoadProjectTaskTreeList';
 import type { ProjectCategoryRow } from '@/lib/repositories/projects/project.types';
 import type { TaskTreeNode } from '@/lib/repositories/tasks/task';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 export const LIFE_ROAD_PAGE_KEY = 'life-road';
 
@@ -37,10 +40,17 @@ export function useLifeRoadScreenLoad() {
   const [weekRangeLabel, setWeekRangeLabel] = useState('');
   const [weekEmptyReason, setWeekEmptyReason] =
     useState<RoadWeekTasksEmptyReason>('no_month_goal');
+  const [weekPagerPages, setWeekPagerPages] = useState<LifeRoadHubWeekCard[]>([]);
+  const [weekCenterKey, setWeekCenterKey] = useState('');
   const [weekLoading, setWeekLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncStamp, setSyncStamp] = useState(() => formatLifeRoadSyncStamp());
+
+  const modelRef = useRef<RoadMindMapModel | null>(null);
+  modelRef.current = model;
+  const weekCenterKeyRef = useRef('');
+  weekCenterKeyRef.current = weekCenterKey;
 
   const applySlice = useCallback((slice: LifeRoadRebuildSlice) => {
     setDirection(slice.direction);
@@ -52,36 +62,57 @@ export function useLifeRoadScreenLoad() {
     setWeekTasks(slice.weekTasks);
     setWeekRangeLabel(slice.weekRangeLabel);
     setWeekEmptyReason(slice.weekEmptyReason);
+    setWeekPagerPages(slice.weekPagerPages);
+    setWeekCenterKey(slice.weekCenterKey);
   }, []);
 
-  const rebuild = useCallback(async () => {
-    setWeekLoading(true);
-    try {
-      const slice = await rebuildLifeRoadSlice();
-      applySlice(slice);
-    } finally {
-      setWeekLoading(false);
-    }
-  }, [applySlice]);
+  const rebuild = useCallback(
+    async (centerWeekKey?: string | null) => {
+      // 首次无 model 才亮本周转圈；后续保持旧列表，避免闪一下
+      const showWeekSpinner = modelRef.current == null;
+      if (showWeekSpinner) setWeekLoading(true);
+      try {
+        const key =
+          centerWeekKey !== undefined ? centerWeekKey : weekCenterKeyRef.current || null;
+        const slice = await rebuildLifeRoadSlice({ centerWeekKey: key });
+        applySlice(slice);
+      } finally {
+        if (showWeekSpinner) setWeekLoading(false);
+      }
+    },
+    [applySlice],
+  );
+
+  const commitWeekCenter = useCallback(
+    async (nextWeekKey: string) => {
+      const key = nextWeekKey.trim();
+      if (!key || key === weekCenterKeyRef.current) return;
+      // 切周静默重装三页，避免横滑后中间页闪转圈
+      await rebuild(key);
+    },
+    [rebuild],
+  );
 
   const reload = useCallback(
     async (force = false) => {
-      setLoading(true);
+      const isInitial = modelRef.current == null;
+      if (isInitial) setLoading(true);
       setSyncing(true);
       try {
         await wrapLoad(async () => {
           await fetchLifeRoadPageData({ serverFallback: true });
-          await rebuild();
+          // 首次进入不带 center → 默认本周；之后 focus/pull 保持当前选中周
+          await rebuild(isInitial ? null : weekCenterKeyRef.current || null);
         }, force);
       } catch (e) {
         try {
-          await rebuild();
+          await rebuild(isInitial ? null : weekCenterKeyRef.current || null);
         } catch {
           /* ignore */
         }
         toast.error(toUserMessage(e, '道路加载失败'));
       } finally {
-        setLoading(false);
+        if (isInitial) setLoading(false);
         setSyncing(false);
         setSyncStamp(formatLifeRoadSyncStamp());
       }
@@ -89,13 +120,16 @@ export function useLifeRoadScreenLoad() {
     [rebuild, wrapLoad],
   );
 
-  const { refreshControl } = usePagePullRefresh(LIFE_ROAD_PAGE_KEY, () => reload(true));
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
 
-  useFocusEffect(
-    useCallback(() => {
-      void reload(false);
-    }, [reload]),
+  const { refreshControl } = usePagePullRefresh(LIFE_ROAD_PAGE_KEY, () =>
+    reloadRef.current(true),
   );
+
+  usePageFocusReload(LIFE_ROAD_PAGE_KEY, (force) => {
+    void reloadRef.current(Boolean(force));
+  });
 
   return {
     direction,
@@ -107,11 +141,14 @@ export function useLifeRoadScreenLoad() {
     weekTasks,
     weekRangeLabel,
     weekEmptyReason,
+    weekPagerPages,
+    weekCenterKey,
     weekLoading,
     loading,
     syncing,
     syncStamp,
     reload,
+    commitWeekCenter,
     refreshControl,
   };
 }

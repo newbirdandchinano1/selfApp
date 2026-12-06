@@ -44,7 +44,7 @@ function PrioCell({
   locked?: boolean;
   onPress: () => void;
 }) {
-  const { tf } = useTaskFoldTheme();
+  const { tf, isDark } = useTaskFoldTheme();
   const { animate } = useFoldMotionGate();
   const progress = React.useRef(new Animated.Value(active ? 1 : 0)).current;
 
@@ -57,14 +57,15 @@ function PrioCell({
     }).start();
   }, [active, animate, progress]);
 
-  const bgIdle = locked ? '#E8E4D8' : '#F2EEE2';
-  const bgOn = q1 ? 'rgba(196,112,85,0.18)' : 'rgba(201,217,163,0.45)';
+  // 夜间用折页令牌实色/洗色，避免写死的奶油纸叠在深底上发白
+  const bgIdle = locked ? (isDark ? tf.paper3 : '#E8E4D8') : isDark ? tf.mist : '#F2EEE2';
+  const bgOn = q1 ? tf.rose2 : tf.lily2;
   const borderIdle = 'transparent';
-  const borderOn = q1 ? '#D39A86' : '#AFC38E';
-  const titleIdle = locked ? '#A4ADA3' : '#59685C';
-  const titleOn = q1 ? '#8B4A34' : '#3F5D3E';
-  const hintIdle = locked ? '#B5BDB4' : '#909A91';
-  const hintOn = q1 ? '#A56B55' : '#5A7358';
+  const borderOn = q1 ? tf.rose : tf.frog2;
+  const titleIdle = locked ? tf.faint : tf.ink2;
+  const titleOn = q1 ? tf.clay : tf.frog;
+  const hintIdle = locked ? tf.faint : tf.muted;
+  const hintOn = q1 ? tf.rose : tf.frog2;
 
   const backgroundColor = progress.interpolate({
     inputRange: [0, 1],
@@ -129,7 +130,7 @@ export function TaskFoldPriorityGrid({
   return (
     <View>
       <View style={styles.head}>
-        <Text style={[styles.headTitle, { color: '#5B6A5D' }]}>优先级</Text>
+        <Text style={[styles.headTitle, { color: tf.ink2 }]}>优先级</Text>
         <Text style={[styles.headSub, { color: tf.faint }]}>
           {lockNonUrgent ? lockHint : subtitle}
         </Text>
@@ -150,7 +151,7 @@ export function TaskFoldPriorityGrid({
           );
         })}
       </View>
-      <Text style={[styles.dragHint, { color: '#8E9A90' }]}>
+      <Text style={[styles.dragHint, { color: tf.muted }]}>
         {lockNonUrgent ? '临期内仅可在紧急象限改判' : '可点选改判'}
       </Text>
     </View>

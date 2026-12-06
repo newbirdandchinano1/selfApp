@@ -76,7 +76,8 @@ export const TASK_FOLD_DARK: TaskFoldPalette = {
   ink2: BRAND_INK2_DARK,
   pond: BRAND_PINE_DARK,
   pond2: '#8DB5A3',
-  onPond: '#F7F4E9',
+  /** 夜间 pond 为浅绿 accent，字色用深纸色保证对比 */
+  onPond: '#141C18',
   frog: '#7FA06F',
   frog2: '#96B57C',
   lily: '#658F58',

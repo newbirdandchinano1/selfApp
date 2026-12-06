@@ -156,7 +156,7 @@ export function MonthGoalPickerField({
   prefillBanner = null,
 }: MonthGoalPickerFieldProps) {
   useWardrobeFonts();
-  const { lr } = useLifeRoadTheme();
+  const { lr, isDark } = useLifeRoadTheme();
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
   const [draftMonthId, setDraftMonthId] = useState<string | null>(null);
@@ -246,12 +246,12 @@ export function MonthGoalPickerField({
           style={[
             styles.prefill,
             {
-              borderColor: 'rgba(61,107,88,0.16)',
-              backgroundColor: 'rgba(220,231,223,0.4)',
+              borderColor: lr.toneOnTrackBorder,
+              backgroundColor: lr.toneOnTrackBg,
             },
           ]}>
-          <CheckIcon color="#41604F" />
-          <Text style={{ flex: 1, fontSize: 12, lineHeight: 18, color: '#41604F' }}>
+          <CheckIcon color={lr.toneOnTrack} />
+          <Text style={{ flex: 1, fontSize: 12, lineHeight: 18, color: lr.toneOnTrack }}>
             {prefillBanner}
           </Text>
         </View>
@@ -275,10 +275,8 @@ export function MonthGoalPickerField({
         style={({ pressed }) => [
           styles.pickerField,
           {
-            borderColor: selectedMonth ? 'rgba(61,107,88,0.28)' : lr.line,
-            backgroundColor: selectedMonth
-              ? 'rgba(240,245,240,0.85)'
-              : 'rgba(255,253,247,0.86)',
+            borderColor: selectedMonth ? lr.currentBorder : lr.line,
+            backgroundColor: selectedMonth ? lr.currentWash : lr.chip,
             opacity: disabled ? 0.55 : pressed ? 0.92 : 1,
           },
         ]}>
@@ -292,10 +290,10 @@ export function MonthGoalPickerField({
                 selectedMonth
                   ? {
                       backgroundColor: lr.sage2,
-                      borderColor: 'rgba(140,173,156,0.18)',
+                      borderColor: lr.toneOnTrackBorder,
                     }
                   : {
-                      backgroundColor: 'rgba(33,69,58,0.06)',
+                      backgroundColor: lr.pineGhost,
                       borderColor: 'transparent',
                     },
               ]}>
@@ -325,7 +323,7 @@ export function MonthGoalPickerField({
                 }}
                 hitSlop={8}
                 accessibilityLabel="清除归属"
-                style={[styles.clearBtn, { backgroundColor: 'rgba(33,69,58,0.05)' }]}>
+                style={[styles.clearBtn, { backgroundColor: lr.pineGhost }]}>
                 <ClearIcon color={lr.muted} />
               </Pressable>
             ) : null}
@@ -352,7 +350,7 @@ export function MonthGoalPickerField({
             styles.pickerPreview,
             {
               borderColor: lr.line2,
-              backgroundColor: 'rgba(252,249,241,0.4)',
+              backgroundColor: lr.softPanel,
             },
           ]}>
           <Text style={{ fontSize: 11, lineHeight: 17, color: lr.muted }}>
@@ -379,12 +377,19 @@ export function MonthGoalPickerField({
         transparent
         onRequestClose={() => setModalVisible(false)}>
         <View style={styles.modalRoot}>
-          <Pressable style={styles.backdrop} onPress={() => setModalVisible(false)} />
+          <Pressable
+            style={[
+              styles.backdrop,
+              { backgroundColor: isDark ? 'rgba(0,0,0,0.55)' : 'rgba(20,32,26,0.32)' },
+            ]}
+            onPress={() => setModalVisible(false)}
+          />
           <View
             style={[
               styles.sheet,
               {
                 backgroundColor: lr.card,
+                borderColor: isDark ? lr.line2 : 'rgba(255,255,255,0.75)',
                 paddingBottom: Math.max(insets.bottom, 14),
               },
             ]}>
@@ -403,7 +408,7 @@ export function MonthGoalPickerField({
               </View>
               <Pressable
                 onPress={() => setModalVisible(false)}
-                style={[styles.sheetClose, { backgroundColor: 'rgba(33,69,58,0.06)' }]}
+                style={[styles.sheetClose, { backgroundColor: lr.pineWash }]}
                 accessibilityLabel="关闭">
                 <ClearIcon color={lr.muted} />
               </Pressable>
@@ -422,8 +427,8 @@ export function MonthGoalPickerField({
                   style={[
                     styles.segRow,
                     {
-                      backgroundColor: 'rgba(33,69,58,0.055)',
-                      borderColor: 'rgba(33,69,58,0.06)',
+                      backgroundColor: lr.pineGhost,
+                      borderColor: lr.pineGhostBorder,
                     },
                   ]}>
                   {years.map((y) => {
@@ -440,8 +445,8 @@ export function MonthGoalPickerField({
                           styles.segOpt,
                           on && {
                             backgroundColor: lr.card2,
-                            shadowColor: '#21453A',
-                            shadowOpacity: 0.1,
+                            shadowColor: lr.pine,
+                            shadowOpacity: isDark ? 0.2 : 0.1,
                             shadowRadius: 4,
                             elevation: 1,
                           },
@@ -469,8 +474,8 @@ export function MonthGoalPickerField({
                   style={[
                     styles.segRow,
                     {
-                      backgroundColor: 'rgba(33,69,58,0.055)',
-                      borderColor: 'rgba(33,69,58,0.06)',
+                      backgroundColor: lr.pineGhost,
+                      borderColor: lr.pineGhostBorder,
                     },
                   ]}>
                   {([1, 2, 3, 4] as const).map((q) => {
@@ -487,8 +492,8 @@ export function MonthGoalPickerField({
                           styles.segOpt,
                           on && {
                             backgroundColor: lr.card2,
-                            shadowColor: '#21453A',
-                            shadowOpacity: 0.1,
+                            shadowColor: lr.pine,
+                            shadowOpacity: isDark ? 0.2 : 0.1,
                             shadowRadius: 4,
                             elevation: 1,
                           },
@@ -539,12 +544,10 @@ export function MonthGoalPickerField({
                         style={[
                           styles.monthRow,
                           {
-                            borderColor: selectedRow
-                              ? 'rgba(61,107,88,0.38)'
-                              : lr.line,
+                            borderColor: selectedRow ? lr.currentBorder : lr.line,
                             backgroundColor: selectedRow
-                              ? 'rgba(220,231,223,0.55)'
-                              : 'rgba(255,255,255,0.35)',
+                              ? lr.toneOnTrackBg
+                              : lr.chipSoft,
                             opacity: selectable ? 1 : 0.42,
                           },
                         ]}>
@@ -553,7 +556,7 @@ export function MonthGoalPickerField({
                             styles.monthIco,
                             selectedRow
                               ? { backgroundColor: lr.pine }
-                              : { backgroundColor: 'rgba(33,69,58,0.055)' },
+                              : { backgroundColor: lr.pineGhost },
                           ]}>
                           <Text
                             style={[
@@ -611,14 +614,9 @@ export function MonthGoalPickerField({
                       style={[
                         styles.monthRow,
                         {
-                          borderColor:
-                            draftWeekKey == null
-                              ? 'rgba(61,107,88,0.38)'
-                              : lr.line,
+                          borderColor: draftWeekKey == null ? lr.currentBorder : lr.line,
                           backgroundColor:
-                            draftWeekKey == null
-                              ? 'rgba(220,231,223,0.55)'
-                              : 'rgba(255,255,255,0.35)',
+                            draftWeekKey == null ? lr.toneOnTrackBg : lr.chipSoft,
                         },
                       ]}>
                       <View style={styles.monthCopy}>
@@ -650,12 +648,8 @@ export function MonthGoalPickerField({
                           style={[
                             styles.monthRow,
                             {
-                              borderColor: on
-                                ? 'rgba(61,107,88,0.38)'
-                                : lr.line,
-                              backgroundColor: on
-                                ? 'rgba(220,231,223,0.55)'
-                                : 'rgba(255,255,255,0.35)',
+                              borderColor: on ? lr.currentBorder : lr.line,
+                              backgroundColor: on ? lr.toneOnTrackBg : lr.chipSoft,
                             },
                           ]}>
                           <View style={styles.monthCopy}>
@@ -689,11 +683,11 @@ export function MonthGoalPickerField({
                 style={[
                   styles.sheetNote,
                   {
-                    backgroundColor: 'rgba(243,227,199,0.28)',
-                    borderColor: 'rgba(211,154,85,0.14)',
+                    backgroundColor: lr.amber2,
+                    borderColor: lr.nowBorder,
                   },
                 ]}>
-                <Text style={{ fontSize: 11, lineHeight: 17, color: '#7C6342' }}>
+                <Text style={{ fontSize: 11, lineHeight: 17, color: lr.nowInk }}>
                   只能挂到已有月目标。也可在月编辑页按周新建或引入项目。
                 </Text>
               </View>
@@ -707,7 +701,7 @@ export function MonthGoalPickerField({
                 }}
                 style={[
                   styles.sheetClear,
-                  { borderColor: lr.line, backgroundColor: 'rgba(255,255,255,0.4)' },
+                  { borderColor: lr.line, backgroundColor: lr.chipSoft },
                 ]}>
                 <Text style={{ fontSize: 12, color: lr.muted }}>清除归属</Text>
               </Pressable>
@@ -812,14 +806,12 @@ const styles = StyleSheet.create({
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(20,32,26,0.32)',
   },
   sheet: {
     maxHeight: '82%',
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.75)',
     borderBottomWidth: 0,
   },
   handle: {

@@ -1,11 +1,22 @@
 /**
  * 「本周推进」与编辑页「周目标」挂载对齐的纯逻辑（无 RN / SQLite）。
  */
-import { parseLifeWeekKey } from '@/lib/life-road/project-road-link';
+import {
+  findAcceptanceById,
+  parseAcceptanceCriteria,
+  type LifeRoadAcceptanceItem,
+} from '@/lib/life-road/life-road-acceptance';
+import {
+  parseLifeWeekGoalId,
+  parseLifeWeekKey,
+} from '@/lib/life-road/project-road-link';
 import {
   findWeekContainingYmd,
   lifeRoadTodayYmd,
   listWeeksInMonth,
+  parseWeekGoals,
+  weekGoalsOf,
+  type LifeRoadWeekGoalsMap,
   type LifeRoadWeekSlot,
 } from '@/lib/life-road/life-road-weeks';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
@@ -13,6 +24,7 @@ import {
   formatWeekRangeSlash,
   selectCurrentMonthWeekTasks as selectCore,
   type ProjectWeekContext,
+  type RoadWeekTaskItem,
   type RoadWeekTasksResult,
 } from '@/lib/life-road/road-week-tasks-core';
 
@@ -23,6 +35,20 @@ export function resolveCurrentMonthWeekSlot(
   const todayYmd = lifeRoadTodayYmd(now);
   const weeks = listWeeksInMonth(now.getFullYear(), now.getMonth() + 1);
   return findWeekContainingYmd(weeks, todayYmd);
+}
+
+/** 解析任意日所在月周栏 */
+export function resolveMonthWeekSlotForYmd(
+  ymd: string,
+  fallbackNow: Date = new Date(),
+): LifeRoadWeekSlot | null {
+  const key = ymd.trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!m) return resolveCurrentMonthWeekSlot(fallbackNow);
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const weeks = listWeeksInMonth(year, month);
+  return findWeekContainingYmd(weeks, key) ?? resolveCurrentMonthWeekSlot(fallbackNow);
 }
 
 /**
@@ -46,6 +72,74 @@ export function isMountedToWeekGoal(
   return projectPinned === key;
 }
 
+/** 从任务 / 项目解析周目标 id（任务优先） */
+export function resolveMountedWeekGoalId(
+  taskExtra: string | null | undefined,
+  project: Pick<ProjectWeekContext, 'weekGoalId' | 'extraData'> | null | undefined,
+): string | null {
+  return (
+    parseLifeWeekGoalId(taskExtra) ||
+    (typeof project?.weekGoalId === 'string' ? project.weekGoalId.trim() : '') ||
+    parseLifeWeekGoalId(project?.extraData) ||
+    null
+  );
+}
+
+/** 周目标名 + 月达标文案（上上级） */
+export function resolveWeekTaskLineage(opts: {
+  weekKey: string;
+  weekGoalId: string | null;
+  weekGoals: LifeRoadWeekGoalsMap;
+  acceptance: LifeRoadAcceptanceItem[];
+}): Pick<RoadWeekTaskItem, 'weekGoalId' | 'weekGoalName' | 'acceptanceText'> {
+  const goalId = opts.weekGoalId?.trim() || '';
+  if (!goalId) return { weekGoalId: null, weekGoalName: null, acceptanceText: null };
+  const goals = weekGoalsOf(opts.weekGoals, opts.weekKey);
+  let goal = goals.find((g) => g.id === goalId) ?? null;
+  if (!goal) {
+    // 旧数据偶发 weekKey 漂移：在整月 week_goals 里兜底找 id
+    for (const list of Object.values(opts.weekGoals)) {
+      const hit = (list ?? []).find((g) => g.id === goalId);
+      if (hit) {
+        goal = hit;
+        break;
+      }
+    }
+  }
+  const weekGoalName = goal?.text?.trim() || null;
+  const linkId = goal?.link_item_id?.trim() || '';
+  const acceptanceText = linkId
+    ? findAcceptanceById(opts.acceptance, linkId)?.text?.trim() || null
+    : null;
+  return { weekGoalId: goalId, weekGoalName, acceptanceText };
+}
+
+function enrichTasksWithLineage(
+  tasks: RoadWeekTaskItem[],
+  opts: {
+    weekKey: string;
+    sourceTasks: TaskRow[];
+    projectById: Map<string, ProjectWeekContext>;
+    weekGoals: LifeRoadWeekGoalsMap;
+    acceptance: LifeRoadAcceptanceItem[];
+  },
+): RoadWeekTaskItem[] {
+  if (tasks.length === 0) return tasks;
+  const sourceById = new Map(opts.sourceTasks.map((t) => [t.id, t]));
+  return tasks.map((item) => {
+    const source = sourceById.get(item.taskId);
+    const project = opts.projectById.get(item.projectId);
+    const weekGoalId = resolveMountedWeekGoalId(source?.extra_data, project);
+    const lineage = resolveWeekTaskLineage({
+      weekKey: opts.weekKey,
+      weekGoalId,
+      weekGoals: opts.weekGoals,
+      acceptance: opts.acceptance,
+    });
+    return { ...item, ...lineage };
+  });
+}
+
 /** 本周判定：与编辑页周目标挂载同口径（weekKey 精确匹配） */
 export function selectCurrentMonthWeekTasks(opts: {
   monthGoalId: string | null | undefined;
@@ -53,11 +147,18 @@ export function selectCurrentMonthWeekTasks(opts: {
   tasks: TaskRow[];
   now?: Date;
   limit?: number;
+  /** 指定周栏；缺省则取「今天」所在本月周栏 */
+  weekSlot?: LifeRoadWeekSlot | null;
+  /** 月节点 extra_data：用于解析 week_goals / acceptance_criteria 溯源 */
+  monthExtraData?: string | null;
 }): RoadWeekTasksResult {
   const now = opts.now ?? new Date();
-  const slot = resolveCurrentMonthWeekSlot(now);
+  const slot =
+    opts.weekSlot !== undefined ? opts.weekSlot : resolveCurrentMonthWeekSlot(now);
   const weekKey = slot?.weekKey ?? null;
   const projectById = new Map(opts.projects.map((p) => [p.id, p]));
+  const weekGoals = parseWeekGoals(opts.monthExtraData);
+  const acceptance = parseAcceptanceCriteria(opts.monthExtraData);
 
   const result = selectCore({
     ...opts,
@@ -70,13 +171,25 @@ export function selectCurrentMonthWeekTasks(opts: {
     },
   });
 
+  const enrichedTasks =
+    weekKey != null
+      ? enrichTasksWithLineage(result.tasks, {
+          weekKey,
+          sourceTasks: opts.tasks,
+          projectById,
+          weekGoals,
+          acceptance,
+        })
+      : result.tasks;
+
   if (slot) {
     return {
       ...result,
+      tasks: enrichedTasks,
       weekStart: slot.startYmd,
       weekEnd: slot.endYmd,
       weekRangeLabel: formatWeekRangeSlash(slot.startYmd, slot.endYmd),
     };
   }
-  return result;
+  return { ...result, tasks: enrichedTasks };
 }

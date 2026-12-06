@@ -177,6 +177,15 @@ export type LocalMergeDecision =
   | { action: 'skip' }
   | { action: 'continue'; obj: Record<string, unknown> };
 
+export type MergeExistingLocalRowOpts = {
+  /**
+   * 服务端权威灌库（hydrate / 手动清债 adopt）：必须覆盖本地 pending_*，
+   * 否则 server-first 写成功后仍会卡在同步残留。
+   * 普通 pull / 列表 sync 勿开，以免踩掉尚未上传的历史债。
+   */
+  overwritePending?: boolean;
+};
+
 /**
  * 已存在本地行时的表域合并。返回 skip 表示本行不写（pending / LWW 过期）。
  * 通用 FK 保留由调用方在 continue 后调用 preserveLocalForeignKeysOnEmptyApi。
@@ -186,12 +195,14 @@ export function mergeExistingLocalRowOnApiSync(
   obj: Record<string, unknown>,
   existing: Record<string, unknown>,
   colNames: string[],
+  opts?: MergeExistingLocalRowOpts,
 ): LocalMergeDecision {
   const existingSync = String(existing.sync_status ?? 'synced');
   if (
-    existingSync === 'pending_create' ||
-    existingSync === 'pending_update' ||
-    existingSync === 'pending_delete'
+    !opts?.overwritePending &&
+    (existingSync === 'pending_create' ||
+      existingSync === 'pending_update' ||
+      existingSync === 'pending_delete')
   ) {
     return { action: 'skip' };
   }

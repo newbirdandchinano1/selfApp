@@ -5,7 +5,10 @@
 import type { RoadProjectTreeItem } from '@/components/life-road/RoadProjectTaskTreeList';
 import type { LifeRoadPalette } from '@/constants/life-road-theme';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import type { LifeRoadAcceptanceItem } from '@/lib/life-road/life-road-acceptance';
+import {
+  findAcceptanceById,
+  type LifeRoadAcceptanceItem,
+} from '@/lib/life-road/life-road-acceptance';
 import {
   appendWeekGoal,
   findWeekContainingYmd,
@@ -254,23 +257,29 @@ export function useMonthWeekProjectsEditor({
   }, [monthNodeId]);
 
   const openCreate = useCallback(
-    (week: LifeRoadWeekSlot, weekGoalId: string) => {
+    (week: LifeRoadWeekSlot, goal: LifeRoadWeekGoalEntry) => {
       if (!ensureSaved()) return;
-      const gid = weekGoalId.trim();
+      const gid = goal.id?.trim();
       if (!gid) {
         toast.warn('请先创建本周目标，再挂项目');
         return;
       }
+      const linkedAcceptance = goal.link_item_id
+        ? findAcceptanceById(monthAcceptance, goal.link_item_id)
+        : null;
+      // 项目名默认 = 所挂月达标文案（与新建页 title 预填约定一致，上限 80）
+      const defaultName = (linkedAcceptance?.text?.trim() || '').slice(0, 80);
       router.push({
         pathname: '/add-project',
         params: {
           life_month_goal_id: monthNodeId!,
           life_week_key: week.weekKey,
           life_week_goal_id: gid,
+          ...(defaultName ? { title: defaultName } : {}),
         },
       });
     },
-    [ensureSaved, monthNodeId, router],
+    [ensureSaved, monthAcceptance, monthNodeId, router],
   );
 
   const openImport = useCallback(

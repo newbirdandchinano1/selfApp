@@ -49,9 +49,8 @@ export function LifeRoadScreenView({
   currentQuarterTitle,
   currentYearTitle,
   directionBody,
-  weekRangeLabel,
-  weekTasks,
-  weekEmptyReason,
+  weekPagerPages,
+  weekCenterKey,
   weekLoading,
   unplannedCount,
   keywords,
@@ -72,6 +71,7 @@ export function LifeRoadScreenView({
   openCreateProject,
   openTaskOrProject,
   openProject,
+  commitWeekCenter,
   onBack,
   onStationRef,
   currentQuarterSlot,
@@ -213,13 +213,15 @@ export function LifeRoadScreenView({
               if (monthNode) openNode({ mode: 'edit', node: monthNode });
             }}
             onCreateMonth={openCreateCurrentMonth}
-            weekRangeLabel={weekRangeLabel}
-            weekTasks={weekTasks}
-            weekEmptyReason={weekEmptyReason}
             weekLoading={weekLoading}
+            weekPagerPages={weekPagerPages}
+            weekCenterKey={weekCenterKey}
+            onCommitWeekCenter={(weekKey) => {
+              void commitWeekCenter(weekKey);
+            }}
             onPressWeekTask={openTaskOrProject}
-            onPressWeekViewAll={() => {
-              const pid = weekTasks[0]?.projectId;
+            onPressWeekViewAll={(card) => {
+              const pid = card.weekTasks[0]?.projectId;
               if (pid) openProject(pid);
             }}
             onCreateProject={openCreateProject}

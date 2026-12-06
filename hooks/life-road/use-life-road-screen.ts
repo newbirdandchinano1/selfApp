@@ -36,6 +36,7 @@ import type {
   RoadQuarterSlot,
   RoadYearBranch,
 } from '@/lib/life-road/life-road-tree';
+import type { LifeRoadHubWeekCard } from '@/hooks/life-road/life-road-road-aggregation';
 import type {
   RoadWeekTaskItem,
   RoadWeekTasksEmptyReason,
@@ -91,6 +92,8 @@ export type LifeRoadScreenModel = {
   weekRangeLabel: string;
   weekTasks: RoadWeekTaskItem[];
   weekEmptyReason: RoadWeekTasksEmptyReason;
+  weekPagerPages: LifeRoadHubWeekCard[];
+  weekCenterKey: string;
   weekLoading: boolean;
   unplannedCount: number;
   // panorama
@@ -113,6 +116,7 @@ export type LifeRoadScreenModel = {
   openCreateProject: () => void;
   openTaskOrProject: (item: RoadWeekTaskItem) => void;
   openProject: (projectId: string) => void;
+  commitWeekCenter: (weekKey: string) => void;
   onBack: () => void;
   onStationRef: (stationId: string, host: MeasurableStationHost | null) => void;
   currentQuarterSlot: RoadQuarterSlot | null;
@@ -296,6 +300,8 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     weekRangeLabel: load.weekRangeLabel,
     weekTasks: load.weekTasks,
     weekEmptyReason: load.weekEmptyReason,
+    weekPagerPages: load.weekPagerPages,
+    weekCenterKey: load.weekCenterKey,
     weekLoading: load.weekLoading,
     unplannedCount: load.unplannedCount,
     keywords: hub.keywords,
@@ -316,6 +322,7 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     openCreateProject,
     openTaskOrProject,
     openProject,
+    commitWeekCenter: load.commitWeekCenter,
     onBack,
     onStationRef,
     currentQuarterSlot,

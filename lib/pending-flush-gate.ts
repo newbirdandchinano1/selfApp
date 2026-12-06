@@ -115,6 +115,66 @@ export function formatPendingFlushInventoryLine(inventory: PendingFlushInventory
 }
 
 /**
+ * 推送后仍 pending 的行：若服务端已有同主键，用服务器行覆盖本地（overwritePending）。
+ * pending_delete 不动（仍须靠推送完成删除）。
+ */
+async function adoptServerRowsForLeftoverPending(inventory: PendingFlushInventory): Promise<void> {
+  const tables = Object.entries(inventory.tableCounts)
+    .filter(([, n]) => n > 0)
+    .map(([table]) => table);
+  if (tables.length === 0) return;
+
+  const { getDatabase } = await import('@/lib/database');
+  const db = await getDatabase();
+  if (!db) return;
+
+  const { getApiTablePrimaryKey } = await import('@/lib/api-allowed-tables');
+  const { quoteIdent, isSafeTableName } = await import('@/lib/api-dirty-tables');
+  const { apiRequest, ApiRequestError } = await import('@/lib/api/http');
+  const { syncApiReadResultToLocal } = await import('@/lib/api-read-local-sync');
+
+  for (const table of tables) {
+    if (!isSafeTableName(table)) continue;
+    const pkCol = getApiTablePrimaryKey(table);
+    let pendingRows: Record<string, unknown>[] = [];
+    try {
+      pendingRows =
+        (await db.getAllAsync<Record<string, unknown>>(
+          `SELECT * FROM ${quoteIdent(table)}
+           WHERE sync_status IN ('pending_create', 'pending_update')`,
+        )) ?? [];
+    } catch (e) {
+      if (__DEV__) console.warn('[pending-flush] 读 pending 失败', table, e);
+      continue;
+    }
+
+    for (const row of pendingRows) {
+      const pkRaw = row[pkCol];
+      const pk = pkRaw == null || pkRaw === '' ? '' : String(pkRaw).trim();
+      if (!pk) continue;
+      try {
+        const serverRow = await apiRequest<Record<string, unknown>>(
+          `/api/app/data/${encodeURIComponent(table)}/${encodeURIComponent(pk)}`,
+          { method: 'GET', skipGlobalLoading: true, perAttemptTimeoutMs: 8_000 },
+        );
+        if (!serverRow || typeof serverRow !== 'object') continue;
+        await syncApiReadResultToLocal(table, serverRow, {
+          throwOnError: false,
+          overwritePending: true,
+        });
+      } catch (e) {
+        const notFound =
+          e instanceof ApiRequestError &&
+          (e.httpStatus === 404 || /记录不存在|不存在/.test(e.message));
+        if (!notFound && __DEV__) {
+          console.warn('[pending-flush] adopt 服务器行失败', table, pk, e);
+        }
+      }
+    }
+  }
+}
+
+/**
  * P4.1：启动冲刷退役——不再 mark dirty / requestPush / 阻断 UI。
  * 仍返回 ok，便于残留调用方与类型兼容。
  */
@@ -166,8 +226,16 @@ export async function runManualPendingFlush(): Promise<PendingFlushResult> {
       await markAllPendingTablesDirty();
       await flushApiDirtyTablesNow({ rethrow: true });
 
-      const after = await collectPendingFlushInventory();
+      let after = await collectPendingFlushInventory();
       logPendingFlushInventory('手动冲刷后', after);
+
+      // 推送后仍残留：可能服务端已有行，但本地因 hydrate skip 卡在 pending。
+      // 按服务器权威 adopt 一次，避免「日常已 server-first」却永远清不掉。
+      if (after.total > 0) {
+        await adoptServerRowsForLeftoverPending(after);
+        after = await collectPendingFlushInventory();
+        logPendingFlushInventory('adopt 服务器后', after);
+      }
 
       if (after.total > 0 && after.total >= before.total) {
         const leftover = Object.entries(after.tableCounts)

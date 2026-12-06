@@ -78,13 +78,13 @@ export function MonthWeekGoalEntryBlock({
         onChangeText={onChangeText}
         maxLength={LIFE_ROAD_WEEK_GOAL_TEXT_MAX}
         placeholder="本周目标名称"
-        placeholderTextColor={lr.muted2}
+        placeholderTextColor={lr.muted}
         style={[
           styles.weekInput,
           {
-            color: lr.ink3,
-            borderColor: lr.line,
-            backgroundColor: lr.chipSoft,
+            color: lr.ink2,
+            borderColor: lr.line2,
+            backgroundColor: lr.chip,
           },
         ]}
       />
@@ -98,15 +98,15 @@ export function MonthWeekGoalEntryBlock({
         </Pressable>
         <Pressable
           onPress={onClear}
-          style={[styles.miniBtn, { borderColor: lr.line }]}>
-          <Text style={{ fontSize: 11, fontWeight: '600', color: lr.ink3 }}>
+          style={[styles.miniBtn, { borderColor: lr.line2 }]}>
+          <Text style={{ fontSize: 11, fontWeight: '600', color: lr.ink2 }}>
             清除
           </Text>
         </Pressable>
       </View>
 
       <View style={styles.projHead}>
-        <Text style={{ fontSize: 11, fontWeight: '600', color: lr.ink3 }}>
+        <Text style={{ fontSize: 11, fontWeight: '600', color: lr.ink2 }}>
           本目标挂载 · {mountedCount}
         </Text>
         <View style={styles.projActions}>
@@ -119,8 +119,8 @@ export function MonthWeekGoalEntryBlock({
           </Pressable>
           <Pressable
             onPress={onImport}
-            style={[styles.miniBtn, { borderColor: lr.line }]}>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: lr.ink3 }}>
+            style={[styles.miniBtn, { borderColor: lr.line2 }]}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: lr.ink2 }}>
               引入
             </Text>
           </Pressable>

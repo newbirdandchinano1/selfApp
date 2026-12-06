@@ -30,6 +30,10 @@ export type ApplyApiReadToLocalOptions = {
   reconcileSnapshot?: boolean;
   /** 写入失败时向上抛出，供 catalog 等路径检测并触发重试 */
   throwOnError?: boolean;
+  /**
+   * 覆盖本地 pending_*（hydrate / 清债 adopt）。默认 false，保护未上传历史债。
+   */
+  overwritePending?: boolean;
 };
 
 /**
@@ -96,6 +100,7 @@ async function upsertRowsToLocalTable(
   rows: Record<string, unknown>[],
   colNames: string[],
   pkCols: string[],
+  opts?: Pick<ApplyApiReadToLocalOptions, 'overwritePending'>,
 ): Promise<void> {
   const db = await getDatabase();
   if (!db || rows.length === 0) return;
@@ -120,7 +125,9 @@ async function upsertRowsToLocalTable(
         // 本地 pending / LWW / 表域合并策略见 api-read-local-merge；
         // UI 仍靠 overlayServerRowsPassthrough 叠 pending。
         if (existing) {
-          const decision = mergeExistingLocalRowOnApiSync(table, obj, existing, colNames);
+          const decision = mergeExistingLocalRowOnApiSync(table, obj, existing, colNames, {
+            overwritePending: opts?.overwritePending,
+          });
           if (decision.action === 'skip') continue;
           preserveLocalForeignKeysOnEmptyApi(table, obj, existing, colNames);
           for (const col of colNames) {
@@ -219,7 +226,9 @@ export async function applyApiRowsToLocalTable(
 
   beginCloudSqliteDirtyIgnoreBatch();
   try {
-    await upsertRowsToLocalTable(table, normalizedInput, colNames, pkCols);
+    await upsertRowsToLocalTable(table, normalizedInput, colNames, pkCols, {
+      overwritePending: opts?.overwritePending,
+    });
 
     if (opts?.reconcileSnapshot && !API_RECONCILE_SKIP_TABLES.has(table)) {
       const apiPkSet = new Set<string>();

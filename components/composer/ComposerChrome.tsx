@@ -35,7 +35,9 @@ export function ComposerTopBar({
   submitLabel?: string;
 }) {
   const insets = useSafeAreaInsets();
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
+  // 夜间 primary 为浅绿 accent，奶油字对比不足；改用深纸色字
+  const createFg = isDark ? colors.background : colors.onPrimary;
 
   return (
     <View
@@ -71,11 +73,11 @@ export function ComposerTopBar({
           { backgroundColor: colors.primary, opacity: submitting ? 0.65 : pressed ? 0.9 : 1 },
         ]}>
         {submitting ? (
-          <ActivityIndicator size="small" color={colors.onPrimary} />
+          <ActivityIndicator size="small" color={createFg} />
         ) : (
           <>
-            <MaterialIcons name="check" size={18} color={colors.onPrimary} />
-            <Text style={[Typography.bodyStrong, { color: colors.onPrimary }]}>{submitLabel}</Text>
+            <MaterialIcons name="check" size={18} color={createFg} />
+            <Text style={[Typography.bodyStrong, { color: createFg }]}>{submitLabel}</Text>
           </>
         )}
       </Pressable>

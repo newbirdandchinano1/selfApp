@@ -122,6 +122,38 @@ check(
     !/await requestPush\(/.test(update),
 );
 
+const hydrate = read('lib/api/server-first-write.ts');
+check(
+  'hydrateLocalFromServerRow 覆盖 pending（overwritePending）',
+  /export async function hydrateLocalFromServerRow/.test(hydrate) &&
+    /overwritePending:\s*true/.test(hydrate),
+);
+
+const assign =
+  writes.match(
+    /export async function assignProjectIdToTaskSubtree[\s\S]*?^export async function deleteTask/m,
+  )?.[0] ?? '';
+check(
+  'assignProjectIdToTaskSubtree 走 updateTask，不翻 pending_update',
+  /await updateTask\(/.test(assign) && !/THEN 'pending_update'/.test(assign),
+);
+
+const reorder =
+  writes.match(
+    /export async function reorderProjectTaskSiblings[\s\S]*?^async function resolveTaskForeignKeys/m,
+  )?.[0] ?? '';
+check(
+  'reorderProjectTaskSiblings 走 updateTask，不翻 pending_update',
+  /await updateTask\(/.test(reorder) && !/THEN 'pending_update'/.test(reorder),
+);
+
+const pendingFlush = read('lib/pending-flush-gate.ts');
+check(
+  '手动清债推送后会 adopt 服务器行收敛残留',
+  /adoptServerRowsForLeftoverPending/.test(pendingFlush) &&
+    /overwritePending:\s*true/.test(pendingFlush),
+);
+
 const projectRepo = read('lib/repositories/projects/project.ts');
 check(
   'createProject API-first（apiCreateRecord + hydrate）',

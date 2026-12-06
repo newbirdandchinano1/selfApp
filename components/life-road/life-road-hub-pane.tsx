@@ -5,17 +5,11 @@ import { LifeRoadHubMonthHero } from '@/components/life-road/life-road-hub-month
 import { LifeRoadHubProjectsPane } from '@/components/life-road/life-road-hub-projects-pane';
 import { LifeRoadHubWeekPane } from '@/components/life-road/life-road-hub-week-pane';
 import type { LifeRoadPalette } from '@/constants/life-road-theme';
+import type { LifeRoadHubWeekCard } from '@/hooks/life-road/life-road-road-aggregation';
 import type { RoadProjectRef } from '@/lib/life-road/life-road-tree';
-import type {
-  RoadWeekTaskItem,
-  RoadWeekTasksEmptyReason,
-} from '@/lib/life-road/road-week-tasks';
+import type { RoadWeekTaskItem } from '@/lib/life-road/road-week-tasks';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import React from 'react';
-
-function isTaskDone(status: string): boolean {
-  return status === 'done' || status === 'completed';
-}
 
 export type LifeRoadHubPaneProps = {
   lr: LifeRoadPalette;
@@ -39,12 +33,12 @@ export type LifeRoadHubPaneProps = {
   onPressDirection: () => void;
   onEditMonth: () => void;
   onCreateMonth: () => void;
-  weekRangeLabel: string;
-  weekTasks: RoadWeekTaskItem[];
-  weekEmptyReason: RoadWeekTasksEmptyReason;
   weekLoading: boolean;
+  weekPagerPages: LifeRoadHubWeekCard[];
+  weekCenterKey: string;
+  onCommitWeekCenter: (weekKey: string) => void;
   onPressWeekTask: (item: RoadWeekTaskItem) => void;
-  onPressWeekViewAll: () => void;
+  onPressWeekViewAll: (card: LifeRoadHubWeekCard) => void;
   onCreateProject: () => void;
   onPressWeekSchedule: () => void;
   onPressProject: (projectId: string) => void;
@@ -74,10 +68,10 @@ export function LifeRoadHubPane({
   onPressDirection,
   onEditMonth,
   onCreateMonth,
-  weekRangeLabel,
-  weekTasks,
-  weekEmptyReason,
   weekLoading,
+  weekPagerPages,
+  weekCenterKey,
+  onCommitWeekCenter,
   onPressWeekTask,
   onPressWeekViewAll,
   onCreateProject,
@@ -86,10 +80,6 @@ export function LifeRoadHubPane({
   unplannedCount,
   onPressUnplanned,
 }: LifeRoadHubPaneProps) {
-  const weekDoneCount = weekTasks.filter((t) => isTaskDone(t.status)).length;
-  const weekTotal = weekTasks.length;
-  const weekProgressPct = weekTotal ? Math.round((weekDoneCount / weekTotal) * 100) : 0;
-
   return (
     <>
       <LifeRoadHubMonthHero
@@ -117,13 +107,10 @@ export function LifeRoadHubPane({
       <LifeRoadHubWeekPane
         lr={lr}
         motionOn={motionOn}
-        weekRangeLabel={weekRangeLabel}
-        weekDoneCount={weekDoneCount}
-        weekTotal={weekTotal}
-        weekProgressPct={weekProgressPct}
         weekLoading={weekLoading}
-        weekTasks={weekTasks}
-        weekEmptyReason={weekEmptyReason}
+        weekPagerPages={weekPagerPages}
+        weekCenterKey={weekCenterKey}
+        onCommitWeekCenter={onCommitWeekCenter}
         onPressViewAll={onPressWeekViewAll}
         onPressTask={onPressWeekTask}
       />

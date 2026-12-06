@@ -4,7 +4,7 @@ import type { SchedulePlacementRow } from '@/lib/schedule/types';
 import type { VirtualHabitPlacement } from '@/hooks/bridges/schedule/habit-virtual-placement';
 import type { VirtualTaskPlacement } from '@/hooks/bridges/schedule/task-virtual-placement';
 import type { SchedulePlacePreselected } from '@/components/tasks/SchedulePlaceFrogSheet';
-import type { AssignDisplayKind } from '@/hooks/bridges/schedule/assign-kind-sort';
+import type { AssignDisplayKind } from '@/hooks/bridges/schedule/assign-kind-label';
 
 /** 日程表缩放：最简（当前时段）↔ 时间线日视图 */
 export type ScheduleZoomMode = 'minimal' | 'day';

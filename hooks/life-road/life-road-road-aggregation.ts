@@ -26,10 +26,22 @@ import {
   parseLifeWeekKey,
 } from '@/lib/life-road/project-road-link';
 import {
+  resolveWeekSlotByKey,
+  shiftLifeRoadWeekSlot,
+  type LifeRoadWeekSlot,
+} from '@/lib/life-road/life-road-weeks';
+import {
+  formatWeekRangeSlash,
+  groupRoadWeekTasksAsTree,
   loadCurrentMonthWeekTasks,
+  resolveCurrentMonthWeekSlot,
   type RoadWeekTaskItem,
+  type RoadWeekTaskTreeAcceptance,
   type RoadWeekTasksEmptyReason,
 } from '@/lib/life-road/road-week-tasks';
+
+export { groupRoadWeekTasksAsTree };
+export type { RoadWeekTaskTreeAcceptance };
 import type { LifeDirectionRow } from '@/lib/repositories/life-road/life-direction.types';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import { isProjectInInboxCategory } from '@/lib/repositories/projects/constants';
@@ -45,7 +57,19 @@ import {
   truncatePreview,
 } from '@/lib/life-road/life-road-screen-rules';
 
-type ProjectWithExtra = RoadProjectRef & { extraData?: string | null };
+type ProjectWithExtra = RoadProjectRef & {
+  extraData?: string | null;
+  weekGoalId?: string | null;
+};
+
+/** Hub「本周推进」单页卡片数据（可翻上周/下周） */
+export type LifeRoadHubWeekCard = {
+  weekKey: string;
+  weekRangeLabel: string;
+  weekTasks: RoadWeekTaskItem[];
+  weekEmptyReason: RoadWeekTasksEmptyReason;
+  isThisWeek: boolean;
+};
 
 export type LifeRoadRebuildSlice = {
   direction: LifeDirectionRow | null;
@@ -57,6 +81,9 @@ export type LifeRoadRebuildSlice = {
   weekTasks: RoadWeekTaskItem[];
   weekRangeLabel: string;
   weekEmptyReason: RoadWeekTasksEmptyReason;
+  /** 三页：上周 / 当前选中周 / 下周；进入页默认选中本周 */
+  weekPagerPages: LifeRoadHubWeekCard[];
+  weekCenterKey: string;
 };
 
 /** Hub 工作台展示派生（无 React） */
@@ -196,6 +223,7 @@ async function loadProjectsForRoadMap(): Promise<{
       name: String(p.name),
       status: String(p.status),
       weekKey: parseLifeWeekKey(p.extra_data),
+      weekGoalId: parseLifeWeekGoalId(p.extra_data),
       extraData: p.extra_data,
     });
     projectsByMonthId.set(mid, list);
@@ -223,19 +251,49 @@ async function loadUnplannedExtras(
   }
 }
 
-async function loadWeekSliceForCurrentMonth(
+function findMonthSlotInModel(
   model: RoadMindMapModel,
-): Promise<{
-  weekTasks: RoadWeekTaskItem[];
-  weekRangeLabel: string;
-  weekEmptyReason: RoadWeekTasksEmptyReason;
-}> {
-  const cy = currentCalendarYear();
-  const cm = currentCalendarMonth();
-  const yearBranch = model.years.find((y) => y.year === cy) ?? model.years[0];
-  const monthSlot = yearBranch?.quarters
-    .flatMap((q) => q.months)
-    .find((m) => m.month === cm);
+  year: number,
+  month: number,
+): RoadMonthSlot | null {
+  const yearBranch =
+    model.years.find((y) => y.year === year) ??
+    (year === currentCalendarYear() ? model.years[0] : undefined);
+  return (
+    yearBranch?.quarters.flatMap((q) => q.months).find((m) => m.month === month) ??
+    null
+  );
+}
+
+function emptyWeekCard(
+  slot: LifeRoadWeekSlot | null,
+  reason: RoadWeekTasksEmptyReason,
+  thisWeekKey: string | null,
+): LifeRoadHubWeekCard {
+  const weekKey = slot?.weekKey ?? '';
+  return {
+    weekKey,
+    weekRangeLabel: slot
+      ? formatWeekRangeSlash(slot.startYmd, slot.endYmd)
+      : '',
+    weekTasks: [],
+    weekEmptyReason: reason,
+    isThisWeek: Boolean(weekKey && thisWeekKey && weekKey === thisWeekKey),
+  };
+}
+
+async function loadWeekCardForSlot(
+  model: RoadMindMapModel,
+  slot: LifeRoadWeekSlot | null,
+  thisWeekKey: string | null,
+): Promise<LifeRoadHubWeekCard> {
+  if (!slot) {
+    return emptyWeekCard(null, 'no_week_tasks', thisWeekKey);
+  }
+  const parts = /^(\d{4})-(\d{2})/.exec(slot.weekKey);
+  const year = parts ? Number(parts[1]) : currentCalendarYear();
+  const month = parts ? Number(parts[2]) : currentCalendarMonth();
+  const monthSlot = findMonthSlotInModel(model, year, month);
   const monthId = monthSlot?.node?.id ?? null;
   const monthProjects = (monthSlot?.projects ?? []) as ProjectWithExtra[];
 
@@ -243,27 +301,63 @@ async function loadWeekSliceForCurrentMonth(
     const week = await loadCurrentMonthWeekTasks({
       monthGoalId: monthId,
       projects: monthProjects,
+      weekSlot: slot,
+      monthExtraData: monthSlot?.node?.extra_data ?? null,
     });
     return {
-      weekTasks: week.tasks,
+      weekKey: slot.weekKey,
       weekRangeLabel: week.weekRangeLabel,
+      weekTasks: week.tasks,
       weekEmptyReason: week.emptyReason,
+      isThisWeek: Boolean(thisWeekKey && slot.weekKey === thisWeekKey),
     };
   } catch {
-    return {
-      weekTasks: [],
-      weekRangeLabel: '',
-      weekEmptyReason: monthId
-        ? monthProjects.length
-          ? 'no_week_tasks'
-          : 'no_projects'
-        : 'no_month_goal',
-    };
+    return emptyWeekCard(
+      slot,
+      monthId ? (monthProjects.length ? 'no_week_tasks' : 'no_projects') : 'no_month_goal',
+      thisWeekKey,
+    );
   }
 }
 
+async function loadWeekPagerSlice(
+  model: RoadMindMapModel,
+  centerWeekKey?: string | null,
+): Promise<{
+  weekTasks: RoadWeekTaskItem[];
+  weekRangeLabel: string;
+  weekEmptyReason: RoadWeekTasksEmptyReason;
+  weekPagerPages: LifeRoadHubWeekCard[];
+  weekCenterKey: string;
+}> {
+  const thisSlot = resolveCurrentMonthWeekSlot();
+  const thisWeekKey = thisSlot?.weekKey ?? null;
+  const centerSlot =
+    (centerWeekKey?.trim() ? resolveWeekSlotByKey(centerWeekKey.trim()) : null) ??
+    thisSlot;
+  const centerKey = centerSlot?.weekKey ?? thisWeekKey ?? '';
+  const prevSlot = centerSlot ? shiftLifeRoadWeekSlot(centerSlot, -1) : null;
+  const nextSlot = centerSlot ? shiftLifeRoadWeekSlot(centerSlot, 1) : null;
+
+  const pages = await Promise.all([
+    loadWeekCardForSlot(model, prevSlot, thisWeekKey),
+    loadWeekCardForSlot(model, centerSlot, thisWeekKey),
+    loadWeekCardForSlot(model, nextSlot, thisWeekKey),
+  ]);
+  const center = pages[1];
+  return {
+    weekTasks: center.weekTasks,
+    weekRangeLabel: center.weekRangeLabel,
+    weekEmptyReason: center.weekEmptyReason,
+    weekPagerPages: pages,
+    weekCenterKey: centerKey || center.weekKey,
+  };
+}
+
 /** 从本地库组装道路全景 + 本周任务切片 */
-export async function rebuildLifeRoadSlice(): Promise<LifeRoadRebuildSlice> {
+export async function rebuildLifeRoadSlice(opts?: {
+  centerWeekKey?: string | null;
+}): Promise<LifeRoadRebuildSlice> {
   const [dir, nodes] = await Promise.all([
     loadLifeDirection({ serverFallback: true }),
     loadLifeRoadNodes({ serverFallback: true }),
@@ -273,7 +367,7 @@ export async function rebuildLifeRoadSlice(): Promise<LifeRoadRebuildSlice> {
   const { unplannedCategories, unplannedTreeMap } =
     await loadUnplannedExtras(unplannedList);
   const model = buildRoadMindMap(nodes, projectsByMonthId);
-  const week = await loadWeekSliceForCurrentMonth(model);
+  const week = await loadWeekPagerSlice(model, opts?.centerWeekKey);
 
   return {
     direction: dir,
@@ -285,6 +379,8 @@ export async function rebuildLifeRoadSlice(): Promise<LifeRoadRebuildSlice> {
     weekTasks: week.weekTasks,
     weekRangeLabel: week.weekRangeLabel,
     weekEmptyReason: week.weekEmptyReason,
+    weekPagerPages: week.weekPagerPages,
+    weekCenterKey: week.weekCenterKey,
   };
 }
 
