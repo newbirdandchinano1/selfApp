@@ -5,7 +5,11 @@ import {
 } from './loading-shell';
 
 import { toast } from './toast-events';
-import { isServerBusyError, toUserMessage } from './to-user-message';
+import {
+  isOccConflictFeedbackNoise,
+  isServerBusyError,
+  toUserMessage,
+} from './to-user-message';
 
 export type RunWithFeedbackOptions = {
   /**
@@ -35,9 +39,14 @@ export async function runWithFeedback<T>(
     if (opts.success) toast.success(opts.success);
     return result;
   } catch (err) {
-    // 双弹规避：壳内已有失败卡时不再 Toast；瞬时繁忙由网络层静默重试，不打扰
-    if (!getAppLoadingError() && !isServerBusyError(err)) {
-      toast.error(toUserMessage(err, opts.errorFallback ?? '操作失败，请稍后重试'));
+    // 双弹规避：壳内已有失败卡时不再 Toast；瞬时繁忙 / OCC 服务端对齐均不打扰
+    if (
+      !getAppLoadingError() &&
+      !isServerBusyError(err) &&
+      !isOccConflictFeedbackNoise(err)
+    ) {
+      const msg = toUserMessage(err, opts.errorFallback ?? '操作失败，请稍后重试');
+      if (msg) toast.error(msg);
     }
     throw err;
   } finally {

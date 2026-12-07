@@ -206,10 +206,17 @@ export async function markReadByDedupeKey(
   const changed = (result?.changes ?? 0) > 0;
   if (changed) {
     emitNotificationInboxChanged();
+    // 资讯镜像(source=remote)无服务端 reminder_inbox 行；误回写会 404「提醒不存在」并弹全局蒙层
     if (!opts?.skipServerMirror) {
-      void import('@/lib/api/reminder-inbox-sync')
-        .then(m => m.mirrorReminderInboxReadToServer({ dedupeKey: key }))
-        .catch(() => undefined);
+      const row = await db.getFirstAsync<{ source: string }>(
+        `SELECT source FROM notification_inbox WHERE dedupe_key = ? LIMIT 1`,
+        [key],
+      );
+      if (row?.source === 'local') {
+        void import('@/lib/api/reminder-inbox-sync')
+          .then(m => m.mirrorReminderInboxReadToServer({ dedupeKey: key }))
+          .catch(() => undefined);
+      }
     }
   }
   return changed;
@@ -231,12 +238,13 @@ export async function markReadById(id: string): Promise<boolean> {
   const changed = (result?.changes ?? 0) > 0;
   if (changed) {
     emitNotificationInboxChanged();
-    const row = await db.getFirstAsync<{ dedupe_key: string }>(
-      `SELECT dedupe_key FROM notification_inbox WHERE id = ? LIMIT 1`,
+    const row = await db.getFirstAsync<{ dedupe_key: string; source: string }>(
+      `SELECT dedupe_key, source FROM notification_inbox WHERE id = ? LIMIT 1`,
       [rowId],
     );
     const key = String(row?.dedupe_key ?? '').trim();
-    if (key) {
+    // 仅本地提醒回写服务端；资讯 remote 行跳过
+    if (key && row?.source === 'local') {
       void import('@/lib/api/reminder-inbox-sync')
         .then(m => m.mirrorReminderInboxReadToServer({ dedupeKey: key }))
         .catch(() => undefined);

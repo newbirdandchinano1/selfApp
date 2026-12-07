@@ -14,12 +14,15 @@ import {
     ensureTaskCategoryMirrorForApiUpload,
     readLocalForeignKeyRefs,
 } from '@/lib/cloud-sql-sync';
+import { applyPushOccConflict } from '@/lib/sync-occ-server-wins';
 import {
   attachPushOccFields,
   isSyncOccConflictApiError,
   occPayloadOf,
   parseMutationId,
 } from '@/lib/sync-write-meta';
+
+export { applyPushOccConflict } from '@/lib/sync-occ-server-wins';
 
 /**
  * 积分钱包为单例行，余额权威在 POST /points/adjust。
@@ -328,34 +331,6 @@ async function ackLocalRowAfterPushSuccess(
   } finally {
     endCloudSqliteDirtyIgnoreBatch();
   }
-}
-
-/** Push 遇 OCC：按 2.4.1 决策 rebase/ack；供 upsert 与 flush 外层兜底共用 */
-export async function applyPushOccConflict(
-  table: string,
-  pk: string,
-  err: unknown,
-): Promise<boolean> {
-  if (!isSyncOccConflictApiError(err)) return false;
-  const payload = occPayloadOf(err);
-  const { applyOneEvent, decide, readLocalRowState } = await import('@/lib/sync-apply');
-  const event = {
-    id: 0,
-    table,
-    pk,
-    op: (payload?.kind === 'tombstone' ? 'delete' : 'upsert') as 'upsert' | 'delete',
-    serverRev: payload?.serverRev ?? null,
-    mutationId: payload?.mutationId ?? null,
-    row: payload?.row ?? null,
-  };
-  const local = await readLocalRowState(table, pk);
-  let decision = decide(local, event);
-  // Push 409：本地 server_rev 虚高时 decide 会 IGNORE，pending 永不收敛 → 强制对齐服务端
-  if (decision === 'IGNORE' && (event.row || event.op === 'delete')) {
-    decision = 'SERVER_WINS';
-  }
-  await applyOneEvent(table, pk, event, decision);
-  return true;
 }
 
 function isRecoverableParentReferenceError(err: unknown): boolean {

@@ -68,6 +68,10 @@ import {
   stripReminderAccessorySuffix,
 } from '@/hooks/bridges/notification-strong-reminder';
 import { isSoftForegroundDeliveryPreferred } from '@/hooks/bridges/notification-foreground-delivery';
+import {
+  clearLocalAndMarkForServerResync,
+  isStaleLocalBootstrapError,
+} from '@/lib/bootstrap-stale-local-recover';
 import { hideNativeSplashWithRetry } from '@/lib/splash-hide';
 
 /** 本地初始化超过此时长则强制进入主界面，避免启动页无限等待 */
@@ -250,6 +254,41 @@ function RootLayoutInner() {
     runDeferredBootstrapOnce();
   };
 
+  const finishBootstrapOk = () => {
+    setSyncProgress(null);
+    setDbError(null);
+    setIsDbReady(true);
+    admitApp();
+  };
+
+  /**
+   * OCC / expected_rev / 未确认落库等：清空本地后重跑一次，仍失败也放行（禁止拦死进应用）。
+   * 返回 true 表示已按冲突策略处理完毕。
+   */
+  const recoverStaleLocalOrAdmit = async (e: unknown, mounted = true): Promise<boolean> => {
+    if (!isStaleLocalBootstrapError(e)) return false;
+    console.warn('[bootstrap] 本地版本冲突，清空本地并重拉服务器数据', e);
+    try {
+      await clearLocalAndMarkForServerResync();
+      await initDatabase();
+      if (Platform.OS !== 'web') {
+        await runInitialRestSyncIfNeeded({
+          onProgress: progress => {
+            if (mounted) setSyncProgress(progress);
+          },
+        });
+      }
+      await hydratePageApiSession();
+      await hydrateCloudDirtyFromStorage();
+      await hydrateApiDirtyFromStorage();
+    } catch (e2) {
+      console.warn('[bootstrap] 清库重拉后仍失败，仍放行主界面', e2);
+    }
+    if (mounted) finishBootstrapOk();
+    else admitApp();
+    return true;
+  };
+
   const handleDbRetry = async () => {
     setDbError(null);
     blockingErrorRef.current = false;
@@ -261,6 +300,7 @@ function RootLayoutInner() {
       setIsDbReady(true);
       admitApp();
     } catch (e) {
+      if (await recoverStaleLocalOrAdmit(e, true)) return;
       const detail = e instanceof Error ? e.message : String(e);
       console.warn('数据库初始化失败', detail, e);
       blockingErrorRef.current = true;
@@ -305,13 +345,8 @@ function RootLayoutInner() {
           }),
         ]);
 
-        if (mounted) {
-          setSyncProgress(null);
-          setDbError(null);
-          setIsDbReady(true);
-        }
-        // P4.1：本地就绪即进主界面，不再冲刷 pending
-        admitApp();
+        if (mounted) finishBootstrapOk();
+        else admitApp();
       } catch (e) {
         if (e instanceof Error && e.message === 'BOOTSTRAP_TIMEOUT') {
           console.warn('启动初始化超时，仍放行主界面');
@@ -322,6 +357,8 @@ function RootLayoutInner() {
           admitApp();
           return;
         }
+
+        if (await recoverStaleLocalOrAdmit(e, mounted)) return;
 
         const detail = e instanceof Error ? e.message : String(e);
         console.warn('数据库初始化失败', detail, e);
@@ -379,6 +416,8 @@ function RootLayoutInner() {
 
   return (
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        {/* flex:1 容器：开屏 absoluteFill 需要有界父高，否则错误文案会顶在上边 */}
+        <View style={{ flex: 1, backgroundColor: colorScheme === 'dark' ? '#0b1220' : '#ffffff' }}>
         {showMainApp && isDbReady ? (
           <View style={{ flex: 1, backgroundColor: colorScheme === 'dark' ? '#0b1220' : '#ffffff' }}>
             <ScreenshotDeepLinkListener />
@@ -512,6 +551,7 @@ function RootLayoutInner() {
           />
         ) : null}
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+        </View>
       </ThemeProvider>
   );
 }

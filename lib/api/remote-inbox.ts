@@ -188,7 +188,7 @@ export async function fetchRemoteInboxPage(params?: {
   };
 }
 
-/** 热点无服务端已读接口：只写本地 mirror */
+/** 热点无服务端已读接口：只写本地 mirror（勿回写 reminder-inbox） */
 export async function markRemoteInboxRead(
   id: string,
   _params?: { signal?: AbortSignal },
@@ -196,7 +196,7 @@ export async function markRemoteInboxRead(
   const remoteId = String(id ?? '').trim();
   if (!remoteId) return;
   try {
-    await markReadByDedupeKey(remoteInboxDedupeKey(remoteId));
+    await markReadByDedupeKey(remoteInboxDedupeKey(remoteId), { skipServerMirror: true });
   } catch (e) {
     if (__DEV__) console.warn('[remote-inbox] local mark-read failed', e);
   }

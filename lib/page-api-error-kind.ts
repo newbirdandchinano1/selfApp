@@ -2,6 +2,7 @@
  * 阶段 D3：page API 错误分类。
  * 区分 timeout / abort / 429 / 503 / 离线 / 业务 4xx，供骨架与重试策略使用。
  */
+import { isOccConflictFeedbackNoise } from '@/lib/app-feedback/to-user-message';
 import { ApiRequestError } from '@/lib/api/http';
 import { isAbortError } from '@/lib/cloud-fetch-retry';
 
@@ -73,10 +74,12 @@ export function classifyPageApiError(err: unknown): PageApiErrorKind {
   return 'unknown';
 }
 
-/** abort 不提示；429/503 由 fetch 层短退避；业务 4xx 保留缓存可重试 */
+/** abort 不提示；429/503 由 fetch 层短退避；OCC 服务端对齐不提示；业务 4xx 保留缓存可重试 */
 export function shouldReportPageApiError(err: unknown): boolean {
   const kind = classifyPageApiError(err);
-  return kind !== 'abort' && kind !== 'rate_limit' && kind !== 'server_busy';
+  if (kind === 'abort' || kind === 'rate_limit' || kind === 'server_busy') return false;
+  if (isOccConflictFeedbackNoise(err)) return false;
+  return true;
 }
 
 export function isPageApiErrorRetryableKind(kind: PageApiErrorKind): boolean {

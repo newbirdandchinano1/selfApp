@@ -89,6 +89,8 @@ export async function apiMarkReminderInboxRead(params: {
       id: params.id ?? null,
       dedupeKey: params.dedupeKey ?? null,
     },
+    // 后台已读镜像：失败勿弹全局「正在同步」蒙层
+    skipGlobalLoading: true,
   });
 }
 
@@ -96,5 +98,6 @@ export async function apiMarkAllReminderInboxRead(): Promise<{ updated: number }
   return apiRequest(`${APP_API_PREFIX}/reminder-inbox/read-all`, {
     method: 'POST',
     body: {},
+    skipGlobalLoading: true,
   });
 }

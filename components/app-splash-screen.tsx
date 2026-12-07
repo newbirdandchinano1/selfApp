@@ -179,6 +179,7 @@ export function AppSplashScreen({
               paddingBottom: Math.max(insets.bottom, 24),
             },
           ]}
+          pointerEvents="box-none"
         >
           <View style={styles.errorContent}>
             <Text style={styles.errorText}>{dbError}</Text>
@@ -207,6 +208,8 @@ export function AppSplashScreen({
 
 const styles = StyleSheet.create({
   root: {
+    // flex:1 保证父级无绝对定位高度时仍撑满；absoluteFill 盖住下层主树
+    flex: 1,
     ...StyleSheet.absoluteFillObject,
     backgroundColor: '#ffffff',
     zIndex: 9999,
@@ -251,6 +254,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   errorText: {
     width: '100%',

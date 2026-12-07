@@ -481,81 +481,123 @@ type DefaultReviewDimensionDef =
 
 type DefaultReviewColumnDef = DefaultReviewDimensionDef['columns'][number];
 
+/**
+ * 启动种子写撞上 OCC / 版本冲突：以服务端行为准灌本地，避免拦死 init。
+ * 返回 true 表示已恢复（或可安全跳过）。
+ */
+async function recoverReviewSeedConflict(
+  table: typeof DIM_TABLE | typeof COL_TABLE,
+  id: string,
+  err: unknown,
+): Promise<boolean> {
+  const { isStaleLocalBootstrapError } = await import('@/lib/bootstrap-stale-local-recover');
+  if (!isStaleLocalBootstrapError(err)) return false;
+
+  try {
+    const { occPayloadOf } = await import('@/lib/sync-write-meta');
+    const { hydrateLocalFromServerRow } = await import('@/lib/api/server-first-write');
+    const payload = occPayloadOf(err);
+    if (payload?.row && typeof payload.row === 'object') {
+      await hydrateLocalFromServerRow(table, payload.row as Record<string, unknown>);
+      return true;
+    }
+    const { ensureApiLoggedIn, apiGetRecord } = await import('@/lib/api-client');
+    await ensureApiLoggedIn();
+    const serverRow = await apiGetRecord<Record<string, unknown>>(table, id);
+    await hydrateLocalFromServerRow(table, serverRow);
+    return true;
+  } catch (hydrateErr) {
+    console.warn('[review-template] seed conflict hydrate failed', table, id, hydrateErr);
+    // 单行灌库失败 → 返回 false，让错误上抛，由启动层清本地重拉
+    return false;
+  }
+}
+
 async function ensureDefaultReviewDimension(
   scope: ReviewTemplateScope,
   dim: DefaultReviewDimensionDef,
 ): Promise<void> {
-  const existing = await getReviewDimensionRowAny(dim.id);
-  const title = dim.title.trim();
-  const sortOrder = dim.sort_order ?? 1000;
-  if (!existing || existing.sync_status === 'pending_delete') {
-    await createReviewDimension({
-      id: dim.id,
-      scope,
-      title,
-      sort_order: sortOrder,
-    });
-    return;
+  try {
+    const existing = await getReviewDimensionRowAny(dim.id);
+    const title = dim.title.trim();
+    const sortOrder = dim.sort_order ?? 1000;
+    if (!existing || existing.sync_status === 'pending_delete') {
+      await createReviewDimension({
+        id: dim.id,
+        scope,
+        title,
+        sort_order: sortOrder,
+      });
+      return;
+    }
+    const changed =
+      existing.scope !== scope || existing.title !== title || existing.sort_order !== sortOrder;
+    if (!changed) return;
+    // scope 变更极少见：走 update 的 title/sort；若 scope 不同先硬删本地墓碑外行再 create
+    if (existing.scope !== scope) {
+      const db = await getDatabase();
+      if (db) await db.runAsync(`DELETE FROM ${DIM_TABLE} WHERE id = ?`, [dim.id]);
+      await createReviewDimension({
+        id: dim.id,
+        scope,
+        title,
+        sort_order: sortOrder,
+      });
+      return;
+    }
+    await updateReviewDimension(dim.id, { title, sort_order: sortOrder });
+  } catch (e) {
+    if (await recoverReviewSeedConflict(DIM_TABLE, dim.id, e)) return;
+    throw e;
   }
-  const changed =
-    existing.scope !== scope || existing.title !== title || existing.sort_order !== sortOrder;
-  if (!changed) return;
-  // scope 变更极少见：走 update 的 title/sort；若 scope 不同先硬删本地墓碑外行再 create
-  if (existing.scope !== scope) {
-    const db = await getDatabase();
-    if (db) await db.runAsync(`DELETE FROM ${DIM_TABLE} WHERE id = ?`, [dim.id]);
-    await createReviewDimension({
-      id: dim.id,
-      scope,
-      title,
-      sort_order: sortOrder,
-    });
-    return;
-  }
-  await updateReviewDimension(dim.id, { title, sort_order: sortOrder });
 }
 
 async function ensureDefaultReviewColumn(
   dim: DefaultReviewDimensionDef,
   col: DefaultReviewColumnDef,
 ): Promise<void> {
-  const existing = await getReviewColumnRowAny(col.id);
-  const title = col.title.trim();
-  const placeholder = col.placeholder ?? '';
-  const sortOrder = col.sort_order ?? 1000;
-  if (!existing || existing.sync_status === 'pending_delete') {
-    await createReviewColumn({
-      id: col.id,
-      dimension_id: dim.id,
+  try {
+    const existing = await getReviewColumnRowAny(col.id);
+    const title = col.title.trim();
+    const placeholder = col.placeholder ?? '';
+    const sortOrder = col.sort_order ?? 1000;
+    if (!existing || existing.sync_status === 'pending_delete') {
+      await createReviewColumn({
+        id: col.id,
+        dimension_id: dim.id,
+        title,
+        placeholder,
+        sort_order: sortOrder,
+      });
+      return;
+    }
+    const changed =
+      existing.dimension_id !== dim.id ||
+      existing.title !== title ||
+      (existing.placeholder ?? '') !== placeholder ||
+      existing.sort_order !== sortOrder;
+    if (!changed) return;
+    if (existing.dimension_id !== dim.id) {
+      const db = await getDatabase();
+      if (db) await db.runAsync(`DELETE FROM ${COL_TABLE} WHERE id = ?`, [col.id]);
+      await createReviewColumn({
+        id: col.id,
+        dimension_id: dim.id,
+        title,
+        placeholder,
+        sort_order: sortOrder,
+      });
+      return;
+    }
+    await updateReviewColumn(col.id, {
       title,
       placeholder,
       sort_order: sortOrder,
     });
-    return;
+  } catch (e) {
+    if (await recoverReviewSeedConflict(COL_TABLE, col.id, e)) return;
+    throw e;
   }
-  const changed =
-    existing.dimension_id !== dim.id ||
-    existing.title !== title ||
-    (existing.placeholder ?? '') !== placeholder ||
-    existing.sort_order !== sortOrder;
-  if (!changed) return;
-  if (existing.dimension_id !== dim.id) {
-    const db = await getDatabase();
-    if (db) await db.runAsync(`DELETE FROM ${COL_TABLE} WHERE id = ?`, [col.id]);
-    await createReviewColumn({
-      id: col.id,
-      dimension_id: dim.id,
-      title,
-      placeholder,
-      sort_order: sortOrder,
-    });
-    return;
-  }
-  await updateReviewColumn(col.id, {
-    title,
-    placeholder,
-    sort_order: sortOrder,
-  });
 }
 
 /** 各 scope 无活跃维度时写入内置模板（含云恢复后仅软删除占位行的场景） */
@@ -636,7 +678,15 @@ export async function ensureBuiltinReviewModules(scope: ReviewTemplateScope): Pr
   for (const dim of dims) {
     if (isBuiltinReviewDimensionId(dim.id)) continue;
     if (dim.sort_order < BUILTIN_REVIEW_CUSTOM_SORT_START) {
-      await updateReviewDimension(dim.id, { sort_order: nextSort });
+      try {
+        await updateReviewDimension(dim.id, { sort_order: nextSort });
+      } catch (e) {
+        if (await recoverReviewSeedConflict(DIM_TABLE, dim.id, e)) {
+          nextSort += 10;
+          continue;
+        }
+        throw e;
+      }
       nextSort += 10;
     }
   }

@@ -77,6 +77,13 @@ export async function hydrateLocalFromServerRow(
 
 export function formatServerFirstWriteError(label: string, err: unknown): Error {
   if (err instanceof Error && /未确认落库/.test(err.message)) return err;
+  // OCC 已在 http 层按服务端对齐；透传静默错误，避免再包一层「未确认落库」误导
+  if (
+    err instanceof Error &&
+    (err.name === 'OccServerWinsError' || /OCC_SERVER_WINS/.test(err.message))
+  ) {
+    return err;
+  }
   const detail = err instanceof Error && err.message.trim() ? err.message.trim() : '未知错误';
   return new Error(`${label}未确认落库：${detail}\n请检查网络或登录状态后重试。`);
 }

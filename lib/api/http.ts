@@ -24,6 +24,7 @@ import { PAGE_API_RETRY } from '@/lib/page-api-timeouts';
 
 import { apiLogin, ensureApiLoggedIn } from '@/lib/api/http-auth';
 import {
+  ApiErrorCode,
   ApiRequestError,
   ApiUnauthorizedError,
   extractEnvelope,
@@ -242,12 +243,56 @@ export async function apiRequest<T = unknown>(
           retryAfterSec = 1;
         }
       }
-      throw new ApiRequestError(
+      const requestError = new ApiRequestError(
         envelope.message || `请求失败：HTTP ${res.status}`,
         res.status,
         envelope.code,
         { retryable, retryAfterSec, data: envelope.data },
       );
+
+      // PUT/PATCH/DELETE OCC：服务端永远最新。对齐本地后有行则当成功返回，禁止弹「其他设备」。
+      // POST 409 仍留给上层走「先建后改 / 唯一冲突」分支，这里不吞。
+      if (method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
+        const looksOcc =
+          envelope.code === ApiErrorCode.CONFLICT_OCC ||
+          (res.status === 409 &&
+            envelope.data &&
+            typeof envelope.data === 'object' &&
+            (envelope.data as { conflict?: boolean }).conflict === true) ||
+          (res.status === 409 &&
+            /tombstone|expected_rev|版本冲突|已删除（tombstone）/i.test(
+              envelope.message || '',
+            ));
+        if (looksOcc) {
+          try {
+            const { takeServerOnOccConflict } = await import('@/lib/sync-occ-server-wins');
+            const absorbed = await takeServerOnOccConflict(requestError);
+            if (absorbed.handled) {
+              if (method === 'DELETE') return null as T;
+              if (!absorbed.tombstone && absorbed.row) return absorbed.row as T;
+              // tombstone 或无 row：本地已对齐；抛静默错误，反馈层不 Toast
+              const silent = new ApiRequestError(
+                'OCC_SERVER_WINS',
+                409,
+                ApiErrorCode.CONFLICT_OCC,
+                { data: { conflict: true, silentOcc: true, ...(absorbed.tombstone ? { kind: 'tombstone' } : {}) } },
+              );
+              silent.name = 'OccServerWinsError';
+              throw silent;
+            }
+          } catch (absorbErr) {
+            if (
+              absorbErr instanceof ApiRequestError &&
+              absorbErr.name === 'OccServerWinsError'
+            ) {
+              throw absorbErr;
+            }
+            // absorb 失败则回落原 409
+          }
+        }
+      }
+
+      throw requestError;
     }
 
     if (__DEV__ && text && res.status >= 400) {

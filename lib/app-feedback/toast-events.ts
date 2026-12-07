@@ -69,6 +69,12 @@ function isTransientServerBusyMessage(message: string): boolean {
   return /服务器繁忙|同步繁忙/.test(message);
 }
 
+function isOccConflictNoiseMessage(message: string): boolean {
+  return /数据已被其他设备更新|版本冲突（expected_rev|记录已删除（tombstone）|OCC_SERVER_WINS/i.test(
+    message,
+  );
+}
+
 function isShowing(): boolean {
   return current != null;
 }
@@ -116,6 +122,13 @@ function enqueue(message: string, kind: AppToastKind, durationMs?: number): numb
   if ((kind === 'error' || kind === 'warn') && isTransientServerBusyMessage(trimmed)) {
     if (typeof __DEV__ !== 'undefined' && __DEV__) {
       console.warn('[toast] suppressed server-busy:', trimmed);
+    }
+    return current?.id ?? 0;
+  }
+
+  if ((kind === 'error' || kind === 'warn') && isOccConflictNoiseMessage(trimmed)) {
+    if (typeof __DEV__ !== 'undefined' && __DEV__) {
+      console.warn('[toast] suppressed occ server-wins:', trimmed);
     }
     return current?.id ?? 0;
   }

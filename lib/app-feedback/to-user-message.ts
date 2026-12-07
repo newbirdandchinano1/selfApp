@@ -57,6 +57,36 @@ export function isServerBusyError(err: unknown): boolean {
   return /服务器繁忙|同步繁忙/.test(raw);
 }
 
+/**
+ * OCC / expected_rev / tombstone：策略为服务端永远最新，已在写路径 SERVER_WINS 对齐。
+ * Toast / 加载壳 / runWithFeedback 一律静默，禁止弹「其他设备更新」。
+ * 注意：勿用裸 HTTP 409（唯一约束也是 409）。
+ */
+export function isOccConflictFeedbackNoise(err: unknown): boolean {
+  if (err && typeof err === 'object') {
+    const name = (err as { name?: string }).name;
+    if (name === 'OccServerWinsError' || name === 'OccServerWinsTombstoneError') return true;
+    const apiCode = (err as { apiCode?: number }).apiCode;
+    if (apiCode === 40902) return true;
+    const data = (err as { data?: unknown }).data;
+    if (data && typeof data === 'object' && (data as { conflict?: boolean }).conflict === true) {
+      return true;
+    }
+    if (data && typeof data === 'object' && (data as { silentOcc?: boolean }).silentOcc === true) {
+      return true;
+    }
+  }
+  const raw = extractRawMessage(err);
+  return /tombstone|expected_rev|版本冲突|已被其他设备|数据已被.*更新|OCC_SERVER_WINS/i.test(raw);
+}
+
+/** Toast 文案级抑制（部分路径只传 string） */
+export function isOccConflictToastMessage(message: string): boolean {
+  return /数据已被其他设备更新|版本冲突（expected_rev|记录已删除（tombstone）|OCC_SERVER_WINS/i.test(
+    message,
+  );
+}
+
 export type ToUserMessageOptions = {
   /** 友好中文原文最大长度；默认 96（Toast）；聊天气泡建议 CHAT_FRIENDLY_LEN */
   maxLen?: number;
@@ -91,11 +121,9 @@ export function toUserMessage(
     return '操作过于频繁，请稍后再试';
   }
 
-  if (
-    status === 409 ||
-    /tombstone|expected_rev|版本冲突|occ|已被其他设备|数据已被.*更新/i.test(raw)
-  ) {
-    return '数据已被其他设备更新，请刷新后重试';
+  // OCC 已在写路径按服务端对齐；不再产出「其他设备」文案（反馈层也会静默）。
+  if (isOccConflictFeedbackNoise(err)) {
+    return '';
   }
 
   if (/unique|duplicate|已存在|唯一字段冲突|唯一约束/i.test(raw)) {

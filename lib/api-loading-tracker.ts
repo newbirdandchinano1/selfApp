@@ -17,7 +17,10 @@ import {
   subscribeAppLoading,
   type AppLoadingErrorState,
 } from '@/lib/app-feedback/loading-shell';
-import { isServerBusyError } from '@/lib/app-feedback/to-user-message';
+import {
+  isOccConflictFeedbackNoise,
+  isServerBusyError,
+} from '@/lib/app-feedback/to-user-message';
 import { isPageApiAbortError, shouldReportPageApiError } from '@/lib/page-api-error-kind';
 
 export type ApiLoadingErrorState = AppLoadingErrorState;
@@ -33,8 +36,13 @@ export const forceResetApiLoading = forceResetAppLoading;
 export const registerApiLoadingRetryTarget = registerAppLoadingRetryTarget;
 
 export function reportApiLoadingError(err: unknown): void {
-  // 阶段 D3：Abort 不报错；429/503 已在 fetch 层短退避，勿当业务失败刷屏
-  if (isPageApiAbortError(err) || !shouldReportPageApiError(err) || isServerBusyError(err)) {
+  // 阶段 D3：Abort 不报错；429/503 短退避；OCC 已按服务端对齐 —— 均勿刷屏
+  if (
+    isPageApiAbortError(err) ||
+    !shouldReportPageApiError(err) ||
+    isServerBusyError(err) ||
+    isOccConflictFeedbackNoise(err)
+  ) {
     if (typeof __DEV__ !== 'undefined' && __DEV__) {
       console.warn('[api-loading] suppressed:', formatApiErrorMessage(err));
     }

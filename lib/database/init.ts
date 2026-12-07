@@ -606,6 +606,8 @@ export async function initDatabase() {
     migrateDailyTemplateToMinimalIfNeeded,
   } = await import('@/lib/repositories/insights/review-template');
   await migrateReviewDimensionsAllowMonthly(db);
+  // 复盘模板种子走 server-first；单行 OCC 会在 ensure* 内尝试灌服务器行。
+  // 仍失败则上抛，由 _layout 清空本地并重拉（禁止拦死进应用）。
   await ensureReviewTemplateDefaults();
   await migrateDailyTemplateToMinimalIfNeeded();
   await ensureBuiltinCascadeReviewModules();

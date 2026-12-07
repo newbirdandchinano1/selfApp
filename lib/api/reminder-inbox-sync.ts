@@ -121,12 +121,18 @@ export async function mirrorReminderInboxReadToServer(params: {
   const dedupeKey = String(params.dedupeKey ?? '').trim();
   const id = String(params.serverId ?? '').trim();
   if (!dedupeKey && !id) return;
+  // 资讯 remote: 键不会出现在 reminder_inbox
+  if (dedupeKey.startsWith('remote:')) return;
   try {
     await apiMarkReminderInboxRead({
       dedupeKey: dedupeKey || undefined,
       id: id || undefined,
     });
   } catch (e) {
+    // 仅本地存在的提醒 / 已清理行：404「提醒不存在」属预期，勿刷屏
+    const status = (e as { httpStatus?: number } | null)?.httpStatus;
+    const msg = e instanceof Error ? e.message : String(e);
+    if (status === 404 || /不存在/.test(msg)) return;
     if (__DEV__) console.warn('[reminder-inbox-sync] mark read failed', e);
   }
 }
