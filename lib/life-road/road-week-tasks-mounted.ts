@@ -24,6 +24,7 @@ import {
   formatWeekRangeSlash,
   selectCurrentMonthWeekTasks as selectCore,
   type ProjectWeekContext,
+  type RoadWeekMountedProject,
   type RoadWeekTaskItem,
   type RoadWeekTasksResult,
 } from '@/lib/life-road/road-week-tasks-core';
@@ -140,6 +141,45 @@ function enrichTasksWithLineage(
   });
 }
 
+/** 整挂本周的项目壳（含尚无任务）；与编辑页 projectsByWeek 同口径 */
+export function collectMountedProjectsForWeek(opts: {
+  weekKey: string | null | undefined;
+  projects: ProjectWeekContext[];
+  weekGoals: LifeRoadWeekGoalsMap;
+  acceptance: LifeRoadAcceptanceItem[];
+}): RoadWeekMountedProject[] {
+  const key = opts.weekKey?.trim() || '';
+  if (!key) return [];
+  const out: RoadWeekMountedProject[] = [];
+  for (const project of opts.projects) {
+    const pinned =
+      (typeof project.weekKey === 'string' ? project.weekKey.trim() : '') ||
+      parseLifeWeekKey(project.extraData) ||
+      '';
+    if (pinned !== key) continue;
+    const weekGoalId =
+      (typeof project.weekGoalId === 'string' ? project.weekGoalId.trim() : '') ||
+      parseLifeWeekGoalId(project.extraData) ||
+      null;
+    const lineage = resolveWeekTaskLineage({
+      weekKey: key,
+      weekGoalId,
+      weekGoals: opts.weekGoals,
+      acceptance: opts.acceptance,
+    });
+    out.push({
+      projectId: project.id,
+      projectName: project.name?.trim() || '项目',
+      status: project.status?.trim() || 'todo',
+      weekGoalId: lineage.weekGoalId,
+      weekGoalName: lineage.weekGoalName,
+      acceptanceText: lineage.acceptanceText,
+    });
+  }
+  out.sort((a, b) => a.projectName.localeCompare(b.projectName, 'zh'));
+  return out;
+}
+
 /** 本周判定：与编辑页周目标挂载同口径（weekKey 精确匹配） */
 export function selectCurrentMonthWeekTasks(opts: {
   monthGoalId: string | null | undefined;
@@ -182,14 +222,30 @@ export function selectCurrentMonthWeekTasks(opts: {
         })
       : result.tasks;
 
+  const mountedProjects = collectMountedProjectsForWeek({
+    weekKey,
+    projects: opts.projects,
+    weekGoals,
+    acceptance,
+  });
+
+  const emptyReason =
+    result.emptyReason === 'no_month_goal' || result.emptyReason === 'no_projects'
+      ? result.emptyReason
+      : enrichedTasks.length === 0 && mountedProjects.length === 0
+        ? 'no_week_tasks'
+        : null;
+
   if (slot) {
     return {
       ...result,
       tasks: enrichedTasks,
+      mountedProjects,
+      emptyReason,
       weekStart: slot.startYmd,
       weekEnd: slot.endYmd,
       weekRangeLabel: formatWeekRangeSlash(slot.startYmd, slot.endYmd),
     };
   }
-  return { ...result, tasks: enrichedTasks };
+  return { ...result, tasks: enrichedTasks, mountedProjects, emptyReason };
 }

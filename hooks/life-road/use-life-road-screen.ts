@@ -16,7 +16,11 @@ import {
   resolveFocusQuarter,
 } from '@/hooks/life-road/life-road-road-aggregation';
 import { useLifeRoadScreenLoad } from '@/hooks/life-road/use-life-road-screen-load';
-import { toast } from '@/lib/app-feedback';
+import {
+  getProjectById,
+  updateProject,
+} from '@/hooks/bridges/repositories/projects/project';
+import { toast, toUserMessage } from '@/lib/app-feedback';
 import {
   currentCalendarMonth,
   currentCalendarYear,
@@ -116,6 +120,7 @@ export type LifeRoadScreenModel = {
   openCreateProject: () => void;
   openTaskOrProject: (item: RoadWeekTaskItem) => void;
   openProject: (projectId: string) => void;
+  toggleMountedProject: (projectId: string) => void;
   commitWeekCenter: (weekKey: string) => void;
   onBack: () => void;
   onStationRef: (stationId: string, host: MeasurableStationHost | null) => void;
@@ -259,6 +264,27 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     [router],
   );
 
+  /** 无任务的整挂项目：与任务行同款勾选，切换项目 done/todo */
+  const toggleMountedProject = useCallback(
+    async (projectId: string) => {
+      const id = projectId.trim();
+      if (!id) return;
+      try {
+        const row = await getProjectById(id);
+        if (!row) {
+          toast.warn('项目不存在或已删除');
+          return;
+        }
+        const done = row.status === 'done' || row.status === 'completed';
+        await updateProject(id, { status: done ? 'todo' : 'done' });
+        await load.reload();
+      } catch (e) {
+        toast.error(toUserMessage(e, '更新项目失败'));
+      }
+    },
+    [load],
+  );
+
   const onBack = useCallback(() => {
     if (viewMode === 'panorama') {
       setManualMode('hub');
@@ -322,6 +348,7 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     openCreateProject,
     openTaskOrProject,
     openProject,
+    toggleMountedProject,
     commitWeekCenter: load.commitWeekCenter,
     onBack,
     onStationRef,

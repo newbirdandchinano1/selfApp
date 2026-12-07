@@ -236,4 +236,43 @@ assert.equal(
   assert.equal(tree[0]!.goals[0]!.projects[0]!.tasks[0]!.taskId, 't-lineage');
 }
 
+// 整挂本周但尚无任务：本周推进仍应展示项目壳
+{
+  const weekKey = '2026-12-07';
+  const monthExtra = JSON.stringify({
+    acceptance_criteria: [{ id: 'acc1', text: '月达标·上线', done: false, priority: 'p1' }],
+    week_goals: {
+      [weekKey]: [{ id: 'wg1', text: '推进空壳项目', done: false, link_item_id: 'acc1' }],
+    },
+  });
+  const r = selectCurrentMonthWeekTasks({
+    monthGoalId: 'm1',
+    projects: [
+      {
+        id: 'p-empty',
+        name: '空壳项目',
+        status: 'doing',
+        weekKey,
+        weekGoalId: 'wg1',
+        extraData: JSON.stringify({ life_week_key: weekKey, life_week_goal_id: 'wg1' }),
+      },
+    ],
+    tasks: [],
+    now: new Date(2026, 11, 7),
+    monthExtraData: monthExtra,
+  });
+  assert.equal(r.tasks.length, 0);
+  assert.equal(r.mountedProjects.length, 1);
+  assert.equal(r.mountedProjects[0]!.projectName, '空壳项目');
+  assert.equal(r.mountedProjects[0]!.status, 'doing');
+  assert.equal(r.mountedProjects[0]!.weekGoalName, '推进空壳项目');
+  assert.equal(r.emptyReason, null);
+
+  const tree = groupRoadWeekTasksAsTree(r.tasks, r.mountedProjects);
+  assert.equal(tree.length, 1);
+  assert.equal(tree[0]!.goals[0]!.projects[0]!.projectName, '空壳项目');
+  assert.equal(tree[0]!.goals[0]!.projects[0]!.status, 'doing');
+  assert.equal(tree[0]!.goals[0]!.projects[0]!.tasks.length, 0);
+}
+
 console.log('ok: road-week-tasks');

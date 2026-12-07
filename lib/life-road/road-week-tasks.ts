@@ -17,6 +17,7 @@ export {
   selectCurrentMonthWeekTasks as selectCurrentMonthWeekTasksWithPredicate,
   weekRangeFromAnchor,
   type ProjectWeekContext,
+  type RoadWeekMountedProject,
   type RoadWeekTaskItem,
   type RoadWeekTaskTreeAcceptance,
   type RoadWeekTaskTreeGoal,
@@ -27,6 +28,7 @@ export {
 } from '@/lib/life-road/road-week-tasks-core';
 
 export {
+  collectMountedProjectsForWeek,
   isMountedToWeekGoal,
   resolveCurrentMonthWeekSlot,
   resolveMonthWeekSlotForYmd,

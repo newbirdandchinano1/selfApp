@@ -50,14 +50,35 @@ function weekTitle(card: LifeRoadHubWeekCard): string {
 
 const WEEK_PREVIEW_LIMIT = 5;
 
+/** 与编辑页 MonthWeekMountedItems KindBadge 同口径 */
+function KindBadge({
+  label,
+  tone,
+  lr,
+}: {
+  label: string;
+  tone: 'project' | 'task';
+  lr: LifeRoadPalette;
+}) {
+  const bg = tone === 'project' ? lr.sage2 : lr.clay2;
+  const fg = tone === 'project' ? lr.pine2 : lr.clay;
+  return (
+    <View style={[kindBadgeStyles.badge, { backgroundColor: bg }]}>
+      <Text style={[kindBadgeStyles.badgeText, { color: fg }]}>{label}</Text>
+    </View>
+  );
+}
+
 function WeekTaskLeaf({
   lr,
   item,
+  kind,
   showDivider,
   onPress,
 }: {
   lr: LifeRoadPalette;
   item: RoadWeekTaskItem;
+  kind: 'project' | 'task';
   showDivider: boolean;
   onPress: () => void;
 }) {
@@ -81,9 +102,15 @@ function WeekTaskLeaf({
         ]}>
         {done ? <AppIcon name="check" size={10} color="#FAF8F0" /> : null}
       </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <KindBadge
+          label={kind === 'project' ? '项目' : '任务'}
+          tone={kind}
+          lr={lr}
+        />
         <Text
           style={{
+            flex: 1,
             fontSize: 13,
             fontWeight: '500',
             color: lr.ink,
@@ -104,20 +131,28 @@ function WeekCardBody({
   weekLoading,
   onPressViewAll,
   onPressTask,
+  onToggleMountedProject,
 }: {
   lr: LifeRoadPalette;
   card: LifeRoadHubWeekCard;
   weekLoading: boolean;
   onPressViewAll: () => void;
   onPressTask: (item: RoadWeekTaskItem) => void;
+  onToggleMountedProject: (projectId: string) => void;
 }) {
   const weekTasks = card.weekTasks;
-  const weekDoneCount = weekTasks.filter((t) => isTaskDone(t.status)).length;
-  const weekTotal = weekTasks.length;
+  const mountedProjects = card.mountedProjects ?? [];
+  const taskProjectIds = new Set(weekTasks.map((t) => t.projectId));
+  const emptyShells = mountedProjects.filter((p) => !taskProjectIds.has(p.projectId));
+  const weekDoneCount =
+    weekTasks.filter((t) => isTaskDone(t.status)).length +
+    emptyShells.filter((p) => isTaskDone(p.status)).length;
+  const weekTotal = weekTasks.length + emptyShells.length;
   const weekProgressPct = weekTotal ? Math.round((weekDoneCount / weekTotal) * 100) : 0;
   const preview = weekTasks.slice(0, WEEK_PREVIEW_LIMIT);
   const hasMore = weekTasks.length > preview.length;
-  const tree = groupRoadWeekTasksAsTree(preview);
+  const tree = groupRoadWeekTasksAsTree(preview, mountedProjects);
+  const hasContent = tree.length > 0;
 
   return (
     <View style={[styles.weekCard, { borderColor: lr.line, backgroundColor: lr.card, marginTop: 0 }]}>
@@ -130,10 +165,10 @@ function WeekCardBody({
             </Text>
           ) : null}
         </View>
-        {weekTasks.length > 0 ? (
+        {hasContent ? (
           <Pressable onPress={onPressViewAll} hitSlop={8}>
             <Text style={{ fontSize: 11, fontWeight: '500', color: lr.sage }}>
-              {hasMore ? `查看全部 · ${weekTotal}` : '查看全部'}
+              {hasMore ? `查看全部 · ${weekTasks.length}` : '查看全部'}
             </Text>
           </Pressable>
         ) : null}
@@ -153,7 +188,7 @@ function WeekCardBody({
       ) : null}
       {weekLoading ? (
         <ActivityIndicator color={lr.pine} style={{ marginVertical: 12 }} />
-      ) : tree.length > 0 ? (
+      ) : hasContent ? (
         <View style={{ gap: 10, paddingBottom: 6 }}>
           {tree.map((acc) => (
             <View key={acc.acceptanceKey} style={{ gap: 6 }}>
@@ -175,26 +210,57 @@ function WeekCardBody({
                       <View
                         key={`${acc.acceptanceKey}:${goalKey}:${project.projectId}`}
                         style={{ gap: 0, paddingLeft: 10 }}>
-                        <Text
-                          style={{
-                            fontSize: 11,
-                            fontWeight: '600',
-                            color: lr.muted,
-                            marginTop: 2,
-                            marginBottom: 2,
-                          }}
-                          numberOfLines={1}>
-                          {project.projectName}
-                        </Text>
-                        {project.tasks.map((t, idx) => (
+                        {project.tasks.length > 0 ? (
+                          <>
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                marginTop: 2,
+                                marginBottom: 2,
+                              }}>
+                              <KindBadge label="项目" tone="project" lr={lr} />
+                              <Text
+                                style={{
+                                  flex: 1,
+                                  fontSize: 11,
+                                  fontWeight: '600',
+                                  color: lr.muted,
+                                }}
+                                numberOfLines={1}>
+                                {project.projectName}
+                              </Text>
+                            </View>
+                            {project.tasks.map((t, idx) => (
+                              <WeekTaskLeaf
+                                key={t.taskId}
+                                lr={lr}
+                                item={t}
+                                kind="task"
+                                showDivider={idx < project.tasks.length - 1}
+                                onPress={() => onPressTask(t)}
+                              />
+                            ))}
+                          </>
+                        ) : (
                           <WeekTaskLeaf
-                            key={t.taskId}
                             lr={lr}
-                            item={t}
-                            showDivider={idx < project.tasks.length - 1}
-                            onPress={() => onPressTask(t)}
+                            item={{
+                              taskId: project.projectId,
+                              title: project.projectName,
+                              status: project.status || 'todo',
+                              projectId: project.projectId,
+                              projectName: project.projectName,
+                              weekGoalId: goal.weekGoalId,
+                              weekGoalName: goal.weekGoalName,
+                              acceptanceText: acc.acceptanceText,
+                            }}
+                            kind="project"
+                            showDivider={false}
+                            onPress={() => onToggleMountedProject(project.projectId)}
                           />
-                        ))}
+                        )}
                       </View>
                     ))}
                   </View>
@@ -225,6 +291,7 @@ export type LifeRoadHubWeekPaneProps = {
   onCommitWeekCenter: (weekKey: string) => void;
   onPressViewAll: (card: LifeRoadHubWeekCard) => void;
   onPressTask: (item: RoadWeekTaskItem) => void;
+  onToggleMountedProject: (projectId: string) => void;
 };
 
 export function LifeRoadHubWeekPane({
@@ -236,6 +303,7 @@ export function LifeRoadHubWeekPane({
   onCommitWeekCenter,
   onPressViewAll,
   onPressTask,
+  onToggleMountedProject,
 }: LifeRoadHubWeekPaneProps) {
   const pages =
     weekPagerPages.length >= 3
@@ -349,6 +417,7 @@ export function LifeRoadHubWeekPane({
                     weekLoading={weekLoading && card.weekKey === weekCenterKey}
                     onPressViewAll={() => onPressViewAll(card)}
                     onPressTask={onPressTask}
+                    onToggleMountedProject={onToggleMountedProject}
                   />
                 </View>
               ))}
@@ -360,6 +429,7 @@ export function LifeRoadHubWeekPane({
               weekLoading={weekLoading}
               onPressViewAll={() => onPressViewAll(centerCard)}
               onPressTask={onPressTask}
+              onToggleMountedProject={onToggleMountedProject}
             />
           )}
         </View>
@@ -386,6 +456,20 @@ export function LifeRoadHubWeekPane({
     </FoldRiseIn>
   );
 }
+
+const kindBadgeStyles = StyleSheet.create({
+  badge: {
+    borderRadius: 5,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    flexShrink: 0,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+});
 
 const pagerStyles = StyleSheet.create({
   wrap: {

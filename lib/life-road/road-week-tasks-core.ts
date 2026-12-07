@@ -18,10 +18,22 @@ export type RoadWeekTaskItem = {
   acceptanceText: string | null;
 };
 
+/** 整挂本周的项目壳（可无任务；无任务时可当任务打卡） */
+export type RoadWeekMountedProject = {
+  projectId: string;
+  projectName: string;
+  status: string;
+  weekGoalId: string | null;
+  weekGoalName: string | null;
+  acceptanceText: string | null;
+};
+
 /** Hub「本周推进」树：达标 → 周目标 → 项目 → 任务 */
 export type RoadWeekTaskTreeProject = {
   projectId: string;
   projectName: string;
+  /** 无任务时用于打卡勾选态 */
+  status: string;
   tasks: RoadWeekTaskItem[];
 };
 
@@ -37,12 +49,30 @@ export type RoadWeekTaskTreeAcceptance = {
   goals: RoadWeekTaskTreeGoal[];
 };
 
+function acceptanceKeyOf(acceptanceText: string | null | undefined): string {
+  const text = acceptanceText?.trim() || null;
+  return text ? `a:${text}` : 'a:__none__';
+}
+
+function goalKeyOf(
+  weekGoalId: string | null | undefined,
+  weekGoalName: string | null | undefined,
+): string {
+  const id = weekGoalId?.trim() || null;
+  const name = weekGoalName?.trim() || null;
+  if (id) return `g:${id}`;
+  if (name) return `g:name:${name}`;
+  return 'g:__none__';
+}
+
 /**
  * 把扁平本周任务挂成树：月达标 → 周目标 → 项目 → 任务。
  * 无达标 / 无周目标的孤儿各自成支，保持可点任务顺序稳定。
+ * `mountedProjects`：整挂本周但尚无任务的项目壳，合并进同一棵树。
  */
 export function groupRoadWeekTasksAsTree(
   tasks: RoadWeekTaskItem[],
+  mountedProjects: RoadWeekMountedProject[] = [],
 ): RoadWeekTaskTreeAcceptance[] {
   type GoalBucket = {
     weekGoalId: string | null;
@@ -60,9 +90,12 @@ export function groupRoadWeekTasksAsTree(
   const accOrder: string[] = [];
   const accMap = new Map<string, AccBucket>();
 
-  for (const task of tasks) {
-    const acceptanceText = task.acceptanceText?.trim() || null;
-    const acceptanceKey = acceptanceText ? `a:${acceptanceText}` : 'a:__none__';
+  const ensureGoal = (
+    acceptanceText: string | null,
+    weekGoalId: string | null,
+    weekGoalName: string | null,
+  ): GoalBucket => {
+    const acceptanceKey = acceptanceKeyOf(acceptanceText);
     let acc = accMap.get(acceptanceKey);
     if (!acc) {
       acc = {
@@ -74,14 +107,7 @@ export function groupRoadWeekTasksAsTree(
       accMap.set(acceptanceKey, acc);
       accOrder.push(acceptanceKey);
     }
-
-    const weekGoalId = task.weekGoalId?.trim() || null;
-    const weekGoalName = task.weekGoalName?.trim() || null;
-    const goalKey = weekGoalId
-      ? `g:${weekGoalId}`
-      : weekGoalName
-        ? `g:name:${weekGoalName}`
-        : 'g:__none__';
+    const goalKey = goalKeyOf(weekGoalId, weekGoalName);
     let goal = acc.goals.get(goalKey);
     if (!goal) {
       goal = {
@@ -93,19 +119,51 @@ export function groupRoadWeekTasksAsTree(
       acc.goals.set(goalKey, goal);
       acc.goalOrder.push(goalKey);
     }
+    return goal;
+  };
 
+  for (const task of tasks) {
+    const acceptanceText = task.acceptanceText?.trim() || null;
+    const weekGoalId = task.weekGoalId?.trim() || null;
+    const weekGoalName = task.weekGoalName?.trim() || null;
+    const goal = ensureGoal(acceptanceText, weekGoalId, weekGoalName);
     const projectId = task.projectId?.trim() || '__none__';
     let project = goal.projects.get(projectId);
     if (!project) {
       project = {
         projectId,
         projectName: task.projectName?.trim() || '项目',
+        status: task.status || 'todo',
         tasks: [],
       };
       goal.projects.set(projectId, project);
       goal.projectOrder.push(projectId);
     }
     project.tasks.push(task);
+  }
+
+  // 整挂项目：任务树里还没有时补空壳（有任务的项目已在上面出现）
+  const seenProjectIds = new Set<string>();
+  for (const acc of accMap.values()) {
+    for (const goal of acc.goals.values()) {
+      for (const pid of goal.projectOrder) seenProjectIds.add(pid);
+    }
+  }
+  for (const shell of mountedProjects) {
+    const projectId = shell.projectId?.trim() || '';
+    if (!projectId || seenProjectIds.has(projectId)) continue;
+    const acceptanceText = shell.acceptanceText?.trim() || null;
+    const weekGoalId = shell.weekGoalId?.trim() || null;
+    const weekGoalName = shell.weekGoalName?.trim() || null;
+    const goal = ensureGoal(acceptanceText, weekGoalId, weekGoalName);
+    goal.projects.set(projectId, {
+      projectId,
+      projectName: shell.projectName?.trim() || '项目',
+      status: shell.status?.trim() || 'todo',
+      tasks: [],
+    });
+    goal.projectOrder.push(projectId);
+    seenProjectIds.add(projectId);
   }
 
   return accOrder.map((ak) => {
@@ -136,6 +194,8 @@ export type RoadWeekTasksResult = {
   weekEnd: string;
   weekRangeLabel: string;
   tasks: RoadWeekTaskItem[];
+  /** 整挂本周的项目（含尚无任务的空壳） */
+  mountedProjects: RoadWeekMountedProject[];
   emptyReason: RoadWeekTasksEmptyReason;
 };
 
@@ -202,6 +262,7 @@ export function selectCurrentMonthWeekTasks(opts: {
       weekEnd: week.endYmd,
       weekRangeLabel,
       tasks: [],
+      mountedProjects: [],
       emptyReason: 'no_month_goal',
     };
   }
@@ -212,6 +273,7 @@ export function selectCurrentMonthWeekTasks(opts: {
       weekEnd: week.endYmd,
       weekRangeLabel,
       tasks: [],
+      mountedProjects: [],
       emptyReason: 'no_projects',
     };
   }
@@ -263,6 +325,7 @@ export function selectCurrentMonthWeekTasks(opts: {
     weekEnd: week.endYmd,
     weekRangeLabel,
     tasks,
+    mountedProjects: [],
     emptyReason: tasks.length === 0 ? 'no_week_tasks' : null,
   };
 }

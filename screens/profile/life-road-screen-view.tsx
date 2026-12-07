@@ -71,6 +71,7 @@ export function LifeRoadScreenView({
   openCreateProject,
   openTaskOrProject,
   openProject,
+  toggleMountedProject,
   commitWeekCenter,
   onBack,
   onStationRef,
@@ -220,8 +221,12 @@ export function LifeRoadScreenView({
               void commitWeekCenter(weekKey);
             }}
             onPressWeekTask={openTaskOrProject}
+            onToggleMountedProject={(projectId) => {
+              void toggleMountedProject(projectId);
+            }}
             onPressWeekViewAll={(card) => {
-              const pid = card.weekTasks[0]?.projectId;
+              const pid =
+                card.weekTasks[0]?.projectId ?? card.mountedProjects[0]?.projectId;
               if (pid) openProject(pid);
             }}
             onCreateProject={openCreateProject}
