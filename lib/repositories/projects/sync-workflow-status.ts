@@ -24,6 +24,7 @@ import {
   deriveTaskStatusAfterWorkflow,
   hasFrogAssignment,
   mergeCancelledAt,
+  nextExtraForCancelStandaloneTodo,
   shouldArchiveCancelledEntity,
 } from '@/lib/repositories/workflow-status';
 import { makeTimestampEntityId } from '@/lib/entity-id';
@@ -152,7 +153,7 @@ export async function activateShelvedOrCancelledProject(
 export async function markTaskCancelled(taskId: string, todayYmd: string): Promise<void> {
   const task = await getTaskById(taskId);
   if (!task) return;
-  const extra = mergeCancelledAt(task.extra_data, todayYmd);
+  const extra = nextExtraForCancelStandaloneTodo(task.extra_data, todayYmd);
   await updateTask(taskId, { status: 'cancelled', completed_at: null, extra_data: extra });
 }
 

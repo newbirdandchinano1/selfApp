@@ -21,6 +21,7 @@ import {
 import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
 import type { ProjectRow } from '@/lib/repositories/projects/project.types';
+import { nextExtraForCancelStandaloneTodo } from '@/lib/repositories/workflow-status';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
 import {
   isTaskShelvedStatus,
@@ -218,7 +219,12 @@ export function useTasksTodoActions(params: UseTasksTodoActionsParams) {
       standaloneTodoSwipeableRefs.current[taskId]?.close();
       markPageDirty();
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      patchVisibleTask(taskId, { status: 'cancelled', completed_at: null });
+      const nextExtra = nextExtraForCancelStandaloneTodo(current.extra_data, logicalTodayYmd);
+      patchVisibleTask(taskId, {
+        status: 'cancelled',
+        completed_at: null,
+        extra_data: nextExtra,
+      });
       try {
         await writeCancelStandaloneTodo(taskId, logicalTodayYmd);
       } catch (err) {

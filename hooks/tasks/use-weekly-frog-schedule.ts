@@ -25,6 +25,7 @@ import {
   buildAssignedFrogVirtualPlacementsForDays,
   buildOverdueFrogCarryPlacementsForToday,
   buildVirtualTaskPlacementsForDays,
+  dedupeVirtualTaskPlacements,
   type VirtualTaskPlacement,
 } from '@/hooks/bridges/schedule/task-virtual-placement';
 import { getHabits } from '@/hooks/bridges/repositories/habits/habit';
@@ -429,12 +430,14 @@ export function useWeeklyFrogSchedule(props: WeeklyFrogScheduleProps) {
           axis: data.axis,
           placements: data.placements,
         });
-        setVirtualTasks([
-          ...virtualTodos,
-          ...assignedFrogs,
-          ...abandonedFrogs,
-          ...overdueFrogs,
-        ]);
+        setVirtualTasks(
+          dedupeVirtualTaskPlacements([
+            ...virtualTodos,
+            ...assignedFrogs,
+            ...abandonedFrogs,
+            ...overdueFrogs,
+          ]),
+        );
       } catch (err) {
         if (generation !== reloadGenerationRef.current) return;
         console.warn('[WeeklyFrogSchedule] load failed', err);
@@ -492,12 +495,14 @@ export function useWeeklyFrogSchedule(props: WeeklyFrogScheduleProps) {
         axis: view.axis,
         placements: view.placements,
       });
-      setVirtualTasks([
-        ...virtualTodos,
-        ...assignedFrogs,
-        ...abandonedFrogs,
-        ...overdueFrogs,
-      ]);
+      setVirtualTasks(
+        dedupeVirtualTaskPlacements([
+          ...virtualTodos,
+          ...assignedFrogs,
+          ...abandonedFrogs,
+          ...overdueFrogs,
+        ]),
+      );
     });
     return () => {
       cancelled = true;

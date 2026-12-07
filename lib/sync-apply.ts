@@ -206,8 +206,28 @@ async function upsertRowFromServer(db: any, table: string, pkCol: string, cols: 
     }
   }
 
-  const placeholders = keys.map(() => '?').join(',');
-  const vals = keys.map((k) => sqliteBindValue(sanitized[k]));
+  // sync_status / server_rev 必须进 INSERT 列：表默认是 pending_create / 1，
+  // 若只写在 DO UPDATE 里，SSE/pull 首次落库会变成「假 pending」，残留持续上涨且 merge 会 skip。
+  const insertKeys = [...keys];
+  const insertVals = keys.map((k) => sqliteBindValue(sanitized[k]));
+  if (cols.has('sync_status')) {
+    insertKeys.push('sync_status');
+    insertVals.push('synced');
+  }
+  if (cols.has('server_rev')) {
+    insertKeys.push('server_rev');
+    insertVals.push(Number(rev) || 0);
+  }
+  if (cols.has('mutation_id')) {
+    insertKeys.push('mutation_id');
+    insertVals.push(null);
+  }
+  if (cols.has('last_pushed_mutation_id')) {
+    insertKeys.push('last_pushed_mutation_id');
+    insertVals.push(null);
+  }
+
+  const placeholders = insertKeys.map(() => '?').join(',');
   const updates = keys.filter((k) => k !== pkCol).map((k) => `\`${k}\`=excluded.\`${k}\``).join(',');
   const extra = [
     cols.has('sync_status') ? `, \`sync_status\`='synced'` : '',
@@ -217,7 +237,7 @@ async function upsertRowFromServer(db: any, table: string, pkCol: string, cols: 
   ].join('');
   if (!updates && !extra) return;
   await db.runAsync(
-    `INSERT INTO \`${table}\` (\`${keys.join('`,`')}\`) VALUES (${placeholders}) ON CONFLICT(\`${pkCol}\`) DO UPDATE SET ${updates}${extra}`,
-    vals,
+    `INSERT INTO \`${table}\` (\`${insertKeys.join('`,`')}\`) VALUES (${placeholders}) ON CONFLICT(\`${pkCol}\`) DO UPDATE SET ${updates}${extra}`,
+    insertVals,
   );
 }

@@ -265,6 +265,7 @@ export function shouldShowVirtualTaskOnDay(params: {
   const hasExactTime = scheduleMetaHasExactTimeForAutoPlace(schedule);
   const repeat = parseTaskRepeatSchedule(task.extra_data);
   const frogOnDay = isFrogAssignedOn(task.extra_data, viewYmd);
+  const frogAbandonedOnDay = isFrogAbandonedOn(task.extra_data, viewYmd);
   const repeatAuto =
     !!repeat && shouldShowRepeatingVirtualTaskOnDay(task, viewYmd, logicalTodayYmd, repeat);
 
@@ -273,6 +274,9 @@ export function shouldShowVirtualTaskOnDay(params: {
     // 完成态：该日指派或重复执行日仍展示已完成块
     return frogOnDay || (!!repeat && isTaskRepeatDueOnLogicalDay(viewYmd, repeat));
   }
+
+  // 已放弃今日：走待办虚块（todo 色），勿再叠 frog/任务 虚块
+  if (frogAbandonedOnDay) return true;
 
   // 有重复：执行日 / 漏做滞留日自动入格（无需青蛙指派）
   if (repeatAuto) return true;
@@ -382,8 +386,9 @@ export function buildVirtualTaskPlacementsForDays(params: {
       }
       if (placedKeys.has(`${task.id}:${ymd}`)) continue;
 
-      const done = isTaskDoneOnAssignYmd(task, ymd);
-      const overdue = !done && isTaskOverdueForList(task, logicalTodayYmd);
+      const abandoned = isFrogAbandonedOn(task.extra_data, ymd);
+      const done = abandoned || isTaskDoneOnAssignYmd(task, ymd);
+      const overdue = !done && !abandoned && isTaskOverdueForList(task, logicalTodayYmd);
 
       // 起止盖住当日全部可排格 → 走全天顶栏，避免超长条盖住整条时间线
       const treatAsAllDay =
@@ -402,6 +407,7 @@ export function buildVirtualTaskPlacementsForDays(params: {
           startMinutes: timedSlot.startMinutes,
           endMinutes: timedSlot.endMinutes,
           done,
+          abandoned,
           priority: task.priority ?? 0,
           extraData: task.extra_data,
           allDay: false,
@@ -417,6 +423,7 @@ export function buildVirtualTaskPlacementsForDays(params: {
           hour: timedSlot?.hour ?? axisStartH,
           minute: timedSlot?.minute ?? axisStartM,
           done,
+          abandoned,
           priority: task.priority ?? 0,
           extraData: task.extra_data,
           allDay: true,
@@ -561,6 +568,8 @@ export function buildAbandonedFrogVirtualPlacementsForDays(params: {
 
   for (const ymd of dayYmds) {
     for (const t of tasks) {
+      // 独立待办走 todo 虚块，勿冒成 frog/「任务」类
+      if (isStandaloneTodoTask(t)) continue;
       pushAbandoned('task', t.id, t.title, t.priority ?? 0, t.extra_data, t.status, ymd);
     }
     for (const p of projects) {
@@ -578,6 +587,27 @@ export function buildAbandonedFrogVirtualPlacementsForDays(params: {
   }
 
   return out;
+}
+
+/** 同日同主体虚块去重：优先 abandoned，其次带 carrySubjectKind 的青蛙块 */
+export function dedupeVirtualTaskPlacements(
+  placements: VirtualTaskPlacement[],
+): VirtualTaskPlacement[] {
+  const byKey = new Map<string, VirtualTaskPlacement>();
+  const score = (p: VirtualTaskPlacement): number => {
+    if (p.abandoned) return 3;
+    if (p.carrySubjectKind) return 2;
+    return 1;
+  };
+  for (const p of placements) {
+    // 跨 kind 按主体日去重（独立待办 vs 误标 frog）
+    const subjectDayKey = `${p.taskId}:${p.assignYmd}`;
+    const prev = byKey.get(subjectDayKey);
+    if (!prev || score(p) > score(prev)) {
+      byKey.set(subjectDayKey, p);
+    }
+  }
+  return [...byKey.values()];
 }
 
 /**

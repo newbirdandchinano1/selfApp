@@ -1,4 +1,8 @@
-import { getFrogAssignedDates } from '@/lib/tasks/frog-assignment';
+import {
+  getFrogAssignedDates,
+  removeFrogAssignedOn,
+} from '@/lib/tasks/frog-assignment';
+import { setFrogSessionAbandonedOn } from '@/lib/tasks/long-term-task';
 import {
   compareYmd,
   projectHasScheduleBounds,
@@ -43,6 +47,28 @@ export function getCancelledAtYmd(extraData: string | null | undefined): string 
 export function mergeCancelledAt(extraData: string | null | undefined, ymd: string): string {
   const current = parseExtraObject(extraData);
   return JSON.stringify({ ...current, [CANCELLED_AT_KEY]: ymd });
+}
+
+/**
+ * 放弃待办：写入 cancelled_at，清掉当日及未来青蛙指派；
+ * 若当日曾指派则标 abandoned（课表占用保留，避免再冒出「任务」虚块）。
+ */
+export function nextExtraForCancelStandaloneTodo(
+  extraData: string | null | undefined,
+  todayYmd: string,
+): string {
+  let extra: string | null = mergeCancelledAt(extraData, todayYmd);
+  const dates = getFrogAssignedDates(extra);
+  const hadToday = dates.includes(todayYmd);
+  for (const d of dates) {
+    if (d >= todayYmd) {
+      extra = removeFrogAssignedOn(extra, d);
+    }
+  }
+  if (hadToday) {
+    extra = setFrogSessionAbandonedOn(extra, todayYmd);
+  }
+  return extra ?? mergeCancelledAt(null, todayYmd);
 }
 
 export function clearCancelledAt(extraData: string | null | undefined): string | null {

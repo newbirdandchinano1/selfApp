@@ -94,6 +94,12 @@ const apply = read('lib/sync-apply.ts');
 check('apply 路径 dirty-ignore',
   /beginCloudSqliteDirtyIgnoreBatch/.test(apply) &&
   /endCloudSqliteDirtyIgnoreBatch/.test(apply));
+check(
+  'SSE/pull 首次 INSERT 必须带 sync_status=synced（勿只写在 DO UPDATE）',
+  /insertKeys\.push\('sync_status'\)/.test(apply) &&
+    /insertVals\.push\('synced'\)/.test(apply) &&
+    /假 pending|pending_create/.test(apply),
+);
 
 const core = read('lib/sync-apply-core.ts');
 check('bootstrap 快照不再因 pending 跳过',
