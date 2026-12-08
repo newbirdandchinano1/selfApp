@@ -567,7 +567,7 @@ export function WishBoardFootprintsScreenView(model: WishBoardFootprintsScreenMo
     visibleItems,
   } = model;
 
-
+  const styles = useWishStyles(makeStyles);
 
   return (
 <View style={[styles.root, {

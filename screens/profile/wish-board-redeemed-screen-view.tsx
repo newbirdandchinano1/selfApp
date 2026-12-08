@@ -482,7 +482,7 @@ export function WishBoardRedeemedScreenView(model: WishBoardRedeemedScreenModel)
     wishType,
   } = model;
 
-
+  const styles = useWishStyles(makeStyles);
 
   return (
 <View style={styles.root}>

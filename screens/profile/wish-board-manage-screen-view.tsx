@@ -470,7 +470,9 @@ export function WishBoardManageScreenView(model: WishBoardManageScreenModel) {
     subtitleOf,
   } = model;
 
-const renderRow = useCallback(({
+  const styles = useWishStyles(makeStyles);
+
+const renderRow = useCallback({
   item,
   index
 }: ListRenderItemInfo<WishBoardItemRow>) => <ManageRow item={item} index={index} animate={entranceOn} eligible={eligibilityById.get(item.id)?.ok ?? false} subtitle={subtitleOf(item)} highlighted={menuItem?.id === item.id || deleteItem?.id === item.id} removing={removingId === item.id} onPress={() => setMenuItem(item)} onRemoved={onRowRemoved} />, [deleteItem?.id, eligibilityById, entranceOn, menuItem?.id, onRowRemoved, removingId, subtitleOf]);
