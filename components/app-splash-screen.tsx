@@ -1,9 +1,9 @@
-import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -20,6 +20,8 @@ const MIN_SPLASH_MS = 600;
 const FADE_OUT_MS = 280;
 /** 原生 Splash 兜底隐藏：避免 onLayout 未触发时一直盖住 JS 文案/重试 */
 const NATIVE_SPLASH_FALLBACK_HIDE_MS = 800;
+/** 淡出回调丢失时强制卸掉，避免半透明开屏图残在主界面上 */
+const FINISH_FORCE_MS = FADE_OUT_MS + 120;
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -53,6 +55,9 @@ function formatSyncProgress(progress: InitialSyncProgress | null | undefined): s
  * 全屏开屏：原生 Splash 与 JS 层同一张图。
  * 打包后原生层会盖住 JS，必须尽快 hideAsync，
  * 否则标题、同步文案和重试按钮都看不见。
+ *
+ * 注意：不要用 expo-image + 父级 opacity(native driver) 淡出——
+ * 部分机型上图不跟透明，主界面会留下开屏图下半彩色残影。
  */
 export function AppSplashScreen({
   exitReady,
@@ -67,27 +72,48 @@ export function AppSplashScreen({
 }: AppSplashScreenProps) {
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(true);
+  const [fading, setFading] = useState(false);
   const mountTimeRef = useRef(Date.now());
   const hasFinishedRef = useRef(false);
+  const completedRef = useRef(false);
+  const fadeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const forceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const nativeHiddenRef = useRef(false);
   const shellOpacity = useRef(new Animated.Value(1)).current;
   const { enabled: reduceMotion, ready: motionReady } = useReducedMotionState();
 
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
+
   const primaryActionLabel = actionLabel?.trim() || '重试';
   const busyActionLabel = primaryActionLabel === '进入应用' ? '正在进入…' : '正在重试…';
 
-  const hideNativeSplash = () => {
+  const hideNativeSplash = useCallback(() => {
     // 允许多次触发：iPad 生产包上单次 hideAsync 常无效，需重试
     void hideNativeSplashWithRetry();
     nativeHiddenRef.current = true;
-  };
+  }, []);
+
+  const completeFinish = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    if (forceTimerRef.current) {
+      clearTimeout(forceTimerRef.current);
+      forceTimerRef.current = null;
+    }
+    fadeAnimRef.current = null;
+    hideNativeSplash();
+    shellOpacity.setValue(0);
+    setVisible(false);
+    onFinishRef.current();
+  }, [hideNativeSplash, shellOpacity]);
 
   useEffect(() => {
     hideNativeSplash();
     const fallback = setTimeout(hideNativeSplash, NATIVE_SPLASH_FALLBACK_HIDE_MS);
     return () => clearTimeout(fallback);
-  }, []);
+  }, [hideNativeSplash]);
 
   useEffect(() => {
     if (!exitReady || hasFinishedRef.current) return;
@@ -101,23 +127,29 @@ export function AppSplashScreen({
     const finishSplash = () => {
       if (cancelled || hasFinishedRef.current) return;
       hasFinishedRef.current = true;
+      setFading(true);
       hideNativeSplash();
+
+      forceTimerRef.current = setTimeout(() => {
+        completeFinish();
+      }, FINISH_FORCE_MS);
+
       if (reduceMotion) {
-        shellOpacity.setValue(0);
-        setVisible(false);
-        onFinish();
+        completeFinish();
         return;
       }
-      Animated.timing(shellOpacity, {
+
+      const anim = Animated.timing(shellOpacity, {
         toValue: 0,
         duration: FADE_OUT_MS,
         easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (cancelled && !finished) return;
-        hideNativeSplash();
-        setVisible(false);
-        onFinish();
+        // JS driver：保证 RN Image 随父级透明度一起消失，避免 native 合成残影
+        useNativeDriver: false,
+      });
+      fadeAnimRef.current = anim;
+      anim.start(() => {
+        fadeAnimRef.current = null;
+        completeFinish();
       });
     };
 
@@ -136,8 +168,20 @@ export function AppSplashScreen({
       clearTimeout(timer);
       if (settleRaf1) cancelAnimationFrame(settleRaf1);
       if (settleRaf2) cancelAnimationFrame(settleRaf2);
+      // 已开始淡出时不中断：由 completeFinish / 强制超时收尾，避免半透明残影
     };
-  }, [exitReady, motionReady, onFinish, reduceMotion, shellOpacity]);
+  }, [completeFinish, exitReady, hideNativeSplash, motionReady, reduceMotion, shellOpacity]);
+
+  useEffect(() => {
+    return () => {
+      fadeAnimRef.current?.stop();
+      fadeAnimRef.current = null;
+      if (forceTimerRef.current) {
+        clearTimeout(forceTimerRef.current);
+        forceTimerRef.current = null;
+      }
+    };
+  }, []);
 
   if (!visible) return null;
 
@@ -148,13 +192,13 @@ export function AppSplashScreen({
     <Animated.View
       style={[styles.root, { opacity: shellOpacity }]}
       onLayout={hideNativeSplash}
+      pointerEvents={fading ? 'none' : 'auto'}
     >
       <View style={styles.imageWrap}>
         <Image
           source={require('../assets/images/start.png')}
           style={styles.image}
-          contentFit="cover"
-          transition={0}
+          resizeMode="cover"
         />
       </View>
 

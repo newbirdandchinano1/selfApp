@@ -15,6 +15,7 @@ import {
   acceptanceChecklistToLines,
   createEmptyAcceptanceItem,
   parseAcceptanceChecklist,
+  resolveTaskNoteText,
   type AcceptanceCriterionItem,
 } from '@/lib/acceptance-criteria';
 import { toast, Alert } from '@/lib/app-feedback';
@@ -495,7 +496,7 @@ export function useEditTaskScreen() {
         longTerm ? task.note : null,
       );
       setAcceptanceItems(checklist.length > 0 ? checklist : [createEmptyAcceptanceItem()]);
-      setNote(longTerm ? '' : (task.note ?? '').trim());
+      setNote(resolveTaskNoteText(task.note, task.description, longTerm));
       setNoteImageUris(longTerm ? [] : parseNoteImageUris(task.extra_data));
       setDeadlineText(task.due_date ? formatDate(task.due_date) : '');
       setScheduleMeta(null);

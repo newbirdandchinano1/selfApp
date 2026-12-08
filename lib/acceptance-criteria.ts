@@ -139,6 +139,21 @@ export function resolveAcceptanceCriteria(
   return (note ?? '').trim();
 }
 
+/**
+ * 普通待办备注：优先 note。
+ * 兼容旧后端曾把 note 并入 description 并清空 note 的脏数据；长期任务不读 description。
+ */
+export function resolveTaskNoteText(
+  note: string | null | undefined,
+  description: string | null | undefined,
+  isLongTerm: boolean,
+): string {
+  if (isLongTerm) return '';
+  const n = (note ?? '').trim();
+  if (n) return n;
+  return (description ?? '').trim();
+}
+
 /** 保存前：并入旧备注，写入时 note 应置 null（长期任务路径） */
 export function mergeNoteIntoAcceptanceCriteria(
   acceptanceCriteria: string,

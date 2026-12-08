@@ -3,6 +3,7 @@
  * 树进度 / subtask map / week plan / deadline 文案等；落库经 edit-project-persist。
  */
 import { extractDueDateFromDeadlineText } from '@/hooks/entity-form/validation';
+import { resolveTaskNoteText } from '@/lib/acceptance-criteria';
 import { getIsLongTermTask } from '@/lib/tasks/long-term-task';
 import {
   getFrogAssignedDates,
@@ -295,6 +296,7 @@ export function mapTaskRowToSubtask(task: TaskRow): Subtask {
   const reminder = typeof extraData.reminder === 'string' ? extraData.reminder : '';
   const repeat = typeof extraData.repeat === 'string' ? extraData.repeat : '';
   const priorityLabel = fromTaskPriority(task.priority);
+  const isLongTermTask = getIsLongTermTask(task.extra_data);
   return {
     id: task.id,
     title: task.title,
@@ -307,11 +309,11 @@ export function mapTaskRowToSubtask(task: TaskRow): Subtask {
     reminderText: reminder,
     repeat,
     repeatText: repeat,
-    note: task.note ?? '',
+    note: resolveTaskNoteText(task.note, task.description, isLongTermTask),
     noteImageUris: parseNoteImageUris(task.extra_data),
     acceptanceCriteria: task.description ?? '',
     boundHabitIds: parseBoundHabitIdsFromExtraData(task.extra_data),
-    isLongTermTask: getIsLongTermTask(task.extra_data),
+    isLongTermTask,
   };
 }
 

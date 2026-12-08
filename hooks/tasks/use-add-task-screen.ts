@@ -60,6 +60,7 @@ import {
   createEmptyAcceptanceItem,
   linesToAcceptanceChecklist,
   mergeAcceptanceChecklistIntoExtraData,
+  resolveTaskNoteText,
   type AcceptanceCriterionItem,
 } from '@/lib/acceptance-criteria';
 import {
@@ -351,10 +352,8 @@ export function useAddTaskScreen(): AddTaskScreenModel {
   const applyLoadedStandaloneTask = React.useCallback((task: TaskRow) => {
     setTitle(task.title ?? '');
     setEntityIcon(parseIconFromExtraData(task.extra_data, DEFAULT_TODO_ICON));
-    // 独立待办无「长期」开关：统一走备注（description 旧验收文案并入备注兼容）
-    const legacyAcceptance = (task.description ?? '').trim();
-    const legacyNote = (task.note ?? '').trim();
-    setNote(legacyNote || legacyAcceptance);
+    // 独立待办无「长期」开关：统一走备注（兼容旧后端把 note 并进 description）
+    setNote(resolveTaskNoteText(task.note, task.description, false));
     const loadedNoteImages = parseNoteImageUris(task.extra_data);
     loadedNoteImageUrisRef.current = loadedNoteImages;
     setNoteImageUris(loadedNoteImages);

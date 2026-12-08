@@ -2,7 +2,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/react-naviga
 import * as Notifications from 'expo-notifications';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
@@ -408,6 +408,7 @@ function RootLayoutInner() {
   }, []);
 
   const splashExitReady = fontsReady && isDbReady && bootReady && !dbError;
+  const handleSplashFinish = useCallback(() => setSplashDone(true), []);
 
   // 开屏仍可退出前先挂主界面，让首页骨架/首屏请求在遮罩下跑完，淡出时不再露空底
   useEffect(() => {
@@ -538,7 +539,7 @@ function RootLayoutInner() {
           <AppSplashScreen
             // 等主界面已挂上再开始淡出，避免「开屏卸掉 ↔ 主树首帧」之间的空窗
             exitReady={splashExitReady && showMainApp}
-            onFinish={() => setSplashDone(true)}
+            onFinish={handleSplashFinish}
             dbError={dbError}
             syncProgress={syncProgress}
             statusText={null}

@@ -6,6 +6,7 @@ import { taskPriorityToKey, type TaskPriorityKey } from '@/hooks/composer/task-p
 import {
   acceptanceChecklistToLines,
   parseAcceptanceChecklist,
+  resolveTaskNoteText,
 } from '@/lib/acceptance-criteria';
 import {
   DEFAULT_TODO_ICON,
@@ -191,7 +192,7 @@ export function buildFormSnapshotFromTask(task: TaskRow): EditTaskFormSnapshot {
     entityIcon: parseIconFromExtraData(task.extra_data, DEFAULT_TODO_ICON),
     status: normalizeEditTaskStatus(task.status),
     acceptanceCriteria: isLongTerm ? acceptanceChecklistToLines(checklist) : '',
-    note: isLongTerm ? '' : (task.note ?? '').trim(),
+    note: resolveTaskNoteText(task.note, task.description, isLongTerm),
     noteImageUris: isLongTerm ? [] : parseNoteImageUris(task.extra_data),
     priority: mapPriorityTextToKey(priorityLabel),
     deadlineText,
