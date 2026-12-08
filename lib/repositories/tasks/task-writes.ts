@@ -106,30 +106,17 @@ async function resolveCreateTaskForeignKeys(input: CreateTaskInput): Promise<Cre
 }
 
 export type TaskWriteOptions = {
-  /** 批量保存时延后推送，由调用方在事务提交后统一 requestPush */
+  /** @deprecated P4：脏表推送已退役；保留字段以免旧调用方类型报错，忽略 */
   deferSync?: boolean;
 };
 
 /** 项目改分类后清空任务冗余 category_id，展示与筛选回落到 projects.category_id */
 export async function clearProjectTasksCategoryIds(
   projectId: string,
-  opts?: TaskWriteOptions,
+  _opts?: TaskWriteOptions,
 ): Promise<void> {
   const db = await getDatabase();
   if (!db) return;
-  // P3.5：无调用方；若再启用须改逐条 server-first，禁止翻 pending + requestPush
-  if (opts?.deferSync) {
-    await db.runAsync(
-      `UPDATE tasks
-       SET category_id = NULL,
-           updated_at = ?,
-           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE project_id = ?
-         AND category_id IS NOT NULL`,
-      [sqlLocalNow(), projectId],
-    );
-    return;
-  }
   const rows =
     (await db.getAllAsync<{ id: string }>(
       `SELECT id FROM tasks
@@ -143,7 +130,7 @@ export async function clearProjectTasksCategoryIds(
   }
 }
 
-export async function createTask(input: CreateTaskInput, opts?: TaskWriteOptions) {
+export async function createTask(input: CreateTaskInput, _opts?: TaskWriteOptions) {
   const db = await getDatabase();
   const resolved = await resolveCreateTaskForeignKeys(input);
 
@@ -171,33 +158,6 @@ export async function createTask(input: CreateTaskInput, opts?: TaskWriteOptions
     status,
     id: resolved.id,
   });
-
-  // 批量 defer：仍可先落本地；常规待办路径必须先打后端再灌本地
-  if (opts?.deferSync) {
-    await db.runAsync(
-      `INSERT INTO tasks (
-        id, project_id, category_id, parent_task_id, title, description, note, status, priority, due_date, completed_at,
-        sort_order, created_at, updated_at, sync_status, extra_data
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 'pending_create', ?)`,
-      [
-        resolved.id,
-        resolved.project_id ?? null,
-        resolved.category_id ?? null,
-        resolved.parent_task_id ?? null,
-        resolved.title,
-        resolved.description ?? null,
-        resolved.note ?? null,
-        status,
-        priority,
-        dueDate,
-        sortOrder,
-        nowLocal,
-        nowLocal,
-        extraData,
-      ],
-    );
-    return;
-  }
 
   const {
     ensureApiLoggedIn,
@@ -271,7 +231,7 @@ export async function createTask(input: CreateTaskInput, opts?: TaskWriteOptions
   }
 }
 
-export async function updateTask(id: string, input: UpdateTaskInput, opts?: TaskWriteOptions) {
+export async function updateTask(id: string, input: UpdateTaskInput, _opts?: TaskWriteOptions) {
   const db = await getDatabase();
   if (!db) {
     throw new Error('本地数据库不可用，无法保存任务');
@@ -313,95 +273,66 @@ export async function updateTask(id: string, input: UpdateTaskInput, opts?: Task
   const nextDescription = input.description ?? current.description;
   const nextNote = input.note ?? current.note;
 
-  if (opts?.deferSync) {
-    const result = await db.runAsync(
-      `UPDATE tasks
-       SET project_id = ?, category_id = ?, parent_task_id = ?, title = ?, description = ?, note = ?, status = ?, priority = ?, due_date = ?,
-           completed_at = ?, extra_data = ?, sort_order = ?, updated_at = ?,
-           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE id = ?`,
-      [
-        foreignKeys.project_id,
-        foreignKeys.category_id,
-        foreignKeys.parent_task_id,
-        nextTitle,
-        nextDescription,
-        nextNote,
-        nextStatus,
-        nextPriority,
-        nextDueDate,
-        nextCompletedAt,
-        nextExtraData,
-        nextSortOrder,
-        nowLocal,
-        id,
-      ],
-    );
-    if ((result.changes ?? 0) === 0) {
-      throw new Error('任务保存失败，请返回列表刷新后重试');
-    }
-  } else {
-    const { ensureApiLoggedIn, apiUpdateRecord, apiCreateRecord, isDuplicateRecordApiError, ApiRequestError } =
-      await import('@/lib/api-client');
-    const { attachPushOccFields } = await import('@/lib/sync-write-meta');
-    const {
-      assertCrudRowPersisted,
-      hydrateLocalFromServerRow,
-      formatServerFirstWriteError,
-    } = await import('@/lib/api/server-first-write');
+  const { ensureApiLoggedIn, apiUpdateRecord, apiCreateRecord, isDuplicateRecordApiError, ApiRequestError } =
+    await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
 
-    const localOcc = await db.getFirstAsync<{ server_rev?: number | null; sync_status?: string | null }>(
-      `SELECT server_rev, sync_status FROM tasks WHERE id = ? LIMIT 1`,
-      [id],
-    );
-    const payload = attachPushOccFields({
-      id,
-      project_id: foreignKeys.project_id,
-      category_id: foreignKeys.category_id,
-      parent_task_id: foreignKeys.parent_task_id,
-      title: nextTitle,
-      description: nextDescription,
-      note: nextNote,
-      status: nextStatus,
-      priority: nextPriority,
-      due_date: nextDueDate,
-      completed_at: nextCompletedAt,
-      extra_data: nextExtraData,
-      sort_order: nextSortOrder,
-      updated_at: nowLocal,
-      created_at: current.created_at,
-      expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
-    });
-    delete payload.sync_status;
+  const localOcc = await db.getFirstAsync<{ server_rev?: number | null; sync_status?: string | null }>(
+    `SELECT server_rev, sync_status FROM tasks WHERE id = ? LIMIT 1`,
+    [id],
+  );
+  const payload = attachPushOccFields({
+    id,
+    project_id: foreignKeys.project_id,
+    category_id: foreignKeys.category_id,
+    parent_task_id: foreignKeys.parent_task_id,
+    title: nextTitle,
+    description: nextDescription,
+    note: nextNote,
+    status: nextStatus,
+    priority: nextPriority,
+    due_date: nextDueDate,
+    completed_at: nextCompletedAt,
+    extra_data: nextExtraData,
+    sort_order: nextSortOrder,
+    updated_at: nowLocal,
+    created_at: current.created_at,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
 
-    try {
-      await ensureApiLoggedIn();
-      let serverRow: Record<string, unknown>;
-      const neverSynced = localOcc?.sync_status === 'pending_create';
-      if (neverSynced) {
-        try {
-          serverRow = await apiCreateRecord<Record<string, unknown>>('tasks', payload);
-        } catch (createErr) {
-          if (!isDuplicateRecordApiError(createErr)) throw createErr;
-          serverRow = await apiUpdateRecord<Record<string, unknown>>('tasks', id, payload);
-        }
-      } else {
-        try {
-          serverRow = await apiUpdateRecord<Record<string, unknown>>('tasks', id, payload);
-        } catch (updateErr) {
-          if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
-            throw updateErr;
-          }
-          serverRow = await apiCreateRecord<Record<string, unknown>>('tasks', payload);
-        }
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('tasks', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('tasks', id, payload);
       }
-      assertCrudRowPersisted(serverRow, '待办');
-      await hydrateLocalFromServerRow('tasks', serverRow);
-    } catch (e) {
-      throw formatServerFirstWriteError('待办', e);
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('tasks', id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('tasks', payload);
+      }
     }
-    invalidateInflightApiTableFetch('tasks');
+    assertCrudRowPersisted(serverRow, '待办');
+    await hydrateLocalFromServerRow('tasks', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('待办', e);
   }
+  invalidateInflightApiTableFetch('tasks');
 
   if (input.status !== undefined && input.status !== current.status) {
     void import('@/lib/notifications/notification-center')
@@ -421,7 +352,7 @@ export async function assignProjectIdToTaskSubtree(rootTaskId: string, projectId
   }
   const all = await loadAllTasks();
   const subtreeIds = collectSubtreeIds(all, rootTaskId);
-  if (subtreeIds.length === 0) {
+  if (subtreeIds.size === 0) {
     throw new Error('任务尚未同步到本地，请返回列表刷新后重试');
   }
   // 逐条 server-first，禁止整树翻 pending_update（自动推送已退役）

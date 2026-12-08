@@ -128,7 +128,6 @@ const [noteImageUris, setNoteImageUris] = React.useState<string[]>([]);
 const [acceptanceItems, setAcceptanceItems] = React.useState<AcceptanceCriterionItem[]>([createEmptyAcceptanceItem()]);
 const [categories, setCategories] = React.useState<ProjectCategoryRow[]>([]);
 const [selectedCategoryId, setSelectedCategoryId] = React.useState<string | null>(null);
-const [categoryModalVisible, setCategoryModalVisible] = React.useState(false);
 const [creating, setCreating] = React.useState(false);
 const [allProjects, setAllProjects] = React.useState<ProjectRow[]>([]);
 const [projectsLoading, setProjectsLoading] = React.useState(true);
@@ -282,7 +281,7 @@ const {
 React.useEffect(() => {
   void reload();
 }, [reload]);
-const selectableProjectCategories = React.useMemo(() => categories.filter(c => c.id !== INBOX_PROJECT_CATEGORY_ID), [categories]);
+/** 新建分类跟随入口 Tab（route categoryId），不可选手选 */
 React.useEffect(() => {
   if (categories.length === 0 || appliedRouteCategoryRef.current) return;
   appliedRouteCategoryRef.current = true;
@@ -293,6 +292,10 @@ React.useEffect(() => {
   const firstNonInbox = categories.find(c => c.id !== INBOX_PROJECT_CATEGORY_ID);
   setSelectedCategoryId(firstNonInbox?.id ?? null);
 }, [categories, routeCategoryId]);
+const selectedCategoryLabel = React.useMemo(() => {
+  if (!selectedCategoryId) return '未分类';
+  return categories.find(c => c.id === selectedCategoryId)?.name?.trim() || '未分类';
+}, [categories, selectedCategoryId]);
 const playTitleShake = React.useCallback(() => {
   titleShake.setValue(0);
   Animated.sequence([Animated.timing(titleShake, {
@@ -484,7 +487,6 @@ const titleShakeX = titleShake.interpolate({
     allProjects,
     appliedRouteCategoryRef,
     categories,
-    categoryModalVisible,
     colors,
     commitDraftInitialTask,
     committingInitialRef,
@@ -539,8 +541,8 @@ const titleShakeX = titleShake.interpolate({
     router,
     scheduleMeta,
     scheduleSource,
-    selectableProjectCategories,
     selectedCategoryId,
+    selectedCategoryLabel,
     selectedMonthGoalId,
     selectedWeekKey,
     setAcceptanceItems,
@@ -548,7 +550,6 @@ const titleShakeX = titleShake.interpolate({
     setAllHabits,
     setAllProjects,
     setCategories,
-    setCategoryModalVisible,
     setCreating,
     setDraftInitialTitle,
     setEntityIcon,
@@ -566,7 +567,6 @@ const titleShakeX = titleShake.interpolate({
     setProgressHabitBindings,
     setProjectsLoading,
     setRewardPointsText,
-    setSelectedCategoryId,
     setSelectedMonthGoalId,
     setSelectedWeekKey,
     setSelectedWeekGoalId,

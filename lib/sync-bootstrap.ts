@@ -295,20 +295,37 @@ async function applySnapshotRows(
           (k) =>
             k !== 'sync_status' &&
             k !== 'last_pushed_mutation_id' &&
+            k !== 'mutation_id' &&
             colSet.has(k),
         );
         if (!keys.includes(pkCol)) continue;
-        const placeholders = keys.map(() => '?').join(',');
-        // MySQL JSON 列经 mysql2 常为 object；SQLite 只接受标量，须 stringify
-        const vals = keys.map((k) => sqliteBindingFromJson(row[k]));
+        // sync_status 必须进 INSERT：表默认 pending_create；若只写在 DO UPDATE，
+        // 首次灌库会整表变成「假 pending」，侧边栏同步残留暴涨且 merge 会 skip。
+        // （与 sync-apply upsertRowFromServer 同口径）
+        const insertKeys = [...keys, 'sync_status'];
+        const insertVals = [
+          ...keys.map((k) => sqliteBindingFromJson(row[k])),
+          'synced',
+        ];
+        if (colSet.has('mutation_id')) {
+          insertKeys.push('mutation_id');
+          insertVals.push(null);
+        }
+        if (colSet.has('last_pushed_mutation_id')) {
+          insertKeys.push('last_pushed_mutation_id');
+          insertVals.push(null);
+        }
+        const placeholders = insertKeys.map(() => '?').join(',');
         const updates = keys.filter((k) => k !== pkCol).map((k) => `\`${k}\`=excluded.\`${k}\``).join(',');
         const extra =
           `, \`sync_status\`='synced'` +
+          (colSet.has('mutation_id') ? `, \`mutation_id\`=NULL` : '') +
+          (colSet.has('last_pushed_mutation_id') ? `, \`last_pushed_mutation_id\`=NULL` : '') +
           (hasRev ? `, \`server_rev\`=COALESCE(excluded.\`server_rev\`, \`server_rev\`)` : '');
         if (!updates && !extra) continue;
         await db.runAsync(
-          `INSERT INTO \`${table}\` (\`${keys.join('`,`')}\`) VALUES (${placeholders}) ON CONFLICT(\`${pkCol}\`) DO UPDATE SET ${updates}${extra}`,
-          vals,
+          `INSERT INTO \`${table}\` (\`${insertKeys.join('`,`')}\`) VALUES (${placeholders}) ON CONFLICT(\`${pkCol}\`) DO UPDATE SET ${updates}${extra}`,
+          insertVals,
         );
       }
     }

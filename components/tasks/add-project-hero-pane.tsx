@@ -1,19 +1,14 @@
-/** 新建项目 · Hero 与分类卡（1.G.5）：图标/名称/名称重复提示/分类芯片。纯展示。 */
-import type { TaskPriorityKey } from '@/components/composer';
-import type { ProjectCategoryRow } from '@/lib/repositories/projects/project.types';
+/** 新建项目 · Hero（1.G.5）：图标/名称；分类跟随入口 Tab，不可选手选。纯展示。 */
 import { FoldRiseIn } from '@/hooks/fold-motion';
 import { EntityIconPickerField } from '@/components/tasks/EntityIconPickerField';
 import {
   addProjectFormStyles as styles,
-  ADD_PROJECT_FROW_BORDER,
 } from '@/components/tasks/add-project-form.styles';
 import { DEFAULT_PROJECT_ICON } from '@/lib/constants/entity-icon-choices';
-import { INBOX_PROJECT_CATEGORY_ID } from '@/hooks/bridges/repositories/projects/constants';
 import type { Animated } from 'react-native';
 import React from 'react';
 import {
   Animated as RNAnimated,
-  Pressable,
   Text,
   TextInput,
   View,
@@ -32,16 +27,12 @@ export type AddProjectHeroPaneProps = {
   titleMax: number;
   creating: boolean;
   ink: string;
-  ink2: string;
   faint: string;
   pond: string;
   onPond: string;
-  line2: string;
   titleFontFamily: string;
-  categories: ProjectCategoryRow[];
-  selectedCategoryId: string | null;
-  onSelectCategory: (id: string | null) => void;
-  onOpenCategory: () => void;
+  /** 当前自动归属分类名（来自入口 Tab）；无则「未分类」 */
+  categoryLabel: string;
 };
 
 export function AddProjectHeroPane({
@@ -57,19 +48,12 @@ export function AddProjectHeroPane({
   titleMax,
   creating,
   ink,
-  ink2,
   faint,
   pond,
   onPond,
-  line2,
   titleFontFamily,
-  categories,
-  selectedCategoryId,
-  onSelectCategory,
-  onOpenCategory,
+  categoryLabel,
 }: AddProjectHeroPaneProps) {
-  const frowBorder = ADD_PROJECT_FROW_BORDER;
-
   return (
     <FoldRiseIn animate={animate} index={0} duration={520} staggerMs={42} fromY={10} holdHidden={animate}>
       <RNAnimated.View
@@ -104,34 +88,11 @@ export function AddProjectHeroPane({
           </View>
         </View>
         <View style={styles.foldChipRow}>
-          {categories
-            .filter((cat) => cat.id !== INBOX_PROJECT_CATEGORY_ID)
-            .slice(0, 4)
-            .map((cat) => {
-              const active = selectedCategoryId === cat.id;
-              return (
-                <Pressable
-                  key={cat.id}
-                  onPress={() => onSelectCategory(cat.id)}
-                  disabled={creating}
-                  style={[
-                    styles.fchip,
-                    active && { backgroundColor: pond, borderColor: pond },
-                  ]}>
-                  <Text style={[styles.fchipText, { color: active ? onPond : '#7C897E' }]}>
-                    {cat.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          <Pressable
-            onPress={onOpenCategory}
-            disabled={creating}
-            style={[styles.fchip, styles.fchipOut, { borderColor: line2 }]}>
-            <Text style={[styles.fchipText, { color: '#8C988E' }]}>＋ 分类</Text>
-          </Pressable>
+          <View style={[styles.fchip, { backgroundColor: pond, borderColor: pond }]}>
+            <Text style={[styles.fchipText, { color: onPond }]}>{categoryLabel}</Text>
+          </View>
           <Text style={{ marginLeft: 'auto', fontSize: 10, color: faint, alignSelf: 'center' }}>
-            名称不可重复
+            跟随当前分类 · 名称不可重复
           </Text>
         </View>
       </RNAnimated.View>

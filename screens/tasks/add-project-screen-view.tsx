@@ -6,7 +6,7 @@
  * 新建项目 — 对齐设计稿 shot 17
  * 名称校验抖动 · 依赖不合法 toast · FoldRiseIn 入场 · 创建成功
  */
-import { ComposerCategoryModal, ComposerTopBar, taskPriorityKeyToNumber, taskPriorityToKey, type TaskPriorityKey } from '@/components/composer';
+import { ComposerTopBar, taskPriorityKeyToNumber, taskPriorityToKey, type TaskPriorityKey } from '@/components/composer';
 import { clampTitle, ENTITY_TITLE_MAX, extractDueDateFromDeadlineText, useComposerSchedule, validateRequiredTitle } from '@/components/entity-form';
 import { mergeLifeWeekKeyIntoExtraData } from '@/hooks/bridges/life-road/project-road-link';
 import { useFoldMotionGate } from '@/hooks/fold-motion';
@@ -94,7 +94,6 @@ export function AddProjectScreenView(model: AddProjectScreenModel) {
     allProjects,
     appliedRouteCategoryRef,
     categories,
-    categoryModalVisible,
     colors,
     commitDraftInitialTask,
     committingInitialRef,
@@ -149,8 +148,8 @@ export function AddProjectScreenView(model: AddProjectScreenModel) {
     router,
     scheduleMeta,
     scheduleSource,
-    selectableProjectCategories,
     selectedCategoryId,
+    selectedCategoryLabel,
     selectedMonthGoalId,
     selectedWeekKey,
     setAcceptanceItems,
@@ -158,7 +157,6 @@ export function AddProjectScreenView(model: AddProjectScreenModel) {
     setAllHabits,
     setAllProjects,
     setCategories,
-    setCategoryModalVisible,
     setCreating,
     setDraftInitialTitle,
     setEntityIcon,
@@ -176,7 +174,6 @@ export function AddProjectScreenView(model: AddProjectScreenModel) {
     setProgressHabitBindings,
     setProjectsLoading,
     setRewardPointsText,
-    setSelectedCategoryId,
     setSelectedMonthGoalId,
     setSelectedWeekKey,
     setSelectedWeekGoalId,
@@ -195,12 +192,12 @@ export function AddProjectScreenView(model: AddProjectScreenModel) {
 <SafeAreaView style={[styles.container, {
   backgroundColor: tf.paper
 }]} edges={['left', 'right']}>
-      <ComposerTopBar title="新建项目" subtitle="分类 · 优先级 · 依赖 · 日程" onBack={() => router.back()} onSubmit={() => void createProjectRecord()} submitting={creating} submitLabel="创建" />
+      <ComposerTopBar title="新建项目" subtitle="优先级 · 依赖 · 日程" onBack={() => router.back()} onSubmit={() => void createProjectRecord()} submitting={creating} submitLabel="创建" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView refreshControl={refreshControl} contentContainerStyle={[styles.foldContent, {
       paddingBottom: 110 + footPad
     }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <AddProjectHeroPane animate={foldAnimate} foldCardBg={foldCardBg} foldCardBorder={foldCardBorder} titleShakeX={titleShakeX} titleInputRef={titleInputRef} entityIcon={entityIcon} onChangeIcon={setEntityIcon} title={title} onChangeTitle={handleTitleChange} titleMax={titleMax} creating={creating} ink={tf.ink} ink2={tf.ink2} faint={tf.faint} pond={tf.pond} onPond={tf.onPond} line2={tf.line2} titleFontFamily={fonts.serif} categories={categories} selectedCategoryId={selectedCategoryId} onSelectCategory={setSelectedCategoryId} onOpenCategory={() => setCategoryModalVisible(true)} />
+          <AddProjectHeroPane animate={foldAnimate} foldCardBg={foldCardBg} foldCardBorder={foldCardBorder} titleShakeX={titleShakeX} titleInputRef={titleInputRef} entityIcon={entityIcon} onChangeIcon={setEntityIcon} title={title} onChangeTitle={handleTitleChange} titleMax={titleMax} creating={creating} ink={tf.ink} faint={tf.faint} pond={tf.pond} onPond={tf.onPond} titleFontFamily={fonts.serif} categoryLabel={selectedCategoryLabel} />
 
           <AddProjectConfigPane animate={foldAnimate} foldCardBg={foldCardBg} foldCardBorder={foldCardBorder} priority={priority} onChangePriority={setPriority} lockNonUrgentPriority={lockNonUrgentPriority} prerequisiteProjectIds={prerequisiteProjectIds} onChangePrerequisiteProjectIds={setPrerequisiteProjectIds} allProjects={allProjects} projectsLoading={projectsLoading} progressHabitBindings={progressHabitBindings} onChangeProgressHabitBindings={setProgressHabitBindings} progressHabitSections={progressHabitSections} habitsLoading={habitsLoading} progressCounters={progressCounters} onChangeProgressCounters={setProgressCounters} logicalTodayYmd={logicalTodayYmd} deadlineText={deadlineText} reminderText={reminderText} repeatText={repeatText} openSchedulePicker={openSchedulePicker} isLongTermProject={isLongTermProject} onToggleLongTerm={onToggleLongTerm} ink={tf.ink} ink2={tf.ink2} faint={tf.faint} pond={tf.pond} frog={tf.frog} line2={tf.line2} surfaceLow={isDark ? colors.input : '#F1EDE1'} surfaceLowest={isDark ? colors.surface : tf.card} isDark={isDark} outline={tf.muted} />
 
@@ -224,14 +221,6 @@ export function AddProjectScreenView(model: AddProjectScreenModel) {
 
         <AddProjectFooterPane creating={creating} onCreate={() => void createProjectRecord()} footPad={footPad} paper={tf.paper} pond={tf.pond} onPond={tf.onPond} faint={tf.faint} />
       </KeyboardAvoidingView>
-
-      <ComposerCategoryModal visible={categoryModalVisible} title="选择项目分类" selectedId={selectedCategoryId} onClose={() => setCategoryModalVisible(false)} onSelect={setSelectedCategoryId} options={[{
-    id: null,
-    name: '未分类'
-  }, ...selectableProjectCategories.map(item => ({
-    id: item.id,
-    name: item.name
-  }))]} />
     </SafeAreaView>
   );
 }

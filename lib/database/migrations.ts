@@ -465,7 +465,7 @@ export async function migrateLifeBetsIntoRoadNodesLocal(db: SQLiteDatabase): Pro
         sort_order, created_at, updated_at, sync_status, extra_data,
         server_rev, mutation_id, last_pushed_mutation_id
       ) VALUES (?, 'year', ?, NULL, ?, NULL, NULL, NULL, 'on_track',
-        1000, datetime('now'), datetime('now'), 'pending_create', NULL, 1, NULL, NULL)`,
+        1000, datetime('now'), datetime('now'), 'synced', NULL, 1, NULL, NULL)`,
       [id, theme, y],
     );
   }
@@ -489,7 +489,7 @@ export async function migrateLifeBetsIntoRoadNodesLocal(db: SQLiteDatabase): Pro
         b.sort_order,
         b.created_at,
         b.updated_at,
-        b.sync_status === 'synced' ? 'pending_create' : b.sync_status,
+        b.sync_status === 'pending_delete' ? 'pending_delete' : 'synced',
         b.extra_data,
         b.server_rev ?? 1,
         b.mutation_id,
@@ -533,7 +533,7 @@ export async function migrateLifeBetsIntoRoadNodesLocal(db: SQLiteDatabase): Pro
         b.sort_order,
         b.created_at,
         b.updated_at,
-        b.sync_status === 'synced' ? 'pending_create' : b.sync_status,
+        b.sync_status === 'pending_delete' ? 'pending_delete' : 'synced',
         b.extra_data,
         b.server_rev ?? 1,
         b.mutation_id,
@@ -543,11 +543,7 @@ export async function migrateLifeBetsIntoRoadNodesLocal(db: SQLiteDatabase): Pro
     // 项目：原挂该赌注的 → 月目标
     await db.runAsync(
       `UPDATE projects
-       SET life_month_goal_id = ?, updated_at = datetime('now'),
-           sync_status = CASE
-             WHEN sync_status = 'synced' THEN 'pending_update'
-             ELSE sync_status
-           END
+       SET life_month_goal_id = ?, updated_at = datetime('now')
        WHERE life_bet_id = ?
          AND (life_month_goal_id IS NULL OR life_month_goal_id = '')
          AND sync_status != 'pending_delete'`,
@@ -1133,8 +1129,7 @@ export async function migrateTagDomainSplit(db: SQLiteDatabase): Promise<void> {
   await db.runAsync(
     `UPDATE tags
      SET domain = 'memo',
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
+         updated_at = datetime('now')
      WHERE sync_status != 'pending_delete'
        AND id IN (
          SELECT DISTINCT tl.tag_id
@@ -1176,8 +1171,7 @@ export async function migrateTagDomainSplitRepair(db: SQLiteDatabase): Promise<v
   await db.runAsync(
     `UPDATE tags
      SET domain = 'memo',
-         updated_at = datetime('now'),
-         sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
+         updated_at = datetime('now')
      WHERE sync_status != 'pending_delete'
        AND (domain IS NULL OR domain != 'memo')
        AND id IN (

@@ -79,6 +79,8 @@ export type ProjectRowBodyProps = {
   todayYmd: string;
   lockInfo: ProjectLockInfo | undefined;
   progress: { total: number; done: number; ratio: number };
+  /** 项目总进度（计数轨 + 子任务平均）；无可计入轨时为 null */
+  overallProgressRatio: number | null;
   hasAnyTasks: boolean;
   isExpanded: boolean;
   showHabitProgress: boolean;
@@ -109,7 +111,8 @@ export function ProjectRowBody(props: ProjectRowBodyProps) {
     frogAbandonedToday, frogAssignedBadgeText,
     showProjectCheck, doneMuted, categoryLabel, noteText, lifeBetTitle, lifeRoadId, lifeWeekKey,
     isLongTermProject, hasReminder, hasRepeat, projectRewardPoints, projectRewardBadgeBg,
-    dueDateLabel, dueYmd, rangeEndYmd, isRangeSchedule, todayYmd, lockInfo, progress, hasAnyTasks,
+    dueDateLabel, dueYmd, rangeEndYmd, isRangeSchedule, todayYmd, lockInfo, progress,
+    overallProgressRatio, hasAnyTasks,
     isExpanded, showHabitProgress, habitProgress, showCounterProgress, counterProgress,
     getFrogAssignedHint, formatTaskPriority, formatTaskPriorityShort, getTaskPriorityColor,
     formatProjectDueText, projectAvatarEmoji, onOpenProject, onProjectLongPressForSchedule,
@@ -673,10 +676,10 @@ export function ProjectRowBody(props: ProjectRowBodyProps) {
                             </View>
                           ) : null}
                         </View>
-                        {progress.total > 0 ? (
+                        {overallProgressRatio != null ? (
                           <View style={{ marginTop: 6 }}>
                             <FoldProgressBar
-                              ratio={progress.ratio}
+                              ratio={overallProgressRatio}
                               colorFrom={
                                 isScheduleExpired || isCancelledProject ? '#E3B39C' : '#A9C184'
                               }
@@ -765,7 +768,7 @@ export function ProjectRowBody(props: ProjectRowBodyProps) {
                       </View>
                     </View>
                     <View style={rowStyles.projectHeadRight}>
-                      {progress.total > 0 ? (
+                      {overallProgressRatio != null ? (
                         <Pressable
                           onPress={(e) => {
                             e.stopPropagation();
@@ -778,10 +781,10 @@ export function ProjectRowBody(props: ProjectRowBodyProps) {
                               ? isExpanded
                                 ? '收起任务树'
                                 : '展开任务树'
-                              : `进度 ${Math.round(progress.ratio * 100)}%`
+                              : `进度 ${Math.round(overallProgressRatio * 100)}%`
                           }>
                           <FoldProgressRing
-                            ratio={progress.ratio}
+                            ratio={overallProgressRatio}
                             size={28}
                             color={
                               isScheduleExpired

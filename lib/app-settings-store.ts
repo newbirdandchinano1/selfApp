@@ -214,13 +214,14 @@ export async function migrateAppSettingsFromAsyncStorageIfNeeded(): Promise<void
       const raw = await AsyncStorage.getItem(key);
       if (raw == null || raw === '') continue;
 
+      // 一次性本机迁入：写 synced，不造 pending（后续 setAppSetting 走 server-first）
       await db.runAsync(
-        `INSERT INTO app_settings (key, value_json, updated_at, sync_status) VALUES (?, ?, ?, 'pending_create')
+        `INSERT INTO app_settings (key, value_json, updated_at, sync_status) VALUES (?, ?, ?, 'synced')
          ON CONFLICT(key) DO UPDATE SET
            value_json = excluded.value_json,
            updated_at = excluded.updated_at,
            sync_status = CASE
-             WHEN app_settings.sync_status = 'synced' THEN 'pending_update'
+             WHEN app_settings.sync_status = 'pending_delete' THEN 'pending_delete'
              ELSE app_settings.sync_status
            END`,
         [key, raw, now],

@@ -167,10 +167,11 @@ export async function upsertWeekAxisSnapshot(
   if (existing) return existing;
   const createdAt = sqlNow();
   const breaks = normalizeBreaks(axis.breaks, axis.startMinutes, axis.endMinutes);
+  // 历史周轴快照仅本机冻结展示，不入出站；写 synced（禁止再造 pending）
   await db.runAsync(
     `INSERT INTO schedule_week_axis_snapshot
       (week_start_ymd, start_minutes, end_minutes, slot_hours, breaks_json, created_at, sync_status)
-     VALUES (?, ?, ?, ?, ?, ?, 'pending_create')`,
+     VALUES (?, ?, ?, ?, ?, ?, 'synced')`,
     [
       weekStartYmd,
       axis.startMinutes,
@@ -245,9 +246,12 @@ function resolveMinuteFields(input: {
   };
 }
 
+/**
+ * 灌本地占用为 synced。调用方须已 server-first 打通 frog-schedule REST。
+ */
 export async function insertPlacement(input: SchedulePlacementInput): Promise<SchedulePlacementRow> {
   const db = await getDatabase();
-  const id = createSchedulePlacementId();
+  const id = (input.id?.trim() || createSchedulePlacementId()).trim();
   const now = sqlNow();
   const spanSlots = Math.max(1, input.spanSlots);
   const mins = resolveMinuteFields(input);
@@ -256,7 +260,7 @@ export async function insertPlacement(input: SchedulePlacementInput): Promise<Sc
       id, week_start_ymd, weekday, start_slot_index, span_slots,
       start_minutes, end_minutes, all_day,
       subject_kind, subject_id, orphaned, created_at, updated_at, sync_status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'pending_create')`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'synced')`,
     [
       id,
       input.weekStartYmd,
@@ -287,7 +291,7 @@ export async function insertPlacement(input: SchedulePlacementInput): Promise<Sc
     orphaned: 0,
     createdAt: now,
     updatedAt: now,
-    syncStatus: 'pending_create',
+    syncStatus: 'synced',
   };
 }
 
@@ -333,7 +337,7 @@ export async function upsertPlacementFromRemote(input: {
         orphaned = excluded.orphaned,
         updated_at = excluded.updated_at,
         sync_status = CASE
-          WHEN schedule_placements.sync_status IN ('pending_create', 'pending_update', 'pending_delete')
+          WHEN schedule_placements.sync_status = 'pending_delete'
             THEN schedule_placements.sync_status
           ELSE 'synced'
         END`,
@@ -395,6 +399,7 @@ export async function updatePlacementSlots(
     patch.endMinutes !== undefined ||
     patch.allDay !== undefined;
 
+  // server-first：调用方先打 REST；本地只收敛为 synced（残留 pending_delete 仍保留到远端确认）
   if (touchMinutes) {
     await db.runAsync(
       `UPDATE schedule_placements SET
@@ -408,9 +413,8 @@ export async function updatePlacementSlots(
         orphaned = ?,
         updated_at = ?,
         sync_status = CASE
-          WHEN sync_status = 'pending_create' THEN 'pending_create'
           WHEN sync_status = 'pending_delete' THEN 'pending_delete'
-          ELSE 'pending_update'
+          ELSE 'synced'
         END
        WHERE id = ?`,
       [
@@ -439,9 +443,8 @@ export async function updatePlacementSlots(
         orphaned = ?,
         updated_at = ?,
         sync_status = CASE
-          WHEN sync_status = 'pending_create' THEN 'pending_create'
           WHEN sync_status = 'pending_delete' THEN 'pending_delete'
-          ELSE 'pending_update'
+          ELSE 'synced'
         END
        WHERE id = ?`,
       [
@@ -458,24 +461,15 @@ export async function updatePlacementSlots(
   markScheduleDirty();
 }
 
+/** 物理删本地占用。server-first：调用方须先成功删除远端（或确认从未上云）。 */
 export async function softDeletePlacement(id: string): Promise<void> {
   const db = await getDatabase();
-  const row = await db.getFirstAsync<{ sync_status: SyncStatus }>(
-    'SELECT sync_status FROM schedule_placements WHERE id = ?',
+  const row = await db.getFirstAsync<{ id: string }>(
+    'SELECT id FROM schedule_placements WHERE id = ?',
     [id],
   );
   if (!row) return;
-  if (row.sync_status === 'pending_create') {
-    await db.runAsync('DELETE FROM schedule_placements WHERE id = ?', [id]);
-  } else {
-    await db.runAsync(
-      `UPDATE schedule_placements SET
-        sync_status = 'pending_delete',
-        updated_at = ?
-       WHERE id = ?`,
-      [sqlNow(), id],
-    );
-  }
+  await db.runAsync('DELETE FROM schedule_placements WHERE id = ?', [id]);
   markScheduleDirty();
 }
 
@@ -534,8 +528,8 @@ export async function listPlacementsMissingStoredMinutes(): Promise<SchedulePlac
 }
 
 /**
- * 阶段 D 批量回填分钟列：写 pending_update，保留 slot / orphaned 不变。
- * 整批一次脏标记，避免逐条触发提醒/组件同步风暴。
+ * 阶段 D 批量回填分钟列：本地收敛为 synced（不造 pending）；
+ * 调用方须再逐条 frog-schedule upsert（server-first）。
  */
 export async function applyPlacementMinutesBackfillBatch(
   patches: Array<{
@@ -560,9 +554,8 @@ export async function applyPlacementMinutesBackfillBatch(
             all_day = ?,
             updated_at = ?,
             sync_status = CASE
-              WHEN sync_status = 'pending_create' THEN 'pending_create'
               WHEN sync_status = 'pending_delete' THEN 'pending_delete'
-              ELSE 'pending_update'
+              ELSE 'synced'
             END
            WHERE id = ?
              AND sync_status != 'pending_delete'

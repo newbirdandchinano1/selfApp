@@ -60,7 +60,7 @@ export function buildQuickStandaloneTodo(title: string): QuickStandaloneTodoBuil
     completed_at: null,
     created_at: now,
     updated_at: now,
-    sync_status: 'pending_create',
+    sync_status: 'synced',
     extra_data: quickExtra,
     sort_order: 0,
   };

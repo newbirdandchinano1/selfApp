@@ -74,6 +74,8 @@ export type SchedulePlacementInput = {
   startMinutes?: number | null;
   endMinutes?: number | null;
   allDay?: number | null;
+  /** server-first：先打 REST 时预生成 id，再灌本地 synced */
+  id?: string;
 };
 
 export const DEFAULT_SCHEDULE_AXIS: Omit<ScheduleAxisSettings, 'updatedAt'> = {

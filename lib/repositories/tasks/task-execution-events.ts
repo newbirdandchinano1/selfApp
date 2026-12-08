@@ -93,7 +93,7 @@ export async function insertTaskExecutionEvent(
   taskId: string,
   action: TaskExecutionEventAction,
   taskTitle: string | null,
-  opts?: { deferSync?: boolean },
+  _opts?: { deferSync?: boolean },
 ): Promise<void> {
   const taskReady = await ensureLocalRowPresent('tasks', taskId);
   if (!taskReady) {
@@ -101,17 +101,6 @@ export async function insertTaskExecutionEvent(
   }
   const id = makeTimestampEntityId('tevt_', 8);
   const createdAt = formatTaskAuditDatetimeLocal();
-
-  if (opts?.deferSync) {
-    const db = await getDatabase();
-    await db.runAsync(
-      `INSERT INTO task_execution_events (id, task_id, action, created_at, task_title, sync_status)
-       VALUES (?, ?, ?, ?, ?, 'pending_create')`,
-      [id, taskId, action, createdAt, taskTitle?.trim() || null],
-    );
-    invalidateInflightApiTableFetch('task_execution_events');
-    return;
-  }
 
   const {
     ensureApiLoggedIn,

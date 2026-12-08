@@ -51,6 +51,7 @@ export function TasksProjectListItem(props: ProjectListRowProps) {
       <InboxArchiveProjectCard
         project={project}
         progress={model.progress}
+        overallProgressRatio={model.overallProgressRatio}
         todayYmd={model.logicalTodayYmd}
         tf={model.tf}
         isDark={model.isDark}
@@ -128,6 +129,7 @@ export function TasksProjectListItem(props: ProjectListRowProps) {
     todayYmd,
     lockInfo,
     progress,
+    overallProgressRatio,
     hasAnyTasks,
     isExpanded,
     showHabitProgress,
@@ -240,6 +242,7 @@ export function TasksProjectListItem(props: ProjectListRowProps) {
           todayYmd={todayYmd}
           lockInfo={lockInfo}
           progress={progress}
+          overallProgressRatio={overallProgressRatio}
           hasAnyTasks={hasAnyTasks}
           isExpanded={isExpanded}
           showHabitProgress={showHabitProgress}

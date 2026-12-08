@@ -4,7 +4,7 @@
  * - 仅处理 start_minutes IS NULL、未 orphan、有 slot、非 pending_delete
  * - 轴优先用该周 `schedule_week_axis_snapshot`；无快照则用当前全局轴并打日志
  * - **绝不**因无法派生而批量标 orphaned
- * - 回填后 sync_status → pending_update，并尝试推 frog-schedule REST
+ * - 本地写 synced；逐条 frog-schedule upsert（server-first，不造 pending）
  * - 版本号落 app_settings，避免重复跑
  */
 import { AppSettingKey, getAppSettingRaw, setAppSetting } from '@/lib/app-settings-store';
@@ -17,9 +17,9 @@ import {
 import {
   applyPlacementMinutesBackfillBatch,
   ensureScheduleTables,
+  getPlacementById,
   getScheduleAxisSettings,
   getWeekAxisSnapshot,
-  listPendingSchedulePlacements,
   listPlacementsMissingStoredMinutes,
 } from '@/lib/repositories/schedule/schedule-store';
 import { pushFrogSchedulePlacement } from '@/lib/tasks/schedule-api';
@@ -44,20 +44,17 @@ export type PlacementMinutesBackfillResult = {
   pushed: number;
 };
 
-async function pushPendingAfterBackfill(): Promise<number> {
-  const pending = await listPendingSchedulePlacements();
+async function pushBackfilledPlacements(ids: string[]): Promise<number> {
   let pushed = 0;
-  for (const p of pending) {
+  for (const id of ids) {
+    const p = await getPlacementById(id);
+    if (!p) continue;
     try {
-      if (p.syncStatus === 'pending_delete') {
-        await pushFrogSchedulePlacement({ action: 'delete', id: p.id });
-      } else {
-        await pushFrogSchedulePlacement({ action: 'upsert', placement: p });
-      }
+      await pushFrogSchedulePlacement({ action: 'upsert', placement: p });
       pushed += 1;
     } catch (err) {
       if (__DEV__) {
-        console.warn('[frog-schedule] backfill push failed', p.id, err);
+        console.warn('[frog-schedule] backfill push failed', id, err);
       }
     }
   }
@@ -145,27 +142,21 @@ export async function migratePlacementMinutesBackfillIfNeeded(): Promise<Placeme
     await applyPlacementMinutesBackfillBatch(patches);
   }
 
-  // 先落版本：本地已有分钟。推送不阻塞启动；失败留 pending_update，周同步再推（决议 #11）
+  // 先落版本：本地已有分钟。推送 best-effort，不造 pending
   await setAppSetting(
     SCHEDULE_PLACEMENT_MINUTES_BACKFILL_KEY,
     SCHEDULE_PLACEMENT_MINUTES_BACKFILL_VERSION,
   );
+
+  const pushed = await pushBackfilledPlacements(patches.map((p) => p.id));
 
   const result: PlacementMinutesBackfillResult = {
     scanned: missing.length,
     updated: patches.length,
     skipped,
     weeksUsingCurrentAxis,
-    pushed: 0,
+    pushed,
   };
-
-  void pushPendingAfterBackfill()
-    .then((n) => {
-      if (__DEV__) console.log('[frog-schedule] minutes backfill push done', n);
-    })
-    .catch((err) => {
-      if (__DEV__) console.warn('[frog-schedule] minutes backfill push batch failed', err);
-    });
 
   if (__DEV__) {
     console.log('[frog-schedule] minutes backfill done', result);

@@ -37,7 +37,7 @@ function sqlLocalNow(): string {
 }
 
 export type ProjectWriteOptions = {
-  /** 批量保存时延后推送；常规路径必须先打后端再灌本地 */
+  /** @deprecated P4：脏表推送已退役；保留字段以免旧调用方类型报错，忽略 */
   deferSync?: boolean;
 };
 
@@ -135,30 +135,7 @@ export async function createProject(input: CreateProjectInput, opts?: ProjectWri
   const nowLocal = sqlLocalNow();
   const inboxEnteredAt = inStrictInbox ? nowLocal : null;
 
-  if (opts?.deferSync) {
-    const db = await getDatabase();
-    await db.runAsync(
-      `INSERT INTO projects (
-        id, category_id, life_bet_id, life_month_goal_id, name, status, priority, note, due_date, created_at, updated_at, sync_status, extra_data, inbox_entered_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_create', ?, ?)`,
-      [
-        input.id,
-        categoryId,
-        lifeBetId,
-        lifeMonthGoalId,
-        input.name,
-        status,
-        priority,
-        input.note ?? null,
-        dueDate,
-        nowLocal,
-        nowLocal,
-        extraData,
-        inboxEnteredAt,
-      ],
-    );
-    return;
-  }
+  void opts;
 
   const {
     ensureApiLoggedIn,
@@ -328,96 +305,70 @@ export async function updateProject(
   const nextName = input.name ?? current.name;
   const nextNote = input.note !== undefined ? input.note : current.note;
 
-  if (opts?.deferSync) {
-    const result = await db.runAsync(
-      `UPDATE projects
-       SET category_id = ?, life_bet_id = ?, life_month_goal_id = ?, name = ?, status = ?, priority = ?, note = ?, due_date = ?, extra_data = ?, inbox_entered_at = ?, updated_at = ?,
-           sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
-       WHERE id = ?`,
-      [
-        nextCategoryId,
-        nextLifeBetId,
-        nextMonthGoalId,
-        nextName,
-        nextStatus,
-        nextPriority,
-        nextNote,
-        nextDueDate,
-        nextExtraData,
-        nextInboxEnteredAt,
-        nowLocal,
-        id,
-      ],
-    );
-    if ((result.changes ?? 0) === 0) {
-      throw new Error('项目保存失败，请返回列表刷新后重试');
-    }
-  } else {
-    const {
-      ensureApiLoggedIn,
-      apiUpdateRecord,
-      apiCreateRecord,
-      isDuplicateRecordApiError,
-      ApiRequestError,
-    } = await import('@/lib/api-client');
-    const { attachPushOccFields } = await import('@/lib/sync-write-meta');
-    const {
-      assertCrudRowPersisted,
-      hydrateLocalFromServerRow,
-      formatServerFirstWriteError,
-    } = await import('@/lib/api/server-first-write');
+  const {
+    ensureApiLoggedIn,
+    apiUpdateRecord,
+    apiCreateRecord,
+    isDuplicateRecordApiError,
+    ApiRequestError,
+  } = await import('@/lib/api-client');
+  const { attachPushOccFields } = await import('@/lib/sync-write-meta');
+  const {
+    assertCrudRowPersisted,
+    hydrateLocalFromServerRow,
+    formatServerFirstWriteError,
+  } = await import('@/lib/api/server-first-write');
 
-    const localOcc = await db.getFirstAsync<{
-      server_rev?: number | null;
-      sync_status?: string | null;
-    }>(`SELECT server_rev, sync_status FROM projects WHERE id = ? LIMIT 1`, [id]);
+  const localOcc = await db.getFirstAsync<{
+    server_rev?: number | null;
+    sync_status?: string | null;
+  }>(`SELECT server_rev, sync_status FROM projects WHERE id = ? LIMIT 1`, [id]);
 
-    const payload = attachPushOccFields({
-      id,
-      category_id: nextCategoryId,
-      life_bet_id: nextLifeBetId,
-      life_month_goal_id: nextMonthGoalId,
-      name: nextName,
-      status: nextStatus,
-      priority: nextPriority,
-      note: nextNote,
-      due_date: nextDueDate,
-      extra_data: nextExtraData,
-      inbox_entered_at: nextInboxEnteredAt,
-      updated_at: nowLocal,
-      created_at: current.created_at,
-      expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
-    });
-    delete payload.sync_status;
+  const payload = attachPushOccFields({
+    id,
+    category_id: nextCategoryId,
+    life_bet_id: nextLifeBetId,
+    life_month_goal_id: nextMonthGoalId,
+    name: nextName,
+    status: nextStatus,
+    priority: nextPriority,
+    note: nextNote,
+    due_date: nextDueDate,
+    extra_data: nextExtraData,
+    inbox_entered_at: nextInboxEnteredAt,
+    updated_at: nowLocal,
+    created_at: current.created_at,
+    expected_rev: Number(localOcc?.server_rev ?? 0) || 0,
+  });
+  delete payload.sync_status;
 
-    try {
-      await ensureApiLoggedIn();
-      let serverRow: Record<string, unknown>;
-      const neverSynced = localOcc?.sync_status === 'pending_create';
-      if (neverSynced) {
-        try {
-          serverRow = await apiCreateRecord<Record<string, unknown>>('projects', payload);
-        } catch (createErr) {
-          if (!isDuplicateRecordApiError(createErr)) throw createErr;
-          serverRow = await apiUpdateRecord<Record<string, unknown>>('projects', id, payload);
-        }
-      } else {
-        try {
-          serverRow = await apiUpdateRecord<Record<string, unknown>>('projects', id, payload);
-        } catch (updateErr) {
-          if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
-            throw updateErr;
-          }
-          serverRow = await apiCreateRecord<Record<string, unknown>>('projects', payload);
-        }
+  try {
+    await ensureApiLoggedIn();
+    let serverRow: Record<string, unknown>;
+    const neverSynced = localOcc?.sync_status === 'pending_create';
+    if (neverSynced) {
+      try {
+        serverRow = await apiCreateRecord<Record<string, unknown>>('projects', payload);
+      } catch (createErr) {
+        if (!isDuplicateRecordApiError(createErr)) throw createErr;
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('projects', id, payload);
       }
-      assertCrudRowPersisted(serverRow, '项目');
-      await hydrateLocalFromServerRow('projects', serverRow);
-    } catch (e) {
-      throw formatServerFirstWriteError('项目', e);
+    } else {
+      try {
+        serverRow = await apiUpdateRecord<Record<string, unknown>>('projects', id, payload);
+      } catch (updateErr) {
+        if (!(updateErr instanceof ApiRequestError) || updateErr.httpStatus !== 404) {
+          throw updateErr;
+        }
+        serverRow = await apiCreateRecord<Record<string, unknown>>('projects', payload);
+      }
     }
-    invalidateInflightApiTableFetch('projects');
+    assertCrudRowPersisted(serverRow, '项目');
+    await hydrateLocalFromServerRow('projects', serverRow);
+  } catch (e) {
+    throw formatServerFirstWriteError('项目', e);
   }
+  invalidateInflightApiTableFetch('projects');
 
   if (input.status !== undefined && input.status !== current.status) {
     void import('@/lib/notifications/notification-center')

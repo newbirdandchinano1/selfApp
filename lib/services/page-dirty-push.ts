@@ -2,7 +2,7 @@
  * P4.3：脏表推送业务入口已退役。
  * 导出保留以免旧接线编译失败；push / Outbox dirty 均为 no-op。
  * `flushPendingTables` 抛错以暴露残留 await 调用。
- * 历史债清扫仅设置页 `runManualPendingFlush` → `flushApiDirtyTablesNow`。
+ * 历史债清扫仅设置页 `runManualPendingFlush` → 服务器优先 adopt。
  */
 import { markCloudSqliteTableDirty } from '@/lib/cloud-sql-dirty-track';
 import type { RequestPushOpts } from '@/lib/sync-manager';

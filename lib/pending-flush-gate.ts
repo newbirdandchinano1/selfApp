@@ -1,10 +1,11 @@
 /**
  * P4.1：启动冲刷已退役（不再阻断 / 全量推）。
- * 设置页「同步残留」仍可手动清历史 pending（直调 flush，不经 SyncManager 推送队列）；P4.3 再拆该入口。
+ * 设置页「同步残留」按服务器优先清历史 pending：有服务端行则覆盖本地，404 则丢弃本地债。
+ * 不再走脏表上传（日常写已 server-first；PRODUCT：不做本地 pending 持久化）。
  */
 
 export const PENDING_FLUSH_BLOCK_MESSAGE =
-  '有未同步到服务器的本地修改，请保持网络后重试';
+  '有未能按服务器对齐的本地残留，请保持网络后重试';
 
 export type PendingFlushInventory = {
   /** 各表 pending 行数（仅 >0） */
@@ -36,6 +37,8 @@ let blockedFromFailedFlush = false;
 let lastBlockMessage: string | null = null;
 const blockListeners = new Set<BlockListener>();
 
+const ADOPT_CONCURRENCY = 8;
+
 /**
  * 把冲刷异常转成用户可见文案（保留真实原因，避免永远只提示「请保持网络」）。
  */
@@ -47,7 +50,7 @@ function formatFlushBlockMessage(err: unknown): string {
     detail = String(err).trim();
   }
   if (!detail) return PENDING_FLUSH_BLOCK_MESSAGE;
-  if (detail.includes('未同步到服务器') || detail.includes('请保持网络')) return detail;
+  if (detail.includes('未能按服务器对齐') || detail.includes('请保持网络')) return detail;
   return `${PENDING_FLUSH_BLOCK_MESSAGE}\n${detail}`;
 }
 
@@ -114,11 +117,31 @@ export function formatPendingFlushInventoryLine(inventory: PendingFlushInventory
   return leftover || `共 ${inventory.total} 条`;
 }
 
+async function mapPool<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  if (items.length === 0) return;
+  let cursor = 0;
+  const run = async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      await worker(items[index]!);
+    }
+  };
+  const n = Math.min(Math.max(1, concurrency), items.length);
+  await Promise.all(Array.from({ length: n }, () => run()));
+}
+
 /**
- * 推送后仍 pending 的行：若服务端已有同主键，用服务器行覆盖本地（overwritePending）。
- * pending_delete 不动（仍须靠推送完成删除）。
+ * 服务器优先清债：对每条 pending_* 拉服务端同行。
+ * - 有行 → APPLY_SERVER 覆盖本地（含 pending_delete 意图）
+ * - 404 → 删除本地残留（服务端无此行即权威）
+ * 网络/其它错误向上抛，避免静默丢债。
  */
-async function adoptServerRowsForLeftoverPending(inventory: PendingFlushInventory): Promise<void> {
+async function adoptServerAuthorityForPending(inventory: PendingFlushInventory): Promise<void> {
   const tables = Object.entries(inventory.tableCounts)
     .filter(([, n]) => n > 0)
     .map(([table]) => table);
@@ -126,13 +149,23 @@ async function adoptServerRowsForLeftoverPending(inventory: PendingFlushInventor
 
   const { getDatabase } = await import('@/lib/database');
   const db = await getDatabase();
-  if (!db) return;
+  if (!db) throw new Error('本地数据库未就绪，请稍后重试');
 
   const { getApiTablePrimaryKey } = await import('@/lib/api-allowed-tables');
-  const { quoteIdent, isSafeTableName } = await import('@/lib/api-dirty-tables');
-  const { apiRequest, ApiRequestError } = await import('@/lib/api/http');
-  const { syncApiReadResultToLocal } = await import('@/lib/api-read-local-sync');
+  const { quoteIdent, isSafeTableName, clearAllApiDirtyTables } = await import('@/lib/api-dirty-tables');
+  const { apiRequest, ApiRequestError, ensureApiLoggedIn } = await import('@/lib/api/http');
+  const { applyOneEvent } = await import('@/lib/sync-apply');
+  const { invalidateInflightApiTableFetch } = await import('@/lib/api-read');
+  const {
+    beginCloudSqliteDirtyIgnoreBatch,
+    endCloudSqliteDirtyIgnoreBatch,
+  } = await import('@/lib/cloud-sql-dirty-track');
 
+  await ensureApiLoggedIn();
+
+  type PendingJob = { table: string; pkCol: string; pk: string };
+
+  const jobs: PendingJob[] = [];
   for (const table of tables) {
     if (!isSafeTableName(table)) continue;
     const pkCol = getApiTablePrimaryKey(table);
@@ -141,37 +174,90 @@ async function adoptServerRowsForLeftoverPending(inventory: PendingFlushInventor
       pendingRows =
         (await db.getAllAsync<Record<string, unknown>>(
           `SELECT * FROM ${quoteIdent(table)}
-           WHERE sync_status IN ('pending_create', 'pending_update')`,
+           WHERE sync_status IN ('pending_create', 'pending_update', 'pending_delete')`,
         )) ?? [];
     } catch (e) {
       if (__DEV__) console.warn('[pending-flush] 读 pending 失败', table, e);
       continue;
     }
-
     for (const row of pendingRows) {
       const pkRaw = row[pkCol];
       const pk = pkRaw == null || pkRaw === '' ? '' : String(pkRaw).trim();
       if (!pk) continue;
-      try {
-        const serverRow = await apiRequest<Record<string, unknown>>(
-          `/api/app/data/${encodeURIComponent(table)}/${encodeURIComponent(pk)}`,
-          { method: 'GET', skipGlobalLoading: true, perAttemptTimeoutMs: 8_000 },
-        );
-        if (!serverRow || typeof serverRow !== 'object') continue;
-        await syncApiReadResultToLocal(table, serverRow, {
-          throwOnError: false,
-          overwritePending: true,
-        });
-      } catch (e) {
-        const notFound =
-          e instanceof ApiRequestError &&
-          (e.httpStatus === 404 || /记录不存在|不存在/.test(e.message));
-        if (!notFound && __DEV__) {
-          console.warn('[pending-flush] adopt 服务器行失败', table, pk, e);
-        }
-      }
+      jobs.push({ table, pkCol, pk });
     }
   }
+
+  if (__DEV__) {
+    console.log('[pending-flush] 服务器优先 adopt', { jobs: jobs.length, tables });
+  }
+
+  await mapPool(jobs, ADOPT_CONCURRENCY, async ({ table, pkCol, pk }) => {
+    try {
+      const serverRow = await apiRequest<Record<string, unknown>>(
+        `/api/app/data/${encodeURIComponent(table)}/${encodeURIComponent(pk)}`,
+        { method: 'GET', skipGlobalLoading: true, perAttemptTimeoutMs: 8_000 },
+      );
+      if (!serverRow || typeof serverRow !== 'object') {
+        throw new Error(`服务端未返回 ${table}/${pk}`);
+      }
+      const rev =
+        Number(
+          (serverRow as { server_rev?: unknown; serverRev?: unknown }).server_rev ??
+            (serverRow as { serverRev?: unknown }).serverRev ??
+            0,
+        ) || 0;
+      await applyOneEvent(
+        table,
+        pk,
+        {
+          id: 0,
+          table,
+          pk,
+          op: 'upsert',
+          serverRev: rev,
+          mutationId: null,
+          row: serverRow,
+        },
+        'APPLY_SERVER',
+      );
+    } catch (e) {
+      const notFound =
+        e instanceof ApiRequestError &&
+        (e.httpStatus === 404 || /记录不存在|不存在/.test(e.message));
+      if (!notFound) throw e;
+
+      beginCloudSqliteDirtyIgnoreBatch();
+      try {
+        await db.runAsync(`DELETE FROM ${quoteIdent(table)} WHERE ${quoteIdent(pkCol)} = ?`, [pk]);
+        invalidateInflightApiTableFetch(table);
+      } finally {
+        endCloudSqliteDirtyIgnoreBatch();
+      }
+    }
+  });
+
+  // APPLY_SERVER 可能因缺父行跳过灌库，仍留 pending；全表成功拉取后强制丢掉残留债。
+  // 权威行会由后续 pull / bootstrap 再灌；PRODUCT：不做本地 pending 持久化。
+  beginCloudSqliteDirtyIgnoreBatch();
+  try {
+    for (const table of tables) {
+      if (!isSafeTableName(table)) continue;
+      try {
+        await db.runAsync(
+          `DELETE FROM ${quoteIdent(table)}
+           WHERE sync_status IN ('pending_create', 'pending_update', 'pending_delete')`,
+        );
+        invalidateInflightApiTableFetch(table);
+      } catch (e) {
+        if (__DEV__) console.warn('[pending-flush] 清扫 pending 失败', table, e);
+      }
+    }
+  } finally {
+    endCloudSqliteDirtyIgnoreBatch();
+  }
+
+  clearAllApiDirtyTables();
 }
 
 /**
@@ -195,8 +281,7 @@ export async function runStartupPendingFlush(
 }
 
 /**
- * 设置页手动冲刷：直调 flushApiDirtyTablesNow（不经 SyncManager 推送队列）。
- * P4.3 拆增量推送实现时再移除此入口。
+ * 设置页手动清债：服务器优先 adopt（覆盖 / 丢弃），不再上传本地 pending。
  */
 export async function runManualPendingFlush(): Promise<PendingFlushResult> {
   if (inflight) return inflight;
@@ -217,35 +302,24 @@ export async function runManualPendingFlush(): Promise<PendingFlushResult> {
 
     try {
       const { getDatabase } = await import('@/lib/database');
-      const { markAllPendingTablesDirty, slimPendingExtraDataInSqlite, flushApiDirtyTablesNow } =
-        await import('@/lib/api-incremental-sync');
       if (!(await getDatabase())) {
         throw new Error('本地数据库未就绪，请稍后重试');
       }
-      await slimPendingExtraDataInSqlite();
-      await markAllPendingTablesDirty();
-      await flushApiDirtyTablesNow({ rethrow: true });
 
-      let after = await collectPendingFlushInventory();
-      logPendingFlushInventory('手动冲刷后', after);
+      await adoptServerAuthorityForPending(before);
 
-      // 推送后仍残留：可能服务端已有行，但本地因 hydrate skip 卡在 pending。
-      // 按服务器权威 adopt 一次，避免「日常已 server-first」却永远清不掉。
+      const after = await collectPendingFlushInventory();
+      logPendingFlushInventory('服务器优先 adopt 后', after);
+
       if (after.total > 0) {
-        await adoptServerRowsForLeftoverPending(after);
-        after = await collectPendingFlushInventory();
-        logPendingFlushInventory('adopt 服务器后', after);
-      }
-
-      if (after.total > 0 && after.total >= before.total) {
         const leftover = Object.entries(after.tableCounts)
           .map(([table, n]) => `${table}×${n}`)
           .join('、');
         const error = leftover
-          ? `${PENDING_FLUSH_BLOCK_MESSAGE}\n仍待上传：${leftover}`
+          ? `${PENDING_FLUSH_BLOCK_MESSAGE}\n仍残留：${leftover}`
           : PENDING_FLUSH_BLOCK_MESSAGE;
         if (__DEV__) {
-          console.warn('[pending-flush] 手动冲刷后可上传 pending 未减少', after.tableCounts);
+          console.warn('[pending-flush] adopt 后仍有 pending', after.tableCounts);
         }
         return {
           ok: false,
@@ -267,10 +341,10 @@ export async function runManualPendingFlush(): Promise<PendingFlushResult> {
       const after = await collectPendingFlushInventory().catch(
         (): PendingFlushInventory => before,
       );
-      logPendingFlushInventory('手动冲刷失败', after);
+      logPendingFlushInventory('服务器优先 adopt 失败', after);
       const error = formatFlushBlockMessage(e);
       if (__DEV__) {
-        console.warn('[pending-flush] 手动冲刷抛错', e);
+        console.warn('[pending-flush] adopt 抛错', e);
       }
       return {
         ok: false,

@@ -30,6 +30,10 @@ import { buildProgressHabitsPlaceholderEvaluation } from '@/hooks/bridges/reposi
 import { parseRewardPointsFromExtraData, getRewardBadgeBackgroundColor } from '@/lib/reward-points';
 import { evaluateProgressCounters } from '@/hooks/bridges/repositories/progress/progress-counters';
 import {
+  counterRatiosFromEvaluation,
+  resolveProjectOverallProgress,
+} from '@/hooks/bridges/repositories/progress/project-overall-progress';
+import {
   filterProjectTaskTreeForListFilter,
   collectMatchingTaskIdsInProject,
   getProjectListFilterMatchKind,
@@ -60,6 +64,7 @@ export type TasksProjectListItemModel =
       mode: 'inbox-project';
       project: Extract<ProjectListRowProps['item'], { kind: 'project' }>['project'];
       progress: { total: number; done: number; ratio: number };
+      overallProgressRatio: number | null;
       abandoned: boolean;
       logicalTodayYmd: string;
       tf: ProjectListRowProps['tf'];
@@ -121,6 +126,8 @@ export type TasksProjectListItemModel =
       todayYmd: string;
       lockInfo: ReturnType<ProjectListRowProps['projectLockMap']['get']>;
       progress: { total: number; done: number; ratio: number };
+      /** 项目总进度（计数轨 + 子任务平均）；无可计入轨时为 null */
+      overallProgressRatio: number | null;
       hasAnyTasks: boolean;
       isExpanded: boolean;
       showHabitProgress: boolean;
@@ -195,12 +202,20 @@ export function useTasksProjectListItem(props: ProjectListRowProps): TasksProjec
       if (item.kind === 'project') {
         const project = item.project;
         const tree = projectTaskTreeMap[project.id] ?? [];
-        const progress = getProjectTreeTaskProgress(tree);
+        const taskProgress = getProjectTreeTaskProgress(tree);
+        const counterProgress = evaluateProgressCounters(project.extra_data, {
+          logicalTodayYmd,
+        });
+        const overall = resolveProjectOverallProgress({
+          taskProgress,
+          counterRatios: counterRatiosFromEvaluation(counterProgress),
+        });
         const abandoned = isInboxAbandonedProject(project);
         return {
           mode: 'inbox-project',
           project,
-          progress,
+          progress: taskProgress,
+          overallProgressRatio: overall.ratio,
           abandoned,
           logicalTodayYmd,
           tf,
@@ -344,6 +359,10 @@ export function useTasksProjectListItem(props: ProjectListRowProps): TasksProjec
     });
     const showCounterProgress =
       counterProgress.checks.length > 0 && counterProgress.ratio != null;
+    const overallProgressRatio = resolveProjectOverallProgress({
+      taskProgress: progress,
+      counterRatios: counterRatiosFromEvaluation(counterProgress),
+    }).ratio;
 
     const hasAnyTasks = taskTree.length > 0;
     const isInInbox = isProjectInInboxCategory(project.category_id);
@@ -408,6 +427,7 @@ export function useTasksProjectListItem(props: ProjectListRowProps): TasksProjec
       todayYmd,
       lockInfo,
       progress,
+      overallProgressRatio,
       hasAnyTasks,
       isExpanded,
       showHabitProgress,

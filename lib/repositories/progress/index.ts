@@ -5,3 +5,4 @@
  */
 
 export * from './progress-counters';
+export * from './project-overall-progress';

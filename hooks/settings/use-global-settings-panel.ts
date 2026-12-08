@@ -390,13 +390,13 @@ export function useGlobalSettingsPanel({
       const result = await runManualPendingFlush();
       setPendingResidual(result.inventoryAfter);
       if (result.inventoryAfter.total === 0) {
-        toast.success(result.skipped ? '没有待上传的本地修改' : '残留已全部同步');
+        toast.success(result.skipped ? '没有待对齐的本地残留' : '残留已按服务器清零');
         return;
       }
       const leftover = formatPendingFlushInventoryLine(result.inventoryAfter);
       Alert.alert(
         result.ok ? '仍有残留未清零' : '同步残留未完成',
-        `${result.error ? `${result.error}\n\n` : ''}仍待上传：${leftover}\n\n请保持网络后重试。成功归零前不要拆旧推送引擎。`,
+        `${result.error ? `${result.error}\n\n` : ''}仍残留：${leftover}\n\n请保持网络后重试。`,
         [
           { text: '稍后', style: 'cancel' },
           { text: '重试', onPress: () => runPendingResidualFlushRef.current() },
@@ -420,16 +420,16 @@ export function useGlobalSettingsPanel({
     if (pendingResidual.total <= 0) {
       void (async () => {
         await refreshPendingResidual();
-        toast.success('没有待上传的本地修改');
+        toast.success('没有待对齐的本地残留');
       })();
       return;
     }
     Alert.alert(
       '同步残留',
-      `将把本机尚未上传的修改推到服务器（${formatPendingFlushInventoryLine(pendingResidual)}）。\n日常新建/保存已走服务器优先；自动脏表推送已退役，此项为手动清历史债。`,
+      `将按服务器优先清历史 pending（${formatPendingFlushInventoryLine(pendingResidual)}）。\n服务端有同行则覆盖本机；服务端无则丢弃本机残留。日常新建/保存已走服务器优先。`,
       [
         { text: '取消', style: 'cancel' },
-        { text: '开始同步', onPress: () => void runPendingResidualFlush() },
+        { text: '开始对齐', onPress: () => void runPendingResidualFlush() },
       ],
     );
   }, [cloudOpBusy, pendingResidual, refreshPendingResidual, runPendingResidualFlush]);
@@ -504,8 +504,8 @@ export function useGlobalSettingsPanel({
   const restoreProgress = cloudRestoreBusy ? formatCloudBackupProgressLine(cloudBackupProgress) : null;
   const pendingResidualStatus =
     pendingResidual.total > 0
-      ? `待上传：${formatPendingFlushInventoryLine(pendingResidual)}`
-      : '无待上传残留';
+      ? `待对齐：${formatPendingFlushInventoryLine(pendingResidual)}`
+      : '无待对齐残留';
 
   return {
     scrollGesture,

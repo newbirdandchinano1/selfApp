@@ -5,7 +5,7 @@
  * 丢弃：登出清 token 时 discard 本地业务表。
  *
  * P4.2：脏表推送调度已退役——requestPush / startSyncPushScheduler 为 no-op（DEV 告警）。
- * 日常对齐 = 写时 server-first + pull/SSE；设置页残留清债见 pending-flush-gate.runManualPendingFlush。
+ * 日常对齐 = 写时 server-first + pull/SSE；设置页残留清债见 pending-flush-gate.runManualPendingFlush（服务器优先 adopt，不再上传 pending）。
  */
 import { AppState, type AppStateStatus } from 'react-native';
 

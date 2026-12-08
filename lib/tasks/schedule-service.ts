@@ -33,6 +33,7 @@ import {
 } from '@/lib/schedule/week';
 import {
   countSubjectPlacementsOnDay,
+  createSchedulePlacementId,
   ensureScheduleTables,
   getPlacementById,
   getScheduleAxisSettings,
@@ -43,9 +44,10 @@ import {
   listPlacementsForEditableWeeks,
   listPlacementsForWeek,
   listSubjectPlacementsOnDay,
+  markPlacementDeletedRemote,
+  markPlacementSynced,
   saveScheduleAxisSettingsLocal,
   softDeletePlacement,
-  softDeletePlacementsForWeek,
   updatePlacementSlots,
   upsertPlacementFromRemote,
   upsertWeekAxisSnapshot,
@@ -60,17 +62,46 @@ import { notifyFrogScheduleChanged } from '@/lib/tasks/schedule-events';
 import { clampSlotHours } from '@/lib/schedule/axis';
 import { normalizePlacementsMinutesInMemory, resolvePlacementInterval } from '@/lib/schedule/timeline/from-placement';
 import { mergeRemotePlacementMinutes } from '@/lib/schedule/timeline/merge-remote-minutes';
+import { formatServerFirstWriteError } from '@/lib/api/server-first-write';
 
-/**
- * 本地入格/指派已成功后，云端占用同步失败不应回滚整次操作，
- * 否则 UI 会当成失败（预选横幅残留、无成功提示），但格子里其实已有占用。
- */
-async function pushPlacementUpsertBestEffort(row: SchedulePlacementRow): Promise<void> {
+/** server-first：占用必须先落 frog-schedule REST，失败抛错，禁止本地假成功。 */
+async function persistPlacementUpsertOnServer(row: SchedulePlacementRow): Promise<void> {
   try {
     await apiPostFrogSchedulePlacement({ action: 'upsert', placement: row });
   } catch (err) {
-    console.warn('[schedule] 占用云端同步失败（本地已入格）', err);
+    throw formatServerFirstWriteError('课表占用', err);
   }
+}
+
+async function persistPlacementDeleteOnServer(id: string): Promise<void> {
+  try {
+    await apiPostFrogSchedulePlacement({ action: 'delete', id });
+  } catch (err) {
+    throw formatServerFirstWriteError('课表占用删除', err);
+  }
+}
+
+function buildLocalPlacementRow(
+  input: SchedulePlacementInput & { id: string },
+): SchedulePlacementRow {
+  const now = new Date().toISOString();
+  const spanSlots = Math.max(1, input.spanSlots);
+  return {
+    id: input.id,
+    weekStartYmd: input.weekStartYmd,
+    weekday: input.weekday,
+    startSlotIndex: input.startSlotIndex,
+    spanSlots,
+    startMinutes: input.startMinutes ?? null,
+    endMinutes: input.endMinutes ?? null,
+    allDay: input.allDay ?? null,
+    subjectKind: input.subjectKind,
+    subjectId: input.subjectId,
+    orphaned: input.startSlotIndex == null ? 1 : 0,
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: 'synced',
+  };
 }
 
 export type WeekScheduleView = {
@@ -210,7 +241,7 @@ async function hydrateAxisFromRemoteIfUnset(weekStartYmd: string): Promise<boole
 }
 
 /**
- * 将本地尚未上云的占用直连推到 frog-schedule REST。
+ * 冲刷历史 pending 残留（日常写已 server-first，不再新造 pending）。
  */
 async function pushPendingLocalPlacements(): Promise<number> {
   const pending = await listPendingSchedulePlacements();
@@ -218,8 +249,10 @@ async function pushPendingLocalPlacements(): Promise<number> {
   for (const p of pending) {
     if (p.syncStatus === 'pending_delete') {
       await pushFrogSchedulePlacement({ action: 'delete', id: p.id });
+      await markPlacementDeletedRemote(p.id);
     } else {
       await pushFrogSchedulePlacement({ action: 'upsert', placement: p });
+      await markPlacementSynced(p.id);
     }
     pushed += 1;
   }
@@ -409,8 +442,9 @@ export async function placeFrogOnSchedule(params: {
     assignYmd,
   });
 
-  // 先写本地占用并广播，避免指派接口挂起时页面一直不刷新
+  const id = createSchedulePlacementId();
   const input: SchedulePlacementInput = {
+    id,
     weekStartYmd: params.weekStartYmd,
     weekday: params.weekday,
     startSlotIndex: params.startSlotIndex,
@@ -418,6 +452,8 @@ export async function placeFrogOnSchedule(params: {
     subjectKind: params.subjectKind,
     subjectId: params.subjectId,
   };
+  const preview = buildLocalPlacementRow({ ...input, id });
+  await persistPlacementUpsertOnServer(preview);
   const row = await insertPlacement(input);
   notifyFrogScheduleChanged();
 
@@ -429,12 +465,16 @@ export async function placeFrogOnSchedule(params: {
       scheduleTime: { allDay: true },
     });
   } catch (err) {
+    try {
+      await persistPlacementDeleteOnServer(row.id);
+    } catch (delErr) {
+      console.warn('[schedule] 入格回滚远端删除失败', row.id, delErr);
+    }
     await softDeletePlacement(row.id);
     notifyFrogScheduleChanged();
     throw err;
   }
 
-  await pushPlacementUpsertBestEffort(row);
   notifyFrogScheduleChanged();
   return row;
 }
@@ -569,7 +609,9 @@ export async function placeFrogOnScheduleAt(params: {
     assignYmd,
   });
 
+  const id = createSchedulePlacementId();
   const input: SchedulePlacementInput = {
+    id,
     weekStartYmd: params.weekStartYmd,
     weekday: params.weekday,
     startSlotIndex: resolved.startSlotIndex,
@@ -580,6 +622,8 @@ export async function placeFrogOnScheduleAt(params: {
     subjectKind: params.subjectKind,
     subjectId: params.subjectId,
   };
+  const preview = buildLocalPlacementRow({ ...input, id });
+  await persistPlacementUpsertOnServer(preview);
   const row = await insertPlacement(input);
   notifyFrogScheduleChanged();
 
@@ -595,12 +639,16 @@ export async function placeFrogOnScheduleAt(params: {
       },
     });
   } catch (err) {
+    try {
+      await persistPlacementDeleteOnServer(row.id);
+    } catch (delErr) {
+      console.warn('[schedule] 入格回滚远端删除失败', row.id, delErr);
+    }
     await softDeletePlacement(row.id);
     notifyFrogScheduleChanged();
     throw err;
   }
 
-  await pushPlacementUpsertBestEffort(row);
   notifyFrogScheduleChanged();
   return row;
 }
@@ -667,6 +715,17 @@ export async function rematerializeOrphanedPlacement(params: {
     assignYmd: params.assignYmd,
   });
 
+  const nextRow: SchedulePlacementRow = {
+    ...placement,
+    weekStartYmd,
+    weekday,
+    startSlotIndex: params.startSlotIndex,
+    spanSlots: params.spanSlots,
+    orphaned: 0,
+    updatedAt: new Date().toISOString(),
+    syncStatus: 'synced',
+  };
+  await persistPlacementUpsertOnServer(nextRow);
   await updatePlacementSlots(placement.id, {
     weekStartYmd,
     weekday,
@@ -684,6 +743,21 @@ export async function rematerializeOrphanedPlacement(params: {
     });
   } catch (err) {
     // 回滚为未入格，避免「格内但未指派」；清残留分钟以免画进时间线
+    const rollback: SchedulePlacementRow = {
+      ...placement,
+      startSlotIndex: null,
+      orphaned: 1,
+      startMinutes: null,
+      endMinutes: null,
+      allDay: null,
+      updatedAt: new Date().toISOString(),
+      syncStatus: 'synced',
+    };
+    try {
+      await persistPlacementUpsertOnServer(rollback);
+    } catch (rbErr) {
+      console.warn('[schedule] 改派回滚远端失败', placement.id, rbErr);
+    }
     await updatePlacementSlots(placement.id, {
       weekStartYmd: placement.weekStartYmd,
       weekday: placement.weekday,
@@ -714,7 +788,6 @@ export async function rematerializeOrphanedPlacement(params: {
   }
 
   const row = (await getPlacementById(placement.id))!;
-  await pushPlacementUpsertBestEffort(row);
   notifyFrogScheduleChanged();
   return row;
 }
@@ -781,6 +854,20 @@ export async function rematerializeOrphanedPlacementAtMinutes(params: {
     assignYmd: params.assignYmd,
   });
 
+  const nextRow: SchedulePlacementRow = {
+    ...placement,
+    weekStartYmd,
+    weekday,
+    startSlotIndex: resolved.startSlotIndex,
+    spanSlots: resolved.spanSlots,
+    orphaned: 0,
+    startMinutes: resolved.startMinutes,
+    endMinutes: resolved.endMinutes,
+    allDay: resolved.allDay,
+    updatedAt: new Date().toISOString(),
+    syncStatus: 'synced',
+  };
+  await persistPlacementUpsertOnServer(nextRow);
   await updatePlacementSlots(placement.id, {
     weekStartYmd,
     weekday,
@@ -805,6 +892,21 @@ export async function rematerializeOrphanedPlacementAtMinutes(params: {
     });
   } catch (err) {
     // 回滚为未入格，避免「时段内但未指派」
+    const rollback: SchedulePlacementRow = {
+      ...placement,
+      startSlotIndex: null,
+      orphaned: 1,
+      startMinutes: null,
+      endMinutes: null,
+      allDay: null,
+      updatedAt: new Date().toISOString(),
+      syncStatus: 'synced',
+    };
+    try {
+      await persistPlacementUpsertOnServer(rollback);
+    } catch (rbErr) {
+      console.warn('[schedule] 改派回滚远端失败', placement.id, rbErr);
+    }
     await updatePlacementSlots(placement.id, {
       weekStartYmd: placement.weekStartYmd,
       weekday: placement.weekday,
@@ -834,7 +936,6 @@ export async function rematerializeOrphanedPlacementAtMinutes(params: {
   }
 
   const row = (await getPlacementById(placement.id))!;
-  await pushPlacementUpsertBestEffort(row);
   notifyFrogScheduleChanged();
   return row;
 }
@@ -852,8 +953,8 @@ export async function removePlacementSegment(
     throw new Error('过去日程不可编辑');
   }
 
+  await persistPlacementDeleteOnServer(placementId);
   await softDeletePlacement(placementId);
-  await apiPostFrogSchedulePlacement({ action: 'delete', id: placementId });
 
   const remain = await countSubjectPlacementsOnDay(
     placement.weekStartYmd,
@@ -888,8 +989,8 @@ export async function cancelAssignForPlacementDay(
     placement.subjectId,
   );
   for (const p of all) {
+    await persistPlacementDeleteOnServer(p.id);
     await softDeletePlacement(p.id);
-    await apiPostFrogSchedulePlacement({ action: 'delete', id: p.id });
   }
   await unassignSubjectDay(placement.subjectKind, placement.subjectId, assignYmd);
   notifyFrogScheduleChanged();
@@ -918,12 +1019,13 @@ export async function clearSubjectAssignDay(params: {
       params.subjectId,
     );
     for (const p of all) {
-      await softDeletePlacement(p.id);
       try {
-        await apiPostFrogSchedulePlacement({ action: 'delete', id: p.id });
+        await persistPlacementDeleteOnServer(p.id);
       } catch (err) {
         console.warn('[frog-schedule] 删除占用远端失败', p.id, err);
+        continue;
       }
+      await softDeletePlacement(p.id);
     }
   }
 
@@ -978,6 +1080,8 @@ export async function saveScheduleAxisWithRemap(
     next.slotHours !== oldAxis.slotHours ||
     !breaksEqual(next.breaks, oldAxis.breaks);
 
+  const touchedPlacementIds: string[] = [];
+
   if (axisChanged) {
     // 按绝对时间（或旧格派生）重映射到新轴；落在范围外 / 跨 break → 未入格（不阻塞保存）
     const byWeek = new Map<string, typeof editablePlacements>();
@@ -999,6 +1103,7 @@ export async function saveScheduleAxisWithRemap(
               endMinutes: null,
               allDay: null,
             });
+            touchedPlacementIds.push(r.placementId);
           } else if (r.nextStartSlotIndex != null) {
             remappedCount += 1;
             await updatePlacementSlots(r.placementId, {
@@ -1006,6 +1111,7 @@ export async function saveScheduleAxisWithRemap(
               spanSlots: r.nextSpanSlots,
               orphaned: false,
             });
+            touchedPlacementIds.push(r.placementId);
           }
         }
         continue;
@@ -1026,6 +1132,7 @@ export async function saveScheduleAxisWithRemap(
             endMinutes: null,
             allDay: null,
           });
+          touchedPlacementIds.push(r.placementId);
         } else if (r.nextStartSlotIndex != null) {
           remappedCount += 1;
           if (__DEV__ && r.reason) {
@@ -1045,13 +1152,29 @@ export async function saveScheduleAxisWithRemap(
             endMinutes: r.endMinutes,
             allDay: r.allDay,
           });
+          touchedPlacementIds.push(r.placementId);
         }
       }
     }
   }
 
+  // server-first：重映射后的占用先上云，再落轴（app_settings 本身已 server-first）
+  for (const pid of [...new Set(touchedPlacementIds)]) {
+    const row = await getPlacementById(pid);
+    if (!row) continue;
+    try {
+      await persistPlacementUpsertOnServer(row);
+    } catch (err) {
+      console.warn('[schedule] 轴重映射占用上云失败', pid, err);
+    }
+  }
+
   const axis = await saveScheduleAxisSettingsLocal(next);
-  void apiSaveFrogScheduleAxis(axis).catch(() => undefined);
+  try {
+    await apiSaveFrogScheduleAxis(axis);
+  } catch (err) {
+    throw formatServerFirstWriteError('课表时间轴', err);
+  }
 
   const orphans = await listOrphanedPlacements();
   notifyFrogScheduleChanged();
@@ -1099,7 +1222,15 @@ export async function copyPreviousWeekToThisWeek(params: {
 
   let overwritten = 0;
   if (existing.length > 0 && params.overwrite) {
-    overwritten = await softDeletePlacementsForWeek(params.thisWeekStartYmd);
+    for (const p of existing) {
+      try {
+        await persistPlacementDeleteOnServer(p.id);
+      } catch (err) {
+        console.warn('[frog-schedule] copy-week 覆盖删除远端失败', p.id, err);
+      }
+      await softDeletePlacement(p.id);
+      overwritten += 1;
+    }
   }
 
   const skipped: CopyWeekResult['skipped'] = [];

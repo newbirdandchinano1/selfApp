@@ -524,8 +524,8 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
               icon="sync"
               tone="pine"
               title="同步残留"
-              hint="上传本机历史 pending（日常保存已服务器优先）"
-              status={pendingResidualBusy ? '正在上传残留…' : pendingResidualStatus}
+              hint="按服务器优先清历史 pending（有则覆盖，无则丢弃）"
+              status={pendingResidualBusy ? '正在按服务器对齐…' : pendingResidualStatus}
               busy={pendingResidualBusy}
               onPress={requestPendingResidualFlush}
               disabled={cloudOpBusy}

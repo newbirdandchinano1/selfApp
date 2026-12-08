@@ -459,12 +459,15 @@ export async function initDatabase() {
               `INSERT INTO habit_check_ins (
                 id, habit_id, record_date, count,
                 created_at, updated_at, sync_status
-              ) VALUES (?, ?, ?, ?, datetime('now'), datetime('now'), 'pending_create')
+              ) VALUES (?, ?, ?, ?, datetime('now'), datetime('now'), 'synced')
               ON CONFLICT(habit_id, record_date) DO UPDATE SET
                 id = excluded.id,
                 count = excluded.count,
                 updated_at = datetime('now'),
-                sync_status = CASE WHEN habit_check_ins.sync_status = 'synced' THEN 'pending_update' ELSE habit_check_ins.sync_status END`,
+                sync_status = CASE
+                  WHEN habit_check_ins.sync_status = 'pending_delete' THEN 'pending_delete'
+                  ELSE habit_check_ins.sync_status
+                END`,
               [rid, h.id, ymd, cnt]
             );
           }
@@ -472,8 +475,7 @@ export async function initDatabase() {
         delete parsed.checkIns;
         const nextExtra = JSON.stringify(parsed);
         await db.runAsync(
-          `UPDATE habits SET extra_data = ?, updated_at = datetime('now'),
-            sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
+          `UPDATE habits SET extra_data = ?, updated_at = datetime('now')
           WHERE id = ?`,
           [nextExtra === '{}' ? null : nextExtra, h.id]
         );
@@ -507,8 +509,7 @@ export async function initDatabase() {
       await db.runAsync(
         `UPDATE cash_flow_profile
          SET necessary_expenses = 0, unnecessary_expenses = 0, target_passive_income = 0,
-             updated_at = datetime('now'),
-             sync_status = CASE WHEN sync_status = 'synced' THEN 'pending_update' ELSE sync_status END
+             updated_at = datetime('now')
          WHERE id = 'default'
            AND necessary_expenses = 4000
            AND unnecessary_expenses = 1500

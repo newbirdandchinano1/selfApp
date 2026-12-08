@@ -215,7 +215,12 @@ export function mergeExistingLocalRowOnApiSync(
     }
   }
 
-  if (table === 'habit_check_ins' && existing.sync_status !== 'pending_delete') {
+  // overwritePending（hydrate / 清债）时必须吃服务器 count，禁止本地更高次数盖住权威。
+  if (
+    !opts?.overwritePending &&
+    table === 'habit_check_ins' &&
+    existing.sync_status !== 'pending_delete'
+  ) {
     const localCount = Math.max(0, Math.floor(Number(existing.count) || 0));
     const apiCount = Math.max(0, Math.floor(Number(obj.count) || 0));
     if (localCount > apiCount) {

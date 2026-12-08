@@ -141,13 +141,13 @@ async function realignLocalHabitCheckInId(localId: string, serverId: string): Pr
           mergedCount !== Math.max(0, Math.floor(Number(existingServerRow.count) || 0)) ||
           existingServerRow.sync_status === 'pending_delete';
         if (needsUpdate) {
+          // 合并计数留给后续 upsertHabitCheckInRowToApi 上云；本地不造 pending
           await db.runAsync(
             `UPDATE habit_check_ins
               SET count = ?,
                   updated_at = datetime('now'),
                   sync_status = CASE
-                    WHEN sync_status = 'pending_delete' THEN 'pending_update'
-                    WHEN sync_status = 'synced' THEN 'pending_update'
+                    WHEN sync_status = 'pending_delete' THEN 'synced'
                     ELSE sync_status
                   END
               WHERE id = ?`,

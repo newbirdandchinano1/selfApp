@@ -70,7 +70,6 @@ export function ProgressCountersField({
   surfaceLowest,
 }: ProgressCountersFieldProps) {
   const [addOpen, setAddOpen] = useState(false);
-  const [draftTitle, setDraftTitle] = useState('计数目标');
   const [draftTarget, setDraftTarget] = useState(3);
   const [draftCurrent, setDraftCurrent] = useState(0);
   const [draftUnit, setDraftUnit] = useState('次');
@@ -78,7 +77,6 @@ export function ProgressCountersField({
 
   const openAddSheet = useCallback(() => {
     if (disabled) return;
-    setDraftTitle('计数目标');
     setDraftTarget(3);
     setDraftCurrent(0);
     setDraftUnit('次');
@@ -363,8 +361,6 @@ export function ProgressCountersField({
         onClose={handleAddSheetClose}
         accessibilityLabel="关闭添加计数目标">
         <AddCounterSheetBody
-          draftTitle={draftTitle}
-          setDraftTitle={setDraftTitle}
           draftTarget={draftTarget}
           setDraftTarget={setDraftTarget}
           draftCurrent={draftCurrent}
@@ -382,7 +378,7 @@ export function ProgressCountersField({
             onChange([
               ...counters,
               createEmptyProgressCounter({
-                title: draftTitle.trim() || '计数目标',
+                title: '计数目标',
                 target: draftTarget,
                 current: draftCurrent,
                 unit: draftUnit.trim() || '次',
@@ -398,8 +394,6 @@ export function ProgressCountersField({
 }
 
 function AddCounterSheetBody({
-  draftTitle,
-  setDraftTitle,
   draftTarget,
   setDraftTarget,
   draftCurrent,
@@ -415,8 +409,6 @@ function AddCounterSheetBody({
   surfaceLowest,
   onConfirm,
 }: {
-  draftTitle: string;
-  setDraftTitle: (v: string) => void;
   draftTarget: number;
   setDraftTarget: (v: number) => void;
   draftCurrent: number;
@@ -449,23 +441,6 @@ function AddCounterSheetBody({
         </Pressable>
       </View>
       <Text style={[styles.help, { color: outline }]}>设定目标、已完成次数与单位，确认后加入推进列表。</Text>
-
-      <View style={styles.sheetField}>
-        <Text style={[styles.metaLab, { color: outline }]}>名称</Text>
-        <TextInput
-          value={draftTitle}
-          onChangeText={setDraftTitle}
-          placeholder="计数目标"
-          placeholderTextColor={placeholderColor}
-          returnKeyType="done"
-          blurOnSubmit
-          onSubmitEditing={Keyboard.dismiss}
-          style={[
-            styles.titleInput,
-            { color: textColor, borderColor: placeholderColor, backgroundColor: surfaceLowest },
-          ]}
-        />
-      </View>
 
       <View style={styles.metaRow}>
         <Text style={[styles.metaLab, { color: outline }]}>目标</Text>
@@ -647,15 +622,6 @@ const styles = StyleSheet.create({
   sheetBody: { gap: 10, paddingBottom: 4 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sheetTitle: { fontSize: 16, fontWeight: '800' },
-  sheetField: { gap: 6 },
-  titleInput: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 14,
-    fontWeight: '600',
-  },
   confirmBtn: { marginTop: 4, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   confirmBtnText: { color: '#fff', fontSize: 15, fontWeight: '800' },
   list: { gap: 8 },

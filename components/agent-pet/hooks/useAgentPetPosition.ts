@@ -71,7 +71,9 @@ export function useAgentPetPosition(opts: {
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = Dimensions.get('window');
 
-  const x = useSharedValue(winW - AGENT_PET_SIZE - EDGE_PAD);
+  const hasPeekArt = !!opts.hasPeekArt;
+  // 默认右侧扒边，水合后再按偏好/存档校正
+  const x = useSharedValue(peekXForSide('right', winW, hasPeekArt));
   const y = useSharedValue(Math.max(insets.top + 120, winH * 0.42));
   const dragging = useSharedValue(0);
   const ready = useSharedValue(0);
@@ -89,8 +91,6 @@ export function useAgentPetPosition(opts: {
   const persist = React.useCallback((pos: AgentPetPosition) => {
     void saveAgentPetPosition(pos);
   }, []);
-
-  const hasPeekArt = !!opts.hasPeekArt;
 
   const applyModeX = React.useCallback(
     (nextMode: AgentPetDockMode, nextSide: AgentPetSide, animated: boolean) => {
@@ -117,8 +117,10 @@ export function useAgentPetPosition(opts: {
       const nextY = clamp(saved?.y ?? winH * 0.42, minY, maxY);
       y.value = nextY;
       setSide(nextSide);
-      const initialMode: AgentPetDockMode =
-        opts.peeked || saved?.peeked ? 'peek' : 'free';
+      // 有存档用存档；无存档跟业务默认（现为侧边扒边）
+      const initialPeek =
+        typeof saved?.peeked === 'boolean' ? saved.peeked : opts.peeked;
+      const initialMode: AgentPetDockMode = initialPeek ? 'peek' : 'free';
       applyModeX(initialMode, nextSide, false);
       ready.value = 1;
       setHydrated(true);

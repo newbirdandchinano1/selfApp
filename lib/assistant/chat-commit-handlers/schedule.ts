@@ -3,7 +3,7 @@
  */
 
 import type { ChatCommitHandler, ChatCommitHandlerResult } from '@/lib/assistant/chat-commit';
-import { draftNumber, draftString, fail, ok, requestPushPending } from './shared';
+import { draftNumber, draftString, fail, ok } from './shared';
 
 function mondayOfYmd(ymd: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd.trim());
@@ -45,20 +45,37 @@ export async function commitSchedulePlacement(
     draftString(draft, 'placement_id') || draftString(draft, 'id');
 
   if (placementId) {
-    const { updatePlacementSlots } = await import(
+    const { getPlacementById, updatePlacementSlots } = await import(
       '@/lib/repositories/schedule/schedule-store'
     );
+    const { apiPostFrogSchedulePlacement } = await import('@/lib/tasks/schedule-api');
+    const existing = await getPlacementById(placementId);
+    if (!existing) return fail('not_found', '日程放置不存在');
     const startSlot =
       draftNumber(draft, 'start_slot_index') ?? draftNumber(draft, 'startSlotIndex');
     const span = draftNumber(draft, 'span_slots') ?? draftNumber(draft, 'spanSlots') ?? 1;
+    const nextStart = startSlot == null ? null : Math.max(0, Math.round(startSlot));
+    const nextSpan = Math.max(1, Math.round(span));
+    const weekStartYmd = draftString(draft, 'week_start_ymd') || existing.weekStartYmd;
+    const weekday = draftNumber(draft, 'weekday') ?? existing.weekday;
+    const preview = {
+      ...existing,
+      weekStartYmd,
+      weekday,
+      startSlotIndex: nextStart,
+      spanSlots: nextSpan,
+      orphaned: 0 as const,
+      updatedAt: new Date().toISOString(),
+      syncStatus: 'synced' as const,
+    };
+    await apiPostFrogSchedulePlacement({ action: 'upsert', placement: preview });
     await updatePlacementSlots(placementId, {
-      startSlotIndex: startSlot == null ? null : Math.max(0, Math.round(startSlot)),
-      spanSlots: Math.max(1, Math.round(span)),
+      startSlotIndex: nextStart,
+      spanSlots: nextSpan,
       orphaned: false,
-      weekStartYmd: draftString(draft, 'week_start_ymd') || undefined,
-      weekday: draftNumber(draft, 'weekday') ?? undefined,
+      weekStartYmd,
+      weekday,
     });
-    await requestPushPending();
     return ok(placementId, '已更新日程放置');
   }
 
@@ -136,7 +153,6 @@ export async function commitSchedulePlacement(
       logicalTodayYmd: logicalToday,
       allDay: false,
     });
-    await requestPushPending();
     return ok(row.id, `已将日程放到 ${ymd}`);
   }
 
@@ -150,7 +166,6 @@ export async function commitSchedulePlacement(
     subjectId,
     logicalTodayYmd: logicalToday,
   });
-  await requestPushPending();
   return ok(row.id, `已将日程放到 ${ymd}`);
 }
 

@@ -36,7 +36,8 @@ function thinkingToVisual(t: AgentThinkingState | null): AgentPetVisualState {
 }
 
 export function useAgentPet() {
-  const [peeked, setPeeked] = React.useState(false);
+  /** 默认侧边扒边；水合后以本地偏好为准 */
+  const [peeked, setPeeked] = React.useState(true);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [visualOverride, setVisualOverride] = React.useState<AgentPetVisualState | null>(
     null,

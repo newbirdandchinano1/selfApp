@@ -265,6 +265,7 @@ export function InboxArchiveSectionHeader({
 export function InboxArchiveProjectCard({
   project,
   progress,
+  overallProgressRatio = null,
   todayYmd,
   tf,
   isDark,
@@ -273,6 +274,8 @@ export function InboxArchiveProjectCard({
 }: {
   project: ProjectRow;
   progress: { total: number; done: number; ratio: number };
+  /** 项目总进度（计数轨 + 子任务）；无可计入轨时为 null */
+  overallProgressRatio?: number | null;
   todayYmd: string;
   tf: TaskFoldPalette;
   isDark: boolean;
@@ -284,7 +287,9 @@ export function InboxArchiveProjectCard({
   const daysLeft = getInboxRetentionDaysLeft(project, todayYmd);
   const entered = inboxEnteredYmd(project);
   const ago = formatRelativeDaysAgo(entered, todayYmd);
-  const ratioPct = Math.round(Math.max(0, Math.min(1, progress.ratio)) * 100);
+  const displayRatio = overallProgressRatio ?? (progress.total > 0 ? progress.ratio : null);
+  const ratioPct =
+    displayRatio != null ? Math.round(Math.max(0, Math.min(1, displayRatio)) * 100) : null;
   const statusLabel = abandoned ? '已放弃' : '已完成';
   const footLeft = abandoned
     ? daysLeft <= 0
@@ -361,7 +366,7 @@ export function InboxArchiveProjectCard({
         {progress.total > 0 ? `　·　任务 ${progress.done}/${progress.total}` : ''}
       </Text>
 
-      {progress.total > 0 ? (
+      {ratioPct != null ? (
         <View style={[styles.bar, { backgroundColor: c.track }]}>
           <View
             style={[

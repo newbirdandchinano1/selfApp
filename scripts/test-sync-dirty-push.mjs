@@ -101,6 +101,14 @@ check(
     /假 pending|pending_create/.test(apply),
 );
 
+const bootstrap = read('lib/sync-bootstrap.ts');
+check(
+  'bootstrap 快照首次 INSERT 必须带 sync_status=synced（勿只写在 DO UPDATE）',
+  /const insertKeys = \[\.\.\.keys, 'sync_status'\]/.test(bootstrap) &&
+    /'synced'/.test(bootstrap) &&
+    /假 pending|pending_create/.test(bootstrap),
+);
+
 const core = read('lib/sync-apply-core.ts');
 check('bootstrap 快照不再因 pending 跳过',
   /export function shouldSkipSnapshotRow/.test(core) &&
@@ -155,9 +163,10 @@ check(
 
 const pendingFlush = read('lib/pending-flush-gate.ts');
 check(
-  '手动清债推送后会 adopt 服务器行收敛残留',
-  /adoptServerRowsForLeftoverPending/.test(pendingFlush) &&
-    /overwritePending:\s*true/.test(pendingFlush),
+  '手动清债按服务器优先 adopt（不再上传 pending）',
+  /adoptServerAuthorityForPending/.test(pendingFlush) &&
+    /APPLY_SERVER/.test(pendingFlush) &&
+    !/flushApiDirtyTablesNow/.test(pendingFlush),
 );
 
 const projectRepo = read('lib/repositories/projects/project.ts');

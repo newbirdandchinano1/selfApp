@@ -1,6 +1,6 @@
 /**
  * 桌宠 peek / 位置持久化（本地，不同步）。
- * 历史 visible=false 迁移为 peeked=true（藏边露头，不再整宠消失）。
+ * 默认侧边扒边（peeked=true）；历史 visible=false 迁移为 peeked=true（藏边露头，不再整宠消失）。
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -51,6 +51,10 @@ export async function loadAgentPetPeeked(): Promise<boolean> {
   await migrateLegacyVisibleToPeeked();
   try {
     const raw = await AsyncStorage.getItem(PEEKED_KEY);
+    if (raw === '0' || raw === 'false') {
+      peekedCache = false;
+      return false;
+    }
     if (raw === '1' || raw === 'true') {
       peekedCache = true;
       return true;
@@ -58,8 +62,9 @@ export async function loadAgentPetPeeked(): Promise<boolean> {
   } catch {
     /* ignore */
   }
-  peekedCache = false;
-  return false;
+  // 未写过偏好：默认侧边扒边
+  peekedCache = true;
+  return true;
 }
 
 export async function setAgentPetPeeked(peeked: boolean): Promise<void> {
