@@ -13,15 +13,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
 import type { InitialSyncProgress } from '@/lib/api-initial-sync';
-import { hideNativeSplashWithRetry } from '@/lib/splash-hide';
+import {
+  hideNativeSplashWithRetry,
+  isNativeSplashConfirmedHidden,
+} from '@/lib/splash-hide';
 
 /** 有本地库时只保留短品牌曝光；长等待留给真正未就绪的 exitReady */
 const MIN_SPLASH_MS = 600;
-const FADE_OUT_MS = 280;
+/** 白底淡出（图已先卸掉，避免半透明彩图叠在首页下半） */
+const WHITE_FADE_MS = 160;
 /** 原生 Splash 兜底隐藏：避免 onLayout 未触发时一直盖住 JS 文案/重试 */
 const NATIVE_SPLASH_FALLBACK_HIDE_MS = 800;
-/** 淡出回调丢失时强制卸掉，避免半透明开屏图残在主界面上 */
-const FINISH_FORCE_MS = FADE_OUT_MS + 120;
+/** 等原生 hide 确认的最长等待，超时仍用白底盖住再卸 */
+const NATIVE_HIDE_WAIT_MS = 900;
+/** 收尾兜底，防止回调丢失 */
+const FINISH_FORCE_MS = NATIVE_HIDE_WAIT_MS + WHITE_FADE_MS + 200;
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -56,8 +62,10 @@ function formatSyncProgress(progress: InitialSyncProgress | null | undefined): s
  * 打包后原生层会盖住 JS，必须尽快 hideAsync，
  * 否则标题、同步文案和重试按钮都看不见。
  *
- * 注意：不要用 expo-image + 父级 opacity(native driver) 淡出——
- * 部分机型上图不跟透明，主界面会留下开屏图下半彩色残影。
+ * 退出时序（修「首页上半正常、下半彩图残约 1 秒」）：
+ * 1) 立刻卸掉 start.png（上白下彩，半透明时下半最显眼）
+ * 2) 白底继续盖住主树，并等到原生 splash 确认 hide
+ * 3) 再淡出/卸掉白底 —— 禁止带着彩图做整层 opacity 淡出
  */
 export function AppSplashScreen({
   exitReady,
@@ -73,13 +81,14 @@ export function AppSplashScreen({
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(true);
   const [fading, setFading] = useState(false);
+  /** 退出开始后立刻 false，避免彩图半透明叠在首页 */
+  const [showBrandArt, setShowBrandArt] = useState(true);
   const mountTimeRef = useRef(Date.now());
   const hasFinishedRef = useRef(false);
   const completedRef = useRef(false);
   const fadeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const forceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const nativeHiddenRef = useRef(false);
   const shellOpacity = useRef(new Animated.Value(1)).current;
   const { enabled: reduceMotion, ready: motionReady } = useReducedMotionState();
 
@@ -90,9 +99,7 @@ export function AppSplashScreen({
   const busyActionLabel = primaryActionLabel === '进入应用' ? '正在进入…' : '正在重试…';
 
   const hideNativeSplash = useCallback(() => {
-    // 允许多次触发：iPad 生产包上单次 hideAsync 常无效，需重试
     void hideNativeSplashWithRetry();
-    nativeHiddenRef.current = true;
   }, []);
 
   const completeFinish = useCallback(() => {
@@ -102,9 +109,11 @@ export function AppSplashScreen({
       clearTimeout(forceTimerRef.current);
       forceTimerRef.current = null;
     }
+    fadeAnimRef.current?.stop();
     fadeAnimRef.current = null;
     hideNativeSplash();
     shellOpacity.setValue(0);
+    setShowBrandArt(false);
     setVisible(false);
     onFinishRef.current();
   }, [hideNativeSplash, shellOpacity]);
@@ -128,32 +137,48 @@ export function AppSplashScreen({
       if (cancelled || hasFinishedRef.current) return;
       hasFinishedRef.current = true;
       setFading(true);
+      // 关键：先卸彩图+文案，只留白底盖住主树（上白下彩图半透明时下半最明显）
+      setShowBrandArt(false);
       hideNativeSplash();
 
       forceTimerRef.current = setTimeout(() => {
         completeFinish();
       }, FINISH_FORCE_MS);
 
-      if (reduceMotion) {
-        completeFinish();
-        return;
-      }
+      void (async () => {
+        const nativeAlreadyGone = isNativeSplashConfirmedHidden();
+        if (!nativeAlreadyGone) {
+          // 白底必须不透明盖住，直到原生层确认消失；否则白底一淡，底下彩图又露下半
+          await Promise.race([
+            hideNativeSplashWithRetry({ attempts: 18, intervalMs: 50 }),
+            new Promise<boolean>((resolve) =>
+              setTimeout(() => resolve(isNativeSplashConfirmedHidden()), NATIVE_HIDE_WAIT_MS),
+            ),
+          ]);
+        }
+        if (cancelled || completedRef.current) return;
 
-      const anim = Animated.timing(shellOpacity, {
-        toValue: 0,
-        duration: FADE_OUT_MS,
-        easing: Easing.in(Easing.cubic),
-        // JS driver：保证 RN Image 随父级透明度一起消失，避免 native 合成残影
-        useNativeDriver: false,
-      });
-      fadeAnimRef.current = anim;
-      anim.start(() => {
-        fadeAnimRef.current = null;
-        completeFinish();
-      });
+        // 原生曾未确认：直接卸白底，避免再淡出透出残留
+        if (reduceMotion || !nativeAlreadyGone) {
+          completeFinish();
+          return;
+        }
+
+        const anim = Animated.timing(shellOpacity, {
+          toValue: 0,
+          duration: WHITE_FADE_MS,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        });
+        fadeAnimRef.current = anim;
+        anim.start(() => {
+          fadeAnimRef.current = null;
+          completeFinish();
+        });
+      })();
     };
 
-    // 主树刚挂在开屏下方时，先等两帧让骨架/首屏 paint，再淡出，避免露黑/白底
+    // 主树刚挂在开屏下方时，先等两帧让骨架/首屏 paint，再退出
     const timer = setTimeout(() => {
       if (cancelled || !motionReady || hasFinishedRef.current) return;
       settleRaf1 = requestAnimationFrame(() => {
@@ -168,7 +193,6 @@ export function AppSplashScreen({
       clearTimeout(timer);
       if (settleRaf1) cancelAnimationFrame(settleRaf1);
       if (settleRaf2) cancelAnimationFrame(settleRaf2);
-      // 已开始淡出时不中断：由 completeFinish / 强制超时收尾，避免半透明残影
     };
   }, [completeFinish, exitReady, hideNativeSplash, motionReady, reduceMotion, shellOpacity]);
 
@@ -194,25 +218,31 @@ export function AppSplashScreen({
       onLayout={hideNativeSplash}
       pointerEvents={fading ? 'none' : 'auto'}
     >
-      <View style={styles.imageWrap}>
-        <Image
-          source={require('../assets/images/start.png')}
-          style={styles.image}
-          resizeMode="cover"
-        />
-      </View>
+      {showBrandArt ? (
+        <View style={styles.imageWrap}>
+          <Image
+            source={require('../assets/images/start.png')}
+            style={styles.image}
+            resizeMode="cover"
+          />
+        </View>
+      ) : (
+        <View style={styles.imageWrap} />
+      )}
 
-      <View
-        style={[
-          styles.footer,
-          {
-            paddingBottom: Math.max(insets.bottom, 28),
-          },
-        ]}
-      >
-        <Text style={styles.appName}>小郑的自我修养</Text>
-        {syncStatusText ? <Text style={styles.syncStatus}>{syncStatusText}</Text> : null}
-      </View>
+      {showBrandArt ? (
+        <View
+          style={[
+            styles.footer,
+            {
+              paddingBottom: Math.max(insets.bottom, 28),
+            },
+          ]}
+        >
+          <Text style={styles.appName}>小郑的自我修养</Text>
+          {syncStatusText ? <Text style={styles.syncStatus}>{syncStatusText}</Text> : null}
+        </View>
+      ) : null}
 
       {dbError ? (
         <View
