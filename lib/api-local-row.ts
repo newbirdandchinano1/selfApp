@@ -46,15 +46,21 @@ export async function ensureLocalRowForWrite<T extends Record<string, unknown>>(
   const local = await readLocalRowForWrite<T>(table, pkValue);
   if (local) return local;
 
+  const pk = pkValue.trim();
+  if (!pk) return null;
+
+  const { isApiRecordKnownMissing } = await import('@/lib/api-record-missing-cache');
+  if (isApiRecordKnownMissing(table, pk)) return null;
+
   const { fetchApiRecordByPk } = await import('@/lib/api-read');
-  const fromApi = await fetchApiRecordByPk<T>(table, pkValue);
+  const fromApi = await fetchApiRecordByPk<T>(table, pk);
   if (!fromApi) return null;
 
   const { seedApiRowToLocalForWrite } = await import('@/lib/api-local-row-seed');
   const seeded = await seedApiRowToLocalForWrite(table, fromApi as Record<string, unknown>);
   if (!seeded) return null;
 
-  return readLocalRowForWrite<T>(table, pkValue);
+  return readLocalRowForWrite<T>(table, pk);
 }
 
 /** 写入前确认本地 SQLite 中已有该行（外键 INSERT 依赖此条件）。 */

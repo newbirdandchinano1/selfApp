@@ -1,6 +1,8 @@
 import type { TextStyle, ViewStyle } from 'react-native';
 
-/** 心愿匣语义色板（浅色为设计稿基准；深色与首页夜间配色同一暖棕家族） */
+import { BRAND_PAPER_DARK } from '@/constants/brand-shared';
+
+/** 心愿匣语义色板（浅色为设计稿基准；深色纸底与全局夜间主题同源） */
 export type WishBoxPalette = {
   bg: string;
   card: string;
@@ -107,9 +109,9 @@ export const WishBoxColors: WishBoxPalette = {
   onInkSoft: 'rgba(255,255,255,0.7)',
 };
 
-/** 深色：沿用首页心愿匣夜间暖棕，避免子页面回到白卡 */
+/** 深色：纸底跟全局夜间主题；卡面仍用暖棕，避免子页面回到白卡 */
 export const WishBoxColorsDark: WishBoxPalette = {
-  bg: '#0F172A',
+  bg: BRAND_PAPER_DARK,
   card: '#4A3E37',
   cardLocked: '#3F362F',
   ink: '#F7EDE3',
@@ -130,7 +132,7 @@ export const WishBoxColorsDark: WishBoxPalette = {
   sheet: '#3A302A',
   coin: '#FFC178',
   once: '#FFC178',
-  overlay: 'rgba(8,10,18,0.62)',
+  overlay: 'rgba(8,12,10,0.62)',
   balance: '#F06540',
   danger: '#FF7A66',
   dangerSoft: 'rgba(255,122,102,0.16)',
@@ -151,13 +153,13 @@ export const WishBoxColorsDark: WishBoxPalette = {
   tip: '#49382E',
   tipLine: '#A87854',
   totalLabel: '#E2C3AD',
-  footer: 'rgba(15,23,42,0.94)',
+  footer: 'rgba(18,26,22,0.94)',
   switchKnob: '#F7EDE3',
-  successBg: '#141C2E',
-  successBgTop: '#1B2233',
-  successBgMid: '#221A1B',
-  onInk: '#0F172A',
-  onInkSoft: 'rgba(15,23,42,0.65)',
+  successBg: BRAND_PAPER_DARK,
+  successBgTop: '#161F1B',
+  successBgMid: '#1A1816',
+  onInk: BRAND_PAPER_DARK,
+  onInkSoft: 'rgba(18,26,22,0.65)',
 };
 
 export function getWishBoxPalette(isDark: boolean): WishBoxPalette {

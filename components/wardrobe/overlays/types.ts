@@ -84,12 +84,6 @@ export type WardrobeSheetProps = {
   onEditItem?: (id: string) => void;
   onDeleteItem?: (id: string) => void;
   onCreateOutfit?: (seedItemIds?: string[]) => void;
-  /** 单品详情：AI 用它出一套 */
-  onSuggestOutfitFromItem?: (itemId: string) => void;
-  /** 单品详情：库内找相似 */
-  onFindSimilarItem?: (itemId: string) => void;
-  /** 穿搭统计：闲置洞察 */
-  onIdleInsights?: () => void;
   onEditOutfit?: (id: string) => void;
   onDeleteOutfit?: (id: string) => void;
   onCreateCategory?: () => void;

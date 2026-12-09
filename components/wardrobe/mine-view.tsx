@@ -43,8 +43,6 @@ export type MineViewProps = {
   refreshControl?: React.ReactElement<RefreshControlProps>;
   onSeason: (season: SeasonFilter) => void;
   onOpenSheet: (key: string) => void;
-  /** 使用率区 → 闲置洞察 */
-  onIdleInsights?: () => void;
 };
 
 const FALLBACK_SWATCHES = ['#C4B398', '#839A76', '#8FAFBB', '#BF8E62', '#A89B8C', '#9AA7B5'] as const;
@@ -164,7 +162,6 @@ export const MineView = memo(function MineView({
   refreshControl,
   onSeason,
   onOpenSheet,
-  onIdleInsights,
 }: MineViewProps) {
   void _categories;
   const { w } = useWardrobeTheme();
@@ -241,12 +238,7 @@ export const MineView = memo(function MineView({
       </FoldRiseIn>
 
       <FoldRiseIn animate={animate} index={3} fromY={16}>
-        <Pressable
-          style={styles.usageCard}
-          onPress={onIdleInsights}
-          disabled={!onIdleInsights}
-          accessibilityRole={onIdleInsights ? 'button' : undefined}
-          accessibilityLabel="闲置洞察">
+        <View style={styles.usageCard} accessibilityLabel="衣橱使用率">
           <UsageRing percent={usagePercent} size={66} gradient={false} animate={animate} />
           <View style={styles.useCopy}>
             <View style={styles.kickerRow}>
@@ -256,7 +248,6 @@ export const MineView = memo(function MineView({
             <Text style={styles.useTitle}>衣橱使用率 {usagePercent}%</Text>
             <Text style={styles.useNote}>
               本月穿过 {wornThisMonth} 件 · {neverWorn} 件仍在等待第一次出场
-              {onIdleInsights ? ' · 点按闲置洞察' : ''}
             </Text>
             <View style={styles.useBars}>
               {sparkHeights.map((h, i) => (
@@ -273,7 +264,7 @@ export const MineView = memo(function MineView({
               ))}
             </View>
           </View>
-        </Pressable>
+        </View>
       </FoldRiseIn>
 
       <FoldRiseIn animate={animate} index={4} fromY={16}>
@@ -498,8 +489,8 @@ function createStyles(w: WardrobePalette) {
   },
   useNote: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 7.5,
-    lineHeight: 12,
+    fontSize: 14,
+    lineHeight: 20,
     color: 'rgba(245,240,227,0.55)',
   },
   useBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 18, marginTop: 7 },
@@ -515,14 +506,14 @@ function createStyles(w: WardrobePalette) {
   ccHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 9 },
   ccTitle: {
     fontFamily: wardrobeFonts.sansSemiBold,
-    fontSize: 10,
-    letterSpacing: wardrobeEm(0.04, 10),
+    fontSize: 14,
+    letterSpacing: wardrobeEm(0.04, 14),
     color: w.ink2,
   },
   ccMeta: {
     fontFamily: wardrobeFonts.mono,
-    fontSize: 6,
-    letterSpacing: wardrobeEm(0.12, 6),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.12, 11),
     color: w.muted,
   },
   colorBar: { flexDirection: 'row', height: 12, borderRadius: 999, overflow: 'hidden', gap: 2 },
@@ -531,15 +522,15 @@ function createStyles(w: WardrobePalette) {
   legendDot: { width: 5, height: 5, borderRadius: 3 },
   legendText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 6.5,
+    fontSize: 11,
     color: w.muted,
-    letterSpacing: wardrobeEm(0.03, 6.5),
+    letterSpacing: wardrobeEm(0.03, 11),
   },
   colorEmpty: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 7.5,
+    fontSize: 11,
     color: w.muted,
-    letterSpacing: wardrobeEm(0.02, 7.5),
+    letterSpacing: wardrobeEm(0.02, 11),
   },
   seasonCard: {
     marginTop: 11,
@@ -555,16 +546,16 @@ function createStyles(w: WardrobePalette) {
   },
   seasonTitle: {
     fontFamily: wardrobeFonts.sansSemiBold,
-    fontSize: 10,
-    letterSpacing: wardrobeEm(0.03, 10),
+    fontSize: 14,
+    letterSpacing: wardrobeEm(0.03, 14),
     color: w.ink2,
   },
   seasonNote: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 6.5,
+    fontSize: 11,
     color: w.muted,
     marginTop: 2,
-    letterSpacing: wardrobeEm(0.02, 6.5),
+    letterSpacing: wardrobeEm(0.02, 11),
   },
   segmented: {
     flexDirection: 'row',
@@ -585,8 +576,8 @@ function createStyles(w: WardrobePalette) {
   },
   segText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 7,
-    letterSpacing: wardrobeEm(0.02, 7),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.02, 11),
     color: w.muted,
   },
   segTextActive: { color: w.pine, fontFamily: wardrobeFonts.sansSemiBold },
@@ -615,9 +606,9 @@ function createStyles(w: WardrobePalette) {
   },
   ghostPillText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8,
+    fontSize: 12,
     color: w.ink3,
-    letterSpacing: wardrobeEm(0.06, 8),
+    letterSpacing: wardrobeEm(0.06, 12),
   },
   manage: {
     marginTop: 11,
@@ -646,16 +637,16 @@ function createStyles(w: WardrobePalette) {
   manageCopy: { flex: 1 },
   manageTitle: {
     fontFamily: wardrobeFonts.sansSemiBold,
-    fontSize: 10.5,
-    letterSpacing: wardrobeEm(0.02, 10.5),
+    fontSize: 14,
+    letterSpacing: wardrobeEm(0.02, 14),
     color: w.ink2,
   },
   manageNote: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 6.5,
+    fontSize: 11,
     color: w.muted,
     marginTop: 2,
-    letterSpacing: wardrobeEm(0.02, 6.5),
+    letterSpacing: wardrobeEm(0.02, 11),
   },
   foot: {
     flexDirection: 'row',

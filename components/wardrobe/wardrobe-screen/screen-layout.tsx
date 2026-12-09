@@ -8,14 +8,6 @@ import {
   type WardrobeOutfit,
   type WardrobeTab,
 } from '@/components/wardrobe/data';
-import { AiIdleInsightsSheet } from '@/components/wardrobe/ai-idle-insights-sheet';
-import { AiSimilarItemsSheet } from '@/components/wardrobe/ai-similar-items-sheet';
-import { AiSuggestOutfitSheet } from '@/components/wardrobe/ai-suggest-outfit-sheet';
-import { AiSuggestTodaySheet } from '@/components/wardrobe/ai-suggest-today-sheet';
-import {
-  AiWearCommentSheet,
-  type AiWearCommentTarget,
-} from '@/components/wardrobe/ai-wear-comment-sheet';
 import { CollageEditor } from '@/components/wardrobe/collage-editor';
 import {
   IconBack,
@@ -43,7 +35,6 @@ import { toast } from '@/lib/app-feedback/toast-events';
 import {
   fetchAndCacheWardrobe,
   loadWardrobeScreenData,
-  recordWardrobeItemWear,
 } from '@/hooks/bridges/repositories/wardrobe/wardrobe';
 import React from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
@@ -110,10 +101,6 @@ export type WardrobeScreenLayoutProps = {
   categoryMeta: { id: string; name: string }[];
   setEditor: React.Dispatch<React.SetStateAction<WardrobeEditor | null>>;
   openCreateOutfit: (opts?: { seedItemIds?: string[]; seedPhotoUri?: string }) => void;
-  setSuggestOutfitSeeds: React.Dispatch<React.SetStateAction<string[] | undefined>>;
-  setSuggestOutfitOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  setSimilarTargetId: React.Dispatch<React.SetStateAction<string | null>>;
-  setIdleInsightsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   openEditOutfitCollage: (id: string) => void;
   occasionMeta: { id: string; name: string }[];
   applyScreenData: (next: Awaited<ReturnType<typeof loadWardrobeScreenData>>) => Promise<void>;
@@ -134,20 +121,6 @@ export type WardrobeScreenLayoutProps = {
   >;
   tabRef: React.MutableRefObject<WardrobeTab>;
   searchOpen: boolean;
-  suggestTodayOpen: boolean;
-  setSuggestTodayOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  openOutfit: (id: string) => void;
-  suggestOutfitOpen: boolean;
-  suggestOutfitSeeds: string[] | undefined;
-  occasion: string;
-  idleInsightsOpen: boolean;
-  wornThisMonth: number;
-  wearCommentTarget: AiWearCommentTarget | null;
-  setWearCommentTarget: React.Dispatch<React.SetStateAction<AiWearCommentTarget | null>>;
-  confirmWearWithNote: (payload: {
-    note?: string;
-  }) => boolean | void | Promise<boolean | void>;
-  similarTargetId: string | null;
   bodyProfile: Record<string, unknown> | null;
 };
 
@@ -159,11 +132,8 @@ export function WardrobeScreenLayout(p: WardrobeScreenLayoutProps) {
     layoutPop, layout, setLayout, createHint, onCreateSelect, sheet, occasionNames, closetMeta, closetId,
     items, outfits, optionRows, bodyPairs, wearHistory28, setSort, season, setSeason, openItem,
     openWearItemComment, openWearOutfitComment, openCreateItem, categoryMeta, setEditor, openCreateOutfit,
-    setSuggestOutfitSeeds, setSuggestOutfitOpen, setSimilarTargetId, setIdleInsightsOpen, openEditOutfitCollage,
-    occasionMeta, applyScreenData, setOutfitSort, editor, reloadLocal, collage, setCollage, tabRef, searchOpen,
-    suggestTodayOpen, setSuggestTodayOpen, openOutfit, suggestOutfitOpen, suggestOutfitSeeds, occasion,
-    idleInsightsOpen, wornThisMonth, wearCommentTarget, setWearCommentTarget, confirmWearWithNote,
-    similarTargetId, bodyProfile,
+    openEditOutfitCollage, occasionMeta, applyScreenData, setOutfitSort, editor, reloadLocal, collage,
+    setCollage, tabRef, searchOpen, bodyProfile,
   } = p;
 
   return (
@@ -351,24 +321,6 @@ export function WardrobeScreenLayout(p: WardrobeScreenLayoutProps) {
           setEditor({ type: 'confirm-delete', target: 'item', id, label: item.name });
         }}
         onCreateOutfit={(seed) => openCreateOutfit(seed?.length ? { seedItemIds: seed } : undefined)}
-        onSuggestOutfitFromItem={(itemId) => {
-          setSuggestOutfitSeeds([itemId]);
-          setSuggestOutfitOpen(true);
-        }}
-        onFindSimilarItem={(itemId) => {
-          if (items.length < 2) {
-            toast.info('衣橱里再多几件单品再找相似');
-            return;
-          }
-          setSimilarTargetId(itemId);
-        }}
-        onIdleInsights={() => {
-          if (!items.length) {
-            toast.info('请先添加几件单品');
-            return;
-          }
-          setIdleInsightsOpen(true);
-        }}
         onEditOutfit={(id) => openEditOutfitCollage(id)}
         onDeleteOutfit={(id) => {
           const outfit = outfits.find((x) => x.id === id);
@@ -498,71 +450,6 @@ export function WardrobeScreenLayout(p: WardrobeScreenLayoutProps) {
         visible={searchOpen}
         items={items}
         onClose={() => setSearchOpen(false)}
-        onOpenItem={openItem}
-      />
-
-      <AiSuggestTodaySheet
-        visible={suggestTodayOpen}
-        onClose={() => setSuggestTodayOpen(false)}
-        items={items}
-        outfits={outfits}
-        seasonFilter={season}
-        onOpenOutfit={openOutfit}
-        onOpenItem={openItem}
-        onWearOutfit={(id) => {
-          setSuggestTodayOpen(false);
-          openWearOutfitComment(id);
-        }}
-        onWearItems={(ids) => {
-          void (async () => {
-            let created = 0;
-            for (const id of ids) {
-              const res = await recordWardrobeItemWear(id);
-              if (res.ok && res.created) created += 1;
-            }
-            await reloadLocal();
-            toast.info(created > 0 ? `已记录 ${created} 件穿着` : '今日已记过这些');
-          })();
-        }}
-        onSeedCollage={(seedItemIds) => openCreateOutfit({ seedItemIds })}
-      />
-
-      <AiSuggestOutfitSheet
-        visible={suggestOutfitOpen}
-        onClose={() => {
-          setSuggestOutfitOpen(false);
-          setSuggestOutfitSeeds(undefined);
-        }}
-        items={items}
-        outfits={outfits}
-        occasion={occasion}
-        seasonFilter={season}
-        seedItemIds={suggestOutfitSeeds}
-        onOpenOutfit={openOutfit}
-        onOpenCollage={(seedItemIds) => openCreateOutfit({ seedItemIds })}
-      />
-
-      <AiIdleInsightsSheet
-        visible={idleInsightsOpen}
-        onClose={() => setIdleInsightsOpen(false)}
-        items={items}
-        categoryNames={categories.map((c) => c.name)}
-        wornThisMonth={wornThisMonth}
-        onOpenItem={openItem}
-      />
-
-      <AiWearCommentSheet
-        visible={!!wearCommentTarget}
-        target={wearCommentTarget}
-        onClose={() => setWearCommentTarget(null)}
-        onConfirm={confirmWearWithNote}
-      />
-
-      <AiSimilarItemsSheet
-        visible={!!similarTargetId}
-        onClose={() => setSimilarTargetId(null)}
-        items={items}
-        targetItemId={similarTargetId}
         onOpenItem={openItem}
       />
     </View>

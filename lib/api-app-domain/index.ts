@@ -35,8 +35,6 @@ export {
   type AppWishRedeemedItem,
 } from './wish-board';
 
-export { appMemoAiReview } from './memos';
-
 export {
   appHealthGetMetrics,
   appHealthListIntakesByDate,

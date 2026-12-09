@@ -120,8 +120,8 @@ function createStyles(w: WardrobePalette) {
     },
     tagText: {
       fontFamily: wardrobeFonts.sansBold,
-      fontSize: 6.5,
-      letterSpacing: wardrobeEm(0.07, 6.5),
+      fontSize: 11,
+      letterSpacing: wardrobeEm(0.07, 11),
       color: w.pine4,
     },
     garmentWrap: {
@@ -133,8 +133,8 @@ function createStyles(w: WardrobePalette) {
       bottom: 6,
       zIndex: 2,
       fontFamily: wardrobeFonts.mono,
-      fontSize: 6,
-      letterSpacing: wardrobeEm(0.12, 6),
+      fontSize: 11,
+      letterSpacing: wardrobeEm(0.12, 11),
       color: 'rgba(44,64,55,0.45)',
     },
     meta: {
@@ -152,10 +152,10 @@ function createStyles(w: WardrobePalette) {
       color: w.ink,
     },
     nameGrid: {
-      fontSize: 12,
+      fontSize: 14,
     },
     nameList: {
-      fontSize: 13,
+      fontSize: 14,
     },
     sub: {
       flexDirection: 'row',
@@ -194,8 +194,8 @@ function createStyles(w: WardrobePalette) {
     },
     emptyLabel: {
       fontFamily: wardrobeFonts.sans,
-      fontSize: 7.5,
-      letterSpacing: wardrobeEm(0.05, 7.5),
+      fontSize: 11,
+      letterSpacing: wardrobeEm(0.05, 11),
     },
   });
 }

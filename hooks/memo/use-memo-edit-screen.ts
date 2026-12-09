@@ -5,9 +5,7 @@ import { memoPagePaper, memoPaperColor } from '@/hooks/memo/memo-paper-tokens';
 import type { MemoRichBodyInputHandle } from '@/components/memo/memo-rich-body-input';
 import { memoWallTone } from '@/hooks/memo/memo-wall-tone';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import type { MemoRewriteJson, MemoRewriteMode } from '@/lib/assistant/ai-types';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { startMemoAiReviewInBackground } from '@/hooks/bridges/memo-ai-background';
 import {
   emptyMemoEditModel,
   updateMemoEditModelPlain,
@@ -32,7 +30,6 @@ import {
 } from '@/hooks/bridges/memos';
 import { getTagIdsByEntity, getMemoTags } from '@/hooks/memo/memo-list-entity-writes';
 import type { TagRow } from '@/lib/repositories/tags/tag.types';
-import { analyzeMemoRewrite } from '@/hooks/bridges/zhipu-image-parse';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -171,12 +168,6 @@ export function useMemoEditScreen() {
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false);
 
-  const [rewriteOpen, setRewriteOpen] = useState(false);
-  const [rewriteMode, setRewriteMode] = useState<MemoRewriteMode>('polish');
-  const [rewriteLoading, setRewriteLoading] = useState(false);
-  const [rewriteError, setRewriteError] = useState<string | null>(null);
-  const [rewriteDraft, setRewriteDraft] = useState<MemoRewriteJson | null>(null);
-
   const bodyBytes = useMemo(
     () => memoBodyByteLength(serializeRichDoc(editModelToRichDoc(bodyModel))),
     [bodyModel],
@@ -241,7 +232,6 @@ export function useMemoEditScreen() {
         return;
       }
     }
-    // 格式在 WebView 内应用（缓存选区 + execCommand / 模型重刷），避免点工具栏丢选区
     editorRef.current?.applyFormat(action, extras);
   }, [id, isNew]);
 
@@ -252,46 +242,6 @@ export function useMemoEditScreen() {
   const onNeedSelection = useCallback(() => {
     toast.warn('请先选中文字再设置格式');
   }, []);
-
-  const runRewrite = useCallback(async () => {
-    const t = title.trim();
-    const body = bodyModel.plain.trim();
-    if (!t && !body) {
-      setRewriteError('请先填写标题或正文');
-      return;
-    }
-    setRewriteLoading(true);
-    setRewriteError(null);
-    setRewriteDraft(null);
-    try {
-      const parts: string[] = [];
-      if (t) parts.push(`【标题】\n${t}`);
-      if (body) parts.push(`【正文】\n${body}`);
-      const r = await analyzeMemoRewrite({
-        memoContextText: parts.join('\n\n'),
-        mode: rewriteMode,
-      });
-      if (!r.ok) {
-        setRewriteError(r.error);
-        return;
-      }
-      setRewriteDraft(r.data);
-    } finally {
-      setRewriteLoading(false);
-    }
-  }, [bodyModel.plain, rewriteMode, title]);
-
-  const acceptRewrite = useCallback(
-    (d: MemoRewriteJson) => {
-      if (d.title?.trim()) {
-        setTitle(d.title.trim().slice(0, MEMO_TITLE_MAX));
-      }
-      setBodyModel(updateMemoEditModelPlain(emptyMemoEditModel(), d.body_plain));
-      setRewriteOpen(false);
-      toast.success('已应用到编辑器，记得保存');
-    },
-    [],
-  );
 
   const onSave = useCallback(async () => {
     if (saving || savingRef.current) return;
@@ -313,13 +263,12 @@ export function useMemoEditScreen() {
     setSaving(true);
     try {
       if (isNew) {
-        const created = await createMemo({
+        await createMemo({
           title,
           body,
           tagIds: selectedTagIds,
           is_pinned: pinned,
         });
-        startMemoAiReviewInBackground(created);
       } else {
         const ok = await updateMemo(id, {
           title,
@@ -350,7 +299,6 @@ export function useMemoEditScreen() {
   return {
     MEMO_BODY_MAX_BYTES,
     MEMO_TITLE_MAX,
-    acceptRewrite,
     allTags,
     bodyBytes,
     bodyModel,
@@ -374,21 +322,11 @@ export function useMemoEditScreen() {
     pinned,
     recomputeSlots,
     reload,
-    rewriteDraft,
-    rewriteError,
-    rewriteLoading,
-    rewriteMode,
-    rewriteOpen,
     router,
-    runRewrite,
     saving,
     selectedTagIds,
     setBodyModel,
     setPinned,
-    setRewriteDraft,
-    setRewriteError,
-    setRewriteMode,
-    setRewriteOpen,
     setSelectedTagIds,
     setTitle,
     setTitleFocused,

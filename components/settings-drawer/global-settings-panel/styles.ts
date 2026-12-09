@@ -49,8 +49,6 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rowTitle: { fontSize: 14, fontWeight: '700' },
-  rowHint: { fontSize: 11, lineHeight: 15, marginTop: 2 },
-  rowStatus: { fontSize: 10.5, marginTop: 4, fontWeight: '600' },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -97,21 +95,6 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
   },
   toggleTitle: { fontSize: 13.5, fontWeight: '700' },
-  toggleHint: { fontSize: 10.5, marginTop: 2, lineHeight: 14 },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 19,
-    borderWidth: 1,
-    marginBottom: 8,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
-  },
   btnRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   btn: {
     flex: 1,
@@ -142,9 +125,4 @@ export const styles = StyleSheet.create({
     elevation: 12,
   },
   modalTitle: { fontSize: 16, fontWeight: '700', marginBottom: 4 },
-  diagBody: {
-    borderRadius: 12,
-    padding: 10,
-    maxHeight: 160,
-  },
 });

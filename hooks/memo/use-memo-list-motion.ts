@@ -27,7 +27,7 @@ export function resetMemoEntered(): void {
 
 /**
  * 列表布局动画：筛选、排序、置顶、删除、转换移除。
- * 搜索输入、下拉刷新、聚焦重载、AI 字段原地更新都不走这里。
+ * 搜索输入、下拉刷新、聚焦重载都不走这里。
  * 减少动态或偏好未就绪时直接换位。Android 不额外打开已废弃的实验开关。
  */
 export function useMemoListLayout() {

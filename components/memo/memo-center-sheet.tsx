@@ -44,7 +44,7 @@ export function useMemoCenterSheetClose(): MemoCenterSheetCloseFn {
 
 /**
  * 居中弹层：遮罩 180ms 淡入，面板 220ms 透明度 + 16pt 上移。
- * 只服务备忘录的排序与 AI，不做成全局 Bottom Sheet。
+ * 只服务备忘录的排序与操作菜单，不做成全局 Bottom Sheet。
  * `animationType="none"`，反向播完 160ms 再通知页面卸载。
  */
 export function MemoCenterSheet({ visible, onClose, children, style }: Props) {

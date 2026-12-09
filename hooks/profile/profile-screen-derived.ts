@@ -89,7 +89,7 @@ export function buildProfileMoreMenuDescriptors(
     {
       key: 'memo-list',
       title: '备忘录',
-      subtitle: '随手记与 AI 摘要',
+      subtitle: '随手记与便签',
       meta: memos > 0 ? `${memos} 条 ›` : '›',
       icon: 'sticky-note-2',
       href: '/memo-list',

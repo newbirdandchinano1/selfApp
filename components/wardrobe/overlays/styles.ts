@@ -99,7 +99,7 @@ export function createStyles(w: WardrobePalette) {
   popRowText: {
     flex: 1,
     fontFamily: wardrobeFonts.sans,
-    fontSize: 9.5,
+    fontSize: 12,
     color: w.ink2,
   },
   popRowTextActive: { color: w.pine, fontFamily: wardrobeFonts.sansSemiBold },
@@ -124,12 +124,12 @@ export function createStyles(w: WardrobePalette) {
   },
   coTitle: {
     fontFamily: wardrobeFonts.sansSemiBold,
-    fontSize: 9.5,
+    fontSize: 12,
     color: w.ink2,
   },
   coNote: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 6.5,
+    fontSize: 11,
     color: w.muted,
     marginTop: 2,
   },
@@ -196,19 +196,19 @@ export function createStyles(w: WardrobePalette) {
   srCopy: { flex: 1, minWidth: 0 },
   srTitle: {
     fontFamily: wardrobeFonts.sansSemiBold,
-    fontSize: 9.5,
+    fontSize: 12,
     color: w.ink2,
   },
   srTitleActive: { color: w.pine, fontFamily: wardrobeFonts.sansSemiBold },
   srNote: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 6.5,
+    fontSize: 11,
     color: w.muted,
     marginTop: 2,
   },
   srPrice: {
     fontFamily: wardrobeFonts.monoSemiBold,
-    fontSize: 8,
+    fontSize: 12,
     color: w.clay,
   },
   srThumb: {
@@ -240,7 +240,7 @@ export function createStyles(w: WardrobePalette) {
   },
   addRowText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8,
+    fontSize: 12,
     color: w.muted,
   },
   pickRow: {
@@ -291,8 +291,8 @@ export function createStyles(w: WardrobePalette) {
     top: 11,
     zIndex: 2,
     fontFamily: wardrobeFonts.mono,
-    fontSize: 6,
-    letterSpacing: wardrobeEm(0.18, 6),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.18, 11),
     color: w.muted,
   },
   dvSeason: {
@@ -309,8 +309,8 @@ export function createStyles(w: WardrobePalette) {
   },
   dvSeasonText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 6.5,
-    letterSpacing: wardrobeEm(0.04, 6.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.04, 11),
     color: w.pine,
   },
   detailGarment: { zIndex: 1 },
@@ -343,8 +343,8 @@ export function createStyles(w: WardrobePalette) {
   },
   tagChipText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 6.5,
-    letterSpacing: wardrobeEm(0.03, 6.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.03, 11),
     color: w.ink3,
   },
   detailGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 11 },
@@ -365,13 +365,13 @@ export function createStyles(w: WardrobePalette) {
   },
   dgLabel: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 7.5,
-    letterSpacing: wardrobeEm(0.04, 7.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.04, 11),
     color: w.muted,
   },
   dgValue: {
     fontFamily: wardrobeFonts.sansSemiBold,
-    fontSize: 7.5,
+    fontSize: 11,
     color: w.ink2,
     maxWidth: '60%',
   },
@@ -386,12 +386,12 @@ export function createStyles(w: WardrobePalette) {
   whHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
   whHeadText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 7.5,
+    fontSize: 11,
     color: w.muted,
   },
   whHeadBold: {
     fontFamily: wardrobeFonts.monoBold,
-    fontSize: 8,
+    fontSize: 12,
     color: w.pine,
   },
   whDots: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
@@ -420,7 +420,7 @@ export function createStyles(w: WardrobePalette) {
   btnPrimary: { backgroundColor: w.pineSolid },
   btnPrimaryText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 9,
+    fontSize: 12,
     color: w.onPine,
   },
   btnGhost: {
@@ -430,13 +430,13 @@ export function createStyles(w: WardrobePalette) {
   },
   btnGhostText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 9,
+    fontSize: 12,
     color: w.ink2,
   },
   outfitNote: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 9,
-    lineHeight: 15,
+    fontSize: 14,
+    lineHeight: 20,
     color: w.muted,
     marginBottom: 12,
     marginHorizontal: 2,
@@ -455,8 +455,8 @@ export function createStyles(w: WardrobePalette) {
   },
   mutedP: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8.5,
-    lineHeight: 14,
+    fontSize: 14,
+    lineHeight: 20,
     color: w.muted,
     marginVertical: 12,
     marginHorizontal: 2,
@@ -474,13 +474,13 @@ export function createStyles(w: WardrobePalette) {
   },
   seasonTitle: {
     fontFamily: wardrobeFonts.sansSemiBold,
-    fontSize: 10,
-    letterSpacing: wardrobeEm(0.03, 10),
+    fontSize: 14,
+    letterSpacing: wardrobeEm(0.03, 14),
     color: w.ink2,
   },
   seasonNote: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 6.5,
+    fontSize: 11,
     color: w.muted,
     marginTop: 2,
   },
@@ -495,8 +495,8 @@ export function createStyles(w: WardrobePalette) {
   segActive: { backgroundColor: w.card2 },
   segText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 7,
-    letterSpacing: wardrobeEm(0.02, 7),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.02, 11),
     color: w.muted,
   },
   segTextActive: { color: w.pine, fontFamily: wardrobeFonts.sansSemiBold },
@@ -505,7 +505,7 @@ export function createStyles(w: WardrobePalette) {
   sbLabel: {
     width: 48,
     fontFamily: wardrobeFonts.sans,
-    fontSize: 7,
+    fontSize: 11,
     color: w.muted,
   },
   sbTrack: { flex: 1, height: 6, borderRadius: 99, backgroundColor: w.pineWash, overflow: 'hidden' },
@@ -514,7 +514,7 @@ export function createStyles(w: WardrobePalette) {
     width: 30,
     textAlign: 'right',
     fontFamily: wardrobeFonts.mono,
-    fontSize: 7,
+    fontSize: 11,
     color: w.ink3,
   },
   aboutCard: {
@@ -573,15 +573,15 @@ export function createStyles(w: WardrobePalette) {
   searchInput: {
     flex: 1,
     fontFamily: wardrobeFonts.sans,
-    fontSize: 10,
-    letterSpacing: wardrobeEm(0.02, 10),
+    fontSize: 14,
+    letterSpacing: wardrobeEm(0.02, 14),
     color: w.ink,
     padding: 0,
   },
   searchCancel: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 9,
-    letterSpacing: wardrobeEm(0.03, 9),
+    fontSize: 12,
+    letterSpacing: wardrobeEm(0.03, 12),
     color: w.ink2,
   },
   searchBody: { flex: 1 },
@@ -605,7 +605,7 @@ export function createStyles(w: WardrobePalette) {
   },
   searchTagText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8,
+    fontSize: 12,
     color: w.ink3,
   },
   colorDot: { width: 7, height: 7, borderRadius: 4 },
@@ -625,13 +625,13 @@ export function createStyles(w: WardrobePalette) {
   searchEmpty: { alignItems: 'center', paddingTop: 60, gap: 8 },
   searchRowTitle: {
     fontFamily: wardrobeFonts.sansSemiBold,
-    fontSize: 10,
+    fontSize: 14,
     color: w.ink,
   },
   searchRowNote: {
     fontFamily: wardrobeFonts.mono,
-    fontSize: 6.5,
-    letterSpacing: wardrobeEm(0.03, 6.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.03, 11),
     color: w.muted,
     marginTop: 3,
   },
@@ -642,8 +642,8 @@ export function createStyles(w: WardrobePalette) {
   },
   emptyHint: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8,
-    lineHeight: 13,
+    fontSize: 14,
+    lineHeight: 20,
     color: w.muted,
   },
   });

@@ -4,7 +4,6 @@
 import type { ClosetLayout, ClosetSort, SeasonFilter, WardrobeCategory, WardrobeItem, WardrobeOutfit, WardrobeTab } from '@/hooks/bridges/repositories/wardrobe/wardrobe.types';
 import { isUncategorizedCategory } from '@/hooks/bridges/repositories/wardrobe/wardrobe.types';
 import { OCCASIONS } from '@/hooks/wardrobe/wardrobe-occasions';
-import type { AiWearCommentTarget } from '@/components/wardrobe/ai-wear-comment-sheet';
 import { type WardrobeEditor } from '@/components/wardrobe/wardrobe-editors';
 import { type SheetContent } from '@/components/wardrobe/overlays';
 import { useWardrobeFonts } from '@/hooks/wardrobe/use-wardrobe-fonts';
@@ -94,12 +93,6 @@ export function useWardrobeScreen({ onBack, initialTab }: WardrobeScreenProps) {
   const [createHint, setCreateHint] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [sheet, setSheet] = useState<SheetContent>(null);
-  const [suggestTodayOpen, setSuggestTodayOpen] = useState(false);
-  const [suggestOutfitOpen, setSuggestOutfitOpen] = useState(false);
-  const [suggestOutfitSeeds, setSuggestOutfitSeeds] = useState<string[] | undefined>();
-  const [idleInsightsOpen, setIdleInsightsOpen] = useState(false);
-  const [wearCommentTarget, setWearCommentTarget] = useState<AiWearCommentTarget | null>(null);
-  const [similarTargetId, setSimilarTargetId] = useState<string | null>(null);
 
   const [titleSwap, setTitleSwap] = useState(false);
   const [title, setTitle] = useState(TAB_META.closet.title);
@@ -537,66 +530,51 @@ export function useWardrobeScreen({ onBack, initialTab }: WardrobeScreenProps) {
 
   const openWearItemComment = useCallback(
     (id: string) => {
-      const item = items.find((x) => x.id === id);
-      if (!item) {
-        toast.info('单品不存在');
-        return;
-      }
-      setWearCommentTarget({ kind: 'item', id, name: item.name });
-    },
-    [items],
-  );
-
-  const openWearOutfitComment = useCallback(
-    (id: string) => {
-      const outfit = outfits.find((x) => x.id === id);
-      if (!outfit) {
-        toast.info('搭配不存在');
-        return;
-      }
-      setWearCommentTarget({
-        kind: 'outfit',
-        id,
-        name: outfit.name,
-        occasion: outfit.occasion,
-      });
-    },
-    [outfits],
-  );
-
-  const confirmWearWithNote = useCallback(
-    async (payload: { note?: string }): Promise<boolean> => {
-      const target = wearCommentTarget;
-      if (!target) return false;
-      if (target.kind === 'item') {
-        const res = await recordWardrobeItemWear(target.id, { note: payload.note });
+      void (async () => {
+        const item = items.find((x) => x.id === id);
+        if (!item) {
+          toast.info('单品不存在');
+          return;
+        }
+        const res = await recordWardrobeItemWear(id);
         if (!res.ok) {
           toast.info(res.error || '记录穿着失败');
-          return false;
+          return;
         }
         const nextData = await reloadLocal();
-        const nextItem = nextData.items.find((x) => x.id === target.id) ?? res.item;
-        const hist = await fetchItemWearHistory28(target.id);
+        const nextItem = nextData.items.find((x) => x.id === id) ?? res.item;
+        const hist = await fetchItemWearHistory28(id);
         setWearHistory28(hist);
         setSheet((cur) => {
-          if (cur?.kind === 'item' && cur.item.id === target.id && nextItem) {
+          if (cur?.kind === 'item' && cur.item.id === id && nextItem) {
             return { kind: 'item', item: nextItem };
           }
           return cur;
         });
         toast.info(res.created ? '已记录穿着' : '今日已记过这件');
-        return true;
-      }
-      const res = await recordWardrobeOutfitWear(target.id, { note: payload.note });
-      if (!res.ok) {
-        toast.info(res.error || '记录穿搭失败');
-        return false;
-      }
-      await reloadLocal();
-      toast.info(res.created ? '已记录这套穿搭' : '今日已记过这套');
-      return true;
+      })();
     },
-    [reloadLocal, wearCommentTarget],
+    [items, reloadLocal],
+  );
+
+  const openWearOutfitComment = useCallback(
+    (id: string) => {
+      void (async () => {
+        const outfit = outfits.find((x) => x.id === id);
+        if (!outfit) {
+          toast.info('搭配不存在');
+          return;
+        }
+        const res = await recordWardrobeOutfitWear(id);
+        if (!res.ok) {
+          toast.info(res.error || '记录穿搭失败');
+          return;
+        }
+        await reloadLocal();
+        toast.info(res.created ? '已记录这套穿搭' : '今日已记过这套');
+      })();
+    },
+    [outfits, reloadLocal],
   );
 
   const bodySummary = useMemo(() => {
@@ -641,7 +619,6 @@ export function useWardrobeScreen({ onBack, initialTab }: WardrobeScreenProps) {
     closetId,
     closetMeta,
     collage,
-    confirmWearWithNote,
     createHint,
     createPop,
     dataReady,
@@ -653,7 +630,6 @@ export function useWardrobeScreen({ onBack, initialTab }: WardrobeScreenProps) {
     establishedYear,
     fabScale,
     fontsReady,
-    idleInsightsOpen,
     insets,
     items,
     layout,
@@ -694,7 +670,6 @@ export function useWardrobeScreen({ onBack, initialTab }: WardrobeScreenProps) {
     setDataReady,
     setDockSlot,
     setEditor,
-    setIdleInsightsOpen,
     setItems,
     setLayout,
     setLayoutPop,
@@ -708,37 +683,27 @@ export function useWardrobeScreen({ onBack, initialTab }: WardrobeScreenProps) {
     setSearchOpen,
     setSeason,
     setSheet,
-    setSimilarTargetId,
     setSort,
     setSparkDayCounts,
     setSub,
-    setSuggestOutfitOpen,
-    setSuggestOutfitSeeds,
-    setSuggestTodayOpen,
     setTab,
     setTitle,
     setTitleSwap,
-    setWearCommentTarget,
     setWearHistory28,
     setWearWeek,
     setWornThisMonth,
     sheet,
-    similarTargetId,
     sort,
     sortedOutfits,
     sparkDayCounts,
     styles,
     sub,
-    suggestOutfitOpen,
-    suggestOutfitSeeds,
-    suggestTodayOpen,
     switchTab,
     tab,
     tabRef,
     title,
     titleSwap,
     w,
-    wearCommentTarget,
     wearHistory28,
     wearWeek,
     wornThisMonth,

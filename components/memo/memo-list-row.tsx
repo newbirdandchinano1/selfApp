@@ -2,13 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { MotionPressable } from '@/components/ui';
-import { Layout, Motion, Spacing } from '@/constants/design-tokens';
+import { Motion, Spacing } from '@/constants/design-tokens';
 import { MemoText, memoTagStyle } from '@/constants/memo-ui';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
 import { memoListPreviewTitle, type MemoItem } from '@/hooks/bridges/memos';
 import { plainTextFromBody } from '@/hooks/bridges/memo-richdoc/plain-text';
 import type { TagRow } from '@/lib/repositories/tags/tag.types';
-import { MaterialIcons } from '@expo/vector-icons';
 
 import { useAppTheme } from '@/hooks/use-app-theme';
 
@@ -39,10 +38,8 @@ type Props = {
   converting?: boolean;
   /** 当天只有一张时占满整列 */
   wide?: boolean;
-  aiPending: boolean;
   onPress: (item: MemoItem) => void;
   onLongPress: (item: MemoItem) => void;
-  onAiPress: (item: MemoItem) => void;
 };
 
 function stickyPreview(item: MemoItem, wide: boolean): string {
@@ -54,7 +51,7 @@ function stickyPreview(item: MemoItem, wide: boolean): string {
 
 /**
  * 单条备忘便利贴。
- * 只负责展示与入场/高亮动画；删除、AI 请求等业务回调由页面传入。
+ * 只负责展示与入场/高亮动画；删除等业务回调由页面传入。
  */
 export function MemoListRow({
   item,
@@ -65,10 +62,8 @@ export function MemoListRow({
   highlighted,
   converting = false,
   wide = false,
-  aiPending,
   onPress,
   onLongPress,
-  onAiPress,
 }: Props) {
   const { isDark } = useAppTheme();
   const pinned = Boolean(item.is_pinned);
@@ -207,15 +202,6 @@ export function MemoListRow({
               { opacity: highlight },
             ]}
           />
-          <View style={styles.noteHead}>
-            <MotionPressable
-              onPress={() => onAiPress(item)}
-              accessibilityLabel="AI 分析"
-              hitSlop={6}
-              style={styles.aiBtn}>
-              <MaterialIcons name="auto-awesome" size={wide ? 18 : 16} color={inkSoft} />
-            </MotionPressable>
-          </View>
           <Text style={[styles.title, wide ? styles.titleWide : null, { color: ink }]} numberOfLines={wide ? 4 : 3}>
             {memoListPreviewTitle(item)}
           </Text>
@@ -237,20 +223,10 @@ export function MemoListRow({
               })}
             </View>
           ) : null}
-          {item.ai_evaluation ? (
-            <Text style={[styles.aiText, { color: inkSoft }]} numberOfLines={wide ? 3 : 2}>
-              AI · {item.ai_evaluation}
-            </Text>
-          ) : aiPending ? (
-            <View style={styles.aiPending}>
-              <ActivityIndicator color={ink} size="small" style={styles.aiSpinner} />
-              <Text style={[styles.aiText, { color: inkSoft }]}>AI 分析中…</Text>
-            </View>
-          ) : null}
           {converting ? (
-            <View style={styles.aiPending}>
-              <ActivityIndicator color={ink} size="small" style={styles.aiSpinner} />
-              <Text style={[styles.aiText, { color: inkSoft }]}>转换中…</Text>
+            <View style={styles.convertPending}>
+              <ActivityIndicator color={ink} size="small" style={styles.convertSpinner} />
+              <Text style={[styles.convertText, { color: inkSoft }]}>转换中…</Text>
             </View>
           ) : (
             <Text style={[styles.time, wide ? styles.timeWide : null, { color: inkSoft }]} numberOfLines={1}>
@@ -374,12 +350,6 @@ const styles = StyleSheet.create({
   highlightWashDark: {
     backgroundColor: 'rgba(169,199,185,0.22)',
   },
-  noteHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    marginBottom: 6,
-  },
   time: { ...MemoText.time, marginTop: 10, paddingRight: 8 },
   timeWide: { fontSize: 13 },
   title: { ...MemoText.listTitle, marginBottom: 6, fontWeight: '600' },
@@ -399,20 +369,14 @@ const styles = StyleSheet.create({
   },
   tagDot: { width: 6, height: 6, borderRadius: 3 },
   miniTagText: { ...MemoText.tag, fontWeight: '600', flexShrink: 1 },
-  aiText: { ...MemoText.caption, marginTop: 8 },
-  aiPending: {
+  convertText: { ...MemoText.caption, marginTop: 0 },
+  convertPending: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     marginTop: 8,
   },
-  aiSpinner: { transform: [{ scale: 0.7 }] },
-  aiBtn: {
-    width: Layout.minTouchTarget,
-    height: Layout.minTouchTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  convertSpinner: { transform: [{ scale: 0.7 }] },
 });
 
 

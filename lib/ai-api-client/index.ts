@@ -11,7 +11,6 @@ export * from './memo';
 export * from './review';
 export * from './recipe';
 export * from './wish-board';
-export * from './wardrobe';
 export * from './tasks';
 export * from './profile';
 export * from './assistant';

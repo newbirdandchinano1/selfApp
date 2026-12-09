@@ -281,11 +281,7 @@ export function SettingsDrawerHost({ children, drawerWidth, tabBarHeight = 0 }: 
           <GestureDetector gesture={panCloseHeader}>
             <View style={[styles.header, { borderBottomColor: palette.line }]}>
               <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={[styles.headerKicker, { color: palette.muted }]}>SETTINGS</Text>
                 <Text style={[styles.headerTitle, { color: palette.ink }]}>全局设置</Text>
-                <Text style={[styles.headerHint, { color: palette.muted }]}>
-                  左缘右滑打开 · 面板内左滑收起
-                </Text>
               </View>
               <Pressable
                 onPress={close}
@@ -361,14 +357,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerKicker: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1.9,
-    textTransform: 'uppercase',
-  },
-  headerTitle: { fontSize: 20, fontWeight: '700', marginTop: 2, letterSpacing: 0.2 },
-  headerHint: { fontSize: 10, marginTop: 4, lineHeight: 14 },
+  headerTitle: { fontSize: 20, fontWeight: '700', letterSpacing: 0.2 },
   closeBtn: {
     width: 34,
     height: 34,

@@ -2,10 +2,6 @@
  * WishBoardFootprintsScreenView 纯展示（2.G.7）。
  */
 // @ts-nocheck
-import { AddWishBoardModal } from '@/components/wish-board/add-wish-board-modal';
-import { WishBoardInsightsSheet } from '@/components/wish-board/wish-board-insights-sheet';
-import { WishBoardSuggestNextSheet, type WishBoardSuggestNextPick } from '@/components/wish-board/wish-board-suggest-next-sheet';
-import type { WishBoardItemFormInitial } from '@/components/wish-board/wish-board-item-form';
 import { formatWishBoxPoints, type WishBoxPalette, type WishBoxShadowSet } from '@/constants/wish-box-ui';
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
@@ -354,29 +350,6 @@ function makeStyles(c: WishBoxPalette, shadows: WishBoxShadowSet) {
     filterChipTextOn: {
       color: c.pri
     },
-    aiRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-      marginBottom: 14
-    },
-    suggestNextBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      alignSelf: 'flex-start',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      backgroundColor: c.priSoft,
-      borderWidth: 1,
-      borderColor: c.priLine
-    },
-    suggestNextText: {
-      fontSize: 12.5,
-      fontWeight: '700',
-      color: c.pri
-    },
     monthHead: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -515,55 +488,30 @@ function makeStyles(c: WishBoxPalette, shadows: WishBoxShadowSet) {
 
 export function WishBoardFootprintsScreenView(model: WishBoardFootprintsScreenModel) {
   const {
-    addInitial,
-    addVisible,
     animate,
     askDelete,
-    balance,
     c,
     canLoadMore,
-    confirmDelete,
     deletingId,
     editMode,
     filter,
     finalizeRemove,
     insets,
-    insightsVisible,
     items,
     loadError,
     loadPage,
     loading,
     loadingMore,
-    motionReady,
     onRefresh,
-    onSuggestNextPick,
     page,
-    reduceMotion,
     refreshing,
     removingId,
     router,
     sections,
-    setAddInitial,
-    setAddVisible,
-    setBalance,
-    setDeletingId,
     setEditMode,
     setFilter,
-    setInsightsVisible,
-    setItems,
-    setLoadError,
-    setLoading,
-    setLoadingMore,
-    setPage,
-    setRefreshing,
-    setRemovingId,
-    setSuggestNextVisible,
-    setTotal,
-    setTotalPages,
     stats,
-    suggestNextVisible,
     total,
-    totalPages,
     visibleItems,
   } = model;
 
@@ -633,25 +581,6 @@ export function WishBoardFootprintsScreenView(model: WishBoardFootprintsScreenMo
       })}
           </View>
 
-          <View style={styles.aiRow}>
-            <Pressable onPress={() => setInsightsVisible(true)} style={({
-        pressed
-      }) => [styles.suggestNextBtn, {
-        opacity: pressed ? 0.88 : 1
-      }]} accessibilityRole="button" accessibilityLabel="积分健康度">
-              <MaterialIcons name="insights" size={16} color={c.pri} />
-              <Text style={styles.suggestNextText}>积分健康度</Text>
-            </Pressable>
-            <Pressable onPress={() => setSuggestNextVisible(true)} style={({
-        pressed
-      }) => [styles.suggestNextBtn, {
-        opacity: pressed ? 0.88 : 1
-      }]} accessibilityRole="button" accessibilityLabel="下一颗心愿建议">
-              <MaterialIcons name="auto-awesome" size={16} color={c.pri} />
-              <Text style={styles.suggestNextText}>下一颗心愿建议</Text>
-            </Pressable>
-          </View>
-
           {loadError ? <Text style={styles.errorText}>{loadError}</Text> : null}
 
           {!loadError && visibleItems.length === 0 ? <View style={styles.emptyBox}>
@@ -688,13 +617,6 @@ export function WishBoardFootprintsScreenView(model: WishBoardFootprintsScreenMo
               编辑模式下可删除单条足迹；删除后会按该笔变动方向回退积分余额。
             </Text> : null}
         </ScrollView>}
-
-      <WishBoardInsightsSheet visible={insightsVisible} balance={balance} onClose={() => setInsightsVisible(false)} />
-      <WishBoardSuggestNextSheet visible={suggestNextVisible} balance={balance} onClose={() => setSuggestNextVisible(false)} onPick={onSuggestNextPick} />
-      <AddWishBoardModal visible={addVisible} initial={addInitial} onClose={() => {
-    setAddVisible(false);
-    setAddInitial(null);
-  }} />
     </View>
   );
 }

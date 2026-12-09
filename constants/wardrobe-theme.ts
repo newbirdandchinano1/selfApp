@@ -134,35 +134,38 @@ export function wardrobeEm(em: number, fontSize: number): number {
 type WT = TextStyle;
 
 /**
- * 衣橱排印角色：字号 / 字距 / 字面对齐设计稿 class。
+ * 衣橱排印角色：字族保留 ATELIER（衬线 / Mono），字号对齐全局 `Typography`
+ *（label/kicker ≥11 · caption ≥12 · body ≥14 · title 16 · h3 18 · h2 22 · h1 28）。
  * 颜色与边距仍由各组件样式补充。
  */
 export const wardrobeType = {
   kicker: {
     ...face(wardrobeFonts.monoBold, '700'),
-    fontSize: 7.5,
-    letterSpacing: wardrobeEm(0.2, 7.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.12, 11),
+    lineHeight: 14,
   } satisfies WT,
 
   appTitle: {
     ...face(wardrobeFonts.serifBold, '700'),
-    fontSize: 19,
-    letterSpacing: wardrobeEm(0.07, 19),
-    lineHeight: 21,
+    fontSize: 16,
+    letterSpacing: wardrobeEm(0.04, 16),
+    lineHeight: 22,
   } satisfies WT,
 
   appSub: {
     ...face(wardrobeFonts.mono, '400'),
-    fontSize: 7,
-    letterSpacing: wardrobeEm(0.21, 7),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.1, 11),
+    lineHeight: 14,
   } satisfies WT,
 
   heroTitle: {
     ...face(wardrobeFonts.serif, '600'),
-    fontSize: 34,
+    fontSize: 28,
     // 略大于 1.1em，避免宋体顶部被裁切
-    lineHeight: 42,
-    letterSpacing: wardrobeEm(0.02, 34),
+    lineHeight: 34,
+    letterSpacing: wardrobeEm(0.02, 28),
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   } satisfies WT,
 
@@ -170,130 +173,143 @@ export const wardrobeType = {
   heroQ: {
     ...face(wardrobeFonts.displayItalic, '400'),
     fontStyle: 'italic' as const,
-    fontSize: 31,
-    lineHeight: 42,
+    fontSize: 26,
+    lineHeight: 34,
     marginLeft: 1,
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   } satisfies WT,
 
   heroSub: {
     ...face(wardrobeFonts.sans, '400'),
-    fontSize: 9.5,
-    letterSpacing: wardrobeEm(0.02, 9.5),
+    fontSize: 14,
+    lineHeight: 20,
+    letterSpacing: wardrobeEm(0.01, 14),
   } satisfies WT,
 
   pageTitle: {
     ...face(wardrobeFonts.serif, '600'),
-    fontSize: 31,
-    lineHeight: 36,
-    letterSpacing: wardrobeEm(0.03, 31),
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: wardrobeEm(0.02, 28),
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   } satisfies WT,
 
   pageSub: {
     ...face(wardrobeFonts.sans, '400'),
-    fontSize: 9.5,
-    lineHeight: 16,
+    fontSize: 14,
+    lineHeight: 20,
   } satisfies WT,
 
   sectionTitle: {
     ...face(wardrobeFonts.serif, '600'),
-    fontSize: 21,
-    lineHeight: 24,
-    letterSpacing: wardrobeEm(0.03, 21),
+    fontSize: 22,
+    lineHeight: 28,
+    letterSpacing: wardrobeEm(0.02, 22),
   } satisfies WT,
 
   sectionMeta: {
     ...face(wardrobeFonts.mono, '400'),
-    fontSize: 7,
-    letterSpacing: wardrobeEm(0.06, 7),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.06, 11),
+    lineHeight: 14,
   } satisfies WT,
 
   sheetTitle: {
     ...face(wardrobeFonts.serif, '600'),
-    fontSize: 19,
-    letterSpacing: wardrobeEm(0.04, 19),
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: wardrobeEm(0.03, 18),
   } satisfies WT,
 
   featureTitle: {
     ...face(wardrobeFonts.serif, '600'),
-    fontSize: 25,
+    fontSize: 22,
     lineHeight: 28,
-    letterSpacing: wardrobeEm(0.04, 25),
+    letterSpacing: wardrobeEm(0.03, 22),
   } satisfies WT,
 
   outfitTitle: {
     ...face(wardrobeFonts.serif, '600'),
-    fontSize: 15,
-    lineHeight: 18,
-    letterSpacing: wardrobeEm(0.03, 15),
+    fontSize: 16,
+    lineHeight: 22,
+    letterSpacing: wardrobeEm(0.02, 16),
   } satisfies WT,
 
   detailTitle: {
     ...face(wardrobeFonts.serif, '600'),
     fontSize: 22,
-    lineHeight: 26,
-    letterSpacing: wardrobeEm(0.04, 22),
+    lineHeight: 28,
+    letterSpacing: wardrobeEm(0.03, 22),
   } satisfies WT,
 
   profileName: {
     ...face(wardrobeFonts.serif, '600'),
-    fontSize: 17,
-    letterSpacing: wardrobeEm(0.04, 17),
+    fontSize: 16,
+    lineHeight: 22,
+    letterSpacing: wardrobeEm(0.03, 16),
   } satisfies WT,
 
   profileMeta: {
     ...face(wardrobeFonts.mono, '400'),
-    fontSize: 6.5,
-    letterSpacing: wardrobeEm(0.08, 6.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.06, 11),
+    lineHeight: 14,
   } satisfies WT,
 
   profileBadge: {
     ...face(wardrobeFonts.mono, '400'),
-    fontSize: 5.5,
-    letterSpacing: wardrobeEm(0.1, 5.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.08, 11),
+    lineHeight: 14,
   } satisfies WT,
 
   useTitle: {
     ...face(wardrobeFonts.serif, '600'),
-    fontSize: 15.5,
-    letterSpacing: wardrobeEm(0.04, 15.5),
+    fontSize: 16,
+    lineHeight: 22,
+    letterSpacing: wardrobeEm(0.03, 16),
   } satisfies WT,
 
   emptyTitle: {
     ...face(wardrobeFonts.serif, '600'),
     fontSize: 18,
-    letterSpacing: wardrobeEm(0.04, 18),
+    lineHeight: 24,
+    letterSpacing: wardrobeEm(0.03, 18),
   } satisfies WT,
 
   foot: {
     ...face(wardrobeFonts.mono, '400'),
-    fontSize: 6.5,
-    letterSpacing: wardrobeEm(0.18, 6.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.1, 11),
+    lineHeight: 14,
   } satisfies WT,
 
   dockLabel: {
     ...face(wardrobeFonts.sansSemiBold, '600'),
-    fontSize: 8,
-    letterSpacing: wardrobeEm(0.1, 8),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.06, 11),
+    lineHeight: 14,
   } satisfies WT,
 
   itemName: {
     ...face(wardrobeFonts.sansSemiBold, '600'),
-    fontSize: 11.5,
-    letterSpacing: wardrobeEm(0.01, 11.5),
+    fontSize: 14,
+    lineHeight: 20,
+    letterSpacing: wardrobeEm(0.01, 14),
   } satisfies WT,
 
   itemSub: {
     ...face(wardrobeFonts.mono, '400'),
-    fontSize: 7,
-    letterSpacing: wardrobeEm(0.03, 7),
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: wardrobeEm(0.02, 12),
   } satisfies WT,
 
   popTitle: {
     ...face(wardrobeFonts.mono, '400'),
-    fontSize: 6.5,
-    letterSpacing: wardrobeEm(0.2, 6.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.12, 11),
+    lineHeight: 14,
   } satisfies WT,
 
   stampDay: {
@@ -304,27 +320,30 @@ export const wardrobeType = {
 
   stampMon: {
     ...face(wardrobeFonts.mono, '400'),
-    fontSize: 6.5,
-    letterSpacing: wardrobeEm(0.2, 6.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.12, 11),
+    lineHeight: 14,
   } satisfies WT,
 
   wcBig: {
     ...face(wardrobeFonts.monoBold, '700'),
-    fontSize: 42,
-    lineHeight: 40,
-    letterSpacing: wardrobeEm(-0.02, 42),
+    fontSize: 44,
+    lineHeight: 48,
+    letterSpacing: wardrobeEm(-0.02, 44),
   } satisfies WT,
 
   statNum: {
     ...face(wardrobeFonts.monoBold, '700'),
-    fontSize: 17,
-    letterSpacing: wardrobeEm(-0.01, 17),
+    fontSize: 16,
+    lineHeight: 22,
+    letterSpacing: wardrobeEm(-0.01, 16),
   } satisfies WT,
 
   statLabel: {
     ...face(wardrobeFonts.sans, '400'),
-    fontSize: 7,
-    letterSpacing: wardrobeEm(0.12, 7),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.08, 11),
+    lineHeight: 14,
   } satisfies WT,
 
   body: face(wardrobeFonts.sans, '400'),

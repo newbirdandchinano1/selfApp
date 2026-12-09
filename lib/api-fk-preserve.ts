@@ -83,8 +83,10 @@ export function shouldPreserveForeignKeyOnUpload(table: string, fk: ForeignKeyRe
   );
 }
 
+// 与 expo-sqlite SQLiteDatabase 结构兼容（避免 BindValue[] vs unknown[] 名义不匹配）
 type SqliteDb = {
-  getAllAsync<T>(sql: string, params?: unknown[]): Promise<T[]>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  getAllAsync<T>(sql: string, params?: any): Promise<T[]>;
 };
 
 function distinctNonEmptyIds(rows: Array<Record<string, unknown>>, column: string): Set<string> {
@@ -177,4 +179,81 @@ export async function isLocalParentRowStillReferenced(db: SqliteDb, table: strin
   const referenced = await readReferencedParentIdsForReconcile(db, table);
   if (!referenced) return false;
   return referenced.has(pkValue.trim());
+}
+
+type SqliteDbWithRun = SqliteDb & {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  runAsync(sql: string, params?: any): Promise<unknown>;
+};
+
+/**
+ * 服务端已确认父行不存在时，可安全置空的子表外键（仅可空列；跳过 tag_links.tag_id 等 NOT NULL）。
+ * 与 UPLOAD_PRESERVE_FK / reconcile 引用图对齐，并补上 projects ← tasks.project_id。
+ */
+export const NULLIFY_CHILD_FK_ON_PARENT_MISSING: ReadonlyArray<{
+  parentTable: string;
+  childTable: string;
+  childColumn: string;
+}> = [
+  { parentTable: 'project_categories', childTable: 'projects', childColumn: 'category_id' },
+  { parentTable: 'task_categories', childTable: 'tasks', childColumn: 'category_id' },
+  { parentTable: 'projects', childTable: 'tasks', childColumn: 'project_id' },
+  { parentTable: 'tasks', childTable: 'tasks', childColumn: 'parent_task_id' },
+  {
+    parentTable: 'finance_flow_categories',
+    childTable: 'finance_transactions',
+    childColumn: 'flow_category_id',
+  },
+  {
+    parentTable: 'finance_flow_categories',
+    childTable: 'finance_scheduled_expenses',
+    childColumn: 'flow_category_id',
+  },
+  {
+    parentTable: 'finance_flow_categories',
+    childTable: 'finance_flow_categories',
+    childColumn: 'parent_id',
+  },
+  { parentTable: 'finance_accounts', childTable: 'finance_transactions', childColumn: 'account_id' },
+  {
+    parentTable: 'finance_accounts',
+    childTable: 'finance_scheduled_expenses',
+    childColumn: 'account_id',
+  },
+  { parentTable: 'recipe_categories', childTable: 'recipe_items', childColumn: 'category_id' },
+  { parentTable: 'review_dimensions', childTable: 'review_columns', childColumn: 'dimension_id' },
+];
+
+function quoteIdent(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
+}
+
+/**
+ * 将指向已确认缺失父行的本地可空外键置空。
+ * @returns 受影响的子表名（去重），供调用方标脏 / 日志
+ */
+export async function nullifyLocalChildForeignKeys(
+  db: SqliteDbWithRun,
+  parentTable: string,
+  pkValue: string,
+): Promise<string[]> {
+  const pk = pkValue.trim();
+  if (!pk) return [];
+
+  const touched = new Set<string>();
+  for (const ref of NULLIFY_CHILD_FK_ON_PARENT_MISSING) {
+    if (ref.parentTable !== parentTable) continue;
+    try {
+      await db.runAsync(
+        `UPDATE ${quoteIdent(ref.childTable)}
+            SET ${quoteIdent(ref.childColumn)} = NULL
+          WHERE ${quoteIdent(ref.childColumn)} = ?`,
+        [pk],
+      );
+      touched.add(ref.childTable);
+    } catch {
+      /* 表/列尚未就绪时跳过 */
+    }
+  }
+  return [...touched];
 }

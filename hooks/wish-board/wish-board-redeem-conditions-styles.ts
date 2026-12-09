@@ -1,5 +1,5 @@
 import type { WishBoxPalette, WishBoxShadowSet } from '@/constants/wish-box-ui';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 export function makeStyles(c: WishBoxPalette, _shadows: WishBoxShadowSet) {
   return StyleSheet.create({

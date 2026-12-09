@@ -20,12 +20,8 @@ import React from 'react';
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -46,7 +42,6 @@ export function ItemForm({
 }) {
   const m = useWardrobeItemForm({ editor, busy, setBusy, onClose, onSaved });
   const {
-    aiBusy,
     brand,
     brandValues,
     categoryId,
@@ -65,15 +60,11 @@ export function ItemForm({
     name,
     note,
     noteImageUri,
-    oneLinerOpen,
-    oneLinerText,
     pickHero,
     pickNoteImage,
     picker,
     price,
     purchasedOn,
-    runAiFillAttrs,
-    runAiFillAttrsFromText,
     season,
     seasonValues,
     selectableCategories,
@@ -85,8 +76,6 @@ export function ItemForm({
     setName,
     setNote,
     setNoteImageUri,
-    setOneLinerOpen,
-    setOneLinerText,
     setPicker,
     setPrice,
     setPurchasedOn,
@@ -168,79 +157,6 @@ export function ItemForm({
             <IconImage size={14} color={w.pine} />
           </View>
         </Pressable>
-
-        <View style={styles.aiFillRow}>
-          <Pressable
-            style={[styles.aiFillBtn, (aiBusy || imageBusy || busy) && styles.btnDisabled]}
-            onPress={() => void runAiFillAttrs()}
-            disabled={aiBusy || imageBusy || busy}
-            accessibilityLabel="AI 填属性">
-            {aiBusy && !oneLinerOpen ? (
-              <ActivityIndicator color={w.pine} size="small" />
-            ) : (
-              <Text style={styles.aiFillBtnText}>AI 填属性</Text>
-            )}
-          </Pressable>
-          <Pressable
-            style={[styles.aiFillBtn, (aiBusy || imageBusy || busy) && styles.btnDisabled]}
-            onPress={() => setOneLinerOpen(true)}
-            disabled={aiBusy || imageBusy || busy}
-            accessibilityLabel="一句话添加">
-            <Text style={styles.aiFillBtnText}>一句话添加</Text>
-          </Pressable>
-        </View>
-
-        <Modal
-          visible={oneLinerOpen}
-          transparent
-          animationType="fade"
-          onRequestClose={() => {
-            if (!aiBusy) setOneLinerOpen(false);
-          }}>
-          <KeyboardAvoidingView
-            style={styles.oneLinerBackdrop}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => !aiBusy && setOneLinerOpen(false)}
-            />
-            <View style={styles.oneLinerCard}>
-              <Text style={styles.oneLinerTitle}>一句话添加</Text>
-              <Text style={styles.oneLinerSub}>例如：优衣库米色羊毛大衣 秋冬 L</Text>
-              <TextInput
-                style={styles.oneLinerInput}
-                value={oneLinerText}
-                onChangeText={setOneLinerText}
-                placeholder="描述品牌、颜色、品类…"
-                placeholderTextColor={w.muted}
-                multiline
-                editable={!aiBusy}
-                autoFocus
-              />
-              <View style={styles.oneLinerActions}>
-                <Pressable
-                  style={styles.oneLinerGhost}
-                  disabled={aiBusy}
-                  onPress={() => {
-                    setOneLinerOpen(false);
-                    setOneLinerText('');
-                  }}>
-                  <Text style={styles.oneLinerGhostText}>取消</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.oneLinerPrimary, aiBusy && styles.btnDisabled]}
-                  disabled={aiBusy}
-                  onPress={() => void runAiFillAttrsFromText()}>
-                  {aiBusy ? (
-                    <ActivityIndicator color={w.onPine} size="small" />
-                  ) : (
-                    <Text style={styles.oneLinerPrimaryText}>AI 填入</Text>
-                  )}
-                </Pressable>
-              </View>
-            </View>
-          </KeyboardAvoidingView>
-        </Modal>
 
         <View style={styles.formGroup}>
           <FormRow label="名称">

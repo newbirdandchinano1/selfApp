@@ -587,10 +587,3 @@ export function memoBodyFromEditModel(model: MemoEditModel): string {
   return serializeMemoEditModel(model);
 }
 
-export function memoHasAiReview(row: {
-  ai_evaluation?: string;
-  ai_suggestions?: string;
-  ai_review_at?: string;
-}): boolean {
-  return Boolean(row.ai_evaluation?.trim() || row.ai_suggestions?.trim() || row.ai_review_at);
-}

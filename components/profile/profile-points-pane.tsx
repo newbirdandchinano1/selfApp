@@ -8,8 +8,6 @@ import { useWeatherAwareFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
 import { formatPoints } from '@/lib/reward-points';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFoldTheme } from '@/hooks/use-fold-theme';
-
 export type ProfilePointsPaneProps = {
   pointsBalance: number;
   redeemableCount: number;
@@ -49,24 +47,19 @@ export function ProfilePointsPane({
   const pointsBorder = atmosphereActive ? fold.line : '#2A4A3E';
 
   return (
-    <>
-      <View style={styles.sectionHead}>
-        <Text style={[styles.sectionKicker, { color: fold.muted }]}>激励与心愿</Text>
-        <Text style={[styles.sectionHint, { color: fold.faint }]}>积分兑换想要的生活</Text>
-      </View>
-      <Pressable
-        onPress={onOpenWishBoard}
-        accessibilityRole="button"
-        accessibilityLabel={`当前积分 ${formatPoints(pointsBalance)}，打开心愿板`}
-        style={({ pressed }) => [
-          styles.pointsCard,
-          {
-            backgroundColor: pointsShellBg,
-            borderColor: pointsBorder,
-            opacity: pressed ? 0.94 : 1,
-            transform: [{ scale: pressed ? 0.985 : 1 }],
-          },
-        ]}>
+    <Pressable
+      onPress={onOpenWishBoard}
+      accessibilityRole="button"
+      accessibilityLabel={`当前积分 ${formatPoints(pointsBalance)}，打开心愿板`}
+      style={({ pressed }) => [
+        styles.pointsCard,
+        {
+          backgroundColor: pointsShellBg,
+          borderColor: pointsBorder,
+          opacity: pressed ? 0.94 : 1,
+          transform: [{ scale: pressed ? 0.985 : 1 }],
+        },
+      ]}>
         <View style={styles.pointsDecor} pointerEvents="none" />
         <View style={styles.pcTop}>
           <FoldCountUpText
@@ -105,31 +98,11 @@ export function ProfilePointsPane({
             <AppIcon name="chevron-right" size={12} color={pointsCtaTextColor} />
           </View>
         </View>
-      </Pressable>
-    </>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingHorizontal: 4,
-    paddingTop: 10,
-    marginBottom: -2,
-  },
-  sectionKicker: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
-  },
-  sectionHint: {
-    fontSize: 10,
-    fontWeight: '500',
-  },
   pointsCard: {
     borderRadius: 19,
     borderWidth: StyleSheet.hairlineWidth,

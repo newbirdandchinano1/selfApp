@@ -2,8 +2,6 @@
  * MemoEditScreenView 纯展示（2.I.8）。只吃 model props + 回调。
  */
 import { CrudEditScreen } from '@/components/crud';
-import { MemoCenterSheet } from '@/components/memo/memo-center-sheet';
-import { MemoAiRewriteBody } from '@/components/memo/memo-ai-p1-sheets';
 import { MemoFormatToolbar } from '@/components/memo/memo-format-toolbar';
 import {
   memoInk,
@@ -30,7 +28,6 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
   const {
     MEMO_BODY_MAX_BYTES,
     MEMO_TITLE_MAX,
-    acceptRewrite,
     allTags,
     bodyBytes,
     bodyModel,
@@ -54,20 +51,10 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
     pinned,
     recomputeSlots,
     reload,
-    rewriteDraft,
-    rewriteError,
-    rewriteLoading,
-    rewriteMode,
-    rewriteOpen,
     router,
-    runRewrite,
     saving,
     selectedTagIds,
     setPinned,
-    setRewriteDraft,
-    setRewriteError,
-    setRewriteMode,
-    setRewriteOpen,
     setSelectedTagIds,
     setTitle,
     setTitleFocused,
@@ -107,17 +94,6 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
       }}
       headerRight={
         <View style={styles.headerActions}>
-          <AppIconButton
-            icon="auto-awesome"
-            onPress={() => {
-              setRewriteError(null);
-              setRewriteDraft(null);
-              setRewriteOpen(true);
-            }}
-            disabled={saving || loading}
-            color={wall.ink}
-            accessibilityLabel="AI 改写"
-          />
           <AppIconButton
             icon="push-pin"
             onPress={() => setPinned(p => !p)}
@@ -244,30 +220,6 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
           </View>
         </MemoPaperPage>
       </View>
-
-      <MemoCenterSheet
-        visible={rewriteOpen}
-        onClose={() => setRewriteOpen(false)}
-        style={[
-          styles.rewriteSheet,
-          { backgroundColor: colors.surface, borderColor: colors.outline },
-        ]}>
-        <MemoAiRewriteBody
-          colors={{
-            ink: colors.text,
-            muted: colors.textSecondary,
-            secondary: colors.secondary,
-            primary: colors.primary,
-          }}
-          loading={rewriteLoading}
-          error={rewriteError}
-          mode={rewriteMode}
-          draft={rewriteDraft}
-          onPickMode={setRewriteMode}
-          onGenerate={() => void runRewrite()}
-          onAccept={acceptRewrite}
-        />
-      </MemoCenterSheet>
     </CrudEditScreen>
   );
 }

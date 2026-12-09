@@ -1,5 +1,5 @@
 /**
- * 衣橱单品表单：AI 识图/文本填表与写库。ItemForm 壳只渲染。
+ * 衣橱单品表单：手动填表与写库。ItemForm 壳只渲染。
  */
 import {
   formatYmdDisplay,
@@ -25,16 +25,8 @@ import {
   releaseReplacedWardrobeImages,
   type WardrobeImageSource,
 } from '@/hooks/bridges/wardrobe-images';
-import { buildWardrobeOptionHints } from '@/hooks/bridges/wardrobe-ai-context';
-import {
-  isStoredImageUri,
-  readLocalImageDataUrl,
-  resolveStoredImageDisplayUri,
-} from '@/hooks/bridges/stored-images';
-import { parseWardrobeItemFromImage, parseWardrobeItemFromText } from '@/hooks/bridges/zhipu-image-parse';
-import { toUserMessage } from '@/lib/app-feedback';
 import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 export type WardrobeItemFormProps = {
   editor: Extract<WardrobeEditor, { type: 'item' }>;
@@ -96,10 +88,6 @@ export function useWardrobeItemForm({
   );
   const [noteImageUri, setNoteImageUri] = useState(editor.item?.note_image_uri ?? '');
   const [imageBusy, setImageBusy] = useState(false);
-  const [aiBusy, setAiBusy] = useState(false);
-  const aiGenRef = useRef(0);
-  const [oneLinerOpen, setOneLinerOpen] = useState(false);
-  const [oneLinerText, setOneLinerText] = useState('');
   const [picker, setPicker] = useState<'category' | 'season' | 'color' | 'brand' | 'fit' | null>(
     null,
   );
@@ -108,123 +96,6 @@ export function useWardrobeItemForm({
   useEffect(() => {
     if (!categoryId && selectableCategories[0]) setCategoryId(selectableCategories[0].id);
   }, [categoryId, selectableCategories]);
-
-  const readImageDataUrlForAi = useCallback(async (uri: string): Promise<string> => {
-    const raw = uri.trim();
-    if (!raw) throw new Error('请先添加单品图片');
-    if (raw.toLowerCase().startsWith('data:')) return raw;
-    if (raw.startsWith('/uploads/') || /^https?:\/\//i.test(raw) || isStoredImageUri(raw)) {
-      const display = await resolveStoredImageDisplayUri(raw);
-      if (!display) throw new Error('无法读取图片');
-      return readLocalImageDataUrl(display);
-    }
-    return readLocalImageDataUrl(raw);
-  }, []);
-
-  const applyItemDraft = useCallback(
-    (d: {
-      name: string;
-      category_hint: string | null;
-      color: string;
-      season: string;
-      brand: string;
-      fit: string;
-    }) => {
-      if (d.name.trim()) setName(d.name.trim());
-      if (d.category_hint) {
-        const match = selectableCategories.find((c) => c.name === d.category_hint);
-        if (match) setCategoryId(match.id);
-      }
-      if (d.season.trim()) setSeason(d.season.replace(/\s*\/\s*/g, '/'));
-      if (d.color.trim()) setColor(d.color.trim());
-      if (d.brand.trim()) setBrand(d.brand.trim());
-      if (d.fit.trim()) setFit(d.fit.trim());
-    },
-    [selectableCategories],
-  );
-
-  const runAiFillAttrs = useCallback(async () => {
-    if (busy || imageBusy || aiBusy) return;
-    const sourceUri = cutoutUri.trim() || imageUri.trim();
-    if (!sourceUri) {
-      toast.info('请先拍照或导入单品图');
-      return;
-    }
-    const gen = ++aiGenRef.current;
-    setAiBusy(true);
-    try {
-      const dataUrl = await readImageDataUrlForAi(sourceUri);
-      const categoryNames = selectableCategories.map((c) => c.name);
-      const optionHints = buildWardrobeOptionHints(editor.options);
-      const r = await parseWardrobeItemFromImage({
-        imageBase64: dataUrl,
-        categoryNames,
-        optionHints,
-      });
-      if (gen !== aiGenRef.current) return;
-      if (!r.ok) {
-        toast.info(r.error || 'AI 识别失败');
-        return;
-      }
-      applyItemDraft(r.data);
-      toast.info('已填入属性，请确认后保存');
-    } catch (e) {
-      if (gen !== aiGenRef.current) return;
-      toast.info(toUserMessage(e, 'AI 识别失败'));
-    } finally {
-      if (gen === aiGenRef.current) setAiBusy(false);
-    }
-  }, [
-    aiBusy,
-    applyItemDraft,
-    busy,
-    cutoutUri,
-    editor.options,
-    imageBusy,
-    imageUri,
-    readImageDataUrlForAi,
-    selectableCategories,
-  ]);
-
-  const runAiFillAttrsFromText = useCallback(async () => {
-    if (busy || imageBusy || aiBusy) return;
-    const text = oneLinerText.trim();
-    if (!text) {
-      toast.info('请输入一句话描述');
-      return;
-    }
-    const gen = ++aiGenRef.current;
-    setAiBusy(true);
-    try {
-      const r = await parseWardrobeItemFromText({
-        text,
-        categoryNames: selectableCategories.map((c) => c.name),
-        optionHints: buildWardrobeOptionHints(editor.options),
-      });
-      if (gen !== aiGenRef.current) return;
-      if (!r.ok) {
-        toast.info(r.error || 'AI 解析失败');
-        return;
-      }
-      applyItemDraft(r.data);
-      setOneLinerOpen(false);
-      setOneLinerText('');
-      toast.info('已填入属性，请确认后保存');
-    } catch (e) {
-      if (gen !== aiGenRef.current) return;
-      toast.info(toUserMessage(e, 'AI 解析失败'));
-    } finally {
-      if (gen === aiGenRef.current) setAiBusy(false);
-    }
-  }, [
-    aiBusy,
-    applyItemDraft,
-    busy,
-    editor.options,
-    imageBusy,
-    oneLinerText,
-    selectableCategories,
-  ]);
 
   const categoryName = editor.categories.find((c) => c.id === categoryId)?.name ?? '';
   const colorSwatch = guessColorSwatch(color, w.pine);
@@ -363,10 +234,7 @@ export function useWardrobeItemForm({
 
 
   return {
-    aiBusy,
-    aiGenRef,
     applyHeroFromSource,
-    applyItemDraft,
     brand,
     brandValues,
     busy,
@@ -389,21 +257,15 @@ export function useWardrobeItemForm({
     noteImageUri,
     onClose,
     onSaved,
-    oneLinerOpen,
-    oneLinerText,
     pickHero,
     pickNoteImage,
     picker,
     price,
     purchasedOn,
-    readImageDataUrlForAi,
-    runAiFillAttrs,
-    runAiFillAttrsFromText,
     season,
     seasonDefaults,
     seasonValues,
     selectableCategories,
-    setAiBusy,
     setBrand,
     setBusy,
     setCategoryId,
@@ -416,8 +278,6 @@ export function useWardrobeItemForm({
     setName,
     setNote,
     setNoteImageUri,
-    setOneLinerOpen,
-    setOneLinerText,
     setPicker,
     setPrice,
     setPurchasedOn,

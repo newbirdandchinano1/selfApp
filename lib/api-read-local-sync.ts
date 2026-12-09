@@ -5,10 +5,16 @@
 import { getApiTablePrimaryKey, isApiReadableTable } from '@/lib/api-allowed-tables';
 import {
     isLocalParentRowStillReferenced,
+    nullifyLocalChildForeignKeys,
     preserveLocalForeignKeysOnEmptyApi,
     readReferencedParentIdsForReconcile,
 } from '@/lib/api-fk-preserve';
 import { sanitizeRowForLocalSeed } from '@/lib/api-local-row-seed';
+import {
+    clearApiRecordMissing,
+    isApiRecordKnownMissing,
+    markApiRecordMissing,
+} from '@/lib/api-record-missing-cache';
 import {
     mergeExistingLocalRowOnApiSync,
     normalizeDomainFieldsForLocalRow,
@@ -230,6 +236,11 @@ export async function applyApiRowsToLocalTable(
       overwritePending: opts?.overwritePending,
     });
 
+    for (const row of dedupeRowsByPrimaryKey(normalizedInput, pkCols)) {
+      const pk = rowPrimaryKeyValue(row, pkCols);
+      if (pk) clearApiRecordMissing(table, pk);
+    }
+
     if (opts?.reconcileSnapshot && !API_RECONCILE_SKIP_TABLES.has(table)) {
       const apiPkSet = new Set<string>();
       for (const row of dedupeRowsByPrimaryKey(normalizedInput, pkCols)) {
@@ -243,30 +254,81 @@ export async function applyApiRowsToLocalTable(
   }
 }
 
-/** GET 单条 404：本地已 synced 的行与服务器对齐（物理删除） */
+/**
+ * 分类权威在 project_categories，task_categories 多为镜像。
+ * 仅 task 表 404 时先尝试从 project 侧恢复；两侧都无再清 FK。
+ */
+async function recoverTaskCategoryFromProjectSide(pk: string): Promise<boolean> {
+  if (isApiRecordKnownMissing('project_categories', pk)) return false;
+
+  const { ensureLocalRowPresent } = await import('@/lib/api-local-row');
+  const projectReady = await ensureLocalRowPresent('project_categories', pk);
+  if (!projectReady) {
+    markApiRecordMissing('project_categories', pk);
+    return false;
+  }
+
+  const { ensureTaskCategoryMirrorLocally } = await import(
+    '@/lib/repositories/tasks/task-category-mirror'
+  );
+  const mirrored = await ensureTaskCategoryMirrorLocally(pk);
+  if (mirrored) {
+    clearApiRecordMissing('task_categories', pk);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * GET 单条 404：记负缓存、清空指向该主键的失效外键，并删除本地已 synced 且无引用的父行。
+ * 即使本地没有父行，也会清理子表悬空 FK，避免反复 ensure → 404。
+ */
 export async function applyApiRecordMissingToLocal(table: string, pkValue: string): Promise<void> {
   if (!isApiReadableTable(table) || !pkValue.trim()) return;
   // 本地单例默认用户：服务端尚未建档案时 GET 404，不应清空本地资料
   if (table === 'users' && pkValue === 'default') return;
 
+  const pk = pkValue.trim();
+  markApiRecordMissing(table, pk);
+
+  if (table === 'task_categories') {
+    try {
+      if (await recoverTaskCategoryFromProjectSide(pk)) return;
+    } catch {
+      /* 恢复失败则继续按双侧缺失处理 */
+    }
+    markApiRecordMissing('project_categories', pk);
+  } else if (table === 'project_categories') {
+    // 项目分类没了，任务侧镜像也不应再被 ensure 打网
+    markApiRecordMissing('task_categories', pk);
+  }
+
   const db = await getDatabase();
   if (!db) return;
 
-  const colNames = await readLocalColumnNames(table);
-  if (colNames.length === 0) return;
-
-  const pkCol = getApiTablePrimaryKey(table);
-  const local = await db.getFirstAsync<Record<string, unknown>>(
-    `SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(pkCol)} = ? LIMIT 1`,
-    [pkValue],
-  );
-  if (!local) return;
-  if (colNames.includes('sync_status') && local.sync_status !== 'synced') return;
-  if (await isLocalParentRowStillReferenced(db, table, pkValue)) return;
-
   beginCloudSqliteDirtyIgnoreBatch();
   try {
-    await db.runAsync(`DELETE FROM ${quoteIdent(table)} WHERE ${quoteIdent(pkCol)} = ?`, [pkValue]);
+    await nullifyLocalChildForeignKeys(db, table, pk);
+    if (table === 'project_categories') {
+      await nullifyLocalChildForeignKeys(db, 'task_categories', pk);
+    } else if (table === 'task_categories') {
+      await nullifyLocalChildForeignKeys(db, 'project_categories', pk);
+    }
+
+    const colNames = await readLocalColumnNames(table);
+    if (colNames.length === 0) return;
+
+    const pkCol = getApiTablePrimaryKey(table);
+    const local = await db.getFirstAsync<Record<string, unknown>>(
+      `SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(pkCol)} = ? LIMIT 1`,
+      [pk],
+    );
+    if (!local) return;
+    if (colNames.includes('sync_status') && local.sync_status !== 'synced') return;
+    // 置空子 FK 后再查；仍被引用则保留父行，避免 ON DELETE 连带破坏
+    if (await isLocalParentRowStillReferenced(db, table, pk)) return;
+
+    await db.runAsync(`DELETE FROM ${quoteIdent(table)} WHERE ${quoteIdent(pkCol)} = ?`, [pk]);
   } finally {
     endCloudSqliteDirtyIgnoreBatch();
   }

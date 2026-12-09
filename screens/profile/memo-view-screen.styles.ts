@@ -41,24 +41,6 @@ export const memoViewScreenStyles = StyleSheet.create({
     marginTop: 18,
     minHeight: 120,
   },
-  aiBlock: {
-    marginTop: 28,
-    paddingTop: 16,
-    paddingRight: 36,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  aiSection: { marginTop: 12 },
-  aiHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
-  aiTitle: { ...MemoText.listTitle },
-  aiKicker: { ...MemoText.kicker },
-  aiText: { ...MemoText.aiBody, marginTop: 4 },
-  aiSuggest: { ...MemoText.aiBody, marginTop: 4 },
-  aiTime: { ...MemoText.time, marginTop: 12 },
-  sheet: {
-    borderRadius: MemoRadius.sheet,
-    borderWidth: StyleSheet.hairlineWidth,
-    maxHeight: '80%',
-  },
 });
 
 

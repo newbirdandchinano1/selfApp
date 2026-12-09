@@ -39,11 +39,6 @@ export const memoEditScreenStyles = StyleSheet.create({
     borderRadius: 2,
     overflow: 'hidden',
   },
-  rewriteSheet: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    maxHeight: '80%',
-  },
   bodyFill: {
     flex: 1,
     minHeight: 120,

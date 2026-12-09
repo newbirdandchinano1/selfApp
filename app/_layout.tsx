@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, AppState, View } from 'react-native';
+import { Platform, AppState, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
 
@@ -536,20 +536,23 @@ function RootLayoutInner() {
           </View>
         ) : null}
         {!splashDone ? (
-          <AppSplashScreen
-            // 等主界面已挂上再开始淡出，避免「开屏卸掉 ↔ 主树首帧」之间的空窗
-            exitReady={splashExitReady && showMainApp}
-            onFinish={handleSplashFinish}
-            dbError={dbError}
-            syncProgress={syncProgress}
-            statusText={null}
-            retrying={false}
-            actionLabel="重试"
-            actionHint={null}
-            onRetry={() => {
-              void handleDbRetry();
-            }}
-          />
+          // 独立 absolute 层挂开屏，避免与主树 flex:1 对半分屏
+          <View style={styles.splashHost} pointerEvents="box-none">
+            <AppSplashScreen
+              // 等主界面已挂上再开始淡出，避免「开屏卸掉 ↔ 主树首帧」之间的空窗
+              exitReady={splashExitReady && showMainApp}
+              onFinish={handleSplashFinish}
+              dbError={dbError}
+              syncProgress={syncProgress}
+              statusText={null}
+              retrying={false}
+              actionLabel="重试"
+              actionHint={null}
+              onRetry={() => {
+                void handleDbRetry();
+              }}
+            />
+          </View>
         ) : null}
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
         </View>
@@ -579,3 +582,11 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  splashHost: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 9999,
+    elevation: 9999,
+  },
+});

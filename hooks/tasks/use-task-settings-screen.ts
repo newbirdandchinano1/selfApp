@@ -6,12 +6,10 @@
  * 日月弧线 · 日界 knob · 同步环 · 热力色阶 · FoldRiseIn
  */
 import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
-import { useSettingsDrawerOptional } from '@/contexts/settings-drawer-context';
 import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { useDayBoundary } from '@/contexts/day-boundary-context';
 import { notifyTasksPreferReduceMotionChanged } from '@/hooks/use-reduced-motion';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { getLastFullCloudBackupAtIso } from '@/lib/cloud-backup-meta';
 import { getScheduleAxisSettings } from '@/lib/repositories/schedule/schedule-store';
 import { DAY_BOUNDARY_PAGE_OPTIONS, formatTasksDayBoundaryLabel, type DayBoundaryPageId, type TasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 import { loadTasksFocusSync, loadTasksLocalEncrypt, loadTasksPreferReduceMotion, loadTasksWifiOnlyAttachments, saveTasksFocusSync, saveTasksLocalEncrypt, saveTasksPreferReduceMotion, saveTasksWifiOnlyAttachments } from '@/lib/tasks/tasks-ui-settings';
@@ -59,14 +57,6 @@ const {
 const {
   animate: foldAnimate
 } = useFoldMotionGate();
-const settingsDrawer = useSettingsDrawerOptional();
-const openBackup = React.useCallback(() => {
-  if (settingsDrawer) {
-    settingsDrawer.open('backup');
-    return;
-  }
-  toast.info('请返回主页后从左缘滑出设置，打开云备份');
-}, [settingsDrawer]);
 const {
   boundary,
   pages,
@@ -79,23 +69,22 @@ const [wifiOnly, setWifiOnly] = React.useState(true);
 const [localEncrypt, setLocalEncrypt] = React.useState(true);
 const [reduceMotionPref, setReduceMotionPref] = React.useState(false);
 const [axisLabel, setAxisLabel] = React.useState('08:00–20:00');
-const [backupLabel, setBackupLabel] = React.useState('尚未备份');
 const [scheduleOpen, setScheduleOpen] = React.useState(false);
 const [savingBoundary, setSavingBoundary] = React.useState(false);
 const reloadMeta = React.useCallback(async () => {
-  const [fs, wo, le, rm, axis, backupIso] = await Promise.all([loadTasksFocusSync(), loadTasksWifiOnlyAttachments(), loadTasksLocalEncrypt(), loadTasksPreferReduceMotion(), getScheduleAxisSettings().catch(() => null), getLastFullCloudBackupAtIso().catch(() => null)]);
+  const [fs, wo, le, rm, axis] = await Promise.all([
+    loadTasksFocusSync(),
+    loadTasksWifiOnlyAttachments(),
+    loadTasksLocalEncrypt(),
+    loadTasksPreferReduceMotion(),
+    getScheduleAxisSettings().catch(() => null),
+  ]);
   setFocusSync(fs);
   setWifiOnly(wo);
   setLocalEncrypt(le);
   setReduceMotionPref(rm);
   if (axis) {
     setAxisLabel(`${minutesToLabel(axis.startMinutes)}–${minutesToLabel(axis.endMinutes)}`);
-  }
-  if (backupIso) {
-    const d = new Date(backupIso);
-    if (!Number.isNaN(d.getTime())) {
-      setBackupLabel(`${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())} · 自动保留`);
-    }
   }
 }, []);
 useFocusEffect(React.useCallback(() => {
@@ -126,7 +115,6 @@ let rise = 0;
 
   return {
     axisLabel,
-    backupLabel,
     boundary,
     boundaryLabel,
     cardBg,
@@ -139,7 +127,6 @@ let rise = 0;
     isDark,
     localEncrypt,
     onBoundaryChange,
-    openBackup,
     pages,
     reduceMotionPref,
     reloadMeta,
@@ -148,7 +135,6 @@ let rise = 0;
     savingBoundary,
     scheduleOpen,
     setAxisLabel,
-    setBackupLabel,
     setBoundary,
     setFocusSync,
     setLocalEncrypt,
@@ -157,7 +143,6 @@ let rise = 0;
     setSavingBoundary,
     setScheduleOpen,
     setWifiOnly,
-    settingsDrawer,
     tf,
     togglePage,
     wifiOnly,

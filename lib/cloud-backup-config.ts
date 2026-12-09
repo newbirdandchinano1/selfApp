@@ -17,7 +17,7 @@ const LEGACY_TOKEN_KEYS = [
 const LEGACY_TOKEN_SECURE_KEY = 'selfapp:github-backup-token';
 
 export const CLOUD_BACKUP_NOT_CONFIGURED_MSG =
-  '未配置云端访问密钥：请在「设置 → 云备份与同步」中填写密钥，或使用应用内置默认值。';
+  '未配置云端访问密钥：将尝试使用应用内置默认值。';
 
 let cachedToken: string | null = null;
 

@@ -77,18 +77,6 @@ async function listMemos<T extends Record<string, unknown>>(
   return wrapList(asRecordList(data).map(normalizeMemoRow) as T[]);
 }
 
-async function appMemoAiReview(
-  id: string,
-  opts?: { signal?: AbortSignal },
-): Promise<Record<string, unknown>> {
-  return apiRequest(`${APP_API_PREFIX}/memos/${encodeURIComponent(id)}/ai-review`, {
-    method: 'POST',
-    signal: opts?.signal,
-    skipGlobalLoading: true,
-    perAttemptTimeoutMs: 60_000,
-  });
-}
-
 export {
   prepareMemoBody,
   normalizeMemoRow,
@@ -97,5 +85,4 @@ export {
   deleteMemo,
   getMemo,
   listMemos,
-  appMemoAiReview,
 };

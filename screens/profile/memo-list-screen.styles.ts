@@ -36,14 +36,4 @@ export const memoListScreenStyles = StyleSheet.create({
     paddingVertical: 12,
   },
   sortOptionText: MemoText.sheetOption,
-  aiSheet: {
-    borderRadius: MemoRadius.sheet,
-    borderWidth: StyleSheet.hairlineWidth,
-    maxHeight: '80%',
-  },
-  aiSheetHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 8 },
-  aiSheetTitle: { flex: 1, ...MemoText.listTitle },
-  aiKicker: MemoText.kicker,
-  aiBody: { ...MemoText.aiBody, marginTop: 4 },
-  regenBtn: { marginTop: 18 },
 });

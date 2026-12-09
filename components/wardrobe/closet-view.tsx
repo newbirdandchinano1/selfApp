@@ -44,8 +44,6 @@ export type ClosetViewProps = {
   onCategoryMore: (name: string) => void;
   onJumpMine: () => void;
   onSeason?: (season: SeasonFilter) => void;
-  /** Hero「今天穿什么」→ AI 库内推荐 */
-  onSuggestToday?: () => void;
 };
 
 const DAY_NAMES = ['一', '二', '三', '四', '五', '六', '日'] as const;
@@ -132,7 +130,6 @@ export const ClosetView = memo(function ClosetView({
   onAddToCategory,
   onCategoryMore,
   onJumpMine,
-  onSuggestToday,
 }: ClosetViewProps) {
   const { w } = useWardrobeTheme();
   const styles = useMemo(() => createStyles(w), [w]);
@@ -234,12 +231,7 @@ export const ClosetView = memo(function ClosetView({
       showsVerticalScrollIndicator={false}
       refreshControl={refreshControl}>
       <FoldRiseIn animate={animate} index={0} fromY={16}>
-        <Pressable
-          style={styles.hero}
-          onPress={onSuggestToday}
-          disabled={!onSuggestToday}
-          accessibilityRole={onSuggestToday ? 'button' : undefined}
-          accessibilityLabel="今天穿什么，AI 推荐">
+        <View style={styles.hero} accessibilityLabel="今天穿什么">
           <View style={{ flex: 1 }}>
             <View style={styles.kickerRow}>
               <View style={styles.kickerLine} />
@@ -254,12 +246,6 @@ export const ClosetView = memo(function ClosetView({
               <View style={styles.dot} />
               <Text style={styles.heroSubText}>
                 已整理 <Text style={styles.heroSubBold}>{total}</Text> 件</Text>
-              {onSuggestToday ? (
-                <>
-                  <View style={styles.dot} />
-                  <Text style={[styles.heroSubText, { color: w.pine }]}>点按推荐</Text>
-                </>
-              ) : null}
             </View>
           </View>
           <View style={styles.stamp}>
@@ -267,7 +253,7 @@ export const ClosetView = memo(function ClosetView({
             <Text style={styles.stampDay}>{heroDate.stampDay}</Text>
             <Text style={styles.stampMon}>{heroDate.stampMon}</Text>
           </View>
-        </Pressable>
+        </View>
       </FoldRiseIn>
 
       <FoldRiseIn animate={animate} index={1} fromY={16} style={styles.weekRise}>
@@ -499,8 +485,8 @@ function createStyles(w: WardrobePalette) {
   },
   wd: {
     fontFamily: wardrobeFonts.sansSemiBold,
-    fontSize: 7.5,
-    letterSpacing: wardrobeEm(0.05, 7.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.05, 11),
     color: w.muted,
   },
   wdToday: { color: '#F6F2E6' },
@@ -515,7 +501,7 @@ function createStyles(w: WardrobePalette) {
   wdotToday: { backgroundColor: w.amber },
   /** 提前预留 tip 高度，与下方 week-card 分隔 */
   dayTipSlot: {
-    height: 28,
+    height: 36,
     marginTop: 4,
     position: 'relative',
     zIndex: 24,
@@ -533,8 +519,8 @@ function createStyles(w: WardrobePalette) {
   dayTipText: {
     fontFamily: wardrobeFonts.sans,
     color: '#F6F1E4',
-    fontSize: 8.5,
-    letterSpacing: wardrobeEm(0.04, 8.5),
+    fontSize: 12,
+    letterSpacing: wardrobeEm(0.04, 12),
   },
   weekCard: {
     marginTop: 6,
@@ -548,8 +534,8 @@ function createStyles(w: WardrobePalette) {
   wcTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wcKicker: {
     fontFamily: wardrobeFonts.monoSemiBold,
-    fontSize: 7,
-    letterSpacing: wardrobeEm(0.2, 7),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.2, 11),
     color: 'rgba(245,240,227,0.5)',
     
   },
@@ -566,9 +552,9 @@ function createStyles(w: WardrobePalette) {
   },
   streakText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 7.5,
+    fontSize: 11,
     color: '#F0D5A9',
-    letterSpacing: wardrobeEm(0.04, 7.5),
+    letterSpacing: wardrobeEm(0.04, 11),
   },
   wcBody: {
     flexDirection: 'row',
@@ -585,15 +571,16 @@ function createStyles(w: WardrobePalette) {
   wcBigEm: {
     fontFamily: wardrobeFonts.sansMedium,
     fontStyle: 'normal',
-    fontSize: 11,
+    fontSize: 14,
     color: 'rgba(245,240,227,0.55)',
-    letterSpacing: wardrobeEm(0.03, 11),
+    letterSpacing: wardrobeEm(0.03, 14),
   },
   wcCopy: {
     fontFamily: wardrobeFonts.sans,
     marginTop: 5,
-    fontSize: 9,
-    letterSpacing: wardrobeEm(0.02, 9),
+    fontSize: 14,
+    lineHeight: 20,
+    letterSpacing: wardrobeEm(0.02, 14),
     color: 'rgba(245,240,227,0.6)',
   },
   wcFoot: {
@@ -607,16 +594,16 @@ function createStyles(w: WardrobePalette) {
   },
   wcFootText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 7.5,
+    fontSize: 11,
     color: 'rgba(245,240,227,0.48)',
     flex: 1,
   },
   wcFootBtn: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   wcFootBtnText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 7.5,
+    fontSize: 11,
     color: '#F0D5A9',
-    letterSpacing: wardrobeEm(0.03, 7.5),
+    letterSpacing: wardrobeEm(0.03, 11),
   },
   sectionHead: {
     flexDirection: 'row',
@@ -645,9 +632,9 @@ function createStyles(w: WardrobePalette) {
   },
   ghostPillText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8,
+    fontSize: 12,
     color: w.ink3,
-    letterSpacing: wardrobeEm(0.06, 8),
+    letterSpacing: wardrobeEm(0.06, 12),
   },
   catBlock: { marginTop: 15 },
   catHead: {
@@ -674,9 +661,9 @@ function createStyles(w: WardrobePalette) {
   },
   catNumText: {
     fontFamily: wardrobeFonts.mono,
-    fontSize: 6.5,
+    fontSize: 11,
     color: w.muted,
-    letterSpacing: wardrobeEm(0.06, 6.5),
+    letterSpacing: wardrobeEm(0.06, 11),
   },
   catTools: { flexDirection: 'row', gap: 3 },
   tinyBtn: {

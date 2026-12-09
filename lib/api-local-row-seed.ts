@@ -1,4 +1,5 @@
 import { readLocalRowForWrite } from '@/lib/api-local-row';
+import { isApiRecordKnownMissing } from '@/lib/api-record-missing-cache';
 import { ensureTaskCategoryMirrorLocally } from '@/lib/repositories/tasks/task-category-mirror';
 
 function strId(value: unknown): string {
@@ -18,12 +19,26 @@ async function ensureFkPresent(
   pkValue: string,
   allowNetwork: boolean,
 ): Promise<boolean> {
+  if (isApiRecordKnownMissing(table, pkValue)) return false;
   if (!allowNetwork) {
-    const { readLocalRowForWrite } = await import('@/lib/api-local-row');
     return (await readLocalRowForWrite(table, pkValue)) != null;
   }
   const { ensureLocalRowPresent } = await import('@/lib/api-local-row');
   return ensureLocalRowPresent(table, pkValue);
+}
+
+/**
+ * 父行确认缺失（负缓存或本轮已联网拉取失败）时置空 FK；
+ * 仅本地未命中且未联网时仍保留，避免离线/批量 apply 误清。
+ */
+function shouldNullifyMissingFk(
+  parentTable: string,
+  pkValue: string,
+  allowNetwork: boolean,
+): boolean {
+  if (!pkValue) return true;
+  if (isApiRecordKnownMissing(parentTable, pkValue)) return true;
+  return allowNetwork;
 }
 
 /** 将 REST 行写入本地前，先确保外键目标存在并修正无效引用，避免 FK 约束失败。 */
@@ -85,10 +100,13 @@ async function sanitizeTaskRowForLocalSeed(
   const next = { ...row };
   const parentId = strId(next.parent_task_id);
   const projectId = strId(next.project_id);
-  let categoryId = strId(next.category_id);
+  const categoryId = strId(next.category_id);
 
   if (parentId) {
-    await ensureFkPresent('tasks', parentId, allowNetwork);
+    const parentReady = await ensureFkPresent('tasks', parentId, allowNetwork);
+    if (!parentReady && shouldNullifyMissingFk('tasks', parentId, allowNetwork)) {
+      next.parent_task_id = null;
+    }
   } else {
     next.parent_task_id = null;
   }
@@ -96,8 +114,9 @@ async function sanitizeTaskRowForLocalSeed(
   if (projectId) {
     const projectReady = await ensureFkPresent('projects', projectId, allowNetwork);
     if (!projectReady) {
-      // 项目尚未同步到本地时不应静默清空 project_id
-      next.project_id = projectId;
+      next.project_id = shouldNullifyMissingFk('projects', projectId, allowNetwork)
+        ? null
+        : projectId;
     }
   } else {
     next.project_id = null;
@@ -105,11 +124,22 @@ async function sanitizeTaskRowForLocalSeed(
 
   if (categoryId) {
     let categoryReady = await ensureFkPresent('task_categories', categoryId, allowNetwork);
-    if (!categoryReady && allowNetwork) {
+    if (
+      !categoryReady &&
+      allowNetwork &&
+      !isApiRecordKnownMissing('project_categories', categoryId)
+    ) {
+      // task 表可能 404，权威分类仍在 project_categories
       categoryReady = await ensureTaskCategoryMirrorLocally(categoryId);
     }
     if (!categoryReady) {
-      next.category_id = categoryId;
+      const projectSideGone = isApiRecordKnownMissing('project_categories', categoryId);
+      // 双侧确认缺失，或本轮已联网仍补不齐 → 置空；离线仅本地未命中则保留
+      if (projectSideGone || allowNetwork) {
+        next.category_id = null;
+      } else {
+        next.category_id = categoryId;
+      }
     }
   } else {
     next.category_id = null;
@@ -126,10 +156,11 @@ async function sanitizeProjectRowForLocalSeed(
   const categoryId = strId(next.category_id);
 
   if (categoryId) {
-    let categoryReady = await ensureFkPresent('project_categories', categoryId, allowNetwork);
+    const categoryReady = await ensureFkPresent('project_categories', categoryId, allowNetwork);
     if (!categoryReady) {
-      // 与任务行一致：分类尚未同步到本地时不应静默清空 category_id
-      next.category_id = categoryId;
+      next.category_id = shouldNullifyMissingFk('project_categories', categoryId, allowNetwork)
+        ? null
+        : categoryId;
     }
   } else {
     next.category_id = null;
@@ -160,7 +191,7 @@ async function preserveFkColumnWhenMissing(
   }
   const ready = await ensureFkPresent(parentTable, id, allowNetwork);
   if (!ready) {
-    next[column] = id;
+    next[column] = shouldNullifyMissingFk(parentTable, id, allowNetwork) ? null : id;
   }
 }
 
@@ -305,6 +336,8 @@ export async function seedApiRowToLocalForWrite(
 ): Promise<boolean> {
   const pk = strId(row.id);
   if (pk && (await readLocalRowForWrite(table, pk))) {
+    const { clearApiRecordMissing } = await import('@/lib/api-record-missing-cache');
+    clearApiRecordMissing(table, pk);
     return true;
   }
 

@@ -187,7 +187,6 @@
         "hooks/wardrobe/use-*.ts",
         "hooks/use-wardrobe-theme.ts",
         "lib/wardrobe/wardrobe-images.ts",
-        "lib/wardrobe/wardrobe-ai-context.ts",
         "lib/wardrobe/**"
       ]
     },

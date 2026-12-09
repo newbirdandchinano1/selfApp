@@ -33,7 +33,7 @@ function clampProjectName(raw: string): string {
   return `${t.slice(0, MEMO_PROJECT_NAME_MAX - 1)}…`;
 }
 
-/** 由备忘生成一条项目并放入收集箱，成功后删除原备忘。可传入 AI 草稿覆盖名称/备注。 */
+/** 由备忘生成一条项目并放入收集箱，成功后删除原备忘。可传入草稿覆盖名称/备注。 */
 export async function createProjectFromMemoInInbox(
   row: MemoItem,
   override?: MemoProjectDraftOverride,

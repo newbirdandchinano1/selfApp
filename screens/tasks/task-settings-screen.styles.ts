@@ -6,13 +6,11 @@
  * 日月弧线 · 日界 knob · 同步环 · 热力色阶 · FoldRiseIn
  */
 import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
-import { useSettingsDrawerOptional } from '@/contexts/settings-drawer-context';
 import { FrogScheduleSettingsSheet } from '@/components/tasks/FrogScheduleSettingsSheet';
 import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { useDayBoundary } from '@/contexts/day-boundary-context';
 import { notifyTasksPreferReduceMotionChanged } from '@/hooks/use-reduced-motion';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { getLastFullCloudBackupAtIso } from '@/hooks/bridges/cloud-backup-meta';
 import { getScheduleAxisSettings } from '@/hooks/bridges/repositories/schedule/schedule-store';
 import { DAY_BOUNDARY_PAGE_OPTIONS, formatTasksDayBoundaryLabel, type DayBoundaryPageId, type TasksDayBoundary } from '@/hooks/bridges/tasks-logical-day';
 import { loadTasksFocusSync, loadTasksLocalEncrypt, loadTasksPreferReduceMotion, loadTasksWifiOnlyAttachments, saveTasksFocusSync, saveTasksLocalEncrypt, saveTasksPreferReduceMotion, saveTasksWifiOnlyAttachments } from '@/hooks/bridges/tasks-ui-settings';

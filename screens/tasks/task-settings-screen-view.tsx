@@ -7,13 +7,11 @@
  * 日月弧线 · 日界 knob · 同步环 · 热力色阶 · FoldRiseIn
  */
 import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
-import { useSettingsDrawerOptional } from '@/contexts/settings-drawer-context';
 import { FrogScheduleSettingsSheet } from '@/components/tasks/FrogScheduleSettingsSheet';
 import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { useDayBoundary } from '@/contexts/day-boundary-context';
 import { notifyTasksPreferReduceMotionChanged } from '@/hooks/use-reduced-motion';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { getLastFullCloudBackupAtIso } from '@/hooks/bridges/cloud-backup-meta';
 import { getScheduleAxisSettings } from '@/hooks/bridges/repositories/schedule/schedule-store';
 import { DAY_BOUNDARY_PAGE_OPTIONS, formatTasksDayBoundaryLabel, type DayBoundaryPageId, type TasksDayBoundary } from '@/hooks/bridges/tasks-logical-day';
 import { loadTasksFocusSync, loadTasksLocalEncrypt, loadTasksPreferReduceMotion, loadTasksWifiOnlyAttachments, saveTasksFocusSync, saveTasksLocalEncrypt, saveTasksPreferReduceMotion, saveTasksWifiOnlyAttachments } from '@/hooks/bridges/tasks-ui-settings';
@@ -210,7 +208,6 @@ function SetRow({
 export function TaskSettingsScreenView(model: TaskSettingsScreenModel) {
   const {
     axisLabel,
-    backupLabel,
     boundary,
     boundaryLabel,
     cardBg,
@@ -223,7 +220,6 @@ export function TaskSettingsScreenView(model: TaskSettingsScreenModel) {
     isDark,
     localEncrypt,
     onBoundaryChange,
-    openBackup,
     pages,
     reduceMotionPref,
     reloadMeta,
@@ -232,7 +228,6 @@ export function TaskSettingsScreenView(model: TaskSettingsScreenModel) {
     savingBoundary,
     scheduleOpen,
     setAxisLabel,
-    setBackupLabel,
     setBoundary,
     setFocusSync,
     setLocalEncrypt,
@@ -241,7 +236,6 @@ export function TaskSettingsScreenView(model: TaskSettingsScreenModel) {
     setSavingBoundary,
     setScheduleOpen,
     setWifiOnly,
-    settingsDrawer,
     tf,
     togglePage,
     wifiOnly,
@@ -270,15 +264,7 @@ export function TaskSettingsScreenView(model: TaskSettingsScreenModel) {
         color: tf.muted
       }]}>全局 · 本机优先 · v2.4</Text>
         </View>
-        <Pressable onPress={openBackup} hitSlop={8} style={({
-      pressed
-    }) => [styles.iconbtnSoft, {
-      backgroundColor: isDark ? tf.paper2 : 'rgba(255,252,245,0.7)',
-      borderColor: tf.line2,
-      opacity: pressed ? 0.85 : 1
-    }]}>
-          <MaterialIcons name="sync" size={18} color={tf.ink2} />
-        </Pressable>
+        <View style={styles.iconbtnSoft} />
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, {
@@ -398,30 +384,10 @@ export function TaskSettingsScreenView(model: TaskSettingsScreenModel) {
           setWifiOnly(v);
           void saveTasksWifiOnlyAttachments(v);
         }} showTopBorder />
-            <SetRow icon="lock-outline" title="本机加密" hint="设备级密钥 · 私有云备份" value={localEncrypt} onValueChange={v => {
+            <SetRow icon="lock-outline" title="本机加密" hint="设备级密钥" value={localEncrypt} onValueChange={v => {
           setLocalEncrypt(v);
           void saveTasksLocalEncrypt(v);
         }} showTopBorder />
-            <Pressable onPress={() => openBackup()} style={({
-          pressed
-        }) => [styles.syncbar, {
-          backgroundColor: isDark ? tf.lily2 : '#E9F0DF',
-          opacity: pressed ? 0.88 : 1
-        }]}>
-              <View style={[styles.syncDot, {
-            backgroundColor: '#6E9565'
-          }]} />
-              <Text style={[styles.syncText, {
-            color: '#587752'
-          }]} numberOfLines={1}>
-                {backupLabel} · 冲突保留本机版本
-              </Text>
-              <Text style={{
-            fontSize: 11,
-            color: '#7D9576',
-            fontWeight: '600'
-          }}>查看 ›</Text>
-            </Pressable>
           </View>
         </FoldRiseIn>
 
@@ -532,11 +498,7 @@ export function TaskSettingsScreenView(model: TaskSettingsScreenModel) {
             color: tf.faint
           }]}>仅本机可读</Text>
             </View>
-            <Pressable onPress={() => openBackup()} style={({
-          pressed
-        }) => [styles.setrow, {
-          opacity: pressed ? 0.85 : 1
-        }]}>
+            <View style={styles.setrow}>
               <View style={[styles.si, {
             backgroundColor: tf.lily2
           }]}>
@@ -553,31 +515,7 @@ export function TaskSettingsScreenView(model: TaskSettingsScreenModel) {
               <Text style={[styles.sv, {
             color: tf.muted
           }]}>已加密</Text>
-            </Pressable>
-            <Pressable onPress={() => openBackup()} style={({
-          pressed
-        }) => [styles.setrow, {
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: tf.line,
-          opacity: pressed ? 0.85 : 1
-        }]}>
-              <View style={[styles.si, {
-            backgroundColor: tf.lily2
-          }]}>
-                <MaterialIcons name="cloud-queue" size={16} color={tf.frog} />
-              </View>
-              <View style={styles.sc}>
-                <Text style={[styles.scTitle, {
-              color: tf.ink2
-            }]}>最近备份</Text>
-                <Text style={[styles.scHint, {
-              color: tf.faint
-            }]}>{backupLabel}</Text>
-              </View>
-              <Text style={[styles.sv, {
-            color: tf.muted
-          }]}>立即备份 ›</Text>
-            </Pressable>
+            </View>
           </View>
         </FoldRiseIn>
 

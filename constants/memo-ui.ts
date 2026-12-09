@@ -37,7 +37,6 @@ export const MemoText = {
   detailTitle: Typography.h2,
   editTitle: Typography.h2,
   save: Typography.bodyStrong,
-  aiBody: { ...Typography.body, lineHeight: 22 },
   /** 详情正文段落、列表与引用。 */
   reading: { fontSize: 16, fontWeight: '400' as const, lineHeight: 24 },
 } as const;

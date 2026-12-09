@@ -30,7 +30,7 @@ function createOptsFor(tab: WardrobeTab, w: WardrobePalette): CreateOpt[] {
       { label: '拍照上传', note: '拍照或相册导入并抠图', icon: <IconCamera size={14} color={w.amber} />, tile: w.amber2 },
     ];
   }
-  // mine Tab：管理衣橱入口（无 AI / Sparkle）
+  // mine Tab：管理衣橱入口
   return [
     { label: '新建衣橱', note: '为旅行或季节单独整理', icon: <IconBox size={14} color={w.pine} />, tile: w.sage2 },
     { label: '导入衣橱', note: '从备份恢复数据', icon: <IconClip size={14} color={w.amber} />, tile: w.amber2 },

@@ -1,5 +1,5 @@
 /**
- * 全局设置面板薄壳（2.I.7）：云备份 / 日界等编排在 useGlobalSettingsPanel。
+ * 全局设置面板薄壳（2.I.7）：日界 / 外观等编排在 useGlobalSettingsPanel。
  */
 import React from 'react';
 import { useGlobalSettingsPanel } from '@/hooks/settings/use-global-settings-panel';

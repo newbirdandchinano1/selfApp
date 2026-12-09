@@ -10,7 +10,6 @@ import {
 } from '@/components/wardrobe/icons';
 import { MineView } from '@/components/wardrobe/mine-view';
 import { OutfitsView } from '@/components/wardrobe/outfits-view';
-import { toast } from '@/lib/app-feedback/toast-events';
 import { useWardrobeScreen } from '@/hooks/wardrobe/use-wardrobe-screen';
 import React from 'react';
 import {
@@ -34,13 +33,10 @@ export function WardrobeScreen(props: WardrobeScreenProps) {
     setOutfitSort, editor, setEditor, collage, setCollage,
     layoutPop, setLayoutPop, createPop, setCreatePop, createHint, setCreateHint,
     searchOpen, setSearchOpen, sheet, setSheet,
-    suggestTodayOpen, setSuggestTodayOpen, suggestOutfitOpen, setSuggestOutfitOpen,
-    suggestOutfitSeeds, setSuggestOutfitSeeds, idleInsightsOpen, setIdleInsightsOpen,
-    wearCommentTarget, setWearCommentTarget, similarTargetId, setSimilarTargetId,
     titleSwap, title, sub, dockIndX, fabScale, enterX, enterOp, leaveX, leaveOp,
     closePops, refreshControl, switchTab, dockSlot, onDockLayout,
     openItem, openOutfit, sortedOutfits, openCreateItem, openCreateOutfit, openEditOutfitCollage,
-    onCreateSelect, openWearItemComment, openWearOutfitComment, confirmWearWithNote,
+    onCreateSelect, openWearItemComment, openWearOutfitComment,
     applyScreenData, reloadLocal, bodySummary, establishedYear, plusRotate, tabRef,
   } = m;
 
@@ -96,13 +92,6 @@ export function WardrobeScreen(props: WardrobeScreenProps) {
           }}
           onCategoryMore={(name) => setSheet({ kind: 'category', name, categories })}
           onJumpMine={() => switchTab('mine')}
-          onSuggestToday={() => {
-            if (!items.length) {
-              toast.info('请先添加几件单品');
-              return;
-            }
-            setSuggestTodayOpen(true);
-          }}
         />
       );
     }
@@ -117,14 +106,6 @@ export function WardrobeScreen(props: WardrobeScreenProps) {
           onOccasion={setOccasion}
           onOpenOutfit={openOutfit}
           onSort={() => setSheet({ kind: 'generic', key: 'outfit-sort' })}
-          onSuggestOutfit={() => {
-            if (!items.length) {
-              toast.info('请先添加几件单品');
-              return;
-            }
-            setSuggestOutfitSeeds(undefined);
-            setSuggestOutfitOpen(true);
-          }}
         />
       );
     }
@@ -147,13 +128,6 @@ export function WardrobeScreen(props: WardrobeScreenProps) {
           if (key === 'sort') setSheet({ kind: 'sort', sort });
           else if (key === 'categories') setSheet({ kind: 'categories', categories });
           else setSheet({ kind: 'generic', key, season, categories, items, outfits });
-        }}
-        onIdleInsights={() => {
-          if (!items.length) {
-            toast.info('请先添加几件单品');
-            return;
-          }
-          setIdleInsightsOpen(true);
         }}
       />
     );
@@ -230,10 +204,6 @@ export function WardrobeScreen(props: WardrobeScreenProps) {
       categoryMeta={categoryMeta}
       setEditor={setEditor}
       openCreateOutfit={openCreateOutfit}
-      setSuggestOutfitSeeds={setSuggestOutfitSeeds}
-      setSuggestOutfitOpen={setSuggestOutfitOpen}
-      setSimilarTargetId={setSimilarTargetId}
-      setIdleInsightsOpen={setIdleInsightsOpen}
       openEditOutfitCollage={openEditOutfitCollage}
       occasionMeta={occasionMeta}
       applyScreenData={applyScreenData}
@@ -244,18 +214,6 @@ export function WardrobeScreen(props: WardrobeScreenProps) {
       setCollage={setCollage}
       tabRef={tabRef}
       searchOpen={searchOpen}
-      suggestTodayOpen={suggestTodayOpen}
-      setSuggestTodayOpen={setSuggestTodayOpen}
-      openOutfit={openOutfit}
-      suggestOutfitOpen={suggestOutfitOpen}
-      suggestOutfitSeeds={suggestOutfitSeeds}
-      occasion={occasion}
-      idleInsightsOpen={idleInsightsOpen}
-      wornThisMonth={wornThisMonth}
-      wearCommentTarget={wearCommentTarget}
-      setWearCommentTarget={setWearCommentTarget}
-      confirmWearWithNote={confirmWearWithNote}
-      similarTargetId={similarTargetId}
       bodyProfile={bodyProfile}
     />
   );

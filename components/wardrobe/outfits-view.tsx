@@ -32,8 +32,6 @@ export type OutfitsViewProps = {
   onOccasion: (occasion: string) => void;
   onOpenOutfit: (id: string) => void;
   onSort?: () => void;
-  /** AI 按场合组一套 */
-  onSuggestOutfit?: () => void;
 };
 
 function Collage({
@@ -138,7 +136,6 @@ export const OutfitsView = memo(function OutfitsView({
   onOccasion,
   onOpenOutfit,
   onSort,
-  onSuggestOutfit,
 }: OutfitsViewProps) {
   const { w } = useWardrobeTheme();
   const styles = useMemo(() => createStyles(w), [w]);
@@ -167,11 +164,6 @@ export const OutfitsView = memo(function OutfitsView({
             <Text style={styles.pageTitlePeriod}>。</Text>
           </View>
           <Text style={styles.pageSub}>把喜欢的单品组合起来，保存每一次灵感。</Text>
-          {onSuggestOutfit ? (
-            <Pressable style={styles.aiPill} onPress={onSuggestOutfit}>
-              <Text style={styles.aiPillText}>AI 组一套</Text>
-            </Pressable>
-          ) : null}
         </View>
       </FoldRiseIn>
 
@@ -327,21 +319,6 @@ function createStyles(w: WardrobePalette) {
     marginBottom: 0,
   },
   pageSub: { ...wardrobeType.pageSub, color: w.muted, maxWidth: 238 },
-  aiPill: {
-    alignSelf: 'flex-start',
-    marginTop: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: w.pine,
-    backgroundColor: w.paper2,
-  },
-  aiPillText: {
-    fontFamily: wardrobeFonts.sansSemiBold,
-    fontSize: 13,
-    color: w.pine,
-  },
   chipRow: { gap: 6, paddingVertical: 13, paddingHorizontal: 2 },
   chip: {
     flexDirection: 'row',
@@ -360,17 +337,17 @@ function createStyles(w: WardrobePalette) {
   },
   chipText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8.5,
+    fontSize: 12,
     color: w.ink3,
-    letterSpacing: wardrobeEm(0.04, 8.5),
+    letterSpacing: wardrobeEm(0.04, 12),
   },
   chipTextActive: { color: w.onPine },
   chipEm: {
     fontFamily: wardrobeFonts.mono,
     fontStyle: 'normal',
-    fontSize: 6,
+    fontSize: 11,
     color: w.muted2,
-    letterSpacing: wardrobeEm(0.05, 6),
+    letterSpacing: wardrobeEm(0.05, 11),
   },
   chipEmActive: { color: 'rgba(247,242,229,0.52)' },
   feature: {
@@ -398,14 +375,14 @@ function createStyles(w: WardrobePalette) {
   fTagDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: w.amber },
   fTagText: {
     fontFamily: wardrobeFonts.sansBold,
-    fontSize: 6.5,
-    letterSpacing: wardrobeEm(0.08, 6.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.08, 11),
     color: w.amber,
   },
   fEdit: {
     fontFamily: wardrobeFonts.mono,
-    fontSize: 6,
-    letterSpacing: wardrobeEm(0.2, 6),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.2, 11),
     color: w.muted,
   },
   fMain: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
@@ -417,10 +394,10 @@ function createStyles(w: WardrobePalette) {
   },
   fNote: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8,
-    lineHeight: 13,
+    fontSize: 14,
+    lineHeight: 20,
     color: w.muted,
-    maxWidth: 146,
+    maxWidth: 180,
   },
   fItems: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: 9, maxWidth: 150 },
   fItemChip: {
@@ -433,9 +410,9 @@ function createStyles(w: WardrobePalette) {
   },
   fItemText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 5.5,
+    fontSize: 11,
     color: w.ink3,
-    letterSpacing: wardrobeEm(0.01, 5.5),
+    letterSpacing: wardrobeEm(0.01, 11),
   },
   fCollage: { width: 142, height: 144 },
   collage: { position: 'relative', width: '100%', height: '100%' },
@@ -466,8 +443,8 @@ function createStyles(w: WardrobePalette) {
   fMetaDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: w.sage },
   fMetaText: {
     fontFamily: wardrobeFonts.mono,
-    fontSize: 6.5,
-    letterSpacing: wardrobeEm(0.04, 6.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.04, 11),
     color: w.muted,
   },
   btnPrimary: {
@@ -481,9 +458,9 @@ function createStyles(w: WardrobePalette) {
   },
   btnPrimaryText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8.5,
+    fontSize: 12,
     color: w.onPine,
-    letterSpacing: wardrobeEm(0.04, 8.5),
+    letterSpacing: wardrobeEm(0.04, 12),
   },
   sectionHead: {
     flexDirection: 'row',
@@ -511,9 +488,9 @@ function createStyles(w: WardrobePalette) {
   },
   ghostPillText: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8,
+    fontSize: 12,
     color: w.ink3,
-    letterSpacing: wardrobeEm(0.06, 8),
+    letterSpacing: wardrobeEm(0.06, 12),
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   gridItem: { width: '48%' as unknown as number, flexGrow: 1, flexBasis: '47%' },
@@ -540,8 +517,8 @@ function createStyles(w: WardrobePalette) {
   },
   ocTagText: {
     fontFamily: wardrobeFonts.sansBold,
-    fontSize: 6,
-    letterSpacing: wardrobeEm(0.08, 6),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.08, 11),
     color: w.pine4,
   },
   ocTitle: {
@@ -552,8 +529,8 @@ function createStyles(w: WardrobePalette) {
   ocMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   ocMetaText: {
     fontFamily: wardrobeFonts.mono,
-    fontSize: 6.5,
-    letterSpacing: wardrobeEm(0.03, 6.5),
+    fontSize: 11,
+    letterSpacing: wardrobeEm(0.03, 11),
     color: w.muted,
   },
   worn: { marginLeft: 'auto', color: w.clay },
@@ -576,11 +553,11 @@ function createStyles(w: WardrobePalette) {
   },
   emptyCopy: {
     fontFamily: wardrobeFonts.sans,
-    fontSize: 8.5,
-    lineHeight: 14,
+    fontSize: 14,
+    lineHeight: 20,
     color: w.muted,
     textAlign: 'center',
-    maxWidth: 190,
+    maxWidth: 240,
     marginBottom: 13,
   },
   emptyChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },

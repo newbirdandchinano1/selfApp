@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
-export type SettingsSection = 'appearance' | 'dayBoundary' | 'backup';
+export type SettingsSection = 'appearance' | 'dayBoundary';
 
 type SettingsDrawerContextValue = {
   isOpen: boolean;

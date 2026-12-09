@@ -62,7 +62,10 @@ function formatSyncProgress(progress: InitialSyncProgress | null | undefined): s
  * 打包后原生层会盖住 JS，必须尽快 hideAsync，
  * 否则标题、同步文案和重试按钮都看不见。
  *
- * 退出时序（修「首页上半正常、下半彩图残约 1 秒」）：
+ * 布局硬约束：根节点只能 absoluteFill，禁止 flex:1。
+ * 主树预挂载后若开屏仍参与 flex，会与主树对半分屏（导航栏悬在屏幕中央）。
+ *
+ * 退出时序（修「下半彩图残影」）：
  * 1) 立刻卸掉 start.png（上白下彩，半透明时下半最显眼）
  * 2) 白底继续盖住主树，并等到原生 splash 确认 hide
  * 3) 再淡出/卸掉白底 —— 禁止带着彩图做整层 opacity 淡出
@@ -212,81 +215,91 @@ export function AppSplashScreen({
   const syncStatusText =
     statusText?.trim() || formatSyncProgress(syncProgress) || (dbError ? null : '正在启动…');
 
+  /**
+   * 布局与透明度分层：
+   * - 外层普通 View 只做 absoluteFill（不参与父级 flex，避免与主树对半分屏）
+   * - 内层 Animated.View 只负责 opacity（native driver 不碰布局）
+   */
   return (
-    <Animated.View
-      style={[styles.root, { opacity: shellOpacity }]}
+    <View
+      style={styles.root}
       onLayout={hideNativeSplash}
       pointerEvents={fading ? 'none' : 'auto'}
     >
-      {showBrandArt ? (
-        <View style={styles.imageWrap}>
-          <Image
-            source={require('../assets/images/start.png')}
-            style={styles.image}
-            resizeMode="cover"
-          />
-        </View>
-      ) : (
-        <View style={styles.imageWrap} />
-      )}
+      <Animated.View style={[styles.shell, { opacity: shellOpacity }]}>
+        {showBrandArt ? (
+          <View style={styles.imageWrap}>
+            <Image
+              source={require('../assets/images/start.png')}
+              style={styles.image}
+              resizeMode="cover"
+            />
+          </View>
+        ) : (
+          <View style={styles.imageWrap} />
+        )}
 
-      {showBrandArt ? (
-        <View
-          style={[
-            styles.footer,
-            {
-              paddingBottom: Math.max(insets.bottom, 28),
-            },
-          ]}
-        >
-          <Text style={styles.appName}>小郑的自我修养</Text>
-          {syncStatusText ? <Text style={styles.syncStatus}>{syncStatusText}</Text> : null}
-        </View>
-      ) : null}
+        {showBrandArt ? (
+          <View
+            style={[
+              styles.footer,
+              {
+                paddingBottom: Math.max(insets.bottom, 28),
+              },
+            ]}
+          >
+            <Text style={styles.appName}>小郑的自我修养</Text>
+            {syncStatusText ? <Text style={styles.syncStatus}>{syncStatusText}</Text> : null}
+          </View>
+        ) : null}
 
-      {dbError ? (
-        <View
-          style={[
-            styles.errorOverlay,
-            {
-              paddingTop: Math.max(insets.top, 24),
-              paddingBottom: Math.max(insets.bottom, 24),
-            },
-          ]}
-          pointerEvents="box-none"
-        >
-          <View style={styles.errorContent}>
-            <Text style={styles.errorText}>{dbError}</Text>
-            {actionHint ? <Text style={styles.retryHint}>{actionHint}</Text> : null}
-            {statusText ? <Text style={styles.retryHint}>{statusText}</Text> : null}
-            <View style={styles.errorActions}>
-              <Pressable
-                disabled={retrying}
-                onPress={onRetry}
-                style={({ pressed }) => [
-                  styles.errorButton,
-                  { opacity: retrying ? 0.5 : pressed ? 0.82 : 1 },
-                ]}
-              >
-                <Text style={styles.errorButtonText}>
-                  {retrying ? busyActionLabel : primaryActionLabel}
-                </Text>
-              </Pressable>
+        {dbError ? (
+          <View
+            style={[
+              styles.errorOverlay,
+              {
+                paddingTop: Math.max(insets.top, 24),
+                paddingBottom: Math.max(insets.bottom, 24),
+              },
+            ]}
+            pointerEvents="box-none"
+          >
+            <View style={styles.errorContent}>
+              <Text style={styles.errorText}>{dbError}</Text>
+              {actionHint ? <Text style={styles.retryHint}>{actionHint}</Text> : null}
+              {statusText ? <Text style={styles.retryHint}>{statusText}</Text> : null}
+              <View style={styles.errorActions}>
+                <Pressable
+                  disabled={retrying}
+                  onPress={onRetry}
+                  style={({ pressed }) => [
+                    styles.errorButton,
+                    { opacity: retrying ? 0.5 : pressed ? 0.82 : 1 },
+                  ]}
+                >
+                  <Text style={styles.errorButtonText}>
+                    {retrying ? busyActionLabel : primaryActionLabel}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
           </View>
-        </View>
-      ) : null}
-    </Animated.View>
+        ) : null}
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  /** 禁止 flex:1：与主树同为父级子节点时会抢走一半高度（导航栏悬在屏幕中央） */
   root: {
-    // flex:1 保证父级无绝对定位高度时仍撑满；absoluteFill 盖住下层主树
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 9999,
+    elevation: 9999,
+  },
+  shell: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: '#ffffff',
-    zIndex: 9999,
   },
   imageWrap: {
     flex: 1,

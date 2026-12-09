@@ -21,7 +21,7 @@ lib/
 | 模块 | 覆盖表 / 动作 |
 |---|---|
 | `recipes` | recipe_categories / recipe_items |
-| `memos` | memos + `appMemoAiReview` |
+| `memos` | memos |
 | `health` | health_records / weight_logs + `appHealth*` |
 | `finance` | finance_transactions |
 | `wish-board` | wish_board_items + redeem/list/delete |

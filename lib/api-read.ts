@@ -9,6 +9,10 @@ import {
   overlayServerRowsPassthrough,
   syncApiReadResultToLocal,
 } from '@/lib/api-read-local-sync';
+import {
+  clearApiRecordMissing,
+  isApiRecordKnownMissing,
+} from '@/lib/api-record-missing-cache';
 
 import { getDatabase } from '@/lib/database';
 import { markPageLoadRestFailed, resolveReadCacheOnly, resolveReadServerFallback } from '@/lib/page-api-session';
@@ -369,23 +373,30 @@ export async function fetchApiTableAll<T extends Record<string, unknown>>(
   }
 }
 
-/** 按主键读单条（404 返回 null） */
+/** 按主键读单条（404 返回 null；已知缺失走负缓存，不重复打网） */
 export async function fetchApiRecordByPk<T extends Record<string, unknown>>(
   table: string,
   pkValue: string,
   opts?: { signal?: AbortSignal },
 ): Promise<T | null> {
   assertApiReadable(table);
-  if (!pkValue.trim()) return null;
+  const pk = pkValue.trim();
+  if (!pk) return null;
+
+  if (isApiRecordKnownMissing(table, pk)) {
+    return null;
+  }
+
   try {
-    const row = await apiGetRecord<T>(table, pkValue, opts);
+    const row = await apiGetRecord<T>(table, pk, opts);
+    clearApiRecordMissing(table, pk);
     await syncApiReadResultToLocal(table, row as Record<string, unknown>);
-    const local = await readLocalRecordVisible<T>(table, pkValue);
+    const local = await readLocalRecordVisible<T>(table, pk);
     // 优先本地可见行；落库失败时仍返回 API 行，供 ensureLocalRowForWrite 再 seed
     return local ?? row;
   } catch (e) {
     if (e instanceof Error && /404|不存在|not found/i.test(e.message)) {
-      await applyApiRecordMissingToLocal(table, pkValue);
+      await applyApiRecordMissingToLocal(table, pk);
       return null;
     }
     throw e;

@@ -1,8 +1,6 @@
 /**
  * useWishBoardFootprintsScreen（2.G.7）：无 JSX。
  */
-import type { WishBoardSuggestNextPick } from '@/components/wish-board/wish-board-suggest-next-sheet';
-import type { WishBoardItemFormInitial } from '@/components/wish-board/wish-board-item-form';
 import { formatWishBoxPoints } from '@/constants/wish-box-ui';
 import { useWishBoxTheme } from '@/hooks/use-wish-box-theme';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
@@ -77,20 +75,6 @@ export function useWishBoardFootprintsScreen(): WishBoardFootprintsScreenModel {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterKey>('all');
-  const [suggestNextVisible, setSuggestNextVisible] = useState(false);
-  const [insightsVisible, setInsightsVisible] = useState(false);
-  const [addVisible, setAddVisible] = useState(false);
-  const [addInitial, setAddInitial] = useState<WishBoardItemFormInitial | null>(null);
-  const onSuggestNextPick = useCallback((draft: WishBoardSuggestNextPick) => {
-    setAddInitial({
-      title: draft.title,
-      description: draft.description,
-      icon_key: draft.icon_key,
-      wish_type: draft.wish_type,
-      cost_points: draft.cost_points,
-    });
-    setAddVisible(true);
-  }, []);
   const loadPage = useCallback(async (nextPage: number, append: boolean) => {
     setLoadError(null);
     if (append) setLoadingMore(true);
@@ -202,8 +186,6 @@ export function useWishBoardFootprintsScreen(): WishBoardFootprintsScreenModel {
   const canLoadMore = page < totalPages && !loading && !loadingMore;
 
   return {
-    addInitial,
-    addVisible,
     animate,
     askDelete,
     balance,
@@ -215,7 +197,6 @@ export function useWishBoardFootprintsScreen(): WishBoardFootprintsScreenModel {
     filter,
     finalizeRemove,
     insets,
-    insightsVisible,
     items,
     loadError,
     loadPage,
@@ -223,20 +204,16 @@ export function useWishBoardFootprintsScreen(): WishBoardFootprintsScreenModel {
     loadingMore,
     motionReady,
     onRefresh,
-    onSuggestNextPick,
     page,
     reduceMotion,
     refreshing,
     removingId,
     router,
     sections,
-    setAddInitial,
-    setAddVisible,
     setBalance,
     setDeletingId,
     setEditMode,
     setFilter,
-    setInsightsVisible,
     setItems,
     setLoadError,
     setLoading,
@@ -244,11 +221,9 @@ export function useWishBoardFootprintsScreen(): WishBoardFootprintsScreenModel {
     setPage,
     setRefreshing,
     setRemovingId,
-    setSuggestNextVisible,
     setTotal,
     setTotalPages,
     stats,
-    suggestNextVisible,
     total,
     totalPages,
     visibleItems,
