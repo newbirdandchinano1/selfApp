@@ -23,7 +23,7 @@ export {
   normalizeTaskPriority,
 } from './task.types';
 
-export type { TaskTreeNode, ParentTaskCascadeChange, TaskWriteOptions, TaskOverviewListFilter, TaskDueDayAggregateRow } from './task';
+export type { TaskTreeNode, ParentTaskCascadeChange, TaskWriteOptions, TaskDueDayAggregateRow } from './task';
 export {
   createTask,
   updateTask,
@@ -31,7 +31,6 @@ export {
   getTaskById,
   getTasksByIds,
   getTasks,
-  getTasksForOverviewList,
   getTasksDueOnDate,
   getTaskDueDayAggregatesForRange,
   countDoneTasksCompletedBetween,
@@ -88,7 +87,6 @@ export {
   getTaskCompletedTaskIdsByDayRange,
   getTaskCompletionCountsByDayRange,
   getFirstCompletedEventDayYmd,
-  getTaskGlobalInsightCounts,
 } from './task-execution-events';
 export type {
   TaskExecutionEventAction,

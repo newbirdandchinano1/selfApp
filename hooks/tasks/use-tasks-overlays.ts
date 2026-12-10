@@ -41,8 +41,6 @@ export function useTasksOverlays(params: UseTasksOverlaysParams) {
   const [categoryInputValue, setCategoryInputValue] = React.useState('');
   const [activeCategoryLabel, setActiveCategoryLabel] = React.useState('全部');
   const [activeCategoryId, setActiveCategoryId] = React.useState<string | null>(null);
-  const [aiHabitNudgeOpen, setAiHabitNudgeOpen] = React.useState(false);
-  const [aiTaskFromImageOpen, setAiTaskFromImageOpen] = React.useState(false);
   const [mutationOverlayLabel, setMutationOverlayLabel] = React.useState<string | null>(null);
   const mutationInFlightRef = React.useRef(false);
 
@@ -229,8 +227,6 @@ export function useTasksOverlays(params: UseTasksOverlaysParams) {
   return {
     activeCategoryId,
     activeCategoryLabel,
-    aiHabitNudgeOpen,
-    aiTaskFromImageOpen,
     categoryEditorTitle,
     categoryEditorVisible,
     categoryInputValue,
@@ -245,8 +241,6 @@ export function useTasksOverlays(params: UseTasksOverlaysParams) {
     runExclusiveMutation,
     saveCategory,
     scopedCategories,
-    setAiHabitNudgeOpen,
-    setAiTaskFromImageOpen,
     setCategoryInputValue,
   };
 }

@@ -133,26 +133,6 @@ export async function aiTaskParseSchedule(body: {
   return agentAiRequest(`${AI_PREFIX}/task/parse-schedule`, { method: 'POST', body });
 }
 
-export type TaskParseFromImageItemJson = {
-  title: string;
-  priority: number;
-  due_ymd: string | null;
-  note: string | null;
-};
-
-export type TaskParseFromImageJson = {
-  items: TaskParseFromImageItemJson[];
-};
-
-export async function aiTaskParseFromImage(body: {
-  image_base64: string;
-  image_mime_type?: string;
-  supplement_text?: string;
-  today_ymd?: string;
-}): Promise<TaskParseFromImageJson> {
-  return agentAiRequest(`${AI_PREFIX}/task/parse-from-image`, { method: 'POST', body });
-}
-
 export type TaskParseHabitReminderJson = {
   enabled: boolean;
   hour?: number;
@@ -173,28 +153,6 @@ export async function aiTaskParseHabit(body: {
   today_ymd?: string;
 }): Promise<TaskParseHabitJson> {
   return agentAiRequest(`${AI_PREFIX}/task/parse-habit`, { method: 'POST', body });
-}
-
-export type TaskOverviewInsightItemJson = {
-  title: string;
-  body: string;
-};
-
-export type TaskOverviewInsightsJson = {
-  insights: TaskOverviewInsightItemJson[];
-  suggestion: string;
-  focus_task_ids: string[];
-};
-
-export async function aiTaskOverviewInsights(body: {
-  insight_counts?: Record<string, number | string | null>;
-  completion_counts_7d?: number;
-  completion_counts_14d?: number;
-  open_tasks?: TaskAiTaskSummary[];
-  reopen_count?: number;
-  today_ymd?: string;
-}): Promise<TaskOverviewInsightsJson> {
-  return agentAiRequest(`${AI_PREFIX}/task/overview-insights`, { method: 'POST', body });
 }
 
 export type TaskPlanProjectMilestoneJson = {
@@ -232,19 +190,6 @@ export async function aiTaskComment(body: {
   today_ymd?: string;
 }): Promise<TaskCommentJson> {
   return agentAiRequest(`${AI_PREFIX}/task/task-comment`, { method: 'POST', body });
-}
-
-export type TaskHabitNudgeJson = {
-  tips: string[];
-  habit_ids: string[];
-};
-
-export async function aiTaskHabitNudge(body: {
-  today_ymd?: string;
-  habits: TaskAiHabitSummary[];
-  bound_task_ids?: string[];
-}): Promise<TaskHabitNudgeJson> {
-  return agentAiRequest(`${AI_PREFIX}/task/habit-nudge`, { method: 'POST', body });
 }
 
 export type TaskParseFilterJson = {

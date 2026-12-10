@@ -54,7 +54,7 @@ const MODULE_ROUTES: Record<AssistantModuleId, ModuleRoute> = {
   'tasks.home': { pathname: '/(tabs)/tasks' },
   'tasks.add': { pathname: '/add-task', defaultParams: { standalone: '1' } },
   'habit.add': { pathname: '/add-habit' },
-  'tasks.project': { pathname: '/tasks-overview' },
+  'tasks.project': { pathname: '/(tabs)/tasks' },
   'memo.home': { pathname: '/memo-list' },
   'memo.add': { pathname: '/memo-edit/[id]', defaultParams: { id: 'new' } },
   'memo.tags': { pathname: '/project-tags', defaultParams: { domain: 'memo' } },

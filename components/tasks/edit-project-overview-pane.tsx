@@ -34,7 +34,6 @@ export type EditProjectOverviewPaneProps = {
   weekPlanItems: EditProjectWeekPlanItem[];
   activityFeed: EditProjectActivityFeedRow[];
   onOpenCalendar: () => void;
-  onOpenOverviewAll: () => void;
   onOpenTask: (taskId: string) => void;
   isDark: boolean;
   ink2: string;
@@ -54,7 +53,6 @@ export function EditProjectOverviewPane({
   weekPlanItems,
   activityFeed,
   onOpenCalendar,
-  onOpenOverviewAll,
   onOpenTask,
   isDark,
   ink2,
@@ -146,9 +144,6 @@ export function EditProjectOverviewPane({
 
             <View style={[styles.sectionHead, { marginTop: 12 }]}>
               <Text style={{ fontSize: 12, fontWeight: '700', color: '#5B6A5D' }}>项目活动</Text>
-              <Pressable onPress={onOpenOverviewAll} hitSlop={8} style={{ marginLeft: 'auto' }}>
-                <Text style={{ fontSize: 11, color: '#6F856B', fontWeight: '600' }}>全部 ›</Text>
-              </Pressable>
             </View>
             {activityFeed.length === 0 ? (
               <Text style={{ fontSize: 12, color: faint, paddingVertical: 4 }}>

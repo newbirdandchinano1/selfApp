@@ -33,7 +33,6 @@ import { makeTimestampEntityId } from '@/lib/entity-id';
 import { mergeLongTermProjectIntoExtraData } from '@/lib/tasks/long-term-task';
 import { mergeNoteImageUrisIntoExtraData } from '@/lib/memo/note-image-extra';
 import type { HabitRow } from '@/lib/repositories/habits/habit.types';
-import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import { INBOX_PROJECT_CATEGORY_ID, INBOX_PROJECT_CATEGORY_NAME } from '@/lib/repositories/projects/constants';
 import { filterHabitsForProjectProgressPicker, mergeProgressHabitBindingsIntoExtraData, stampProgressHabitBindingsSinceYmd, validateProgressHabitBindingsForSave, type ProjectProgressHabitBinding } from '@/lib/repositories/projects/project-progress-habits';
 import { mergeProgressCountersIntoExtraData, stampProgressCountersSinceYmd, validateProgressCountersForSave, type ProgressCounter } from '@/lib/repositories/progress/progress-counters';
@@ -43,29 +42,15 @@ import type { ProjectCategoryRow, ProjectRow } from '@/lib/repositories/projects
 import { mergeRewardPointsIntoExtraData, normalizeRewardPoints } from '@/lib/reward-points';
 import { dueDateFromScheduleMeta } from '@/lib/tasks/schedule-inherit';
 import { normalizeRouteParam } from '@/lib/tasks/schedule-picker-bridge';
-import { addProjectEntity, addProjectNameDuplicate, addTaskEntity, bindOwnerNoteImages, ensureOwnerNoteImagesRemote, loadHabitContexts, loadHabits, loadMonthGoals, loadProjectCategories, loadProjects } from '@/hooks/tasks/add-project-entity-writes';
+import { addProjectEntity, addProjectNameDuplicate, bindOwnerNoteImages, ensureOwnerNoteImagesRemote, loadHabitContexts, loadHabits, loadProjectCategories, loadProjects } from '@/hooks/tasks/add-project-entity-writes';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
-import { Animated, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Animated, TextInput } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 function buildProjectId() {
   return makeTimestampEntityId('p_', 8);
 }
-function buildTaskId() {
-  return makeTimestampEntityId('tsk_', 8);
-}
-function formatPriorityShort(priority: number): string {
-  if (priority >= 4) return 'P1';
-  if (priority === 3) return 'P2';
-  if (priority === 2) return 'P3';
-  if (priority === 1) return 'P4';
-  return '';
-}
-type InitialTaskDraft = {
-  id: string;
-  title: string;
-};
 function ensureInboxCategory(rows: ProjectCategoryRow[]): ProjectCategoryRow[] {
   const now = new Date().toISOString();
   const inbox: ProjectCategoryRow = {
@@ -156,27 +141,15 @@ const routeWeekGoalId = React.useMemo(() => {
   const s = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw[0] : '';
   return (s ?? '').trim() || null;
 }, [params.life_week_goal_id]);
-const [selectedMonthGoalId, setSelectedMonthGoalId] = React.useState<string | null>(routeMonthGoalId);
-const [selectedWeekKey, setSelectedWeekKey] = React.useState<string | null>(routeWeekKey);
-const [selectedWeekGoalId, setSelectedWeekGoalId] = React.useState<string | null>(routeWeekGoalId);
-const [monthGoals, setMonthGoals] = React.useState<LifeRoadNodeRow[]>([]);
-const [monthGoalsLoading, setMonthGoalsLoading] = React.useState(true);
-const monthGoalPrefillBanner = React.useMemo(() => {
-  if (!routeMonthGoalId) return null;
-  const g = monthGoals.find(n => n.id === routeMonthGoalId);
-  if (!g) return '已从道路创建，归属已预填';
-  const m = g.month != null ? `${g.month} 月` : '月目标';
-  return routeWeekKey ? `已从「${m} · 周 ${routeWeekKey}」创建，归属已预填` : `已从「${m}」创建，归属已预填`;
-}, [monthGoals, routeMonthGoalId, routeWeekKey]);
+/** 道路归属仅由路由预填（月编辑「按周新建」等），创建页不再展示手选 UI */
+const selectedMonthGoalId = routeMonthGoalId;
+const selectedWeekKey = routeWeekKey;
+const selectedWeekGoalId = routeWeekGoalId;
 const [rewardPointsText, setRewardPointsText] = React.useState('20');
 const [priority, setPriority] = React.useState<TaskPriorityKey>('urgent-not-important');
-const [initialTasks, setInitialTasks] = React.useState<InitialTaskDraft[]>([]);
-const [draftInitialTitle, setDraftInitialTitle] = React.useState('');
-const [addingInitialTask, setAddingInitialTask] = React.useState(false);
 const appliedRouteCategoryRef = React.useRef(false);
 const titleShake = React.useRef(new Animated.Value(0)).current;
 const titleInputRef = React.useRef<React.ElementRef<typeof TextInput>>(null);
-const draftInitialInputRef = React.useRef<React.ElementRef<typeof TextInput>>(null);
 const routeCategoryId = React.useMemo(() => {
   const raw = params.categoryId;
   const s = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw[0] : '';
@@ -233,15 +206,6 @@ const reload = React.useCallback(async (forceRefresh = false) => {
       setAllProjects([]);
     } finally {
       setProjectsLoading(false);
-    }
-    setMonthGoalsLoading(true);
-    try {
-      setMonthGoals(await loadMonthGoals());
-    } catch (error) {
-      console.warn('加载月目标失败', error);
-      setMonthGoals([]);
-    } finally {
-      setMonthGoalsLoading(false);
     }
     setHabitsLoading(true);
     try {
@@ -414,27 +378,8 @@ const createProjectRecord = React.useCallback(async () => {
         id: projectId
       }, nextNoteImages);
     }
-    const seededTasks = initialTasks.map(t => ({
-      id: t.id,
-      title: t.title.trim()
-    })).filter(t => t.title.length > 0);
-    for (const seed of seededTasks) {
-      await addTaskEntity({
-        id: seed.id,
-        project_id: projectId,
-        category_id: selectedCategoryId,
-        parent_task_id: null,
-        title: seed.title,
-        status: 'todo',
-        priority: projectPriority,
-        due_date: projectDueDate,
-        extra_data: scheduleToSave ? JSON.stringify({
-          schedule: scheduleToSave
-        }) : null
-      });
-    }
     notifyAncestorsDataChanged();
-    toast.success(seededTasks.length > 0 ? `已创建 · ${trimmedTitle} · ${seededTasks.length} 个初始任务` : `已创建 · ${trimmedTitle}`);
+    toast.success(`已创建 · ${trimmedTitle}`);
     router.back();
   } catch (error) {
     console.warn('创建项目失败', error);
@@ -442,33 +387,7 @@ const createProjectRecord = React.useCallback(async () => {
   } finally {
     setCreating(false);
   }
-}, [allProjects, progressHabitBindings, progressCounters, logicalTodayYmd, creating, deadlineText, entityIcon, initialTasks, acceptanceItems, isLongTermProject, notes, noteImageUris, selectedWeekKey, selectedWeekGoalId, notifyAncestorsDataChanged, playTitleShake, prerequisiteProjectIds, priority, rewardPointsText, router, scheduleMeta, selectedCategoryId, selectedMonthGoalId, title]);
-const priorityShort = formatPriorityShort(taskPriorityKeyToNumber(priority));
-const draftInitialTitleRef = React.useRef(draftInitialTitle);
-draftInitialTitleRef.current = draftInitialTitle;
-const committingInitialRef = React.useRef(false);
-const commitDraftInitialTask = React.useCallback(() => {
-  if (committingInitialRef.current) return;
-  committingInitialRef.current = true;
-  const trimmed = draftInitialTitleRef.current.trim();
-  setDraftInitialTitle('');
-  setAddingInitialTask(false);
-  if (trimmed) {
-    setInitialTasks(prev => [...prev, {
-      id: buildTaskId(),
-      title: trimmed.slice(0, 80)
-    }]);
-  }
-  requestAnimationFrame(() => {
-    committingInitialRef.current = false;
-  });
-}, []);
-const startAddInitialTask = React.useCallback(() => {
-  if (creating) return;
-  setAddingInitialTask(true);
-  setDraftInitialTitle('');
-  requestAnimationFrame(() => draftInitialInputRef.current?.focus?.());
-}, [creating]);
+}, [allProjects, progressHabitBindings, progressCounters, logicalTodayYmd, creating, deadlineText, entityIcon, acceptanceItems, isLongTermProject, notes, noteImageUris, selectedWeekKey, selectedWeekGoalId, notifyAncestorsDataChanged, playTitleShake, prerequisiteProjectIds, priority, rewardPointsText, router, scheduleMeta, selectedCategoryId, selectedMonthGoalId, title]);
 const titleMax = ENTITY_TITLE_MAX.project;
 const handleTitleChange = (text: string) => {
   setTitle(clampTitle(text, titleMax));
@@ -482,20 +401,14 @@ const titleShakeX = titleShake.interpolate({
 
   return {
     acceptanceItems,
-    addingInitialTask,
     allHabits,
     allProjects,
     appliedRouteCategoryRef,
     categories,
     colors,
-    commitDraftInitialTask,
-    committingInitialRef,
     createProjectRecord,
     creating,
     deadlineText,
-    draftInitialInputRef,
-    draftInitialTitle,
-    draftInitialTitleRef,
     entityIcon,
     foldAnimate,
     foldCardBg,
@@ -505,15 +418,11 @@ const titleShakeX = titleShake.interpolate({
     habitContexts,
     habitsLoading,
     handleTitleChange,
-    initialTasks,
     insets,
     isDark,
     isLongTermProject,
     lockNonUrgentPriority,
     logicalTodayYmd,
-    monthGoalPrefillBanner,
-    monthGoals,
-    monthGoalsLoading,
     noteImageUris,
     notes,
     notifyAncestorsDataChanged,
@@ -524,7 +433,6 @@ const titleShakeX = titleShake.interpolate({
     prefillTitle,
     prerequisiteProjectIds,
     priority,
-    priorityShort,
     progressCounters,
     progressHabitBindings,
     progressHabitSections,
@@ -546,19 +454,14 @@ const titleShakeX = titleShake.interpolate({
     selectedMonthGoalId,
     selectedWeekKey,
     setAcceptanceItems,
-    setAddingInitialTask,
     setAllHabits,
     setAllProjects,
     setCategories,
     setCreating,
-    setDraftInitialTitle,
     setEntityIcon,
     setHabitContexts,
     setHabitsLoading,
-    setInitialTasks,
     setIsLongTermProject,
-    setMonthGoals,
-    setMonthGoalsLoading,
     setNoteImageUris,
     setNotes,
     setPrerequisiteProjectIds,
@@ -567,11 +470,7 @@ const titleShakeX = titleShake.interpolate({
     setProgressHabitBindings,
     setProjectsLoading,
     setRewardPointsText,
-    setSelectedMonthGoalId,
-    setSelectedWeekKey,
-    setSelectedWeekGoalId,
     setTitle,
-    startAddInitialTask,
     tf,
     title,
     titleInputRef,

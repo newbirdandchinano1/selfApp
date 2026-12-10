@@ -332,7 +332,6 @@ export function EditProjectScreenView(m: EditProjectScreenViewProps) {
                 weekPlanItems={weekPlanItems}
                 activityFeed={activityFeed}
                 onOpenCalendar={() => router.push('/tasks-calendar')}
-                onOpenOverviewAll={() => router.push('/tasks-overview')}
                 onOpenTask={(id) => openEditTask(id)}
                 isDark={isDark}
                 ink2={tf.ink2}

@@ -219,9 +219,6 @@ export function CompletionHeatmapDayDetail(props: CompletionHeatmapDayDetailProp
             <Text style={[styles.hdrTitle, { color: ink2 }]}>待办</Text>
             <Text style={[styles.hdrMeta, { color: faint }]}>{todoCount} 项 · 仅独立待办</Text>
             <View style={[styles.hdrLine, { backgroundColor: cardBorderColor }]} />
-            <Pressable onPress={() => router.push('/tasks-overview')}>
-              <Text style={[styles.hdrGo, { color: '#6C8567' }]}>查看总览 ›</Text>
-            </Pressable>
           </View>
           {todoItems.length === 0 ? (
             <Text style={[styles.empty, { color: faint }]}>该日暂无待办完成</Text>

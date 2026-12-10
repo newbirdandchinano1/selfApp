@@ -38,7 +38,6 @@ export type TasksHabitsPaneProps = {
   expandedHabitSections: Record<string, boolean>;
   habitsCollapseSummary: string;
   sourceBadges: NotificationSourceBadges;
-  onPressNudge: () => void;
   onPressAdd: () => void;
   onPressManage: () => void;
   onToggleSection: (sectionId: string) => void;
@@ -73,7 +72,6 @@ export function TasksHabitsPane({
   expandedHabitSections,
   habitsCollapseSummary,
   sourceBadges,
-  onPressNudge,
   onPressAdd,
   onPressManage,
   onToggleSection,
@@ -94,16 +92,6 @@ export function TasksHabitsPane({
           按情境分组 · 点行打卡
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-          <ScalePressable
-            onPress={onPressNudge}
-            accessibilityRole="button"
-            accessibilityLabel="今日补打建议"
-            style={({ pressed }) => [
-              { flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.75 : 1 },
-            ]}>
-            <MaterialIcons name="auto-awesome" size={13} color={tf.frog} />
-            <Text style={{ fontSize: 11, fontWeight: '700', color: tf.frog }}>补打</Text>
-          </ScalePressable>
           <ScalePressable
             onPress={onPressAdd}
             accessibilityRole="button"

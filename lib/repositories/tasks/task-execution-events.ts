@@ -275,29 +275,3 @@ export async function getFirstCompletedEventDayYmd(): Promise<string | null> {
     .sort();
   return days[0] ?? null;
 }
-
-export async function getTaskGlobalInsightCounts(): Promise<{
-  totalActive: number;
-  open: number;
-  doneOrCancelled: number;
-  recurring: number;
-  completedEvents: number;
-  reopenedEvents: number;
-}> {
-  const [tasks, scopedEvents] = await Promise.all([
-    readApiTable<TaskRowLite>('tasks', HEATMAP_EVENT_READ_OPTS),
-    loadScopedExecutionEvents(),
-  ]);
-  const scoped = tasks.filter(matchesOverviewScope);
-  const open = scoped.filter(t => t.status !== 'done' && t.status !== 'cancelled').length;
-  const doneOrCancelled = scoped.filter(t => t.status === 'done' || t.status === 'cancelled').length;
-  const recurring = scoped.filter(t => taskHasRepeatingSchedule(t.extra_data ?? null)).length;
-  return {
-    totalActive: scoped.length,
-    open,
-    doneOrCancelled,
-    recurring,
-    completedEvents: scopedEvents.events.filter(e => e.action === 'completed').length,
-    reopenedEvents: scopedEvents.events.filter(e => e.action === 'reopened').length,
-  };
-}

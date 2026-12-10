@@ -1,6 +1,29 @@
-/** 待办总览热力图：纯展示计算，不含数据读取 */
+/** 任务完成热力图：纯展示计算，不含数据读取 */
 
 export type HeatmapCell = { ymd: string; inRange: boolean; count: number };
+
+const HEAT_ROW_LABEL = 26;
+const HEAT_GAP = 6;
+const HEAT_MIN_CELL = 15;
+const HEAT_MAX_CELL = 24;
+
+/** 根据容器宽度计算周数与格子边长，使热力图横向铺满且格子足够大 */
+export function computeHeatLayout(containerWidth: number) {
+  const inner = Math.max(100, containerWidth - HEAT_ROW_LABEL);
+  let weeks = Math.floor((inner + HEAT_GAP) / (HEAT_MIN_CELL + HEAT_GAP));
+  weeks = Math.max(8, Math.min(20, weeks));
+  let cell = (inner - (weeks - 1) * HEAT_GAP) / weeks;
+  while (cell > HEAT_MAX_CELL + 0.5 && weeks > 8) {
+    weeks -= 1;
+    cell = (inner - (weeks - 1) * HEAT_GAP) / weeks;
+  }
+  while (cell < HEAT_MIN_CELL - 0.01 && weeks < 20) {
+    weeks += 1;
+    cell = (inner - (weeks - 1) * HEAT_GAP) / weeks;
+  }
+  cell = Math.max(HEAT_MIN_CELL, Math.min(HEAT_MAX_CELL, cell));
+  return { weeks, cell, gap: HEAT_GAP, rowLabel: HEAT_ROW_LABEL };
+}
 
 export function startOfWeekMonday(d: Date): Date {
   const x = new Date(d);

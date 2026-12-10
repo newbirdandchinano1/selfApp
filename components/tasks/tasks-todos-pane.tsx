@@ -55,9 +55,7 @@ export type TasksTodosPaneProps = {
   onQuickTodoFocus: () => void;
   onQuickTodoBlur: () => void;
   onSubmitQuickTodo: () => void;
-  onPressPhotoCapture: () => void;
   onPressDetailedCreate: () => void;
-  onPressOverview: () => void;
   standaloneTodoOpenCount: number;
   standaloneTodoTodayCount: number;
   standaloneTodoShelvedCount: number;
@@ -114,9 +112,7 @@ export function TasksTodosPane({
   onQuickTodoFocus,
   onQuickTodoBlur,
   onSubmitQuickTodo,
-  onPressPhotoCapture,
   onPressDetailedCreate,
-  onPressOverview,
   standaloneTodoOpenCount,
   standaloneTodoTodayCount,
   standaloneTodoShelvedCount,
@@ -166,16 +162,6 @@ export function TasksTodosPane({
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           <ScalePressable
-            onPress={onPressPhotoCapture}
-            accessibilityRole="button"
-            accessibilityLabel="拍照建待办"
-            style={({ pressed }) => [
-              { flexDirection: 'row', alignItems: 'center', gap: 1, opacity: pressed ? 0.75 : 1 },
-            ]}>
-            <MaterialIcons name="photo-camera" size={14} color={tf.frog} />
-            <Text style={{ fontSize: 11, fontWeight: '700', color: tf.frog }}>拍照</Text>
-          </ScalePressable>
-          <ScalePressable
             onPress={onPressDetailedCreate}
             accessibilityRole="button"
             accessibilityLabel="详细新建待办"
@@ -184,16 +170,6 @@ export function TasksTodosPane({
             ]}>
             <MaterialIcons name="add" size={14} color={tf.frog} />
             <Text style={{ fontSize: 11, fontWeight: '700', color: tf.frog }}>详细新建</Text>
-          </ScalePressable>
-          <ScalePressable
-            onPress={onPressOverview}
-            accessibilityRole="button"
-            accessibilityLabel="待办总览"
-            style={({ pressed }) => [
-              { flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.75 : 1 },
-            ]}>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: tf.frog }}>总览</Text>
-            <MaterialIcons name="chevron-right" size={14} color={tf.frog} />
           </ScalePressable>
         </View>
       </View>
@@ -350,14 +326,6 @@ export function TasksTodosPane({
         <Text style={[styles.paneFootLeft, { color: tf.faint }]} numberOfLines={1}>
           未完成 {standaloneTodoOpenCount} · 长按可入格
         </Text>
-        <ScalePressable
-          onPress={onPressOverview}
-          accessibilityRole="button"
-          accessibilityLabel="待办总览"
-          style={({ pressed }) => [styles.paneFootGo, { opacity: pressed ? 0.75 : 1 }]}>
-          <Text style={[styles.paneFootGoText, { color: '#6C8567' }]}>待办总览</Text>
-          <MaterialIcons name="chevron-right" size={14} color="#6C8567" />
-        </ScalePressable>
       </View>
     </FoldRiseIn>
   );
@@ -381,8 +349,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   paneFootLeft: { fontSize: 11, fontWeight: '500', flex: 1, minWidth: 0 },
-  paneFootGo: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 0 },
-  paneFootGoText: { fontSize: 11, fontWeight: '700' },
   quickTodoShell: {
     flexDirection: 'row',
     alignItems: 'center',

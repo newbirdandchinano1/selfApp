@@ -199,7 +199,7 @@ export async function getFrogCompletedTaskIdsByDayRange(
   return m;
 }
 
-/** 按青蛙指派日统计「标记完成」次数（与待办总览热力图口径一致，仅计 completed） */
+/** 按青蛙指派日统计「标记完成」次数（与完成热力图口径一致，仅计 completed） */
 export async function getFrogCompletionCountsByDayRange(
   startYmd: string,
   endYmd: string,

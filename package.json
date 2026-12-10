@@ -77,7 +77,6 @@
     "test:notification-assistant-commit": "node scripts/test-notification-assistant-commit.mjs",
     "test:life-road-limits": "node scripts/test-life-road-limits.mjs",
     "test:road-week-tasks": "npx --yes tsx scripts/test-road-week-tasks.ts",
-
     "test:gate:sync": "npm run check:await-sync-hooks && npm run check:p3-pending-clear && npm run test:sync-phase8 && npm run test:sync-dirty-push && npm run test:write-then-read-lag && npm run test:api-request-queue",
     "test:gate:tasks": "npm run test:tasks-module-loading && npm run test:due-soon-priority-bump && npm run test:phase-e && npm run test:tasks-completion-inbox && npm run test:task-reminder && npm run test:habit-check-in-reminder && npm run test:project-progress-habits && npm run test:progress-counters && npm run test:project-overall-progress",
     "test:gate:finance": "npm run test:finance-page-load && npm run test:finance-balance-correction && npm run test:finance-scheduled-withholding && npm run test:finance-reminder && npm run test:finance-auto-ledger",
@@ -94,6 +93,7 @@
     "@expo-google-fonts/roboto-mono": "^0.4.2",
     "@expo/ui": "~58.0.29",
     "@expo/vector-icons": "^15.0.3",
+    "@lottiefiles/dotlottie-react": "^0.13.5",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native/codegen": "^0.88.1",

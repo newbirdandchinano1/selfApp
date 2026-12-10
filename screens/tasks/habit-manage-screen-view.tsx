@@ -1,30 +1,14 @@
 /**
  * HabitManageScreenView 纯展示（2.G.8）。
+ * 打卡管理 — 筛选切换 · 迷你热力 · 行内详情/编辑/删除 · 戒除重新开始 · 本周概览
  */
-// @ts-nocheck
-/**
- * 打卡管理 — 对齐设计稿 shot 22
- * 筛选切换 · 迷你热力 · 行内详情/编辑/删除 · 戒除重新开始 · 本周概览
- * 1.G.5：UI 下沉 habit-manage-*；读写经 habit-manage-entity-writes
- */
-import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
-import { buildMiniHeat, countWeekDone } from '@/hooks/tasks/habit-manage-helpers';
+import { FoldRiseIn } from '@/hooks/fold-motion';
 import { HabitManageRow, type HabitManageItem } from '@/components/tasks/habit-manage-row';
 import { habitManageStyles as hmStyles } from '@/components/tasks/habit-manage.styles';
-import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
-
-import { usePageDayBoundary } from '@/contexts/day-boundary-context';
-import { cancelHabitReminder, computeConsecutiveGoalMetDays, computeTaskPeriodGoalProgress, deleteHabitEntity, formatHabitReminderClock, isBreakHabitSucceeded, isBuildHabitSucceeded, isHabitDayGoalMet, loadHabitCheckInPage, loadHabitContextsList, loadHabits, parseBreakHabitCycle, parseBuildHabitCycle, parseBuildHabitExpectedGoal, parseHabitConsecutiveTargetDays, parseHabitDailyGoal, parseHabitKind, parseHabitReminder, parseHabitSubHabitsMeta, parseTaskHabitExpectedGoal, parseTaskRepeatPeriod, restartBreakHabitEntity, syncHabitSuccessFlags, type HabitRow } from '@/hooks/tasks/habit-manage-entity-writes';
-import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
-import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
-import { addDaysToYmd } from '@/lib/date';
-import { sortHabitGridSections } from '@/lib/tasks/habit-grid-sort';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router/react-navigation';
-import { useRouter } from 'expo-router';
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { HabitManageScreenModel } from '@/hooks/tasks/use-habit-manage-screen';
 
 type ContextTab = {
@@ -32,7 +16,6 @@ type ContextTab = {
   name: string;
   count: number;
 };
-const PAGE_API_KEY = 'habit-manage';
 
 export function HabitManageScreenView(model: HabitManageScreenModel) {
   const {
@@ -49,23 +32,15 @@ export function HabitManageScreenView(model: HabitManageScreenModel) {
     isDark,
     items,
     loading,
-    logicalTodayYmd,
-    notifyAncestorsDataChanged,
     refreshControl,
     reload,
     restartingId,
     router,
     selectedContext,
-    setContextTabs,
-    setItems,
-    setLoading,
-    setRestartingId,
     setSelectedContext,
-    setWeekOverview,
     tf,
     visibleItems,
     weekOverview,
-    wrapLoad,
   } = model;
 
   return (
@@ -113,7 +88,7 @@ export function HabitManageScreenView(model: HabitManageScreenModel) {
   }]} showsVerticalScrollIndicator={false}>
         <FoldRiseIn animate={foldAnimate} index={0} duration={420} staggerMs={32} fromY={6} holdHidden={foldAnimate}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={hmStyles.hmfilter}>
-            {contextTabs.map(tab => {
+            {contextTabs.map((tab: ContextTab) => {
           const active = tab.id === '__all__' ? selectedContext === null : selectedContext === tab.id;
           const label = tab.id === '__all__' ? `全部 ${tab.count}` : tab.name;
           return <Pressable key={tab.id} onPress={() => setSelectedContext(tab.id === '__all__' ? null : tab.id)} style={({
@@ -151,7 +126,7 @@ export function HabitManageScreenView(model: HabitManageScreenModel) {
                 {selectedContext ? `「${selectedContext}」情境下还没有习惯` : '点右上角新建第一个习惯'}
               </Text>
             </View>
-          </FoldRiseIn> : visibleItems.map((item, index) => <HabitManageRow key={item.id} item={item} index={index} foldAnimate={foldAnimate} onDetail={() => goDetail(item)} onEdit={() => goEdit(item)} onDelete={() => confirmDelete(item)} onRestart={() => confirmRestart(item)} restarting={restartingId === item.id} />)}
+          </FoldRiseIn> : visibleItems.map((item: HabitManageItem, index: number) => <HabitManageRow key={item.id} item={item} index={index} foldAnimate={foldAnimate} onDetail={() => goDetail(item)} onEdit={() => goEdit(item)} onDelete={() => confirmDelete(item)} onRestart={() => confirmRestart(item)} restarting={restartingId === item.id} />)}
 
         <FoldRiseIn animate={foldAnimate} index={Math.min(visibleItems.length + 2, 12)} duration={460} staggerMs={36} fromY={8} holdHidden={foldAnimate}>
           <View style={[hmStyles.overview, {

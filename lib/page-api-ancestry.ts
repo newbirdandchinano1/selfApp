@@ -18,7 +18,6 @@ const PAGE_PARENTS: Record<string, string[]> = {
   'edit-project': [TAB_PAGE_KEYS.tasks],
   'task-detail': [TAB_PAGE_KEYS.tasks],
   'tasks-calendar': [TAB_PAGE_KEYS.tasks],
-  'tasks-overview': [TAB_PAGE_KEYS.tasks],
   'habit-manage': [TAB_PAGE_KEYS.tasks],
   'habit-detail': ['habit-manage', TAB_PAGE_KEYS.tasks],
   'add-habit': ['habit-manage', TAB_PAGE_KEYS.tasks],

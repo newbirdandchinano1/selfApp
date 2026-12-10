@@ -2105,12 +2105,6 @@ export default function TaskDetailScreen() {
                   <Text style={{ fontSize: 11, color: tf.faint, marginLeft: 6 }}>
                     {activityFeed.length > 0 ? `最近 ${activityFeed.length} 条` : '暂无'}
                   </Text>
-                  <Pressable
-                    onPress={() => router.push('/tasks-overview')}
-                    hitSlop={8}
-                    style={{ marginLeft: 'auto' }}>
-                    <Text style={{ fontSize: 11, color: '#6F856B', fontWeight: '600' }}>全部 ›</Text>
-                  </Pressable>
                 </View>
                 {activityFeed.length === 0 ? (
                   <Text style={{ fontSize: 12, color: tf.faint, paddingVertical: 4 }}>

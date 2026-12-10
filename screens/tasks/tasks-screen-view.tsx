@@ -7,9 +7,7 @@ import {
   TasksStandaloneSectionSkeleton,
 } from '@/components/skeletons/tasks';
 import { QuickPrioritySheet } from '@/components/tasks/QuickPrioritySheet';
-import { isHabitGridItemCompletedToday } from '@/hooks/tasks/habit-grid-helpers';
 import { InboxArchiveDetailSheet } from '@/components/tasks/inbox-archive-pane';
-import { TasksAiEntryShell } from '@/components/tasks/tasks-ai-entry-shell';
 import { TasksBgOrbs } from '@/components/tasks/tasks-bg-orbs';
 import { TasksCategoryEditorModal } from '@/components/tasks/tasks-category-editor-modal';
 import { TasksCategoryMenuModal } from '@/components/tasks/tasks-category-menu-modal';
@@ -27,7 +25,7 @@ import { TasksSchedulePane } from '@/components/tasks/tasks-schedule-pane';
 import { TasksSubHabitModal } from '@/components/tasks/tasks-sub-habit-modal';
 import { TasksTodosPane } from '@/components/tasks/tasks-todos-pane';
 import { Layout, Spacing } from '@/constants/design-tokens';
-import { Alert, toast } from '@/lib/app-feedback';
+import { Alert } from '@/lib/app-feedback';
 import { hasActiveSubHabits } from '@/hooks/bridges/repositories/habits/habit-sub';
 import { acknowledgeInboxSources } from '@/hooks/bridges/repositories/notifications/notification-inbox';
 import { INBOX_PROJECT_CATEGORY_ID } from '@/hooks/bridges/repositories/projects/constants';
@@ -62,12 +60,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 export type TasksScreenViewProps = TasksScreenModel;
 
+/** 任务 Tab 纯展示壳：状态由 useTasksScreen 注入。 */
 export function TasksScreenView({
     activatingShelvedTodoId,
     activeCategoryId,
     activeCategoryLabel,
-    aiHabitNudgeOpen,
-    aiTaskFromImageOpen,
     applyProjectCounterMutation,
     applyQuickPriority,
     beginSchedulePlaceForTask,
@@ -126,7 +123,6 @@ export function TasksScreenView({
     mainScrollKeyboardPad,
     mainScrollOffsetYRef,
     mainScrollRef,
-    markPageDirty,
     maxFontScale,
     modalCardBg,
     motionReady,
@@ -174,7 +170,6 @@ export function TasksScreenView({
     quickTodoSaving,
     reduceMotion,
     refreshControl,
-    reloadPage,
     removeCategory,
     reopenProjectFromList,
     router,
@@ -206,8 +201,6 @@ export function TasksScreenView({
     secondary,
     secondaryPane,
     selectSecondaryPane,
-    setAiHabitNudgeOpen,
-    setAiTaskFromImageOpen,
     setCategoryInputValue,
     setInboxDetailProjectId,
     setInboxInnerFilter,
@@ -441,16 +434,6 @@ export function TasksScreenView({
               expandedHabitSections={expandedHabitSections}
               habitsCollapseSummary={habitsCollapseSummary}
               sourceBadges={sourceBadges}
-              onPressNudge={() => {
-                const hasGap = habitSections
-                  .flatMap((s) => s.items)
-                  .some((h) => !isHabitGridItemCompletedToday(h, logicalTodayYmd));
-                if (!hasGap) {
-                  toast.info('今日习惯都已达标');
-                  return;
-                }
-                setAiHabitNudgeOpen(true);
-              }}
               onPressAdd={() => router.push('/add-habit')}
               onPressManage={() => router.push('/habit-manage')}
               onToggleSection={toggleHabitSection}
@@ -512,9 +495,7 @@ export function TasksScreenView({
                 quickTodoInputFocusedRef.current = false;
               }}
               onSubmitQuickTodo={() => void submitQuickStandaloneTodo()}
-              onPressPhotoCapture={() => setAiTaskFromImageOpen(true)}
               onPressDetailedCreate={openStandaloneTaskComposer}
-              onPressOverview={() => router.push('/tasks-overview')}
               standaloneTodoOpenCount={standaloneTodoOpenCount}
               standaloneTodoTodayCount={standaloneTodoTodayCount}
               standaloneTodoShelvedCount={standaloneTodoShelvedCount}
@@ -809,30 +790,6 @@ export function TasksScreenView({
         onChangeValue={setCategoryInputValue}
         onClose={closeCategoryEditor}
         onConfirm={() => void saveCategory()}
-      />
-
-      <TasksAiEntryShell
-        habitNudgeVisible={aiHabitNudgeOpen}
-        onCloseHabitNudge={() => setAiHabitNudgeOpen(false)}
-        todayYmd={logicalTodayYmd}
-        habitNudgeItems={habitSections
-          .flatMap((s) => s.items)
-          .filter((h) => !isHabitGridItemCompletedToday(h, logicalTodayYmd))
-          .map((h) => ({
-            id: h.id,
-            name: h.name,
-            kind: h.kind,
-            today_count: h.todayCount,
-            daily_goal: h.dailyGoal ?? 1,
-            streak: 0,
-          }))}
-        onOpenHabit={(id) => router.push({ pathname: '/habit-detail', params: { habitId: id } })}
-        taskFromImageVisible={aiTaskFromImageOpen}
-        onCloseTaskFromImage={() => setAiTaskFromImageOpen(false)}
-        onTaskFromImageCreated={() => {
-          markPageDirty();
-          void reloadPage(true);
-        }}
       />
 
     </SafeAreaView>

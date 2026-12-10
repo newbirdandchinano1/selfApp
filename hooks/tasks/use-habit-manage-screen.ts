@@ -7,21 +7,45 @@
  * 1.G.5：UI 下沉 habit-manage-*；读写经 habit-manage-entity-writes
  */
 import type { HabitManageItem } from '@/components/tasks/habit-manage-row';
-import { habitManageStyles as hmStyles } from '@/hooks/tasks/habit-manage.styles';
+import { useFoldMotionGate } from '@/hooks/fold-motion';
 import { useTaskFoldTheme } from '@/hooks/use-task-fold-theme';
 
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
-import { cancelHabitReminder, computeConsecutiveGoalMetDays, computeTaskPeriodGoalProgress, deleteHabitEntity, formatHabitReminderClock, isBreakHabitSucceeded, isBuildHabitSucceeded, isHabitDayGoalMet, loadHabitCheckInPage, loadHabitContextsList, loadHabits, parseBreakHabitCycle, parseBuildHabitCycle, parseBuildHabitExpectedGoal, parseHabitConsecutiveTargetDays, parseHabitDailyGoal, parseHabitKind, parseHabitReminder, parseHabitSubHabitsMeta, parseTaskHabitExpectedGoal, parseTaskRepeatPeriod, restartBreakHabitEntity, syncHabitSuccessFlags, type HabitRow } from '@/hooks/tasks/habit-manage-entity-writes';
+import {
+  cancelHabitReminder,
+  computeConsecutiveGoalMetDays,
+  computeTaskPeriodGoalProgress,
+  deleteHabitEntity,
+  formatHabitReminderClock,
+  isBreakHabitSucceeded,
+  isBuildHabitSucceeded,
+  isHabitDayGoalMet,
+  loadHabitCheckInPage,
+  loadHabitContextsList,
+  loadHabits,
+  parseBreakHabitCycle,
+  parseBuildHabitCycle,
+  parseBuildHabitExpectedGoal,
+  parseHabitConsecutiveTargetDays,
+  parseHabitDailyGoal,
+  parseHabitKind,
+  parseHabitReminder,
+  parseHabitSubHabitsMeta,
+  parseTaskHabitExpectedGoal,
+  parseTaskRepeatPeriod,
+  restartBreakHabitEntity,
+  syncHabitSuccessFlags,
+  type HabitRow,
+} from '@/hooks/tasks/habit-manage-entity-writes';
+import { buildMiniHeat, countWeekDone } from '@/hooks/tasks/habit-manage-helpers';
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
 import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
 import { addDaysToYmd } from '@/lib/date';
 import { sortHabitGridSections } from '@/lib/tasks/habit-grid-sort';
-import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type ContextTab = {
   id: string;

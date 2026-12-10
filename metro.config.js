@@ -15,6 +15,22 @@ const { getDefaultConfig } = require('expo/metro-config');
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname);
 
+// expo-sqlite web (wa-sqlite): Metro must treat .wasm as an asset, otherwise
+// SSR/web bundling fails with "Unable to resolve ./wa-sqlite/wa-sqlite.wasm".
+// See https://docs.expo.dev/versions/latest/sdk/sqlite/#web-setup
+if (!config.resolver.assetExts.includes('wasm')) {
+  config.resolver.assetExts.push('wasm');
+}
+
+// SharedArrayBuffer for expo-sqlite on web requires COEP/COOP.
+config.server.enhanceMiddleware = (middleware) => {
+  return (req, res, next) => {
+    res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    return middleware(req, res, next);
+  };
+};
+
 // Only block this app's own dist/ — a bare /dist/ pattern also matches
 // node_modules packages (e.g. whatwg-fetch/dist/fetch.umd.js) and breaks bundling.
 const appDistDir = path.resolve(__dirname, 'dist').replace(/[/\\]/g, '[/\\\\]');

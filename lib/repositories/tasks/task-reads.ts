@@ -1,5 +1,5 @@
 /**
- * 任务读路径（列表 / 单条 / 总览 / 截止日）（3.C.2）
+ * 任务读路径（列表 / 单条 / 截止日）（3.C.2）
  * 对外仍经 `@/lib/repositories/tasks/task` 或 `@/lib/repositories/tasks` 再导出。
  */
 
@@ -8,12 +8,10 @@ import {
 } from '@/lib/api-mysql-datetime';
 import {
   compareDatetimeDesc,
-  matchesOverviewScope,
   sortByUpdatedDesc,
   ymdFromDatetime,
 } from '@/lib/api-read-helpers';
 import { isYmdInRange } from '@/lib/date';
-import { taskHasRepeatingSchedule } from '@/lib/tasks/task-repeat-schedule';
 import { getDatabase } from '../../database.native';
 import type { TaskRow } from './task.types';
 import { loadAllTasks } from './task-local';
@@ -43,22 +41,6 @@ export async function getTasksByIds(ids: string[]): Promise<TaskRow[]> {
 export async function getTasks(opts?: { forceRefresh?: boolean }) {
   const rows = await loadAllTasks(opts);
   return sortByUpdatedDesc(rows);
-}
-
-export type TaskOverviewListFilter = 'open' | 'doneOrCancelled' | 'totalActive' | 'recurring';
-
-/** 待办总览概况卡片：按统计维度列出当前任务（与 getTaskGlobalInsightCounts 口径一致） */
-export async function getTasksForOverviewList(filter: TaskOverviewListFilter): Promise<TaskRow[]> {
-  const scoped = (await loadAllTasks()).filter(matchesOverviewScope);
-  let filtered = scoped;
-  if (filter === 'open') {
-    filtered = scoped.filter(t => t.status !== 'done' && t.status !== 'cancelled');
-  } else if (filter === 'doneOrCancelled') {
-    filtered = scoped.filter(t => t.status === 'done' || t.status === 'cancelled');
-  } else if (filter === 'recurring') {
-    filtered = scoped.filter(t => taskHasRepeatingSchedule(t.extra_data));
-  }
-  return sortByUpdatedDesc(filtered);
 }
 
 /**
