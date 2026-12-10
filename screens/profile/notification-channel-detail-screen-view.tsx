@@ -100,7 +100,7 @@ export function NotificationChannelDetailScreenView(model: NotificationChannelDe
 const renderPageSections = (id: NotificationPageChannelId) => {
   if (id === 'health') {
     if (!health) return null;
-    return <NotificationChannelDetailHealthPane fold={fold} health={health} busy={busy} onToggleFocusKey={toggleFocusKey} onPatchHealth={patch => void patchHealth(patch)} onOpenTimePicker={openTimePicker} />;
+    return <NotificationChannelDetailHealthPane fold={fold} health={health} categories={settings!.categories} busy={busy} onToggleFocusKey={toggleFocusKey} onPatchHealth={patch => void patchHealth(patch)} onCategoryToggle={(categoryId, enabled) => void onCategoryToggle(categoryId, enabled)} onOpenTimePicker={openTimePicker} />;
   }
   if (id === 'finance') {
     if (!settings) return null;

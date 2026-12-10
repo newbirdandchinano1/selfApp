@@ -245,15 +245,12 @@ const applyHealthClock = (kind: NonNullable<NotificationChannelTimePickerTarget>
     return;
   }
   if (kind === 'health-meal' && typeof mealIndex === 'number') {
-    const windows = settings?.health.mealWindows;
-    if (!windows) return;
-    const nextWindows = windows.map((w, i) => i === mealIndex ? {
-      hour,
-      minute
-    } : w);
-    void patchHealth({
-      mealWindows: nextWindows
-    });
+    const periods = settings?.health.periods;
+    if (!periods || mealIndex < 0 || mealIndex >= periods.length) return;
+    const nextPeriods = periods.map((p, i) =>
+      i === mealIndex ? { ...p, hour, minute, enabled: true } : p,
+    );
+    void patchHealth({ periods: nextPeriods });
     return;
   }
   if (kind === 'health-quiet-start') {

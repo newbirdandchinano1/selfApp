@@ -8,6 +8,7 @@ import type { NotificationModuleTab } from '../repositories/notifications/notifi
 
 const CATEGORY_MODULE_TAB: Record<NotificationCategoryId, NotificationModuleTab> = {
   'health-intake-reminder': 'index',
+  'health-ai-supplement-nudge': 'index',
   'habit-reminder': 'tasks',
   'schedule-slot-reminder': 'tasks',
   'task-deadline-reminder': 'tasks',

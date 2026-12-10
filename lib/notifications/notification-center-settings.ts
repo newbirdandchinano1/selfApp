@@ -134,6 +134,8 @@ export type NotificationCenterSettings = {
 
 const DEFAULT_CATEGORIES: NotificationCategoryPrefs = {
   'health-intake-reminder': true,
+  /** 服务端主动 AI 轻催：默认关，需用户显式开启 */
+  'health-ai-supplement-nudge': false,
   'schedule-slot-reminder': true,
   'task-deadline-reminder': true,
   'project-progress-reminder': true,

@@ -92,7 +92,8 @@ export function navigateByNotificationType(router: AppRouter, data: unknown): vo
       }
       return;
     }
-    case 'health-intake-reminder': {
+    case 'health-intake-reminder':
+    case 'health-ai-supplement-nudge': {
       router.push('/');
       return;
     }

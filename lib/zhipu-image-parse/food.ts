@@ -61,9 +61,86 @@ const FOOD_NUTRITION_FALLBACK: FoodNutritionJson = {
   ai_evaluation: '',
   protein_g: 0,
   carbohydrate_g: 0,
+  fat_g: 0,
   calories_kcal: 0,
   hydration_ml: 0,
+  assumed_weight_g: 0,
+  portion_note: '',
+  confidence: 'low',
 };
+
+const ATWATER_PROTEIN = 4;
+const ATWATER_CARB = 4;
+const ATWATER_FAT = 9;
+
+/** 阿特沃特：kcal ≈ P×4 + C×4 + F×9（确定性，不交给模型做加减乘） */
+export function atwaterCaloriesKcal(protein_g: number, carbohydrate_g: number, fat_g: number): number {
+  const p = Math.max(0, Number(protein_g) || 0);
+  const c = Math.max(0, Number(carbohydrate_g) || 0);
+  const f = Math.max(0, Number(fat_g) || 0);
+  return Math.round((p * ATWATER_PROTEIN + c * ATWATER_CARB + f * ATWATER_FAT) * 10) / 10;
+}
+
+function parseConfidence(raw: unknown): FoodNutritionJson['confidence'] {
+  const s = String(raw ?? '')
+    .trim()
+    .toLowerCase();
+  if (s === 'high' || s === '高' || s === 'h') return 'high';
+  if (s === 'low' || s === '低' || s === 'l') return 'low';
+  if (s === 'medium' || s === '中' || s === 'm') return 'medium';
+  return undefined;
+}
+
+function parsePer100g(raw: unknown): FoodNutritionJson['per_100g'] | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const o = raw as Record<string, unknown>;
+  let protein_g = toNonNegativeFiniteNumber(o.protein_g);
+  let carbs_g = toNonNegativeFiniteNumber(o.carbs_g ?? o.carbohydrate_g ?? o.carb_g);
+  let fat_g = toNonNegativeFiniteNumber(o.fat_g ?? o.fat);
+  let water_g = toNonNegativeFiniteNumber(o.water_g ?? o.water ?? o.moisture_g);
+  const sum = protein_g + carbs_g + fat_g + water_g;
+  if (sum > 100) {
+    const scale = 100 / sum;
+    protein_g = Math.round(protein_g * scale * 100) / 100;
+    carbs_g = Math.round(carbs_g * scale * 100) / 100;
+    fat_g = Math.round(fat_g * scale * 100) / 100;
+    water_g = Math.round(water_g * scale * 100) / 100;
+  }
+  return { protein_g, carbs_g, fat_g, water_g };
+}
+
+/**
+ * 用 per_100g × assumed_weight_g 确定性算出本份营养；热量走阿特沃特。
+ * Agent 已算好时仍可再算一遍做校核。
+ */
+export function scaleFoodNutritionFromPer100g(input: {
+  food_name?: string;
+  assumed_weight_g: number;
+  per_100g: NonNullable<FoodNutritionJson['per_100g']>;
+  hydration_ml?: number;
+  portion_note?: string;
+  confidence?: FoodNutritionJson['confidence'];
+  ai_evaluation?: string;
+}): {
+  protein_g: number;
+  carbohydrate_g: number;
+  fat_g: number;
+  calories_kcal: number;
+  hydration_ml: number;
+} {
+  const weight = Math.max(0, Number(input.assumed_weight_g) || 0);
+  const factor = weight / 100;
+  const protein_g = Math.round(input.per_100g.protein_g * factor * 100) / 100;
+  const carbohydrate_g = Math.round(input.per_100g.carbs_g * factor * 100) / 100;
+  const fat_g = Math.round(input.per_100g.fat_g * factor * 100) / 100;
+  return {
+    protein_g,
+    carbohydrate_g,
+    fat_g,
+    calories_kcal: atwaterCaloriesKcal(protein_g, carbohydrate_g, fat_g),
+    hydration_ml: Math.max(0, Number(input.hydration_ml) || 0),
+  };
+}
 
 // --- 饮食 ---
 
@@ -76,10 +153,19 @@ export type ParseFoodIntakeFromTextResult =
   | { ok: true; data: FoodTextIntakeJson; rawContent: string; attempts: number }
   | { ok: false; error: string; attempts: number; httpStatus?: number; details?: unknown };
 
-function resolveCaloriesKcal(raw: Record<string, unknown>, protein_g: number, carbohydrate_g: number): number {
+function resolveCaloriesKcal(
+  raw: Record<string, unknown>,
+  protein_g: number,
+  carbohydrate_g: number,
+  fat_g = 0,
+): number {
+  // 有脂肪或科学底稿时，优先阿特沃特（不信任模型直接报的热量）
+  if (fat_g > 0 || raw.per_100g != null) {
+    return atwaterCaloriesKcal(protein_g, carbohydrate_g, fat_g);
+  }
   let calories_kcal = toNonNegativeFiniteNumber(raw.calories_kcal ?? raw.calories ?? raw.sodium_mg ?? raw.sodium);
   if (!calories_kcal && (protein_g > 0 || carbohydrate_g > 0)) {
-    calories_kcal = Math.round(protein_g * 4 + carbohydrate_g * 4);
+    calories_kcal = atwaterCaloriesKcal(protein_g, carbohydrate_g, 0);
   }
   return calories_kcal;
 }
@@ -96,43 +182,78 @@ export function normalizeFoodTextIntakePayload(raw: unknown): FoodTextIntakeJson
     };
   }
   const o = raw as Record<string, unknown>;
+  const per_100g = parsePer100g(o.per_100g);
+  const assumed_weight_g = toNonNegativeFiniteNumber(o.assumed_weight_g ?? o.weight_g);
+  if (per_100g && assumed_weight_g > 0) {
+    const scaled = scaleFoodNutritionFromPer100g({
+      assumed_weight_g,
+      per_100g,
+      hydration_ml: toNonNegativeFiniteNumber(o.hydration_ml),
+    });
+    return {
+      food_summary:
+        typeof o.food_summary === 'string'
+          ? o.food_summary.trim()
+          : String(o.food_summary ?? o.food_name ?? '').trim(),
+      hydration_ml: scaled.hydration_ml,
+      protein_g: scaled.protein_g,
+      carbohydrate_g: scaled.carbohydrate_g,
+      fat_g: scaled.fat_g,
+      calories_kcal: scaled.calories_kcal,
+      ai_evaluation:
+        typeof o.ai_evaluation === 'string' ? o.ai_evaluation.trim() : String(o.ai_evaluation ?? '').trim(),
+      assumed_weight_g,
+      portion_note: typeof o.portion_note === 'string' ? o.portion_note.trim() : undefined,
+      per_100g,
+      confidence: parseConfidence(o.confidence),
+    };
+  }
   const protein_g = toNonNegativeFiniteNumber(o.protein_g);
   const carbohydrate_g = toNonNegativeFiniteNumber(o.carbohydrate_g ?? o.carb_g ?? o.carbs_g);
+  const fat_g = toNonNegativeFiniteNumber(o.fat_g);
   return {
     food_summary: typeof o.food_summary === 'string' ? o.food_summary.trim() : String(o.food_summary ?? '').trim(),
     hydration_ml: toNonNegativeFiniteNumber(o.hydration_ml),
     protein_g,
     carbohydrate_g,
-    calories_kcal: resolveCaloriesKcal(o, protein_g, carbohydrate_g),
+    fat_g: fat_g > 0 ? fat_g : undefined,
+    calories_kcal: resolveCaloriesKcal(o, protein_g, carbohydrate_g, fat_g),
     ai_evaluation:
       typeof o.ai_evaluation === 'string' ? o.ai_evaluation.trim() : String(o.ai_evaluation ?? '').trim(),
+    assumed_weight_g: assumed_weight_g > 0 ? assumed_weight_g : undefined,
+    portion_note: typeof o.portion_note === 'string' ? o.portion_note.trim() : undefined,
+    per_100g,
+    confidence: parseConfidence(o.confidence),
   };
 }
 
-/** 摄入估算策略：不确定时一律取偏大值（与 parseAiIntakeNumericValue 区间取高值一致）。 */
-const FOOD_INTAKE_HIGH_ESTIMATE_DIRECTIVE =
-  '估算规则：份量、热量、蛋白质、碳水、水分有任何不确定时，一律按较大端/上限估算（区间取高值；单点估值取该份量合理范围内的偏高值，例如一碗饭按约 500 kcal 而非 300 kcal），禁止保守偏低估算。';
+/**
+ * 科学估算口径：固定假设份量 + 每100g 底稿；热量由服务端阿特沃特算定。
+ * （不再强制「一律偏大」，避免与质量守恒/阿特沃特自洽冲突。）
+ */
+const FOOD_INTAKE_SCIENCE_DIRECTIVE =
+  '估算规则：先给出 assumed_weight_g（常规一人份默认克重）与 per_100g（蛋白/碳水/脂肪/水分），遵守质量守恒；炒菜须计入烹调油脂肪；不确定时降低 confidence，勿盲目抬高热量。';
 
 const FOOD_TEXT_INTAKE_DEFAULT_QUESTION =
-  `${FOOD_INTAKE_HIGH_ESTIMATE_DIRECTIVE} 请完整分析这段饮食描述并估算 hydration_ml、protein_g、carbohydrate_g、calories_kcal。`;
+  `${FOOD_INTAKE_SCIENCE_DIRECTIVE} 请完整分析这段饮食描述并输出科学营养底稿。`;
 
 const FOOD_TEXT_INTAKE_RETRY_QUESTION =
-  `${FOOD_INTAKE_HIGH_ESTIMATE_DIRECTIVE} 用户输入的是饮食记录。只要描述的是食物或饮品（含简写如「一碗饭」「一碗冒菜」），必须给出大于 0 的蛋白质、碳水化合物、热量估算；仅当完全不是食物时才将全部数值设为 0，并在 food_summary 中明确写「非食物」。`;
+  `${FOOD_INTAKE_SCIENCE_DIRECTIVE} 用户输入的是饮食记录。只要描述的是食物或饮品（含简写如「一碗饭」「一碗冒菜」），必须给出有效 per_100g 与 assumed_weight_g；仅当完全不是食物时才将全部数值设为 0，并在 food_summary 中明确写「非食物」。`;
 
 /**
- * 拼接文字饮食解析的 question：始终附带偏大估算指令。
+ * 拼接文字饮食解析的 question：附带科学估算指令。
  */
 function buildFoodIntakeQuestion(custom?: string): string {
   const extra = custom?.trim();
-  return extra ? `${FOOD_INTAKE_HIGH_ESTIMATE_DIRECTIVE}\n${extra}` : FOOD_TEXT_INTAKE_DEFAULT_QUESTION;
+  return extra ? `${FOOD_INTAKE_SCIENCE_DIRECTIVE}\n${extra}` : FOOD_TEXT_INTAKE_DEFAULT_QUESTION;
 }
 
 /**
- * 拼接识图补充说明：始终附带偏大估算指令。
+ * 拼接识图补充说明：附带科学估算指令。
  */
 function buildFoodNutritionSupplementText(userNote?: string): string {
   const note = userNote?.trim();
-  return note ? `${FOOD_INTAKE_HIGH_ESTIMATE_DIRECTIVE}\n${note}` : FOOD_INTAKE_HIGH_ESTIMATE_DIRECTIVE;
+  return note ? `${FOOD_INTAKE_SCIENCE_DIRECTIVE}\n${note}` : FOOD_INTAKE_SCIENCE_DIRECTIVE;
 }
 
 export function foodTextIntakeNutrientSum(data: FoodTextIntakeJson): number {
@@ -377,10 +498,53 @@ export function normalizeFoodNutritionPayload(raw: unknown): { data: FoodNutriti
       : o.ai_evaluation != null
         ? String(o.ai_evaluation).trim()
         : '';
+  const per_100g = parsePer100g(o.per_100g);
+  let assumed_weight_g = toNonNegativeFiniteNumber(o.assumed_weight_g ?? o.weight_g);
+  const portion_note = typeof o.portion_note === 'string' ? o.portion_note.trim() : '';
+  const confidence = parseConfidence(o.confidence);
+
   let protein_g = toNonNegativeFiniteNumber(o.protein_g);
   let carbohydrate_g = toNonNegativeFiniteNumber(o.carbohydrate_g ?? o.carb_g ?? o.carbs_g);
+  let fat_g = toNonNegativeFiniteNumber(o.fat_g);
   if (o.carbohydrate_g === undefined && (o.carb_g !== undefined || o.carbs_g !== undefined)) repaired = true;
-  let calories_kcal = resolveCaloriesKcal(o, protein_g, carbohydrate_g);
+
+  // 有科学底稿时：App 端再算一遍，热量/三大营养素确定性锁定
+  if (is_food === 1 && per_100g && assumed_weight_g > 0) {
+    const scaled = scaleFoodNutritionFromPer100g({
+      assumed_weight_g,
+      per_100g,
+      hydration_ml: toNonNegativeFiniteNumber(o.hydration_ml ?? o.water_ml),
+    });
+    protein_g = scaled.protein_g;
+    carbohydrate_g = scaled.carbohydrate_g;
+    fat_g = scaled.fat_g;
+    const calories_kcal = scaled.calories_kcal;
+    const hydration_ml = scaled.hydration_ml;
+    return {
+      data: {
+        is_food: 1,
+        non_food_code: 0,
+        food_name,
+        ai_evaluation,
+        protein_g,
+        carbohydrate_g,
+        fat_g,
+        calories_kcal,
+        hydration_ml,
+        assumed_weight_g,
+        portion_note: portion_note || undefined,
+        per_100g,
+        confidence: confidence ?? 'medium',
+        portion_source: o.portion_source === 'table' || o.portion_source === 'model' ? o.portion_source : undefined,
+        portion_table_id: typeof o.portion_table_id === 'string' ? o.portion_table_id : undefined,
+        portion_matched_alias:
+          typeof o.portion_matched_alias === 'string' ? o.portion_matched_alias : undefined,
+      },
+      repaired,
+    };
+  }
+
+  let calories_kcal = resolveCaloriesKcal(o, protein_g, carbohydrate_g, fat_g);
   if (o.calories_kcal === undefined && (o.sodium_mg !== undefined || o.sodium !== undefined)) repaired = true;
   let hydration_ml = toNonNegativeFiniteNumber(o.hydration_ml ?? o.water_ml);
 
@@ -394,10 +558,12 @@ export function normalizeFoodNutritionPayload(raw: unknown): { data: FoodNutriti
     }
     protein_g = 0;
     carbohydrate_g = 0;
+    fat_g = 0;
     calories_kcal = 0;
     hydration_ml = 0;
     food_name = '';
     ai_evaluation = '';
+    assumed_weight_g = 0;
   }
 
   return {
@@ -408,8 +574,13 @@ export function normalizeFoodNutritionPayload(raw: unknown): { data: FoodNutriti
       ai_evaluation,
       protein_g,
       carbohydrate_g,
+      fat_g: fat_g > 0 ? fat_g : undefined,
       calories_kcal,
       hydration_ml,
+      assumed_weight_g: assumed_weight_g > 0 ? assumed_weight_g : undefined,
+      portion_note: portion_note || undefined,
+      per_100g,
+      confidence,
     },
     repaired,
   };
@@ -666,10 +837,25 @@ function normalizeFoodNutritionSplitPayload(raw: unknown): FoodNutritionSplitJso
           : typeof r.food_summary === 'string'
             ? r.food_summary.trim().slice(0, 40)
             : '';
-      const protein_g = toNonNegativeFiniteNumber(r.protein_g);
-      const carbohydrate_g = toNonNegativeFiniteNumber(r.carbohydrate_g ?? r.carb_g ?? r.carbs_g);
-      const calories_kcal = resolveCaloriesKcal(r, protein_g, carbohydrate_g);
-      const hydration_ml = toNonNegativeFiniteNumber(r.hydration_ml ?? r.water_ml);
+      const per_100g = parsePer100g(r.per_100g);
+      const assumed_weight_g = toNonNegativeFiniteNumber(r.assumed_weight_g ?? r.weight_g);
+      let protein_g = toNonNegativeFiniteNumber(r.protein_g);
+      let carbohydrate_g = toNonNegativeFiniteNumber(r.carbohydrate_g ?? r.carb_g ?? r.carbs_g);
+      let fat_g = toNonNegativeFiniteNumber(r.fat_g);
+      let calories_kcal = resolveCaloriesKcal(r, protein_g, carbohydrate_g, fat_g);
+      let hydration_ml = toNonNegativeFiniteNumber(r.hydration_ml ?? r.water_ml);
+      if (per_100g && assumed_weight_g > 0) {
+        const scaled = scaleFoodNutritionFromPer100g({
+          assumed_weight_g,
+          per_100g,
+          hydration_ml,
+        });
+        protein_g = scaled.protein_g;
+        carbohydrate_g = scaled.carbohydrate_g;
+        fat_g = scaled.fat_g;
+        calories_kcal = scaled.calories_kcal;
+        hydration_ml = scaled.hydration_ml;
+      }
       const ai_evaluation =
         typeof r.ai_evaluation === 'string' ? r.ai_evaluation.trim().slice(0, 400) : '';
       if (!food_name && protein_g + carbohydrate_g + calories_kcal + hydration_ml <= 0) continue;
@@ -680,6 +866,11 @@ function normalizeFoodNutritionSplitPayload(raw: unknown): FoodNutritionSplitJso
         calories_kcal,
         hydration_ml,
         ai_evaluation,
+        fat_g: fat_g > 0 ? fat_g : undefined,
+        assumed_weight_g: assumed_weight_g > 0 ? assumed_weight_g : undefined,
+        portion_note: typeof r.portion_note === 'string' ? r.portion_note.trim() : undefined,
+        per_100g,
+        confidence: parseConfidence(r.confidence),
       });
       if (items.length >= 8) break;
     }

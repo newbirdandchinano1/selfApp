@@ -33,6 +33,7 @@ import {
   getNotificationCenterSettings,
   HEALTH_INTAKE_FOCUS_KEYS,
   healthFocusKeyLabel,
+  healthPeriodsSummaryLine,
   healthReminderModeLabel,
   patchNotificationCenterSettings,
   type FinanceReminderPrefs,
@@ -60,6 +61,7 @@ export {
   getNotificationPageChannelMeta,
   HEALTH_INTAKE_FOCUS_KEYS,
   healthFocusKeyLabel,
+  healthPeriodsSummaryLine,
   healthReminderModeLabel,
   isNotificationPageEnabled,
   readDailyReviewReminderTimeFromDate,
@@ -130,12 +132,23 @@ export async function resyncNotificationPreferences(
   return resyncAppNotificationsAfterPreferenceChange(...args);
 }
 
+/** 默认关闭的可选频道：整页「开启」时不强制打开，保持用户原选择 */
+const OPT_IN_CATEGORY_IDS = new Set<NotificationCategoryId>([
+  'health-ai-supplement-nudge',
+  'finance-savings-nudge-reminder',
+  'finance-ledger-wrap-reminder',
+]);
+
 export async function togglePageNotificationChannel(
   pageId: NotificationPageChannelId,
   enabled: boolean,
 ): Promise<NotificationCenterSettings> {
   const patch: Partial<NotificationCategoryPrefs> = {};
   for (const id of getCategoriesForPage(pageId)) {
+    if (enabled && OPT_IN_CATEGORY_IDS.has(id)) {
+      // 整页开启：不强制打开默认关的可选类
+      continue;
+    }
     patch[id] = enabled;
   }
   return patchNotificationCenterSettings({ categories: patch });

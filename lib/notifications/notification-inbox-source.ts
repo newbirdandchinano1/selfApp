@@ -29,6 +29,7 @@ export type InboxSourceEntityRef = {
 
 const CATEGORY_TO_ANCHOR: Record<NotificationCategoryId, InboxSourceAnchor> = {
   'health-intake-reminder': 'health',
+  'health-ai-supplement-nudge': 'health',
   'habit-reminder': 'habit',
   'schedule-slot-reminder': 'schedule',
   'task-deadline-reminder': 'task',
@@ -43,7 +44,7 @@ const CATEGORY_TO_ANCHOR: Record<NotificationCategoryId, InboxSourceAnchor> = {
 };
 
 const ANCHOR_CATEGORIES: Record<InboxSourceAnchor, readonly NotificationCategoryId[]> = {
-  health: ['health-intake-reminder'],
+  health: ['health-intake-reminder', 'health-ai-supplement-nudge'],
   habit: ['habit-reminder'],
   schedule: ['schedule-slot-reminder'],
   task: ['task-deadline-reminder'],

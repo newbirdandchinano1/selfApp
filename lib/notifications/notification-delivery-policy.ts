@@ -178,6 +178,8 @@ export function categoryDeliveryPriority(category: NotificationCategoryId): numb
       return 45;
     case 'health-intake-reminder':
       return 50;
+    case 'health-ai-supplement-nudge':
+      return 52;
     case 'finance-scheduled-expense-reminder':
       return 55;
     case 'finance-budget-threshold-reminder':

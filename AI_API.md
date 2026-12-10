@@ -196,7 +196,9 @@ App（X-API-Key + metadata.user_access_token）──► /api/v1/agent/chat*
 }
 ```
 
-成功 `data` 在原有蛋白/碳水/热量之外增加 `hydration_ml`（汤/粥/饮料等可饮水毫升；固体正餐无汤饮时为 0）。旧客户端忽略即可。
+成功 `data` 在原有蛋白/碳水/热量之外增加 `hydration_ml`（汤/粥/饮料等可饮水毫升；固体正餐无汤饮时为 0）。
+
+**科学估算管线（现行）**：智谱视觉只做食物身份/份量线索识别 → DeepSeek（`OPENAI_*` / `AGENT_STRONG_*`）输出 `per_100g{protein,carbs,fat,water}`（`assumed_weight_g` 作兜底）→ **服务端**用 `app/data/food_default_portions.json` 常见中餐默认克重表优先覆盖份量（`portion_source=table|model`）→ 代码阿特沃特 `kcal≈P×4+C×4+F×9`；每 100g 质量守恒（P+C+F+水≤100）。扩展字段（旧端可忽略）：`fat_g`、`assumed_weight_g`、`portion_note`、`per_100g`、`confidence`、`portion_source`。
 
 **`POST .../food/daily-targets`**
 

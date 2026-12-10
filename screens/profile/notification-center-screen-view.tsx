@@ -45,6 +45,11 @@ const AI_COPY_SAMPLES: Record<NotificationCategoryId, {
     title: '补点蛋白和水',
     body: '下午先来一杯水，晚餐加一份蛋白。'
   },
+  'health-ai-supplement-nudge': {
+    context: '健康 AI：今日蛋白缺口最大，建议加鸡蛋或鸡胸',
+    title: '先补蛋白',
+    body: '蛋白还差约 25g，下一餐加一份鸡蛋或鸡胸。'
+  },
   'schedule-slot-reminder': {
     context: '日程：15:00 有一格「深度工作」，提前 15 分钟提醒',
     title: '下一格快开始',

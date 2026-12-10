@@ -1,5 +1,15 @@
 /** AI 接口与 UI 共用类型（与 AI_API.md、后端 data 形状一致） */
 
+/** 每 100g 可食部营养底稿（模型输出；总热量由代码阿特沃特算定） */
+export type FoodPer100gJson = {
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  water_g: number;
+};
+
+export type FoodNutritionConfidence = 'high' | 'medium' | 'low';
+
 export type FoodTextIntakeJson = {
   food_summary: string;
   hydration_ml: number;
@@ -7,6 +17,12 @@ export type FoodTextIntakeJson = {
   carbohydrate_g: number;
   calories_kcal: number;
   ai_evaluation: string;
+  /** 科学估算扩展（旧端可忽略） */
+  fat_g?: number;
+  assumed_weight_g?: number;
+  portion_note?: string;
+  per_100g?: FoodPer100gJson;
+  confidence?: FoodNutritionConfidence;
 };
 
 export type FoodNutritionJson = {
@@ -19,6 +35,20 @@ export type FoodNutritionJson = {
   calories_kcal: number;
   /** 汤/粥/饮料等可饮水；旧端可忽略，默认 0 */
   hydration_ml: number;
+  /** 脂肪克数（阿特沃特用；旧端可忽略） */
+  fat_g?: number;
+  /** 假设可食部总克重 */
+  assumed_weight_g?: number;
+  /** 份量假设说明 */
+  portion_note?: string;
+  /** 每 100g 底稿 */
+  per_100g?: FoodPer100gJson;
+  /** 置信度 */
+  confidence?: FoodNutritionConfidence;
+  /** 份量来源：table=默认克重表覆盖；model=模型估算 */
+  portion_source?: 'table' | 'model';
+  portion_table_id?: string;
+  portion_matched_alias?: string;
 };
 
 export type FoodWeeklyInsightItem = {
@@ -58,6 +88,11 @@ export type FoodNutritionSplitItem = {
   calories_kcal: number;
   hydration_ml: number;
   ai_evaluation: string;
+  fat_g?: number;
+  assumed_weight_g?: number;
+  portion_note?: string;
+  per_100g?: FoodPer100gJson;
+  confidence?: FoodNutritionConfidence;
 };
 
 export type FoodNutritionSplitJson = {

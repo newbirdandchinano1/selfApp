@@ -7,6 +7,7 @@ import { stripReminderAccessorySuffix } from './notification-strong-reminder';
 
 export type NotificationCategoryId =
   | 'health-intake-reminder'
+  | 'health-ai-supplement-nudge'
   | 'schedule-slot-reminder'
   | 'task-deadline-reminder'
   | 'project-progress-reminder'
@@ -55,8 +56,8 @@ export const NOTIFICATION_PAGE_CHANNELS: readonly NotificationPageChannelMeta[] 
     id: 'health',
     emoji: '💧',
     title: '健康页',
-    hint: '餐次 / 收口 / 水分提醒',
-    categoryIds: ['health-intake-reminder'],
+    hint: '时段进度 / AI 补充建议',
+    categoryIds: ['health-intake-reminder', 'health-ai-supplement-nudge'],
     customizeHref: '/notification-channel/health',
   },
   {
@@ -107,6 +108,17 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategoryMeta[] = [
     customizeLabel: '设置时段、关注项与免打扰',
     customizeHref: '/notification-channel/health',
     identifierPrefix: 'selfapp-health-intake-reminder:',
+  },
+  {
+    id: 'health-ai-supplement-nudge',
+    pageId: 'health',
+    title: 'AI 补充建议',
+    sourceLabel: '健康',
+    description:
+      '服务端约每两小时对照今日健康页数据与营养知识，推送当前最紧迫的补充要素与短建议。默认关闭，可随时开关。',
+    customizeLabel: '开启或关闭 AI 补充建议',
+    customizeHref: '/notification-channel/health',
+    identifierPrefix: 'selfapp-health-ai-supplement:',
   },
   {
     id: 'schedule-slot-reminder',
@@ -304,6 +316,7 @@ export function resolveNotificationCategoryFromData(
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   const type = (data as Record<string, unknown>).type;
   if (type === 'health-intake-reminder') return 'health-intake-reminder';
+  if (type === 'health-ai-supplement-nudge') return 'health-ai-supplement-nudge';
   if (type === 'schedule-slot-reminder') return 'schedule-slot-reminder';
   if (type === 'task-deadline-reminder') return 'task-deadline-reminder';
   if (type === 'project-progress-reminder') return 'project-progress-reminder';

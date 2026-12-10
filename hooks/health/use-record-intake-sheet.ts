@@ -675,13 +675,26 @@ export function useRecordIntakeSheet({
           playPhotoErrMotion();
           return;
         }
+        const confidenceLabel =
+          d.confidence === 'high' ? '高' : d.confidence === 'low' ? '低' : d.confidence === 'medium' ? '中' : '';
+        const scienceHint = [
+          d.assumed_weight_g && d.assumed_weight_g > 0
+            ? `假设份量约 ${Math.round(d.assumed_weight_g)}g${d.portion_source === 'table' ? '（克重表）' : ''}`
+            : '',
+          confidenceLabel ? `置信度${confidenceLabel}` : '',
+          d.fat_g != null && d.fat_g > 0 ? `脂肪约 ${Math.round(d.fat_g)}g` : '',
+          d.portion_note?.trim() || '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const evalBody = (d.ai_evaluation ?? '').trim();
         setPhotoFieldTexts({
           food_name: d.food_name?.trim() || '',
           hydration_ml: String(Math.round(d.hydration_ml ?? 0)),
           protein_g: String(d.protein_g ?? 0),
           carbohydrate_g: String(d.carbohydrate_g ?? 0),
           calories_kcal: String(d.calories_kcal ?? 0),
-          ai_evaluation: d.ai_evaluation ?? '',
+          ai_evaluation: [scienceHint, evalBody].filter(Boolean).join('\n'),
         });
         setPhotoRevealKey((k) => k + 1);
         if (d.food_name?.trim() && !note.trim()) {
