@@ -27,7 +27,6 @@
 | `recipe-theme.ts` | 菜谱色板（自 health-home 派生） |
 | `task-timeline-tones.ts` | 日程时间线多色浅底色板 |
 | `weather-atmosphere-ui.ts` | 天气氛围玻璃卡色（纯值） |
-| `cash-flow-ui.ts` | 现金流标签/图标洗色 |
 | `index.ts` | 归类再导出（新代码可按文件深引） |
 
 ## Hook 对照

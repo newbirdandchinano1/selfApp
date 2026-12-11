@@ -42,6 +42,10 @@ export type FinancePageOverlaysProps = {
   onCloseBudgetAdjust: () => void;
   budgetScopeLabel: string;
   budgetAmount: number;
+  /** 预算滑杆上限 = 当前净资产 */
+  netWorthAmount: number;
+  budgetRefreshDay: number;
+  onChangeBudgetRefreshDay: (day: number) => void;
   budgetUsedAmount: number;
   budgetUsedPercent: number;
   todayAvailable: number;
@@ -51,6 +55,8 @@ export type FinancePageOverlaysProps = {
   budgetAiHint: string;
   budgetAiSuggestLoading: boolean;
   onBudgetAiSuggest: () => void;
+  budgetAiAutoApplyEnabled: boolean;
+  onToggleBudgetAiAutoApply: () => void;
   onChangeBudget: (amount: number) => void;
   onManageScheduled: () => void;
   onResetBudget: () => void;
@@ -100,6 +106,9 @@ export function FinancePageOverlays({
   onCloseBudgetAdjust,
   budgetScopeLabel,
   budgetAmount,
+  netWorthAmount,
+  budgetRefreshDay,
+  onChangeBudgetRefreshDay,
   budgetUsedAmount,
   budgetUsedPercent,
   todayAvailable,
@@ -109,6 +118,8 @@ export function FinancePageOverlays({
   budgetAiHint,
   budgetAiSuggestLoading,
   onBudgetAiSuggest,
+  budgetAiAutoApplyEnabled,
+  onToggleBudgetAiAutoApply,
   onChangeBudget,
   onManageScheduled,
   onResetBudget,
@@ -156,6 +167,9 @@ export function FinancePageOverlays({
           maxHeight={sheetMaxHeight}
           scopeLabel={budgetScopeLabel}
           budgetAmount={budgetAmount}
+          netWorthAmount={netWorthAmount}
+          refreshDay={budgetRefreshDay}
+          onChangeRefreshDay={onChangeBudgetRefreshDay}
           budgetUsedAmount={budgetUsedAmount}
           budgetUsedPercent={budgetUsedPercent}
           todayAvailable={todayAvailable}
@@ -165,6 +179,8 @@ export function FinancePageOverlays({
           aiHint={budgetAiHint}
           aiSuggestLoading={budgetAiSuggestLoading}
           onAiSuggest={onBudgetAiSuggest}
+          aiAutoApplyEnabled={budgetAiAutoApplyEnabled}
+          onToggleAiAutoApply={onToggleBudgetAiAutoApply}
           onClose={onCloseBudgetAdjust}
           onChangeBudget={onChangeBudget}
           onManageScheduled={onManageScheduled}

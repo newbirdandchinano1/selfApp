@@ -1,4 +1,9 @@
-import { AppSettingKey, getAppSetting, getAppSettingRaw, setAppSetting } from '@/lib/app-settings-store';
+import {
+  AppSettingKey,
+  getAppSettingRaw,
+  getAppSettingServerFirst,
+  setAppSetting,
+} from '@/lib/app-settings-store';
 
 /** 每月预算重新起算日（1–31），默认 1 日即自然月。 */
 export const DEFAULT_BUDGET_REFRESH_DAY = 1;
@@ -105,7 +110,7 @@ export function formatBudgetPeriodCountdownLabel(daysLeftIncludingToday: number)
 
 export async function loadBudgetRefreshDay(): Promise<number> {
   try {
-    const parsed = await getAppSetting<unknown>(AppSettingKey.financeBudgetRefreshDay);
+    const parsed = await getAppSettingServerFirst<unknown>(AppSettingKey.financeBudgetRefreshDay);
     if (parsed == null) return DEFAULT_BUDGET_REFRESH_DAY;
     return clampBudgetRefreshDay(parsed);
   } catch {
@@ -115,6 +120,55 @@ export async function loadBudgetRefreshDay(): Promise<number> {
 
 export async function persistBudgetRefreshDay(day: number): Promise<void> {
   await setAppSetting(AppSettingKey.financeBudgetRefreshDay, clampBudgetRefreshDay(day));
+}
+
+/** 今天是否为预算刷新日（含短月对刷新日的夹取）。 */
+export function isBudgetRefreshCalendarDay(today: Date, refreshDay: number): boolean {
+  const r = clampBudgetRefreshDay(refreshDay);
+  const expected = clampDayInCalendarMonth(today.getFullYear(), today.getMonth(), r);
+  return today.getDate() === expected;
+}
+
+export type BudgetAiAutoApplySetting = {
+  enabled: boolean;
+  /** 已自动落库的预算周期键 YYYY-MM；同周期不重复请求 */
+  appliedPeriodKey: string | null;
+};
+
+const DEFAULT_BUDGET_AI_AUTO: BudgetAiAutoApplySetting = {
+  enabled: false,
+  appliedPeriodKey: null,
+};
+
+function normalizeBudgetAiAutoApply(parsed: unknown): BudgetAiAutoApplySetting {
+  if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_BUDGET_AI_AUTO };
+  const o = parsed as Record<string, unknown>;
+  const key = o.appliedPeriodKey;
+  return {
+    enabled: o.enabled === true,
+    appliedPeriodKey: typeof key === 'string' && key.trim() ? key.trim() : null,
+  };
+}
+
+export async function loadBudgetAiAutoApplySetting(): Promise<BudgetAiAutoApplySetting> {
+  try {
+    const parsed = await getAppSettingServerFirst<unknown>(AppSettingKey.financeBudgetAiAutoApply);
+    return normalizeBudgetAiAutoApply(parsed);
+  } catch {
+    return { ...DEFAULT_BUDGET_AI_AUTO };
+  }
+}
+
+export async function persistBudgetAiAutoApplySetting(
+  next: BudgetAiAutoApplySetting,
+): Promise<void> {
+  await setAppSetting(AppSettingKey.financeBudgetAiAutoApply, {
+    enabled: next.enabled === true,
+    appliedPeriodKey:
+      typeof next.appliedPeriodKey === 'string' && next.appliedPeriodKey.trim()
+        ? next.appliedPeriodKey.trim()
+        : null,
+  });
 }
 
 export type MonthBudgetSetting = {
@@ -179,9 +233,9 @@ function normalizeSettings(parsed: unknown): Record<string, MonthBudgetSetting> 
   return out;
 }
 
-/** 读取按月预算设置；会自动迁移旧版「仅总额数字」存储。 */
+/** 读取按月预算设置（服务器优先）；会自动迁移旧版「仅总额数字」存储。 */
 export async function loadMonthBudgetSettings(): Promise<Record<string, MonthBudgetSetting>> {
-  const parsed = await getAppSetting<unknown>(AppSettingKey.financeMonthlyBudget);
+  const parsed = await getAppSettingServerFirst<unknown>(AppSettingKey.financeMonthlyBudget);
   if (parsed) {
     const normalized = normalizeSettings(parsed);
     if (Object.keys(normalized).length > 0) return normalized;

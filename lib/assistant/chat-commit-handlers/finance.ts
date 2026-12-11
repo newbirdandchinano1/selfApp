@@ -3,7 +3,6 @@
  */
 
 import type { ChatCommitHandler, ChatCommitHandlerResult } from '@/lib/assistant/chat-commit';
-import { mergeCashFlowDraft } from './cash-flow-draft';
 import { draftNumber, draftString, fail, ok, requestPushPending } from './shared';
 
 function asTxnType(raw: unknown): 'expense' | 'income' {
@@ -517,21 +516,6 @@ export async function commitFinanceScheduled(
   return ok(saved.id, `${actionLabel}定时支出「${name.slice(0, 40)}」¥${Math.abs(saved.amount)}`);
 }
 
-export async function commitFinanceCashFlow(
-  draft: Record<string, unknown>,
-): Promise<ChatCommitHandlerResult> {
-  const { loadCashFlowState, persistCashFlowState } = await import(
-    '@/lib/repositories/cash-flow/cash-flow'
-  );
-  const prev = await loadCashFlowState();
-  const applied = mergeCashFlowDraft(prev, draft);
-  if ('error' in applied) {
-    return fail('incomplete_draft', applied.error);
-  }
-  await persistCashFlowState(applied.state);
-  const title = draftString(draft, 'name_hint') || draftString(draft, 'name') || '现金流条目';
-  return ok(applied.entityId, `已记入现金流「${title}」`);
-}
 
 export async function commitFinanceBudget(
   draft: Record<string, unknown>,
@@ -1179,7 +1163,6 @@ export const financeCommitHandlers: Record<string, ChatCommitHandler> = {
   commit_finance_transfer: async input => commitFinanceTransfer(input.draft),
   commit_finance_scheduled: async input => commitFinanceScheduled(input.draft),
   commit_finance_scheduled_delete: async input => commitFinanceScheduledDelete(input.draft),
-  commit_finance_cash_flow: async input => commitFinanceCashFlow(input.draft),
   commit_finance_budget: async input => commitFinanceBudget(input.draft),
   commit_finance_savings_goal: async input => commitFinanceSavingsGoal(input.draft),
   commit_finance_account: async input => commitFinanceAccount(input.draft),

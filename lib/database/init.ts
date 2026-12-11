@@ -340,12 +340,6 @@ export async function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_savings_plan_deposits_plan_id ON savings_plan_deposits(savings_plan_id);
     CREATE INDEX IF NOT EXISTS idx_savings_plan_deposits_updated_at ON savings_plan_deposits(updated_at);
 
-    CREATE INDEX IF NOT EXISTS idx_cash_flow_profile_updated_at ON cash_flow_profile(updated_at);
-    CREATE INDEX IF NOT EXISTS idx_cash_flow_incomes_sort_order ON cash_flow_incomes(sort_order);
-    CREATE INDEX IF NOT EXISTS idx_cash_flow_incomes_updated_at ON cash_flow_incomes(updated_at);
-    CREATE INDEX IF NOT EXISTS idx_cash_flow_holdings_sort_order ON cash_flow_holdings(sort_order);
-    CREATE INDEX IF NOT EXISTS idx_cash_flow_holdings_updated_at ON cash_flow_holdings(updated_at);
-
     CREATE INDEX IF NOT EXISTS idx_points_ledger_created_at ON points_ledger(created_at);
     CREATE INDEX IF NOT EXISTS idx_points_ledger_ref ON points_ledger(ref_type, ref_id);
 
@@ -492,36 +486,6 @@ export async function initDatabase() {
       } catch {
         /* ignore */
       }
-    }
-  }
-
-  /** 一次性清除旧版自动写入的现金流演示数据（cf-seed-*），并复位未改动的演示型 profile */
-  const cfDemoPurged = await db.getFirstAsync<{ value: string }>(
-    'SELECT value FROM app_meta WHERE key = ?',
-    ['cash_flow_legacy_demo_purged_v10']
-  );
-  if (!cfDemoPurged) {
-    try {
-      await db.execAsync(`
-        DELETE FROM cash_flow_incomes WHERE id LIKE 'cf-seed-%';
-        DELETE FROM cash_flow_holdings WHERE id LIKE 'cf-seed-%';
-      `);
-      await db.runAsync(
-        `UPDATE cash_flow_profile
-         SET necessary_expenses = 0, unnecessary_expenses = 0, target_passive_income = 0,
-             updated_at = datetime('now')
-         WHERE id = 'default'
-           AND necessary_expenses = 4000
-           AND unnecessary_expenses = 1500
-           AND target_passive_income = 20000
-           AND target_months = 60`
-      );
-      await db.runAsync('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)', [
-        'cash_flow_legacy_demo_purged_v10',
-        '1',
-      ]);
-    } catch {
-      /* 旧库可能尚无 cash_flow 表；忽略 */
     }
   }
 

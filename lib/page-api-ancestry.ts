@@ -32,7 +32,6 @@ const PAGE_PARENTS: Record<string, string[]> = {
   'add-scheduled-expense': ['scheduled-expenses', TAB_PAGE_KEYS.finance],
   'finance-calendar': [TAB_PAGE_KEYS.finance],
   'finance-stats': [TAB_PAGE_KEYS.finance],
-  'cash-flow': [TAB_PAGE_KEYS.finance],
   'auto-ledger': [TAB_PAGE_KEYS.finance],
 
   // —— 我的 / 个人 ——

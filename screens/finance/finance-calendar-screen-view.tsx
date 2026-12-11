@@ -338,7 +338,7 @@ const FinanceMonthPage = React.memo(function FinanceMonthPage(props: {
     onMonthStats({ income, expense, net: income - expense, daysWithTxn, rhythm });
   }, [dailyMap, monthDate, onMonthStats, reportStats]);
 
-  const cellW = Math.floor((calendarWidth - 4) / 7);
+  const cellW = Math.floor(calendarWidth / 7);
 
   return (
     <View style={[styles.calendarPage, { width: calendarWidth }]}>
@@ -546,11 +546,14 @@ export function FinanceCalendarScreenView(m: FinanceCalendarScreenViewProps) {
     motionOn,
     onMonthStats,
     onOpenTxn,
+    onPagerContainerLayout,
+    onPagerListLoad,
+    onPagerScroll,
     openPicker,
     pagerCurrentIndexRef,
     pagerData,
+    pagerMountKey,
     pagerRef,
-    pagerWidthReadyRef,
     panResponder,
     pickDay,
     pickMonth,
@@ -566,7 +569,6 @@ export function FinanceCalendarScreenView(m: FinanceCalendarScreenViewProps) {
     selectedDate,
     setActiveTxns,
     setCalendarRefreshKey,
-    setCalendarWidth,
     setDayTotal,
     setMonthOffset,
     setMonthStats,
@@ -579,6 +581,7 @@ export function FinanceCalendarScreenView(m: FinanceCalendarScreenViewProps) {
     setSheetSnap,
     setSheetVisible,
     setVisibleMonthOffset,
+    snapPagerToOffset,
     sheetHeadSub,
     sheetHeadTitle,
     sheetMaxHeight,
@@ -656,12 +659,7 @@ return (
           ]}
           showsVerticalScrollIndicator={false}>
           <FoldRiseIn animate={motionOn} index={0} fromY={11}>
-            <View
-              style={[styles.calWrap, { backgroundColor: card, borderColor: line }]}
-              onLayout={(e) => {
-                const w = e.nativeEvent.layout.width - 22;
-                setCalendarWidth((prev) => (Math.abs(prev - w) < 1 ? prev : Math.max(1, w)));
-              }}>
+            <View style={[styles.calWrap, { backgroundColor: card, borderColor: line }]}>
               <View style={styles.calTop}>
                 <Pressable onPress={openPicker} hitSlop={8}>
                   <Text style={[styles.calTitle, { color: '#34463C', fontFamily: ffFonts.mono }]}>
@@ -700,83 +698,106 @@ return (
 
               <View style={styles.calWeek}>
                 {weekTitles.map((w) => (
-                  <Text key={w} style={[styles.calWeekText, { color: faint, width: Math.floor(calendarWidth / 7) }]}>
+                  <Text
+                    key={w}
+                    style={[
+                      styles.calWeekText,
+                      {
+                        color: faint,
+                        width: calendarWidth > 0 ? Math.floor(calendarWidth / 7) : undefined,
+                        flex: calendarWidth > 0 ? undefined : 1,
+                      },
+                    ]}>
                     {w}
                   </Text>
                 ))}
               </View>
 
-              <FlatList
-                ref={pagerRef}
-                data={pagerData}
-                horizontal
-                pagingEnabled
-                directionalLockEnabled
-                decelerationRate="fast"
-                initialScrollIndex={MONTH_PAGE_CENTER_INDEX}
-                getItemLayout={(_, index) => ({
-                  length: calendarWidth,
-                  offset: calendarWidth * index,
-                  index,
-                })}
-                showsHorizontalScrollIndicator={false}
-                keyExtractor={(offset) => `finance-month-${offset}`}
-                windowSize={5}
-                maxToRenderPerBatch={3}
-                updateCellsBatchingPeriod={16}
-                removeClippedSubviews
-                onScroll={(e) => {
-                  if (calendarWidth <= 0) return;
-                  const rawIndex = e.nativeEvent.contentOffset.x / calendarWidth;
-                  const previewOffset = Math.round(rawIndex) - MONTH_PAGE_CENTER_INDEX;
-                  setVisibleMonthOffset((prev) => (prev === previewOffset ? prev : previewOffset));
-                }}
-                scrollEventThrottle={16}
-                onMomentumScrollEnd={(e) => {
-                  if (calendarWidth <= 0) return;
-                  const rawIndex = e.nativeEvent.contentOffset.x / calendarWidth;
-                  const nextIndex = Math.round(rawIndex);
-                  const nextOffset = nextIndex - MONTH_PAGE_CENTER_INDEX;
-                  pagerCurrentIndexRef.current = nextIndex;
-                  setVisibleMonthOffset(nextOffset);
-                  setMonthOffset((prev) => (prev === nextOffset ? prev : nextOffset));
-                }}
-                onScrollToIndexFailed={(info) => {
-                  if (calendarWidth <= 0) return;
-                  requestAnimationFrame(() => {
-                    pagerRef.current?.scrollToOffset({
-                      offset: info.index * calendarWidth,
-                      animated: false,
-                    });
-                  });
-                }}
-                renderItem={({ item: offset }) => (
-                  <FinanceMonthPage
-                    offset={offset}
-                    todayMonthStart={todayMonthStart}
-                    today={today}
-                    calendarWidth={calendarWidth}
-                    dayCellH={dayCellH}
-                    selectedDate={selectedDate}
-                    setSelectedDate={setSelectedDate}
-                    setSheetSnap={setSheetSnap}
-                    setSheetVisible={setSheetVisible}
-                    calendarRefreshKey={calendarRefreshKey}
-                    reportStats={offset === visibleMonthOffset}
-                    onMonthStats={onMonthStats}
-                    pine={pine}
-                    ink={text}
-                    muted={subtle}
-                    faint={faint}
-                    line={line}
-                    card={card}
-                    incomeDot={incomeDot}
-                    expenseDot={expenseDot}
-                    isDark={isDark}
-                    monoFont={ffFonts.mono}
+              <View style={styles.pagerClip} onLayout={onPagerContainerLayout}>
+                {calendarWidth > 0 ? (
+                  <FlatList
+                    key={`finance-cal-pager-${pagerMountKey}-${calendarWidth}`}
+                    ref={pagerRef}
+                    data={pagerData}
+                    horizontal
+                    nestedScrollEnabled
+                    directionalLockEnabled
+                    decelerationRate="fast"
+                    bounces={false}
+                    overScrollMode="never"
+                    snapToInterval={calendarWidth}
+                    snapToAlignment="start"
+                    disableIntervalMomentum
+                    showsHorizontalScrollIndicator={false}
+                    keyExtractor={(offset) => `finance-month-${offset}`}
+                    initialScrollIndex={MONTH_PAGE_CENTER_INDEX}
+                    contentOffset={{
+                      x: MONTH_PAGE_CENTER_INDEX * calendarWidth,
+                      y: 0,
+                    }}
+                    style={{ width: calendarWidth }}
+                    onLayout={onPagerListLoad}
+                    getItemLayout={(_, index) => ({
+                      length: calendarWidth,
+                      offset: calendarWidth * index,
+                      index,
+                    })}
+                    windowSize={5}
+                    maxToRenderPerBatch={3}
+                    initialNumToRender={3}
+                    updateCellsBatchingPeriod={16}
+                    removeClippedSubviews={false}
+                    onScroll={(e) => {
+                      onPagerScroll(e.nativeEvent.contentOffset.x);
+                    }}
+                    scrollEventThrottle={16}
+                    onScrollEndDrag={(e) => {
+                      const velocityX = e.nativeEvent.velocity?.x ?? 0;
+                      if (Math.abs(velocityX) > 0.2) return;
+                      snapPagerToOffset(e.nativeEvent.contentOffset.x, true);
+                    }}
+                    onMomentumScrollEnd={(e) => {
+                      snapPagerToOffset(e.nativeEvent.contentOffset.x, false);
+                    }}
+                    onScrollToIndexFailed={(info) => {
+                      requestAnimationFrame(() => {
+                        pagerRef.current?.scrollToOffset({
+                          offset: info.index * calendarWidth,
+                          animated: false,
+                        });
+                      });
+                    }}
+                    renderItem={({ item: offset }) => (
+                      <FinanceMonthPage
+                        offset={offset}
+                        todayMonthStart={todayMonthStart}
+                        today={today}
+                        calendarWidth={calendarWidth}
+                        dayCellH={dayCellH}
+                        selectedDate={selectedDate}
+                        setSelectedDate={setSelectedDate}
+                        setSheetSnap={setSheetSnap}
+                        setSheetVisible={setSheetVisible}
+                        calendarRefreshKey={calendarRefreshKey}
+                        reportStats={offset === visibleMonthOffset}
+                        onMonthStats={onMonthStats}
+                        pine={pine}
+                        ink={text}
+                        muted={subtle}
+                        faint={faint}
+                        line={line}
+                        card={card}
+                        incomeDot={incomeDot}
+                        expenseDot={expenseDot}
+                        isDark={isDark}
+                        monoFont={ffFonts.mono}
+                      />
+                    )}
                   />
+                ) : (
+                  <View style={{ height: dayCellH * 6 }} />
                 )}
-              />
+              </View>
 
               <View style={[styles.monthSummary, { borderTopColor: isDark ? line : '#ECE4D6' }]}>
                 <View style={styles.ms}>

@@ -4,17 +4,13 @@
 import * as aiApi from '@/lib/ai-api-client';
 import { mapApiError } from './shared';
 import type {
-  AiFinanceDashboardPayload,
   DailyIntakeTargetsEstimateJson,
   FinanceAnomalyHintItem,
   FinanceAnomalyHintsJson,
   FinanceBudgetSuggestJson,
-  FinanceCashFlowEntryKind,
-  FinanceCashFlowQuadrant,
   FinanceDailyWrapupJson,
   FinanceDailyWrapupPeriod,
   FinanceMultiItemJson,
-  FinanceParseCashFlowEntryJson,
   FinanceParseMultiFromImageJson,
   FinanceParseScheduledExpenseJson,
   FinanceParseTransferJson,
@@ -22,8 +18,6 @@ import type {
   FinanceSavingsGoalAdjustOption,
   FinanceSavingsGoalCoachJson,
   FinanceScheduledRepeatHint,
-  FinanceSimulateAdviceJson,
-  FinanceSimulateRiskLevel,
   FinanceSuggestCategoryJson,
   FoodAdjustIntakeJson,
   FoodDailyWrapupJson,

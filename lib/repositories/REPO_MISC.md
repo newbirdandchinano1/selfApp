@@ -1,6 +1,6 @@
 # repositories 其余域（3.C.6）
 
-points / health / life-road / wish-board / notifications / schedule / tags / users / cash-flow / wardrobe。
+points / health / life-road / wish-board / notifications / schedule / tags / users / wardrobe。
 
 ## 公共入口
 
@@ -24,7 +24,6 @@ import { … } from '@/lib/repositories/<domain>';
 | `schedule` | `schedule-store.ts` | 课表 placements / 轴（类型在 `@/lib/schedule`） |
 | `tags` | `tag.ts` | 标签 CRUD + entity 绑定 |
 | `users` | `user.ts` | 默认用户 |
-| `cash-flow` | `cash-flow.ts` + types/defaults | ESBI 现金流状态 |
 | `wardrobe` | `wardrobe-normalize` / `wardrobe-wear` / `wardrobe-reads` / `wardrobe-writes` | 衣橱读/写/灌库；`wardrobe.ts` 薄门面 |
 
 ## 大体量拆分

@@ -56,8 +56,8 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-/** 本地墙上时钟 → MySQL DATETIME（秒精度） */
-export function formatWallClockDatetimeLocal(date: Date): string {
+/** 本地墙上时钟 → MySQL DATETIME（秒精度）；无参时取当前时刻 */
+export function formatWallClockDatetimeLocal(date: Date = new Date()): string {
   const day = formatYmd(date);
   const time = [pad2(date.getHours()), pad2(date.getMinutes()), pad2(date.getSeconds())].join(':');
   return `${day} ${time}`;

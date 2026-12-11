@@ -44,7 +44,6 @@ export type AssistantPreviewConfirmAction =
   | 'preview_finance_txn'
   | 'preview_finance_transfer'
   | 'preview_finance_scheduled'
-  | 'preview_finance_cash_flow'
   | 'preview_finance_budget'
   | 'preview_food_intake'
   | 'preview_task'
@@ -68,7 +67,6 @@ export type AssistantCommitConfirmAction =
   | 'commit_finance_transfer'
   | 'commit_finance_scheduled'
   | 'commit_finance_scheduled_delete'
-  | 'commit_finance_cash_flow'
   | 'commit_finance_budget'
   | 'commit_finance_savings_goal'
   | 'commit_finance_account'
@@ -148,7 +146,6 @@ export const ASSISTANT_CONFIRM_ACTIONS: readonly AssistantPreviewConfirmAction[]
   'preview_finance_txn',
   'preview_finance_transfer',
   'preview_finance_scheduled',
-  'preview_finance_cash_flow',
   'preview_finance_budget',
   'preview_food_intake',
   'preview_task',

@@ -21,7 +21,9 @@ import {
   Animated,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -31,12 +33,20 @@ import Svg, { Circle } from 'react-native-svg';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
+/** 预算刷新日可选 1–31（与定时支出「每月日期」一致） */
+const REFRESH_DAY_OPTIONS = Array.from({ length: 31 }, (_, i) => i + 1);
+
 function clamp(n: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n));
 }
 
+function normalizeRefreshDay(raw: number) {
+  return Math.min(31, Math.max(1, Math.floor(Number.isFinite(raw) ? raw : 1) || 1));
+}
+
 function formatMoney0(n: number) {
-  return `¥${Math.round(n).toLocaleString('zh-CN')}`;
+  const safe = Number.isFinite(n) ? n : 0;
+  return `¥${Math.round(safe).toLocaleString('zh-CN')}`;
 }
 
 function formatMoney2(n: number) {
@@ -44,7 +54,7 @@ function formatMoney2(n: number) {
   return `¥${abs.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** 预算滑杆：拖动即改数字，松手不重入场 */
+/** 预算滑杆：按轨道位置连续映射；区间由净资产固定，拖动中不变。 */
 function BudgetSlider({
   value,
   min,
@@ -62,37 +72,47 @@ function BudgetSlider({
   fillColors: [string, string];
   thumbBorder: string;
 }) {
-  const widthSv = useRef(1);
+  const widthRef = useRef(1);
+  const minRef = useRef(min);
+  const maxRef = useRef(max);
+  minRef.current = min;
+  maxRef.current = max;
+
   const setFromX = useCallback(
-    (x: number, width: number) => {
+    (x: number) => {
+      const width = widthRef.current;
       if (width <= 0) return;
+      const lo = minRef.current;
+      const hi = maxRef.current;
+      if (hi <= lo) {
+        onChange(lo);
+        return;
+      }
       const ratio = clamp(x / width, 0, 1);
-      const raw = min + ratio * (max - min);
-      // 100 元步进，贴近设计稿滑杆手感
-      onChange(Math.round(raw / 100) * 100);
+      const raw = lo + ratio * (hi - lo);
+      // 1 元步进
+      onChange(Math.round(raw));
     },
-    [max, min, onChange],
+    [onChange],
   );
 
+  // minDistance(0)：按下即激活，才能连续跟手；勿再叠 Tap（会变成点一下跳一截）
   const pan = Gesture.Pan()
+    .minDistance(0)
     .onBegin((e) => {
-      runOnJS(setFromX)(e.x, widthSv.current);
+      runOnJS(setFromX)(e.x);
     })
     .onUpdate((e) => {
-      runOnJS(setFromX)(e.x, widthSv.current);
+      runOnJS(setFromX)(e.x);
     });
-  const tap = Gesture.Tap().onEnd((e) => {
-    runOnJS(setFromX)(e.x, widthSv.current);
-  });
-  const gesture = Gesture.Simultaneous(pan, tap);
   const ratio = max > min ? clamp((value - min) / (max - min), 0, 1) : 0;
 
   return (
-    <GestureDetector gesture={gesture}>
+    <GestureDetector gesture={pan}>
       <Reanimated.View
         style={styles.sliderHit}
         onLayout={(e) => {
-          widthSv.current = Math.max(1, e.nativeEvent.layout.width);
+          widthRef.current = Math.max(1, e.nativeEvent.layout.width);
         }}>
         <View style={[styles.sliderTrack, { backgroundColor: trackColor }]}>
           <View
@@ -119,23 +139,38 @@ function BudgetSlider({
   );
 }
 
-/** 首次 760ms count-up；之后跟手更新，避免滑杆时重播入场 */
+/** 首次 760ms count-up；之后跟手更新。点击可手输，提交时钳在 [min, max]。 */
 function BudgetAmountDisplay({
   value,
   animate,
   color,
   mono,
+  min,
+  max,
+  editingEnabled,
+  onChange,
 }: {
   value: number;
   animate: boolean;
   color: string;
   mono: string;
+  min: number;
+  max: number;
+  editingEnabled: boolean;
+  onChange: (next: number) => void;
 }) {
   const [display, setDisplay] = useState(animate ? 0 : value);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   const entered = useRef(false);
   const anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (!editingEnabled) setEditing(false);
+  }, [editingEnabled]);
+
+  useEffect(() => {
+    if (editing) return;
     if (!animate) {
       setDisplay(value);
       entered.current = true;
@@ -159,10 +194,47 @@ function BudgetAmountDisplay({
       };
     }
     setDisplay(value);
-  }, [animate, anim, value]);
+  }, [animate, anim, editing, value]);
+
+  const commitEdit = useCallback(() => {
+    const parsed = parseFloat(draft.replace(/,/g, '').replace(/¥/g, '').trim());
+    const fallback = Number.isFinite(value) ? value : min;
+    const next = Number.isFinite(parsed)
+      ? clamp(Math.round(parsed), min, max)
+      : clamp(Math.round(fallback), min, max);
+    onChange(next);
+    setEditing(false);
+  }, [draft, max, min, onChange, value]);
+
+  if (editing) {
+    return (
+      <TextInput
+        value={draft}
+        onChangeText={setDraft}
+        keyboardType="number-pad"
+        returnKeyType="done"
+        autoFocus
+        selectTextOnFocus
+        onBlur={commitEdit}
+        onSubmitEditing={commitEdit}
+        style={[styles.heroAmount, styles.heroAmountInput, { color, fontFamily: mono }]}
+        accessibilityLabel="输入预算金额"
+      />
+    );
+  }
 
   return (
-    <Text style={[styles.heroAmount, { color, fontFamily: mono }]}>{formatMoney0(display)}</Text>
+    <Pressable
+      onPress={() => {
+        if (!editingEnabled) return;
+        setDraft(String(Math.round(Number.isFinite(value) ? value : 0)));
+        setEditing(true);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel="点击编辑预算金额"
+      accessibilityHint={max > min ? `可输入 ${min} 到 ${max} 之间的整数` : '当前无法上调'}>
+      <Text style={[styles.heroAmount, { color, fontFamily: mono }]}>{formatMoney0(display)}</Text>
+    </Pressable>
   );
 }
 
@@ -259,6 +331,11 @@ export type FinanceFoldBudgetSheetProps = {
   /** 弹层标题月/周期文案，如「本月」 */
   scopeLabel: string;
   budgetAmount: number;
+  /** 滑杆上限：当前净资产（≤0 时滑杆不可上调） */
+  netWorthAmount: number;
+  /** 预算周期刷新日草稿（1–31），保存时一并写入 */
+  refreshDay: number;
+  onChangeRefreshDay: (day: number) => void;
   budgetUsedAmount: number;
   budgetUsedPercent: number;
   todayAvailable: number;
@@ -270,6 +347,9 @@ export type FinanceFoldBudgetSheetProps = {
   /** AI 建议本周期预算（可选） */
   aiSuggestLoading?: boolean;
   onAiSuggest?: () => void;
+  /** 刷新日自动 AI 设预算（默认关） */
+  aiAutoApplyEnabled?: boolean;
+  onToggleAiAutoApply?: () => void;
   onClose: () => void;
   onChangeBudget: (amount: number) => void;
   onManageScheduled: () => void;
@@ -285,6 +365,9 @@ export function FinanceFoldBudgetSheet({
   maxHeight,
   scopeLabel,
   budgetAmount,
+  netWorthAmount,
+  refreshDay,
+  onChangeRefreshDay,
   budgetUsedAmount,
   budgetUsedPercent,
   todayAvailable,
@@ -294,6 +377,8 @@ export function FinanceFoldBudgetSheet({
   aiHint,
   aiSuggestLoading = false,
   onAiSuggest,
+  aiAutoApplyEnabled = false,
+  onToggleAiAutoApply,
   onClose,
   onChangeBudget,
   onManageScheduled,
@@ -302,16 +387,30 @@ export function FinanceFoldBudgetSheet({
 }: FinanceFoldBudgetSheetProps) {
   const { animate } = useFoldMotionGate();
   const fonts = financeFoldFonts;
+  const [refreshDayPickerOpen, setRefreshDayPickerOpen] = useState(false);
+  const safeRefreshDay = normalizeRefreshDay(refreshDay);
 
+  useEffect(() => {
+    if (!visible) setRefreshDayPickerOpen(false);
+  }, [visible]);
+
+  // 上限固定为当前净资产，不随拖动值变化，避免正反馈与「点一下跳一截」
   const sliderBounds = useMemo(() => {
-    const mid = Math.max(budgetAmount, 8000);
-    const min = 0;
-    const max = Math.max(20_000, Math.ceil((mid * 1.8) / 1000) * 1000);
-    return { min, max };
-  }, [budgetAmount]);
+    const max = Math.max(0, Number.isFinite(netWorthAmount) ? Math.round(netWorthAmount) : 0);
+    return { min: 0, max };
+  }, [netWorthAmount]);
+  const handleSliderChange = useCallback(
+    (next: number) => {
+      const amount = Number.isFinite(next) ? next : 0;
+      onChangeBudget(clamp(amount, sliderBounds.min, sliderBounds.max));
+    },
+    [onChangeBudget, sliderBounds.max, sliderBounds.min],
+  );
 
   const suggestLo = Math.round(sliderBounds.max * 0.5);
   const suggestHi = Math.round(sliderBounds.max * 0.7);
+  const chipIdle = isDark ? 'rgba(235,219,189,0.08)' : '#F3EEE4';
+  const chipBorder = isDark ? 'rgba(235,219,189,0.16)' : '#E7E1D5';
 
   if (!visible) return null;
 
@@ -342,13 +441,19 @@ export function FinanceFoldBudgetSheet({
             fonts={fonts}
           />
           <View style={styles.heroCopy}>
-            <Text style={[styles.heroKicker, { color: ff.muted }]}>{scopeLabel}预算</Text>
-            {/* 入场用 count-up；拖动滑杆时只同步数字，不重新入场 */}
+            <Text style={[styles.heroKicker, { color: ff.muted }]}>
+              {scopeLabel}预算 · 点按可编辑
+            </Text>
+            {/* 入场用 count-up；拖动/手输时只同步数字，不重新入场 */}
             <BudgetAmountDisplay
               value={budgetAmount}
               animate={animate}
               color={ff.pine}
               mono={fonts.mono}
+              min={sliderBounds.min}
+              max={sliderBounds.max}
+              editingEnabled={visible}
+              onChange={handleSliderChange}
             />
             <Text style={[styles.heroUsed, { color: ff.muted }]}>
               已用 {formatMoney2(budgetUsedAmount)} · {Math.round(budgetUsedPercent)}%
@@ -360,20 +465,26 @@ export function FinanceFoldBudgetSheet({
       <FoldRiseIn animate={animate} index={1} staggerMs={45} fromY={8} delayMs={80}>
         <View style={styles.sliderLabels}>
           <Text style={[styles.sliderEdge, { color: ff.faint, fontFamily: fonts.mono }]}>
-            {formatMoney0(Math.max(sliderBounds.min, 8000))}
+            {formatMoney0(sliderBounds.min)}
           </Text>
           <Text style={[styles.sliderHint, { color: ff.faint }]}>
-            建议 {formatMoney0(suggestLo)} – {formatMoney0(suggestHi)}
+            {sliderBounds.max > 0
+              ? `建议 ${formatMoney0(suggestLo)} – ${formatMoney0(suggestHi)} · 上限净资产`
+              : '净资产为 0，无法上调预算'}
           </Text>
           <Text style={[styles.sliderEdge, { color: ff.faint, fontFamily: fonts.mono }]}>
             {formatMoney0(sliderBounds.max)}
           </Text>
         </View>
         <BudgetSlider
-          value={clamp(budgetAmount, sliderBounds.min, sliderBounds.max)}
+          value={clamp(
+            Number.isFinite(budgetAmount) ? budgetAmount : 0,
+            sliderBounds.min,
+            sliderBounds.max,
+          )}
           min={sliderBounds.min}
           max={sliderBounds.max}
-          onChange={onChangeBudget}
+          onChange={handleSliderChange}
           trackColor={isDark ? 'rgba(235,219,189,0.14)' : '#E7E1D5'}
           fillColors={['#D8A35E', '#E8C68F']}
           thumbBorder="#D08E40"
@@ -381,6 +492,70 @@ export function FinanceFoldBudgetSheet({
       </FoldRiseIn>
 
       <FoldRiseIn animate={animate} index={2} staggerMs={45} fromY={8} delayMs={100}>
+        <Pressable
+          onPress={() => setRefreshDayPickerOpen((open) => !open)}
+          style={({ pressed }) => [
+            styles.formRow,
+            { borderBottomColor: refreshDayPickerOpen ? 'transparent' : ff.line },
+            pressed && { opacity: 0.75 },
+          ]}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: refreshDayPickerOpen }}
+          accessibilityLabel={`预算刷新日，当前每月 ${safeRefreshDay} 日`}>
+          <View style={styles.refreshDayTextCol}>
+            <Text style={[styles.formLabel, { color: ff.muted }]}>预算刷新日</Text>
+            <Text style={[styles.refreshDayHint, { color: ff.faint }]}>
+              每月 {safeRefreshDay} 日起算新周期
+              {safeRefreshDay === 1 ? '（自然月）' : ''}
+            </Text>
+          </View>
+          <View style={styles.formRight}>
+            <Text style={[styles.formValue, { color: ff.ink, fontFamily: fonts.mono }]}>
+              每月 {safeRefreshDay} 日
+            </Text>
+            <MaterialIcons
+              name={refreshDayPickerOpen ? 'expand-less' : 'expand-more'}
+              size={18}
+              color={ff.faint}
+            />
+          </View>
+        </Pressable>
+        {refreshDayPickerOpen ? (
+          <View style={[styles.refreshDayGridWrap, { borderBottomColor: ff.line }]}>
+            <View style={styles.refreshDayGrid}>
+              {REFRESH_DAY_OPTIONS.map((day) => {
+                const active = day === safeRefreshDay;
+                return (
+                  <Pressable
+                    key={day}
+                    onPress={() => {
+                      onChangeRefreshDay(day);
+                      setRefreshDayPickerOpen(false);
+                    }}
+                    style={({ pressed }) => [
+                      styles.refreshDayChip,
+                      {
+                        backgroundColor: active ? ff.pine : chipIdle,
+                        borderColor: active ? ff.pine : chipBorder,
+                        opacity: pressed ? 0.85 : 1,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`每月 ${day} 日`}>
+                    <Text
+                      style={[
+                        styles.refreshDayChipText,
+                        { color: active ? ff.onPine : ff.muted, fontFamily: fonts.mono },
+                      ]}>
+                      {day}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
         <Pressable
           onPress={onManageScheduled}
           style={({ pressed }) => [styles.formRow, { borderBottomColor: ff.line }, pressed && { opacity: 0.75 }]}
@@ -437,6 +612,27 @@ export function FinanceFoldBudgetSheet({
               </Text>
             </Pressable>
           ) : null}
+          {onToggleAiAutoApply ? (
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: aiAutoApplyEnabled }}
+              accessibilityLabel="刷新日自动用 AI 设置本周期预算"
+              onPress={onToggleAiAutoApply}
+              style={[styles.aiAutoRow, { borderTopColor: ff.line }]}>
+              <View style={styles.aiAutoTextCol}>
+                <Text style={[styles.aiAutoTitle, { color: ff.ink }]}>刷新日自动设预算</Text>
+                <Text style={[styles.aiAutoHint, { color: ff.faint }]}>
+                  打开后，在预算刷新日进入财务页时自动请求并写入本周期基数
+                </Text>
+              </View>
+              <Switch
+                value={aiAutoApplyEnabled}
+                pointerEvents="none"
+                trackColor={{ false: ff.line2, true: ff.pine }}
+                thumbColor={ff.card}
+              />
+            </Pressable>
+          ) : null}
         </View>
       </FoldRiseIn>
 
@@ -488,6 +684,11 @@ const styles = StyleSheet.create({
   heroCopy: { flex: 1, minWidth: 0 },
   heroKicker: { fontSize: 11 },
   heroAmount: { fontSize: 26, fontWeight: '750', marginTop: 2, letterSpacing: -0.4 },
+  heroAmountInput: {
+    padding: 0,
+    margin: 0,
+    minWidth: 120,
+  },
   heroUsed: { fontSize: 11, marginTop: 4 },
   ringCenter: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   ringValue: { fontSize: 15, fontWeight: '750' },
@@ -530,6 +731,30 @@ const styles = StyleSheet.create({
   formRight: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   formValue: { fontSize: 13, fontWeight: '650' },
   formMuted: { fontSize: 13, fontWeight: '500' },
+  refreshDayTextCol: { flex: 1, minWidth: 0, gap: 2, paddingRight: 8 },
+  refreshDayHint: { fontSize: 11, lineHeight: 15 },
+  refreshDayGridWrap: {
+    paddingBottom: 12,
+    marginBottom: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  refreshDayGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  refreshDayChip: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  refreshDayChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   aiBlock: {
     marginTop: 4,
     marginBottom: 4,
@@ -552,6 +777,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   aiSuggestText: { fontSize: 12, fontWeight: '700' },
+  aiAutoRow: {
+    marginTop: 4,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  aiAutoTextCol: { flex: 1, minWidth: 0, gap: 2 },
+  aiAutoTitle: { fontSize: 13, fontWeight: '650' },
+  aiAutoHint: { fontSize: 11, lineHeight: 15 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
   ghostBtn: {
     width: 84,

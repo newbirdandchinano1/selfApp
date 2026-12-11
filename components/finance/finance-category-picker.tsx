@@ -53,6 +53,11 @@ type FinanceCategoryPickerProps = {
   onSaveNewCategory: () => void;
   /** 为 true 时默认只显示一行分类，其余通过展开查看 */
   singleRowCollapsed?: boolean;
+  /**
+   * 只渲染「添加分类」Modal（折叠记账面板用）。
+   * 勿再包进 pointerEvents="none" 的隐藏容器，否则 Modal 点不到。
+   */
+  modalOnly?: boolean;
 };
 
 export function FinanceCategoryPicker({
@@ -77,6 +82,7 @@ export function FinanceCategoryPicker({
   onCloseAddModal,
   onSaveNewCategory,
   singleRowCollapsed = false,
+  modalOnly = false,
 }: FinanceCategoryPickerProps) {
   const typeLabel = transactionType === 'income' ? '收入' : '支出';
   const [iconGridWidth, setIconGridWidth] = React.useState(0);
@@ -183,11 +189,13 @@ export function FinanceCategoryPicker({
 
   return (
     <>
-      <View style={[s.categoryGrid, isCollapsedGrid && pickerStyles.categoryGridCollapsed]}>
-        {visibleCategories.map(renderCategoryItem)}
-        {showAddInGrid ? renderAddCategoryItem() : null}
-        {needsCollapse ? renderToggleExpandItem() : null}
-      </View>
+      {modalOnly ? null : (
+        <View style={[s.categoryGrid, isCollapsedGrid && pickerStyles.categoryGridCollapsed]}>
+          {visibleCategories.map(renderCategoryItem)}
+          {showAddInGrid ? renderAddCategoryItem() : null}
+          {needsCollapse ? renderToggleExpandItem() : null}
+        </View>
+      )}
 
       <Modal visible={addModalVisible} transparent animationType="fade" onRequestClose={onCloseAddModal}>
         <View style={modalStyles.backdrop}>

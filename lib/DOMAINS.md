@@ -67,15 +67,15 @@
 
 | 面 | 路径 |
 |----|------|
-| 入口页 | `app/(tabs)/finance.tsx`；`app/(finance)/`：账户、日历、stats、自动记账、定时支出、screenshot、`cash-flow/*` |
+| 入口页 | `app/(tabs)/finance.tsx`；`app/(finance)/`：账户、日历、stats、自动记账、定时支出、screenshot |
 | screens | `screens/finance/**` |
 | UI | `components/finance/**`（含 coordinators；`index.ts` barrel） |
 | lib | `lib/finance/**`（page-api + auto-ledger + reminder…）；根 `lib/finance-page-api.ts` 为 6.C.2 shim |
 | hooks | `hooks/finance/**`；`hooks/use-finance-fold-theme` |
-| repositories | `lib/repositories/{finance,cash-flow,savings-plan}` |
+| repositories | `lib/repositories/{finance,savings-plan}` |
 | page-api | **门面** `lib/finance/finance-page-api.ts`（根 shim 兼容）；`lib/finance/finance-page-api-*` alwaysInternal |
-| 公共依赖 | money、datetime、bridges；cash-flow 子树 |
-| **public** | 三域 repo `index` + 兼容门面深路径（`finance`/`finance-*-extra`/`cash-flow`/`savings-plan*`）；`finance-page-api.ts`；`finance-transaction-sheet/{controller,helpers}`；`use-*` / entity-writes / Screen；`components/finance/index`；两个 coordinator；`use-finance-fold-theme` |
+| 公共依赖 | money、datetime、bridges |
+| **public** | finance / savings-plan repo `index` + 兼容门面深路径（`finance`/`finance-*-extra`/`savings-plan*`）；`finance-page-api.ts`；`finance-transaction-sheet/{controller,helpers}`；`use-*` / entity-writes / Screen；`components/finance/index`；两个 coordinator；`use-finance-fold-theme` |
 | **6.B.2** | 逻辑边界已对齐；跨域 `toDomain=finance` 深挖债 **0** |
 
 ### home + health + recipes（6.B.3 认知边界）

@@ -139,7 +139,6 @@ export function FinanceScreenView(m: FinanceScreenViewProps) {
                     atmosphereActive={m.atmosphereActive}
                     atmosphereShellBg={m.atmosphereShellBg}
                     atmosphereShellBorder={m.atmosphereShellBorder}
-                    isDark={m.isDark}
                     accountCount={m.financeAccounts.length}
                     scheduledEnabledCount={m.scheduledExpenses.filter((s) => s.enabled).length}
                     hasScheduledUnread={m.sourceBadges.hasAnchor('scheduled-expense')}
@@ -432,6 +431,9 @@ export function FinanceScreenView(m: FinanceScreenViewProps) {
         onCloseBudgetAdjust={m.closeBudgetAdjust}
         budgetScopeLabel={m.budgetUiScopeShort}
         budgetAmount={m.budgetPreviewTotal}
+        netWorthAmount={m.netTotalForTrend}
+        budgetRefreshDay={m.budgetRefreshDayDraft}
+        onChangeBudgetRefreshDay={m.setBudgetRefreshDayDraft}
         budgetUsedAmount={m.monthlyBudgetExpense}
         budgetUsedPercent={
           m.budgetPreviewTotal > 0
@@ -447,6 +449,8 @@ export function FinanceScreenView(m: FinanceScreenViewProps) {
         onBudgetAiSuggest={() => {
           void m.handleBudgetAiSuggest();
         }}
+        budgetAiAutoApplyEnabled={m.budgetAiAutoApplyEnabled}
+        onToggleBudgetAiAutoApply={m.handleToggleBudgetAiAutoApply}
         onChangeBudget={m.handleBudgetSliderChange}
         onManageScheduled={() => {
           m.closeBudgetAdjust();

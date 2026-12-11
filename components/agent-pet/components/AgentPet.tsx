@@ -18,7 +18,7 @@ import { glassTabBarContentInset } from '@/components/recipe/recipe-glass-tab-ba
 import { subscribeAgentPetEvents } from '@/hooks/bridges/assistant/agent-pet-events';
 import { subscribeGlobalAssistant } from '@/hooks/bridges/assistant/host-controller';
 import { createThinkingState } from '@/lib/assistant/agent-thinking-status';
-import { usePathname, useRouter } from 'expo-router';
+import { usePathname, useRouter, useSegments } from 'expo-router';
 import React from 'react';
 import { type ImageSourcePropType, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,9 +39,20 @@ type Props = {
   peekImageSource?: ImageSourcePropType;
 };
 
+/** 底部五个主 Tab 的叶子路由名，与 app/(tabs) 对齐 */
+const TAB_PRIMARY_LEAVES = new Set(['index', 'tasks', 'finance', 'review', 'profile']);
+
 function isAssistantRoute(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
   return pathname === '/assistant' || pathname.startsWith('/assistant/');
+}
+
+/** 仅 Tab 一级页显示桌宠；二级页 / 助手页等一律隐藏 */
+function isTabPrimaryRoute(segments: readonly string[]): boolean {
+  if (segments[0] !== '(tabs)') return false;
+  if (segments.length === 1) return true;
+  if (segments.length !== 2) return false;
+  return TAB_PRIMARY_LEAVES.has(segments[1]!);
 }
 
 export function AgentPet({
@@ -52,6 +63,7 @@ export function AgentPet({
 }: Props) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const segments = useSegments();
   const router = useRouter();
   const pet = useAgentPet();
   const { hidePet, showPet, peeked } = pet;
@@ -72,7 +84,7 @@ export function AgentPet({
     hasPeekArt: !!peekImageSource,
   });
   const [menuAnchorY, setMenuAnchorY] = React.useState(120);
-  const onAssistantPage = isAssistantRoute(pathname);
+  const onTabPrimary = isTabPrimaryRoute(segments);
   const navigatingRef = React.useRef(false);
 
   const pushChat = React.useCallback(() => {
@@ -159,7 +171,7 @@ export function AgentPet({
     });
   }, []);
 
-  if (onAssistantPage) return null;
+  if (!onTabPrimary) return null;
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.host]}>

@@ -4,19 +4,16 @@
  */
 import { AI_PREFIX, agentAiRequest } from './transport';
 import type {
-  AiFinanceDashboardPayload,
   FinanceAnomalyHintsJson,
   FinanceBudgetSuggestJson,
   FinanceDailyWrapupJson,
   FinanceDailyWrapupPeriod,
   FinanceOneLinerAccountHint,
   FinanceOneLinerJson,
-  FinanceParseCashFlowEntryJson,
   FinanceParseMultiFromImageJson,
   FinanceParseScheduledExpenseJson,
   FinanceParseTransferJson,
   FinanceSavingsGoalCoachJson,
-  FinanceSimulateAdviceJson,
   FinanceSuggestCategoryJson,
 } from '@/lib/assistant/ai-types';
 
@@ -45,18 +42,6 @@ export async function aiFinanceBillSummaryAnalysis(body: { summary_text: string 
   return agentAiRequest(`${AI_PREFIX}/finance/bill-summary-analysis`, { method: 'POST', body });
 }
 
-export async function aiFinanceDashboardAnalysis(body: {
-  summary_text: string;
-  past6_net_savings?: number[];
-  past6_income?: number[];
-}): Promise<AiFinanceDashboardPayload> {
-  return agentAiRequest(`${AI_PREFIX}/finance/dashboard-analysis`, { method: 'POST', body });
-}
-
-export async function aiFinanceCashFlowAnalysis(body: { summary_text: string }): Promise<{ analysis: string }> {
-  return agentAiRequest(`${AI_PREFIX}/finance/cash-flow-analysis`, { method: 'POST', body });
-}
-
 export async function aiFinanceBudgetSuggest(body: {
   summary_text: string;
   current_base_amount?: number | null;
@@ -70,11 +55,6 @@ export async function aiFinanceSavingsGoalCoach(body: {
   return agentAiRequest(`${AI_PREFIX}/finance/savings-goal-coach`, { method: 'POST', body });
 }
 
-export async function aiFinanceSimulateAdvice(body: {
-  summary_text: string;
-}): Promise<FinanceSimulateAdviceJson> {
-  return agentAiRequest(`${AI_PREFIX}/finance/simulate-advice`, { method: 'POST', body });
-}
 
 export async function aiFinanceParseTransfer(body: {
   text: string;
@@ -121,9 +101,3 @@ export async function aiFinanceDailyWrapup(body: {
   return agentAiRequest(`${AI_PREFIX}/finance/daily-wrapup`, { method: 'POST', body });
 }
 
-export async function aiFinanceParseCashFlowEntry(body: {
-  text: string;
-  existing_names?: string[];
-}): Promise<FinanceParseCashFlowEntryJson> {
-  return agentAiRequest(`${AI_PREFIX}/finance/parse-cash-flow-entry`, { method: 'POST', body });
-}

@@ -1,5 +1,5 @@
 /**
- * S9.3 W1：真实 commit handler 注册 + draft 校验 + 现金流合并纯函数。
+ * S9.3 W1：真实 commit handler 注册 + draft 校验。
  * 运行：npm run test:assistant-s9.3
  */
 import assert from 'node:assert/strict';
@@ -21,30 +21,10 @@ import {
   commitMemo,
   commitTask,
   ensureChatCommitHandlersRegistered,
-  mergeCashFlowDraftForTest,
   registerChatCommitHandlers,
 } from '../lib/assistant/chat-commit-handlers';
 import type { ChatSession } from '../lib/assistant/chat-types';
 import { WriteOperationStore } from '../lib/assistant/write-operation';
-const CASH_FLOW_EMPTY_STATE = {
-  necessaryExpenses: 0,
-  unnecessaryExpenses: 0,
-  incomes: [] as Array<{ id: string; name: string; amount: number; quadrant: 'E' | 'S' | 'B' | 'I' }>,
-  holdings: [] as Array<{
-    id: string;
-    name: string;
-    principal: number;
-    inflow: number;
-    outflow: number;
-  }>,
-  expenseLines: [] as Array<{
-    id: string;
-    name: string;
-    amount: number;
-    bucket: 'necessary' | 'unnecessary';
-  }>,
-  goals: { targetPassiveIncome: 0, targetMonths: 60 },
-};
 
 let passed = 0;
 let failed = 0;
@@ -98,34 +78,6 @@ check('测试 executor 不自动灌真实 handler（保护 mock）', () => {
   assert.equal(ex.listRegisteredActions().length, 0);
   registerChatCommitHandlers(ex);
   assert.ok(ex.has('commit_finance_txn'));
-});
-
-check('现金流 income 草稿合并', () => {
-  const r = mergeCashFlowDraftForTest(CASH_FLOW_EMPTY_STATE, {
-    entry_kind: 'income',
-    amount: 15000,
-    name_hint: '工资',
-    quadrant: 'E',
-  });
-  assert.ok(!('error' in r));
-  if ('error' in r) return;
-  assert.equal(r.state.incomes.length, 1);
-  assert.equal(r.state.incomes[0].name, '工资');
-  assert.equal(r.state.incomes[0].amount, 15000);
-  assert.equal(r.state.incomes[0].quadrant, 'E');
-});
-
-check('现金流 necessary 草稿合并', () => {
-  const r = mergeCashFlowDraftForTest(CASH_FLOW_EMPTY_STATE, {
-    entry_kind: 'necessary',
-    amount: 3200,
-    name_hint: '房租',
-  });
-  assert.ok(!('error' in r));
-  if ('error' in r) return;
-  assert.equal(r.state.necessaryExpenses, 3200);
-  assert.equal(r.state.expenseLines.length, 1);
-  assert.equal(r.state.expenseLines[0].bucket, 'necessary');
 });
 
 async function main() {

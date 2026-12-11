@@ -184,27 +184,9 @@ export async function apiGetFinanceAccountDetail(params: {
   });
 }
 
-/** GET /api/app/pages/finance/cash-flow */
-export type FinanceCashFlowPayload = {
-  profile: Record<string, unknown> | null;
-  incomes: Record<string, unknown>[];
-  holdings: Record<string, unknown>[];
-  expenseLines: Record<string, unknown>[];
-  meta?: FinancePageMeta;
-};
-
-export async function apiGetFinanceCashFlow(params?: {
-  signal?: AbortSignal;
-}): Promise<FinanceCashFlowPayload> {
-  return apiRequest<FinanceCashFlowPayload>('/api/app/pages/finance/cash-flow', {
-    method: 'GET',
-    signal: params?.signal,
-  });
-}
-
 /**
  * GET /api/app/pages/finance/insights
- * 现金流洞察：月汇总 / Top 分类 / 月末净值序列（勿回传 6 个月全量流水）
+ * 财务洞察：月汇总 / Top 分类 / 月末净值序列（勿回传 6 个月全量流水）
  */
 export type FinanceInsightsPayload = {
   netWorth: number;

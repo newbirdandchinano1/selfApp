@@ -1,27 +1,23 @@
 /**
- * 预算调整 Sheet（2.B.4）：草稿解析、滑杆、AI 建议、保存/重置。
+ * 预算调整 Sheet（2.B.4）：草稿解析、滑杆、AI 建议、保存/重置、刷新日自动 AI。
  * 主 Hook 只接线本 Hook；顶区周期聚合仍由主 Hook 计算后注入。
  */
 import { toast, toUserMessage } from '@/lib/app-feedback';
+import { buildFinanceBudgetSuggestSummary } from '@/lib/finance/finance-budget-ai-suggest';
 import {
   clampBudgetRefreshDay,
   computeDailyBudgetFromPeriodSurplus,
   DEFAULT_BUDGET_REFRESH_DAY,
-  getBudgetMonthKeyForDate,
-  getNextBudgetPeriodStart,
-  getPreviousBudgetPeriodStart,
+  isBudgetRefreshCalendarDay,
+  loadBudgetAiAutoApplySetting,
+  persistBudgetAiAutoApplySetting,
   persistBudgetRefreshDay,
   persistMonthBudgetSettings,
   type MonthBudgetSetting,
 } from '@/lib/finance/finance-monthly-budget';
-import {
-  sumScheduledExpensesInRange,
-  type ScheduledFinanceExpense,
-} from '@/lib/finance/finance-scheduled-expense';
+import type { ScheduledFinanceExpense } from '@/lib/finance/finance-scheduled-expense';
 import { acknowledgeInboxSources } from '@/lib/repositories/notifications/notification-inbox';
-import { isFinanceTransactionExcludedFromBudget } from '@/lib/repositories/finance/finance-transaction-extra';
 import type { FinanceTransactionRow } from '@/lib/repositories/finance/finance.types';
-import { parseStoredDatetime } from '@/lib/api-mysql-datetime';
 import { analyzeFinanceBudgetSuggest } from '@/lib/zhipu-image-parse';
 import React from 'react';
 
@@ -47,6 +43,8 @@ export type UseFinanceBudgetAdjustDeps = {
   todayBudgetExpenseTotal: number;
   effectiveBaseBudget: number;
   budgetUiScopeShort: string;
+  /** 财务页首屏加载完成后再跑自动 AI */
+  financeBootstrapReady: boolean;
 };
 
 export function useFinanceBudgetAdjust(deps: UseFinanceBudgetAdjustDeps) {
@@ -72,6 +70,7 @@ export function useFinanceBudgetAdjust(deps: UseFinanceBudgetAdjustDeps) {
     todayBudgetExpenseTotal,
     effectiveBaseBudget,
     budgetUiScopeShort,
+    financeBootstrapReady,
   } = deps;
 
   const [budgetRefreshDayDraft, setBudgetRefreshDayDraft] = React.useState(DEFAULT_BUDGET_REFRESH_DAY);
@@ -84,6 +83,26 @@ export function useFinanceBudgetAdjust(deps: UseFinanceBudgetAdjustDeps) {
   const [modalIncludeLast, setModalIncludeLast] = React.useState(false);
   const [budgetAiHintOverride, setBudgetAiHintOverride] = React.useState<string | null>(null);
   const [budgetAiSuggestLoading, setBudgetAiSuggestLoading] = React.useState(false);
+  const [budgetAiAutoApplyEnabled, setBudgetAiAutoApplyEnabled] = React.useState(false);
+  const budgetAiAutoAppliedKeyRef = React.useRef<string | null>(null);
+  const budgetAiAutoInFlightRef = React.useRef(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const s = await loadBudgetAiAutoApplySetting();
+        if (cancelled) return;
+        setBudgetAiAutoApplyEnabled(s.enabled);
+        budgetAiAutoAppliedKeyRef.current = s.appliedPeriodKey;
+      } catch (e) {
+        console.warn('[finance] loadBudgetAiAutoApplySetting failed', e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const parsedBudgetDraft = parseFloat(budgetBaseDraft.trim().replace(/,/g, ''));
   const baseForBudgetPreview =
@@ -226,6 +245,7 @@ export function useFinanceBudgetAdjust(deps: UseFinanceBudgetAdjustDeps) {
 
   const handleBudgetSliderChange = React.useCallback(
     (targetTotal: number) => {
+      if (!Number.isFinite(targetTotal) || targetTotal < 0) return;
       const gross = targetTotal + scheduledBudgetDeduction - monthlyBudgetIncome;
       const base = Math.max(0, gross - (modalIncludeLast ? lastMonthRemaining : 0));
       setBudgetBaseDraft(base.toFixed(2));
@@ -263,66 +283,39 @@ export function useFinanceBudgetAdjust(deps: UseFinanceBudgetAdjustDeps) {
     todayAvailableAmount,
   ]);
 
+  const requestBudgetAiSuggest = React.useCallback(async () => {
+    const summary = buildFinanceBudgetSuggestSummary({
+      budgetRefreshDay,
+      budgetPeriodStart,
+      monthBudgetSettings,
+      financeTransactions,
+      scheduledExpenses,
+      categoryNames: flowCategoryNamesRef.current,
+      monthlyBudgetExpense,
+      monthlyBudgetIncome,
+      scheduledBudgetDeduction,
+    });
+    return analyzeFinanceBudgetSuggest({
+      summaryText: summary,
+      currentBaseAmount: null,
+    });
+  }, [
+    budgetPeriodStart,
+    budgetRefreshDay,
+    financeTransactions,
+    flowCategoryNamesRef,
+    monthBudgetSettings,
+    monthlyBudgetExpense,
+    monthlyBudgetIncome,
+    scheduledBudgetDeduction,
+    scheduledExpenses,
+  ]);
+
   const handleBudgetAiSuggest = React.useCallback(async () => {
     if (budgetAiSuggestLoading) return;
     setBudgetAiSuggestLoading(true);
     try {
-      const catNames = flowCategoryNamesRef.current;
-      const periodLines: string[] = [];
-      let cursorStart = budgetPeriodStart;
-      for (let i = 0; i < 4; i += 1) {
-        const start = cursorStart;
-        const endEx = getNextBudgetPeriodStart(start, budgetRefreshDay);
-        const monthKey = getBudgetMonthKeyForDate(start, budgetRefreshDay);
-        const setting = monthBudgetSettings[monthKey];
-        const periodTxns = financeTransactions.filter((txn) => {
-          const happenedAt = parseStoredDatetime(txn.happened_at);
-          return happenedAt >= start && happenedAt < endEx;
-        });
-        let income = 0;
-        let expense = 0;
-        const catMap = new Map<string, number>();
-        for (const txn of periodTxns) {
-          if (isFinanceTransactionExcludedFromBudget(txn.extra_data, txn.transaction_type)) continue;
-          const amt = Math.abs(txn.amount);
-          if (txn.transaction_type === 'income') income += amt;
-          else if (txn.transaction_type === 'expense') {
-            expense += amt;
-            const label =
-              (txn.flow_category_id && catNames[txn.flow_category_id]) ||
-              txn.name?.trim() ||
-              '未分类';
-            catMap.set(label, (catMap.get(label) ?? 0) + amt);
-          }
-        }
-        const topCats = [...catMap.entries()]
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 4)
-          .map(([n, v]) => `${n}¥${Math.round(v)}`)
-          .join('、');
-        const sched = sumScheduledExpensesInRange(scheduledExpenses, start, endEx);
-        periodLines.push(
-          `${i === 0 ? '当前' : `前${i}`}周期 ${monthKey}：预算基数${setting ? setting.baseAmount.toFixed(0) : '未设'}，收入¥${Math.round(income)}，支出¥${Math.round(expense)}，定时预扣¥${Math.round(sched)}${topCats ? `，分类Top ${topCats}` : ''}`,
-        );
-        cursorStart = getPreviousBudgetPeriodStart(start, budgetRefreshDay);
-      }
-      const currentBase =
-        Number.isFinite(parsedBudgetDraft) && parsedBudgetDraft >= 0
-          ? parsedBudgetDraft
-          : effectiveBaseBudget;
-      const summary = [
-        `预算刷新日：每月 ${budgetRefreshDay} 日`,
-        `当前草稿预算基数：¥${currentBase.toFixed(2)}`,
-        `本周期已用支出：¥${monthlyBudgetExpense.toFixed(2)}`,
-        `本周期预算收入：¥${monthlyBudgetIncome.toFixed(2)}`,
-        `本周期定时预扣：¥${scheduledBudgetDeduction.toFixed(2)}`,
-        ...periodLines,
-        '请给出适合当前周期的 suggested_base_amount（预算基数）。',
-      ].join('\n');
-      const result = await analyzeFinanceBudgetSuggest({
-        summaryText: summary,
-        currentBaseAmount: currentBase,
-      });
+      const result = await requestBudgetAiSuggest();
       if (!result.ok) {
         toast.warn(result.error || 'AI 建议失败，请稍后重试');
         return;
@@ -350,23 +343,87 @@ export function useFinanceBudgetAdjust(deps: UseFinanceBudgetAdjustDeps) {
     }
   }, [
     budgetAiSuggestLoading,
-    budgetPeriodStart,
-    budgetRefreshDay,
-    effectiveBaseBudget,
-    financeTransactions,
-    flowCategoryNamesRef,
     lastMonthRemaining,
     modalIncludeLast,
-    monthBudgetSettings,
     monthlyBudgetExpense,
     monthlyBudgetIncome,
-    parsedBudgetDraft,
+    requestBudgetAiSuggest,
     scheduledBudgetDeduction,
-    scheduledExpenses,
+  ]);
+
+  const handleToggleBudgetAiAutoApply = React.useCallback(() => {
+    setBudgetAiAutoApplyEnabled((prev) => {
+      const nextEnabled = !prev;
+      const applied = budgetAiAutoAppliedKeyRef.current;
+      void persistBudgetAiAutoApplySetting({
+        enabled: nextEnabled,
+        appliedPeriodKey: applied,
+      }).catch((e) => console.warn('[finance] persistBudgetAiAutoApplySetting failed', e));
+      return nextEnabled;
+    });
+  }, []);
+
+  /** 刷新日 + 开关开：自动请求并落库本周期基数（每周期一次）。 */
+  React.useEffect(() => {
+    if (!financeBootstrapReady) return;
+    if (!budgetAiAutoApplyEnabled) return;
+    if (!isBudgetRefreshCalendarDay(new Date(), budgetRefreshDay)) return;
+    if (budgetAiAutoAppliedKeyRef.current === currentMonthKey) return;
+    if (budgetAiAutoInFlightRef.current || budgetAiSuggestLoading) return;
+
+    budgetAiAutoInFlightRef.current = true;
+    void (async () => {
+      try {
+        const result = await requestBudgetAiSuggest();
+        if (!result.ok) {
+          console.warn('[finance] auto budget AI failed', result.error);
+          return;
+        }
+        const suggested = result.data.suggested_base_amount;
+        if (!Number.isFinite(suggested) || suggested < 0) return;
+        // 成功后再占坑，失败可在同日再次尝试
+        budgetAiAutoAppliedKeyRef.current = currentMonthKey;
+        markPageDirty();
+        setMonthBudgetSettings((prev) => {
+          const includeLast = prev[currentMonthKey]?.includeLastBalance ?? false;
+          const next = {
+            ...prev,
+            [currentMonthKey]: {
+              baseAmount: suggested,
+              includeLastBalance: includeLast,
+            },
+          };
+          void persistMonthBudgetSettings(next);
+          return next;
+        });
+        void persistBudgetAiAutoApplySetting({
+          enabled: true,
+          appliedPeriodKey: currentMonthKey,
+        });
+        const tips = (result.data.cut_tips ?? []).filter(Boolean).slice(0, 2);
+        toast.success(
+          `已按 AI 建议自动设置本周期预算 ¥${suggested.toFixed(0)}${tips.length ? ` · ${tips[0]}` : ''}`,
+        );
+      } catch (e) {
+        console.warn('[finance] auto budget AI error', e);
+      } finally {
+        budgetAiAutoInFlightRef.current = false;
+      }
+    })();
+  }, [
+    budgetAiAutoApplyEnabled,
+    budgetAiSuggestLoading,
+    budgetRefreshDay,
+    currentMonthKey,
+    financeBootstrapReady,
+    markPageDirty,
+    requestBudgetAiSuggest,
+    setMonthBudgetSettings,
   ]);
 
   return {
     budgetAdjustAiHint,
+    budgetAiAutoApplyEnabled,
     budgetAiSuggestLoading,
     budgetBaseDraft,
     budgetPreviewTotal,
@@ -377,6 +434,7 @@ export function useFinanceBudgetAdjust(deps: UseFinanceBudgetAdjustDeps) {
     handleBudgetSliderChange,
     handleResetBudgetAdjust,
     handleSaveBudgetAdjust,
+    handleToggleBudgetAiAutoApply,
     hasConfiguredMonthBudget,
     isBudgetAdjustVisible,
     isPeriodSurplusDirty,

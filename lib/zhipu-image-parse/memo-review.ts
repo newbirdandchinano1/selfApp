@@ -5,17 +5,13 @@ import * as aiApi from '@/lib/ai-api-client';
 import { extractBillHappenedAtFromAiJson } from '@/lib/finance/finance-bill-happened-at';
 import { mapApiError } from './shared';
 import type {
-  AiFinanceDashboardPayload,
   DailyIntakeTargetsEstimateJson,
   FinanceAnomalyHintItem,
   FinanceAnomalyHintsJson,
   FinanceBudgetSuggestJson,
-  FinanceCashFlowEntryKind,
-  FinanceCashFlowQuadrant,
   FinanceDailyWrapupJson,
   FinanceDailyWrapupPeriod,
   FinanceMultiItemJson,
-  FinanceParseCashFlowEntryJson,
   FinanceParseMultiFromImageJson,
   FinanceParseScheduledExpenseJson,
   FinanceParseTransferJson,
@@ -23,8 +19,6 @@ import type {
   FinanceSavingsGoalAdjustOption,
   FinanceSavingsGoalCoachJson,
   FinanceScheduledRepeatHint,
-  FinanceSimulateAdviceJson,
-  FinanceSimulateRiskLevel,
   FinanceSuggestCategoryJson,
   FoodAdjustIntakeJson,
   FoodDailyWrapupJson,
@@ -1015,32 +1009,3 @@ export async function parseFinanceOneLinerFromImage(
   }
 }
 
-export type AnalyzeAiFinanceDashboardFromTextOptions = {
-  summaryText: string;
-  past6NetSavings?: number[];
-  past6Income?: number[];
-  maxAttempts?: number;
-  retryDelayMs?: number;
-};
-
-export type AnalyzeAiFinanceDashboardFromTextResult =
-  | { ok: true; data: AiFinanceDashboardPayload; rawContent: string; attempts: number }
-  | { ok: false; error: string; attempts: number; httpStatus?: number; details?: unknown };
-
-export async function analyzeAiFinanceDashboardFromText(
-  options: AnalyzeAiFinanceDashboardFromTextOptions,
-): Promise<AnalyzeAiFinanceDashboardFromTextResult> {
-  const text = options.summaryText.trim();
-  if (!text) return { ok: false, error: '摘要为空', attempts: 0 };
-  try {
-    const data = await aiApi.aiFinanceDashboardAnalysis({
-      summary_text: text,
-      past6_net_savings: options.past6NetSavings,
-      past6_income: options.past6Income,
-    });
-    return { ok: true, data, rawContent: JSON.stringify(data), attempts: 1 };
-  } catch (e) {
-    const err = mapApiError(e);
-    return { ok: false, error: err.error, attempts: 1, httpStatus: err.httpStatus, details: err.details };
-  }
-}

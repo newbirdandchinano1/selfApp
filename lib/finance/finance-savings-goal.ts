@@ -1,4 +1,9 @@
-import { AppSettingKey, getAppSetting, removeAppSetting, setAppSetting } from '@/lib/app-settings-store';
+import {
+  AppSettingKey,
+  getAppSettingServerFirst,
+  removeAppSetting,
+  setAppSetting,
+} from '@/lib/app-settings-store';
 import { parseIsoDateLocal, toIsoDate } from '@/lib/wish-board/wish-savings-form-utils';
 
 export type FinanceSavingsGoal = {
@@ -32,9 +37,10 @@ export function normalizeFinanceSavingsGoal(raw: unknown): FinanceSavingsGoal | 
   };
 }
 
+/** 读储蓄目标：服务器优先，失败才回落本地缓存。 */
 export async function loadFinanceSavingsGoal(): Promise<FinanceSavingsGoal | null> {
   try {
-    const parsed = await getAppSetting<unknown>(AppSettingKey.financeSavingsGoal);
+    const parsed = await getAppSettingServerFirst<unknown>(AppSettingKey.financeSavingsGoal);
     return normalizeFinanceSavingsGoal(parsed);
   } catch {
     return null;

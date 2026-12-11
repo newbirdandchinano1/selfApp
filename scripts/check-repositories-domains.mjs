@@ -32,7 +32,6 @@ const DOMAINS = [
   'schedule',
   'tags',
   'users',
-  'cash-flow',
   'wardrobe',
   'progress',
   'savings-plan',

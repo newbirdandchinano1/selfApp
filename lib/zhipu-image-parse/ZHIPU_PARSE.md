@@ -7,7 +7,7 @@
 | `types.ts` | ai-types 再导出 |
 | `shared.ts` | mapApiError / 连通性 / TINY_TEST_JPEG |
 | `food.ts` | 饮食摄入、营养、周洞察、下一餐… |
-| `finance.ts` | 记账解析、预算、现金流、异常… |
+| `finance.ts` | 记账解析、预算、异常… |
 | `memo-review.ts` | 备忘录 + 复盘 AI |
 | `recipe-wardrobe.ts` | 菜谱 + 衣橱 |
 | `tasks.ts` | 任务解析 / 拆解 / 今日建议… |

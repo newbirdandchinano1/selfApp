@@ -460,31 +460,30 @@ export function FinanceRecordSheetShell({
                   keypadKeys={keypadKeys}
                   onKeypadKey={onKeypadKey}
                 />
-                <View style={{ height: 0, overflow: 'hidden', opacity: 0 }} pointerEvents="none">
-                  <FinanceCategoryPicker
-                    categories={activeCategories}
-                    selectedKey={selectedCategoryKey}
-                    onSelectKey={onSelectCategoryKey}
-                    transactionType={activeSheetTab === 'income' ? 'income' : 'expense'}
-                    singleRowCollapsed
-                    subtle={subtle}
-                    primary={primary}
-                    text={text}
-                    surface={surface}
-                    outlineVariant={outlineVariant}
-                    styles={styles}
-                    onAddPress={onAddCategory}
-                    onLongPressCustom={onConfirmDeleteCustomCategory}
-                    addModalVisible={addModalVisible}
-                    newCategoryName={newCategoryName}
-                    onChangeNewCategoryName={onChangeNewCategoryName}
-                    newCategoryIcon={newCategoryIcon}
-                    onChangeNewCategoryIcon={onChangeNewCategoryIcon}
-                    isSavingCategory={isSavingCategory}
-                    onCloseAddModal={onCloseAddModal}
-                    onSaveNewCategory={onSaveNewCategory}
-                  />
-                </View>
+                {/* modalOnly：折叠面板自绘分类标签，这里只挂添加分类 Modal；勿包 pointerEvents=none */}
+                <FinanceCategoryPicker
+                  modalOnly
+                  categories={activeCategories}
+                  selectedKey={selectedCategoryKey}
+                  onSelectKey={onSelectCategoryKey}
+                  transactionType={activeSheetTab === 'income' ? 'income' : 'expense'}
+                  subtle={subtle}
+                  primary={primary}
+                  text={text}
+                  surface={surface}
+                  outlineVariant={outlineVariant}
+                  styles={styles}
+                  onAddPress={onAddCategory}
+                  onLongPressCustom={onConfirmDeleteCustomCategory}
+                  addModalVisible={addModalVisible}
+                  newCategoryName={newCategoryName}
+                  onChangeNewCategoryName={onChangeNewCategoryName}
+                  newCategoryIcon={newCategoryIcon}
+                  onChangeNewCategoryIcon={onChangeNewCategoryIcon}
+                  isSavingCategory={isSavingCategory}
+                  onCloseAddModal={onCloseAddModal}
+                  onSaveNewCategory={onSaveNewCategory}
+                />
               </>
             )}
           </ScrollView>

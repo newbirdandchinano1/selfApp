@@ -137,12 +137,6 @@ export const CONFIRM_CARD_FIELD_TEMPLATES: Record<string, DraftFieldSpec[]> = {
     { key: 'enabled', label: '启用', editable: true },
     { key: 'note', label: '备注', editable: true },
   ],
-  commit_finance_cash_flow: [
-    { key: 'name', label: '标题', editable: true, aliases: ['title', 'label'] },
-    { key: 'amount', label: '金额', editable: true },
-    { key: 'kind', label: '类型', editable: true, aliases: ['flow_kind', 'category'] },
-    { key: 'note', label: '备注', editable: true },
-  ],
   commit_finance_budget: [
     { key: 'month_key', label: '预算月', editable: true, aliases: ['month'] },
     {

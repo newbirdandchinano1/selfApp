@@ -172,18 +172,6 @@ export type FinanceOneLinerJson = {
   payment_time?: string | null;
 };
 
-export type AiFinanceDashboardInsight = { title: string; body: string };
-
-export type AiFinanceDashboardPayload = {
-  health_score: number;
-  health_summary: string;
-  insights: [AiFinanceDashboardInsight, AiFinanceDashboardInsight];
-  expense_breakdown_comment: string;
-  savings_forecast_12: number[];
-  income_forecast_12: number[];
-  surplus_forecast_12: number[];
-};
-
 /** 预算周期建议（Agent `finance/budget-suggest`；确认后由 App 写设置） */
 export type FinanceBudgetSuggestJson = {
   suggested_base_amount: number;
@@ -210,14 +198,6 @@ export type FinanceSavingsGoalCoachJson = {
   feasible: boolean;
   pace_comment: string;
   adjust_options?: FinanceSavingsGoalAdjustOption[];
-};
-
-export type FinanceSimulateRiskLevel = 'low' | 'medium' | 'high';
-
-/** 决策模拟建议（Agent `finance/simulate-advice`；失败回退规则文案） */
-export type FinanceSimulateAdviceJson = {
-  advice: string;
-  risk_level?: FinanceSimulateRiskLevel | null;
 };
 
 /** 一句话转账草稿（Agent `finance/parse-transfer`） */
@@ -285,25 +265,6 @@ export type FinanceDailyWrapupJson = {
 };
 
 export type FinanceDailyWrapupPeriod = 'daily' | 'weekly';
-
-export type FinanceCashFlowEntryKind =
-  | 'income'
-  | 'necessary'
-  | 'unnecessary'
-  | 'asset'
-  | 'liability';
-
-export type FinanceCashFlowQuadrant = 'E' | 'S' | 'B' | 'I';
-
-/** 现金流记一笔自然语言草稿（Agent `finance/parse-cash-flow-entry`） */
-export type FinanceParseCashFlowEntryJson = {
-  entry_kind: FinanceCashFlowEntryKind;
-  amount: number;
-  name_hint: string;
-  quadrant?: FinanceCashFlowQuadrant | null;
-  asset_return?: number | null;
-  liability_months?: number | null;
-};
 
 /** 备忘点评结构化增量（Agent `memo/review`；旧端可忽略） */
 export type MemoSuggestedAction = 'todo' | 'project' | 'keep' | 'archive';

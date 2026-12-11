@@ -279,7 +279,7 @@ function buildReport(payload) {
           parts[1] === 'api' ||
           parts[1] === 'assistant' ||
           parts[1] === 'schedule' ||
-          parts[1] === 'cash-flow'
+          false
         ) {
           bucket = `lib/${parts[1]}/…`;
         } else {

@@ -27,7 +27,6 @@ export const W1_COMMIT_ACTIONS = [
   'commit_finance_txn',
   'commit_finance_transfer',
   'commit_finance_scheduled',
-  'commit_finance_cash_flow',
   'commit_finance_budget',
   'commit_finance_savings_goal',
   'commit_task',
@@ -145,12 +144,10 @@ export function ensureChatCommitHandlersRegistered(
   registerChatCommitHandlers(executor);
 }
 
-export { mergeCashFlowDraft as mergeCashFlowDraftForTest } from './cash-flow-draft';
 export {
   commitFinanceTxn,
   commitFinanceTransfer,
   commitFinanceScheduled,
-  commitFinanceCashFlow,
   commitFinanceBudget,
   commitFinanceSavingsGoal,
   commitFinanceAccount,

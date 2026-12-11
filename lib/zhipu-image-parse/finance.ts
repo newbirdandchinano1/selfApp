@@ -5,17 +5,13 @@ import * as aiApi from '@/lib/ai-api-client';
 import { extractBillHappenedAtFromAiJson } from '@/lib/finance/finance-bill-happened-at';
 import { mapApiError } from './shared';
 import type {
-  AiFinanceDashboardPayload,
   DailyIntakeTargetsEstimateJson,
   FinanceAnomalyHintItem,
   FinanceAnomalyHintsJson,
   FinanceBudgetSuggestJson,
-  FinanceCashFlowEntryKind,
-  FinanceCashFlowQuadrant,
   FinanceDailyWrapupJson,
   FinanceDailyWrapupPeriod,
   FinanceMultiItemJson,
-  FinanceParseCashFlowEntryJson,
   FinanceParseMultiFromImageJson,
   FinanceParseScheduledExpenseJson,
   FinanceParseTransferJson,
@@ -23,8 +19,6 @@ import type {
   FinanceSavingsGoalAdjustOption,
   FinanceSavingsGoalCoachJson,
   FinanceScheduledRepeatHint,
-  FinanceSimulateAdviceJson,
-  FinanceSimulateRiskLevel,
   FinanceSuggestCategoryJson,
   FoodAdjustIntakeJson,
   FoodDailyWrapupJson,
@@ -81,29 +75,6 @@ export async function analyzeFinanceBillSummaryFromText(
   }
 }
 
-export type AnalyzeCashFlowDashboardFromTextOptions = {
-  summaryText: string;
-  maxAttempts?: number;
-  retryDelayMs?: number;
-};
-
-export type AnalyzeCashFlowDashboardFromTextResult =
-  | { ok: true; analysis: string; rawContent: string; attempts: number }
-  | { ok: false; error: string; attempts: number; httpStatus?: number; details?: unknown };
-
-export async function analyzeCashFlowDashboardFromText(
-  options: AnalyzeCashFlowDashboardFromTextOptions,
-): Promise<AnalyzeCashFlowDashboardFromTextResult> {
-  const text = options.summaryText.trim();
-  if (!text) return { ok: false, error: '摘要为空', attempts: 0 };
-  try {
-    const { analysis } = await aiApi.aiFinanceCashFlowAnalysis({ summary_text: text });
-    return { ok: true, analysis, rawContent: JSON.stringify({ analysis }), attempts: 1 };
-  } catch (e) {
-    const err = mapApiError(e);
-    return { ok: false, error: err.error, attempts: 1, httpStatus: err.httpStatus, details: err.details };
-  }
-}
 
 export type AnalyzeFinanceTxnCommentFromTextOptions = {
   summaryText: string;
@@ -268,45 +239,6 @@ export async function analyzeFinanceSavingsGoalCoach(
 
 const SIMULATE_RISK = new Set<FinanceSimulateRiskLevel>(['low', 'medium', 'high']);
 
-export function normalizeFinanceSimulateAdvicePayload(raw: unknown): FinanceSimulateAdviceJson | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const o = raw as Record<string, unknown>;
-  const advice = clampFinanceText(o.advice ?? o.analysis ?? o.comment, 240);
-  if (!advice) return null;
-  let risk: FinanceSimulateRiskLevel | null = null;
-  if (typeof o.risk_level === 'string') {
-    const low = o.risk_level.trim().toLowerCase() as FinanceSimulateRiskLevel;
-    if (SIMULATE_RISK.has(low)) risk = low;
-  }
-  return {
-    advice,
-    ...(risk ? { risk_level: risk } : {}),
-  };
-}
-
-export type AnalyzeFinanceSimulateAdviceOptions = {
-  summaryText: string;
-};
-
-export type AnalyzeFinanceSimulateAdviceResult =
-  | { ok: true; data: FinanceSimulateAdviceJson; rawContent: string; attempts: number }
-  | { ok: false; error: string; attempts: number; httpStatus?: number; details?: unknown };
-
-export async function analyzeFinanceSimulateAdvice(
-  options: AnalyzeFinanceSimulateAdviceOptions,
-): Promise<AnalyzeFinanceSimulateAdviceResult> {
-  const text = options.summaryText.trim();
-  if (!text) return { ok: false, error: '摘要为空', attempts: 0 };
-  try {
-    const raw = await aiApi.aiFinanceSimulateAdvice({ summary_text: text });
-    const data = normalizeFinanceSimulateAdvicePayload(raw);
-    if (!data) return { ok: false, error: '模拟建议无效', attempts: 1, details: raw };
-    return { ok: true, data, rawContent: JSON.stringify(raw), attempts: 1 };
-  } catch (e) {
-    const err = mapApiError(e);
-    return { ok: false, error: err.error, attempts: 1, httpStatus: err.httpStatus, details: err.details };
-  }
-}
 
 export function normalizeFinanceParseTransferPayload(raw: unknown): FinanceParseTransferJson | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -677,112 +609,3 @@ export async function analyzeFinanceDailyWrapup(
   }
 }
 
-const CASH_FLOW_ENTRY_KINDS = new Set<FinanceCashFlowEntryKind>([
-  'income',
-  'necessary',
-  'unnecessary',
-  'asset',
-  'liability',
-]);
-const CASH_FLOW_QUADRANTS = new Set<FinanceCashFlowQuadrant>(['E', 'S', 'B', 'I']);
-
-export function normalizeFinanceParseCashFlowEntryPayload(
-  raw: unknown,
-): FinanceParseCashFlowEntryJson | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const o = raw as Record<string, unknown>;
-  const kindRaw = String(o.entry_kind ?? o.kind ?? '')
-    .trim()
-    .toLowerCase();
-  const kindMap: Record<string, FinanceCashFlowEntryKind> = {
-    income: 'income',
-    主动收入: 'income',
-    necessary: 'necessary',
-    必要: 'necessary',
-    必要支出: 'necessary',
-    unnecessary: 'unnecessary',
-    非必要: 'unnecessary',
-    非必要支出: 'unnecessary',
-    asset: 'asset',
-    资产: 'asset',
-    资产投入: 'asset',
-    holding: 'asset',
-    liability: 'liability',
-    负债: 'liability',
-    负债偿还: 'liability',
-  };
-  const entry_kind = kindMap[kindRaw];
-  if (!entry_kind || !CASH_FLOW_ENTRY_KINDS.has(entry_kind)) return null;
-  const amount = parseFinanceMoneyField(o.amount);
-  if (amount == null || amount <= 0) return null;
-  let name_hint = clampFinanceText(o.name_hint || o.name, 40);
-  if (!name_hint) {
-    name_hint =
-      entry_kind === 'income'
-        ? '新增收入'
-        : entry_kind === 'necessary'
-          ? '必要支出'
-          : entry_kind === 'unnecessary'
-            ? '非必要消费'
-            : entry_kind === 'asset'
-              ? '资产投入'
-              : '负债偿还';
-  }
-  let quadrant: FinanceCashFlowQuadrant | null = null;
-  if (entry_kind === 'income') {
-    const q = String(o.quadrant ?? '')
-      .trim()
-      .toUpperCase() as FinanceCashFlowQuadrant;
-    quadrant = CASH_FLOW_QUADRANTS.has(q) ? q : 'E';
-  }
-  let asset_return: number | null = null;
-  let liability_months: number | null = null;
-  if (entry_kind === 'asset') {
-    const ar = parseFinanceMoneyField(o.asset_return);
-    asset_return = ar != null ? ar : 0;
-  }
-  if (entry_kind === 'liability') {
-    const lm =
-      typeof o.liability_months === 'number'
-        ? o.liability_months
-        : Number(o.liability_months);
-    liability_months =
-      Number.isFinite(lm) && lm >= 1 ? Math.max(1, Math.min(600, Math.round(lm))) : 12;
-  }
-  return {
-    entry_kind,
-    amount: Math.min(amount, 99_999_999.99),
-    name_hint,
-    quadrant,
-    asset_return,
-    liability_months,
-  };
-}
-
-export type ParseFinanceCashFlowEntryOptions = {
-  text: string;
-  existingNames?: string[];
-};
-
-export type ParseFinanceCashFlowEntryResult =
-  | { ok: true; data: FinanceParseCashFlowEntryJson; rawContent: string; attempts: number }
-  | { ok: false; error: string; attempts: number; httpStatus?: number; details?: unknown };
-
-export async function parseFinanceCashFlowEntryFromText(
-  options: ParseFinanceCashFlowEntryOptions,
-): Promise<ParseFinanceCashFlowEntryResult> {
-  const text = options.text.trim();
-  if (!text) return { ok: false, error: '输入为空', attempts: 0 };
-  try {
-    const raw = await aiApi.aiFinanceParseCashFlowEntry({
-      text,
-      existing_names: options.existingNames,
-    });
-    const data = normalizeFinanceParseCashFlowEntryPayload(raw);
-    if (!data) return { ok: false, error: '未能解析出有效现金流草稿', attempts: 1, details: raw };
-    return { ok: true, data, rawContent: JSON.stringify(raw), attempts: 1 };
-  } catch (e) {
-    const err = mapApiError(e);
-    return { ok: false, error: err.error, attempts: 1, httpStatus: err.httpStatus, details: err.details };
-  }
-}

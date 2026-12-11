@@ -81,18 +81,14 @@ App（X-API-Key + metadata.user_access_token）──► /api/v1/agent/chat*
 | 6 | POST | `/api/v1/ai/finance/parse-one-liner-from-image` | 截图记账 |
 | 7 | POST | `/api/v1/ai/finance/txn-comment` | 流水短评 |
 | 8 | POST | `/api/v1/ai/finance/bill-summary-analysis` | 账单统计分析 |
-| 9 | POST | `/api/v1/ai/finance/dashboard-analysis` | 财务仪表盘分析 |
-| 10 | POST | `/api/v1/ai/finance/cash-flow-analysis` | 现金流分析 |
 | 10a | POST | `/api/v1/ai/finance/budget-suggest` | 预算周期建议（草稿） |
 | 10b | POST | `/api/v1/ai/finance/savings-goal-coach` | 储蓄目标可行性教练 |
-| 10c | POST | `/api/v1/ai/finance/simulate-advice` | 决策模拟 AI 建议 |
 | 10d | POST | `/api/v1/ai/finance/parse-transfer` | 一句话转账草稿 |
 | 10e | POST | `/api/v1/ai/finance/parse-multi-from-image` | 一图拆多笔账单 |
 | 10f | POST | `/api/v1/ai/finance/parse-scheduled-expense` | 定时支出一句话草稿 |
 | 10g | POST | `/api/v1/ai/finance/suggest-category` | 分类纠偏建议 |
 | 10h | POST | `/api/v1/ai/finance/anomaly-hints` | 异常消费 / 重复支付提示（只读） |
 | 10i | POST | `/api/v1/ai/finance/daily-wrapup` | 日终 / 周财务收口文案（只读） |
-| 10j | POST | `/api/v1/ai/finance/parse-cash-flow-entry` | 现金流记一笔自然语言草稿 |
 | 11 | POST | `/api/v1/ai/memo/review` | 备忘点评（不落库） |
 | 12 | POST | `/api/app/memos/:id/ai-review` | 备忘点评并写库（业务后端 → Agent） |
 | 12a | POST | `/api/v1/ai/memo/convert-draft` | 备忘 → 待办/项目结构化草稿 |
@@ -322,20 +318,10 @@ App（X-API-Key + metadata.user_access_token）──► /api/v1/agent/chat*
 }
 ```
 
-**`POST .../finance/txn-comment`** / **`bill-summary-analysis`** / **`cash-flow-analysis`**
+**`POST .../finance/txn-comment`** / **`bill-summary-analysis`**
 
 ```json
 { "summary_text": "…" }
-```
-
-**`POST .../finance/dashboard-analysis`**
-
-```json
-{
-  "summary_text": "…",
-  "past6_net_savings": [1, 2, 3, 4, 5, 6],
-  "past6_income": [1, 2, 3, 4, 5, 6]
-}
 ```
 
 **`POST .../finance/budget-suggest`**
@@ -357,13 +343,6 @@ App（X-API-Key + metadata.user_access_token）──► /api/v1/agent/chat*
 
 成功 `data`：`feasible`、`pace_comment`、可选 `adjust_options[]`（`kind`/`label`/`days?`/`amount?`）。只读；可选「应用」预填编辑器。
 
-**`POST .../finance/simulate-advice`**
-
-```json
-{ "summary_text": "情景参数 + 当前/模拟后 FCF 与进度差分…" }
-```
-
-成功 `data`：`advice`、可选 `risk_level`（`low|medium|high`）。失败由 App 回退本地规则文案。
 
 **`POST .../finance/parse-transfer`**
 
@@ -434,18 +413,6 @@ App（X-API-Key + metadata.user_access_token）──► /api/v1/agent/chat*
 
 成功 `data`：`title`、`body`（1～2 句）。失败由 App 回退 `finance-reminder-logic` 规则文案；仅在通知排期/阈值推送时低频预取，勿启动全量轰炸。
 
-**`POST .../finance/parse-cash-flow-entry`**
-
-```json
-{
-  "text": "每月房租 3200 记必要支出",
-  "existing_names": ["工资", "房租"]
-}
-```
-
-成功 `data`：`entry_kind`（`income|necessary|unnecessary|asset|liability`）、`amount`、`name_hint`、可选 `quadrant` / `asset_return` / `liability_months`。预填现金流折页表单，确认后写本地模型（非 `finance_transactions`）。
-
-### 4.4 备忘
 
 **`POST .../ai/memo/review`**（纯分析，走 Agent）
 
@@ -1561,7 +1528,7 @@ App：`analyzeLifeRoadPeriodReview`；UI：道路页「季末回顾」。
   "message": "用户文本",
   "history": [{ "role": "user|assistant|tool", "content": "…" }],
   "brief_context": {},
-  "client_capabilities": ["open_module", "preview_finance_txn", "preview_finance_transfer", "preview_finance_scheduled", "preview_finance_cash_flow", "preview_finance_budget", "preview_task", "preview_habit", "preview_food_intake", "preview_memo", "preview_recipe", "preview_wardrobe_item", "preview_wish", "preview_profile"],
+  "client_capabilities": ["open_module", "preview_finance_txn", "preview_finance_transfer", "preview_finance_scheduled", "preview_finance_budget", "preview_task", "preview_habit", "preview_food_intake", "preview_memo", "preview_recipe", "preview_wardrobe_item", "preview_wish", "preview_profile"],
   "locale": "zh-CN",
   "image_base64": "可选本轮附图（纯 base64 或 data URI；识图 Tool 用，不落盘）",
   "image_mime_type": "image/jpeg",

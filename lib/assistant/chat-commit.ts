@@ -200,7 +200,6 @@ export const BASE_CLIENT_CAPABILITIES = [
   'preview_finance_txn',
   'preview_finance_transfer',
   'preview_finance_scheduled',
-  'preview_finance_cash_flow',
   'preview_finance_budget',
   'preview_task',
   'preview_food_intake',

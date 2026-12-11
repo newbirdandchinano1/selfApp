@@ -99,8 +99,7 @@ const SNAPSHOT_GROUPS: readonly SnapshotGroup[] = [
     tables: [
       'finance_transactions', 'finance_accounts', 'finance_account_types',
       'finance_flow_categories', 'finance_scheduled_expenses',
-      'cash_flow_profile', 'cash_flow_incomes', 'cash_flow_holdings',
-      'cash_flow_expense_lines', 'savings_plans', 'savings_plan_deposits',
+      'savings_plans', 'savings_plan_deposits',
     ],
   },
   {

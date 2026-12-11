@@ -9,7 +9,6 @@ export type ModuleHref = string | { pathname: string; params?: Record<string, st
 export type AssistantModuleId =
   | 'finance.home'
   | 'finance.stats'
-  | 'finance.cash_flow'
   | 'finance.scheduled'
   | 'health.home'
   | 'health.weight'
@@ -47,7 +46,6 @@ type ModuleRoute = {
 const MODULE_ROUTES: Record<AssistantModuleId, ModuleRoute> = {
   'finance.home': { pathname: '/(tabs)/finance' },
   'finance.stats': { pathname: '/finance-stats' },
-  'finance.cash_flow': { pathname: '/cash-flow' },
   'finance.scheduled': { pathname: '/scheduled-expenses' },
   'health.home': { pathname: '/(tabs)/' },
   'health.weight': { pathname: '/health-analysis' },

@@ -22,4 +22,3 @@ export * from './memo-ui';
 export * from './recipe-theme';
 export * from './task-timeline-tones';
 export * from './weather-atmosphere-ui';
-export * from './cash-flow-ui';

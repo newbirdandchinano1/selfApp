@@ -51,6 +51,8 @@ export const AppSettingKey = {
   financeLastUsedAccount: '@finance_last_used_account_v1',
   financeMonthlyBudget: '@finance_monthly_budget_settings_v2',
   financeBudgetRefreshDay: '@finance_budget_refresh_day_v1',
+  /** 刷新日自动 AI 设预算：{ enabled, appliedPeriodKey } */
+  financeBudgetAiAutoApply: '@finance_budget_ai_auto_apply_v1',
   financeMonthlyBudgetLegacy: '@finance_monthly_budget_override_v1',
   financeScheduledExpenses: '@finance_scheduled_expenses_v1',
   /** 财务页预期存款目标（金额 + 截止日期） */
@@ -290,6 +292,31 @@ export async function getAppSetting<T>(key: string): Promise<T | null> {
   const raw = await getAppSettingRaw(key);
   if (raw == null) return null;
   return parseStoredValue(raw) as T;
+}
+
+/**
+ * 可同步键：先 REST 拉云端并 hydrate 本地；网络失败才回落本地缓存。
+ * local-only 键仍只读本机。用于预算/储蓄目标等必须跟他端对齐的设置。
+ */
+export async function getAppSettingServerFirst<T>(key: string): Promise<T | null> {
+  if (LOCAL_ONLY_APP_SETTING_KEYS.has(key)) {
+    return getAppSettingFromCache<T>(key);
+  }
+  clearAppSettingMissing(key);
+  await migrateAppSettingsFromAsyncStorageIfNeeded();
+  try {
+    const { clearApiRecordMissing } = await import('@/lib/api-record-missing-cache');
+    clearApiRecordMissing('app_settings', key);
+    const row = await fetchApiRecordByPk<{ value_json: unknown }>('app_settings', key);
+    if (row?.value_json == null || row.value_json === '') {
+      markAppSettingMissing(key);
+      return null;
+    }
+    clearAppSettingMissing(key);
+    return parseStoredValue(coerceValueJsonForLocal(row.value_json)) as T;
+  } catch {
+    return getAppSettingFromCache<T>(key);
+  }
 }
 
 /**

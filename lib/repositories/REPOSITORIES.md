@@ -39,7 +39,7 @@ import { … } from '@/lib/repositories/<domain>';
 | habits | `@/lib/repositories/habits` | HABITS.md |
 | projects | `@/lib/repositories/projects` | PROJECTS.md |
 | insights | `@/lib/repositories/insights` | INSIGHTS.md |
-| points / health / life-road / wish-board / notifications / schedule / tags / users / cash-flow / wardrobe | 各域 `index` | REPO_MISC.md |
+| points / health / life-road / wish-board / notifications / schedule / tags / users / wardrobe | 各域 `index` | REPO_MISC.md |
 | progress | `@/lib/repositories/progress` | progress-counters |
 | savings-plan | `@/lib/repositories/savings-plan` | — |
 

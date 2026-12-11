@@ -367,31 +367,30 @@ export function FinanceTransactionSheetBody({ c }: { c: FinanceTransactionSheetC
               keypadKeys={keypadRows.flat()}
               onKeypadKey={handleAmountKeyPress}
             />
-            <View style={{ height: 0, overflow: 'hidden', opacity: 0 }} pointerEvents="none">
-              <FinanceCategoryPicker
-                categories={activeCategories}
-                selectedKey={selectedCategoryKey}
-                onSelectKey={setSelectedCategoryKey}
-                transactionType={activeSheetTab === 'income' ? 'income' : 'expense'}
-                singleRowCollapsed
-                subtle={subtle}
-                primary={primary}
-                text={text}
-                surface={surface}
-                outlineVariant={outlineVariant}
-                styles={styles}
-                onAddPress={() => openAddCategoryModal(activeSheetTab === 'income' ? 'income' : 'expense')}
-                onLongPressCustom={confirmDeleteCustomCategory}
-                addModalVisible={addModalVisible}
-                newCategoryName={newCategoryName}
-                onChangeNewCategoryName={setNewCategoryName}
-                newCategoryIcon={newCategoryIcon}
-                onChangeNewCategoryIcon={setNewCategoryIcon}
-                isSavingCategory={isSavingCategory}
-                onCloseAddModal={closeAddCategoryModal}
-                onSaveNewCategory={() => void saveNewCategory(setSelectedCategoryKey)}
-              />
-            </View>
+            {/* modalOnly：折叠面板自绘分类标签，这里只挂添加分类 Modal；勿包 pointerEvents=none */}
+            <FinanceCategoryPicker
+              modalOnly
+              categories={activeCategories}
+              selectedKey={selectedCategoryKey}
+              onSelectKey={setSelectedCategoryKey}
+              transactionType={activeSheetTab === 'income' ? 'income' : 'expense'}
+              subtle={subtle}
+              primary={primary}
+              text={text}
+              surface={surface}
+              outlineVariant={outlineVariant}
+              styles={styles}
+              onAddPress={() => openAddCategoryModal(activeSheetTab === 'income' ? 'income' : 'expense')}
+              onLongPressCustom={confirmDeleteCustomCategory}
+              addModalVisible={addModalVisible}
+              newCategoryName={newCategoryName}
+              onChangeNewCategoryName={setNewCategoryName}
+              newCategoryIcon={newCategoryIcon}
+              onChangeNewCategoryIcon={setNewCategoryIcon}
+              isSavingCategory={isSavingCategory}
+              onCloseAddModal={closeAddCategoryModal}
+              onSaveNewCategory={() => void saveNewCategory(setSelectedCategoryKey)}
+            />
           </>
         )}
       </ScrollView>

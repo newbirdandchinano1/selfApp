@@ -278,7 +278,6 @@
       · add-task：add-task-form.styles + add-task-ai-modal + add-task-entity-writes；页 ~1490（表单主区仍在页内，可后续再拆 Pane；已无 repository/note-images/sync 直连）
       · habit-detail：habit-detail-{helpers,widgets,styles} + habit-detail-entity-writes；页 ~1253（卡片主区仍在页内，可后续再拆；已无 repository/api/reminder 直连）
   1.G.6 财务域：finance-calendar、assets、add-account、finance-stats、
-        add-scheduled-expense、account-detail、scheduled-expenses、cash-flow/*
   [x] 1.G.6 已完成（财务二级页均断直连；UI 区块/样式下沉程度按页体量，本步以门面收口为主）
       · finance-calendar：hooks/finance/finance-calendar-entity-writes；页 ~1536（page-api 日汇总/区间流水经门面；type-only 可留）
       · assets：hooks/finance/assets-entity-writes；页 ~1478（catalog/流水/聚合排除判断经门面）
@@ -287,11 +286,6 @@
       · add-scheduled-expense：hooks/finance/add-scheduled-expense-entity-writes；页 ~1230（catalog 经门面；scheduled-expense lib 保留）
       · account-detail：hooks/finance/account-detail-entity-writes；页 ~1051（详情 API/本地详情/更新删除/余额校正经门面）
       · scheduled-expenses：hooks/finance/scheduled-expenses-entity-writes；页 ~946（catalog/流水/inbox/txn-extra 经门面）
-      · cash-flow/*：hooks/finance/cash-flow-entity-writes
-            · cash-flow-ui ~363（load/save state + EMPTY_STATE）
-            · cash-flow-fold-entry ~890（id 工厂）
-            · cash-flow-fold-ledger ~517（账户余额）
-            · cash-flow-finance-insights ~816（insights/区间流水/catalog）
             · 其余 fold-dashboard/detail/simulator 仅 type-only，无需断直连
       · 页层不再直连 repository / finance-page-api / 裸 SQL（仅 type-only 与 lib 业务工具可留；usePageApiSync/usePagePullRefresh 保留）
       · 点检：本批文件 tsc 过滤无报错；中文文案未损坏
@@ -697,17 +691,12 @@
             中文文案未损坏
 
   —— 800～1.5k，固定 2 子步 ——
-  [x] 2.G.5 财务其余：scheduled-expenses、finance-stats-detail、cash-flow 胖页
       · 动到：hooks/finance/{scheduled-expenses-derived,use-scheduled-expenses-screen,
             finance-stats-detail-derived,use-finance-stats-detail-screen,
-            use-cash-flow-screen}.ts
             + screens/finance/{scheduled-expenses,finance-stats-detail}-screen-{view,styles}.tsx|ts
-            + screens/finance/cash-flow/cash-flow-ui.tsx（改接 Hook）
             + app/(finance)/{scheduled-expenses,finance-stats-detail}.tsx（薄壳）
       · scheduled-expenses：Hook ~265 无 JSX；View ~527；壳 ~12
       · finance-stats-detail：derived 纯格式化；Hook ~292 无 JSX；View ~393；壳 ~12
-      · cash-flow：app 路由本已薄；Provider/Shell 态下沉 use-cash-flow-screen ~190；
-            cash-flow-ui ~261 只编排；fold-entry/simulator/insights 本地 UI 态仍留 fold
       · 点检：本批相关 tsc 过滤无新增报错（修 loadFinanceStats）；中文文案未损坏
   [x] 2.G.6 健康：health-analysis、intake-record-detail、intake-history、my-recipes/*
       · 动到：hooks/health/{health-analysis-derived,use-health-analysis-screen,
@@ -838,13 +827,10 @@
         · ItemForm：AI 填入/识图/估分 + listWish*/getPoints* 进 Hook；壳无 AI / ImagePicker / entity-writes
         · 点检：本批相关 tsc 过滤无新增报错（styles Platform / redeem-parse 既有）；中文文案未损坏
   [x] 2.I.6 finance：sheet-body（~914→~569）+ FinanceSavingsGoalBlock（~582→~341）+
-        CashFlowFoldEntry（~633→~335）
         · 动到：hooks/finance/{use-finance-transaction-sheet-body(~508),
-              use-finance-savings-goal-block(~339), use-cash-flow-fold-entry(~390)}.ts
               + 三壳只渲染
         · transaction：识图/createFinanceTransaction 进 Hook；壳无 repo / zhipu / ImagePicker
         · savings：finance-savings-goal + page-api 进 Hook
-        · cash-flow entry：entity-writes + AI 解析进 Hook
         · 点检：本批相关 tsc 过滤无新增报错；中文文案未损坏
   [x] 2.I.7 settings：GlobalSettingsPanel（~1204→壳~10）+ frog-schedule-settings-card（~609→~391）
         · 动到：hooks/settings/{use-global-settings-panel(~431), use-frog-schedule-settings-card(~294)}.ts
@@ -1042,7 +1028,7 @@
       · 依赖：template-defaults → body/template → journal-store → daily/weekly/monthly
             → weekly-review → points-grant（daily 动态触发）
       · 点检：check-repositories-domains RESULT: OK；本批 insights tsc 无新增；中文文案未损坏
-  [x] 3.C.6 其余域打包：points、health、life-road、wish-board、notifications、schedule、tags、users、cash-flow、wardrobe
+  [x] 3.C.6 其余域打包：points、health、life-road、wish-board、notifications、schedule、tags、users、wardrobe
       · 动到：各域 index.ts + REPO_MISC.md
             + wish-board-redeem-conditions-{parse,evaluate}.ts + 薄门面（路径兼容）
             + wardrobe-{normalize,wear,reads}.ts + wardrobe.ts 薄门面；writes 改相对 import
@@ -1136,10 +1122,9 @@
             + 调用方 176 文件：use*Theme 改接 @/hooks/use-*-theme（色板仍 @/constants）
       · 点检：check-constants-layer RESULT: OK；中文文案未损坏
   [x] 4.A.2 业务文件内联色/魔法数能下沉的迁入 constants（只动纯值，不改逻辑）
-      · 动到：constants/{recipe-theme,task-timeline-tones,weather-atmosphere-ui,cash-flow-ui}.ts
+      · 动到：constants/{recipe-theme,task-timeline-tones,weather-atmosphere-ui}.ts
             + lib/recipe-theme.ts 薄门面（色板下沉；相对时间仍留 lib）
             + timeline-tone / use-weather-aware-fold-theme 改接常量
-            + cash-flow-fold-{detail,dashboard,ledger} 标签/图标/主按钮色下沉
       · 只迁纯值，交互与业务逻辑未改
       · 点检：check-constants-layer RESULT: OK；本批相关 tsc 无新增（weather absoluteFillObject 为既有）
 
@@ -1157,7 +1142,7 @@
       · 动到：lib/reward-points/{format,extra-data,index}.ts + REWARD_POINTS.md
             + lib/reward-points.ts 薄门面；lib/money.ts（formatMoney0/2/Currency/Signed/Plain）
             + scheduled-expenses-derived / finance-stats-detail-derived / use-finance-screen-chrome
-              / cash-flow-metrics 改接 @/lib/money
+             
             + scripts/check-reward-points-layer.mjs；package.json check:reward-points
       · 授予仍在 repositories/points|habits|insights 等（本层无 grant）
       · 点检：check-reward-points-layer RESULT: OK；无反向 import / 无授予混入
@@ -1316,7 +1301,7 @@ UI 层 可以调 业务层 和 公共层
         · 结果：toDomain=tasks 违例 174 → 0；allowlist 同步删债
         · 点检：check:domains RESULT: OK；fresh=0
   [x] 6.B.2 finance：components/finance + hooks/finance + screens/finance + finance repo/page-api
-        · 手段：finance/cash-flow/savings-plan 门面 + finance-transaction-sheet/{controller,helpers}
+        · 手段：finance/savings-plan 门面 + finance-transaction-sheet/{controller,helpers}
               + use-finance-fold-theme 写入 publicGlobs；新增 `components/finance/index.ts`
         · 结果：toDomain=finance 违例 26 → 0；全库违例 330 → 130
         · 点检：check:domains RESULT: OK；check:layers RESULT: OK
@@ -1486,20 +1471,12 @@ UI 层 可以调 业务层 和 公共层
               + finance-screen-view.tsx / finance-screen.styles.ts / tasks-screen.styles.ts 薄壳 re-export
               + 复接已有 FinancePageOverlays（FAB/预算 Sheet/今日可用说明/自动记账 toast）
         · 剩余行数：壳 7；FinanceScreenView 组装 ~478；各窗格 <250；样式子文件均 <200
-        · 纯组装，不混仓库；顺手修复若干 ??? 中文标签（资产/定时支出/现金流等）
+        · 纯组装，不混仓库；顺手修复若干 ??? 中文标签（资产/定时支出等）
         · 点检：FinanceScreen import 路径不变；本目录无新增 tsc 报错
-  [x] 7.C.2 cash-flow/* 多页（fold-entry/dashboard/insights/detail/simulator ~0.7～0.9k）按页 1～2 刀
-        · entry：cash-flow-fold-entry/{helpers,styles,CashFlowFoldEntry}；壳 2；主 ~634（仍混写库/AI 解析）
-        · dashboard：cash-flow-fold-dashboard/{helpers,widgets,DashboardBody,styles,CashFlowFoldDashboard}
               壳 2；壳组件 35；widgets/Body <350
-        · insights：cash-flow-finance-insights/{provider,cards,forecast-chart,styles}
               壳 3；provider ~421；cards/forecast <210
-        · detail：cash-flow-fold-detail/{helpers,CatBar,styles,CashFlowFoldDetail}
               壳 3；主 ~269；helpers ~409
-        · simulator：cash-flow-fold-simulator/{helpers,components,styles,CashFlowFoldSimulator}
               壳 6；主 ~433；components 170；helpers 42
-        · ledger(~552)/cash-flow-ui(~262) 未拆（≤阈值）
-        · 点检：cash-flow-ui import 路径不变；对外 export 名不变；本目录无新增 tsc 报错
   [x] 7.C.3 profile 遗留胖屏：NotificationCenterScreen、ProjectCompletionLogs*、EditLifeBet、Messages* 等
         · 已薄壳（2.G.7 复核免拆）：NotificationCenter* / ProjectCompletionLogs* Screen 壳均 ~10
         · Messages*：hooks/profile/{use-messages-screen,use-messages-inbox-panel,use-messages-feed-panel}.ts

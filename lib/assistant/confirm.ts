@@ -32,12 +32,6 @@ export type AssistantConfirmPlan =
       card: ActionCard;
     }
   | {
-      kind: 'preview_finance_cash_flow';
-      draft: Record<string, unknown>;
-      href: AssistantHref;
-      card: ActionCard;
-    }
-  | {
       kind: 'preview_finance_budget';
       draft: Record<string, unknown>;
       href: AssistantHref;
@@ -239,23 +233,6 @@ function hrefForFinanceScheduledDraft(draft: Record<string, unknown>): Assistant
   return asHref('/add-scheduled-expense', params);
 }
 
-function hrefForFinanceCashFlowDraft(draft: Record<string, unknown>): AssistantHref {
-  const params: Record<string, string> = {};
-  const kind = draftString(draft, 'entry_kind');
-  if (kind) params.entry_kind = kind;
-  const amount = draftNumber(draft, 'amount');
-  if (amount != null) params.amount = String(amount);
-  const name = draftString(draft, 'name_hint') || draftString(draft, 'name');
-  if (name) params.name = name.slice(0, 40);
-  const quadrant = draftString(draft, 'quadrant');
-  if (quadrant) params.quadrant = quadrant;
-  const assetReturn = draftNumber(draft, 'asset_return');
-  if (assetReturn != null) params.asset_return = String(assetReturn);
-  const liabilityMonths = draftNumber(draft, 'liability_months');
-  if (liabilityMonths != null) params.liability_months = String(liabilityMonths);
-  return asHref('/cash-flow/entry', params);
-}
-
 function hrefForFinanceBudgetDraft(draft: Record<string, unknown>): AssistantHref {
   const amount = draftNumber(draft, 'suggested_base_amount');
   const params: Record<string, string> = {};
@@ -364,13 +341,6 @@ export function mapActionCardToConfirmPlan(
         href: hrefForFinanceScheduledDraft(draft),
         card,
       };
-    case 'preview_finance_cash_flow':
-      return {
-        kind: 'preview_finance_cash_flow',
-        draft,
-        href: hrefForFinanceCashFlowDraft(draft),
-        card,
-      };
     case 'preview_finance_budget':
       return {
         kind: 'preview_finance_budget',
@@ -466,7 +436,6 @@ export async function executeAssistantConfirm(
       await deps.openFinanceTransferPreview(plan.draft, plan.card);
       return { ok: true, plan };
     case 'preview_finance_scheduled':
-    case 'preview_finance_cash_flow':
     case 'preview_finance_budget': {
       if (!deps.push) {
         return { ok: false, plan, error: '未接入路由 push' };

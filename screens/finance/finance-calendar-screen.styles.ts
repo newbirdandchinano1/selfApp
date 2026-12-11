@@ -77,6 +77,10 @@ export const financeCalendarScreenStyles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 0.4,
   },
+  pagerClip: {
+    width: '100%',
+    overflow: 'hidden',
+  },
   calendarPage: {},
   calGrid: {
     flexDirection: 'row',

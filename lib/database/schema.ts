@@ -325,56 +325,6 @@ export async function applyBaseSchema(db: SQLiteDatabase): Promise<void> {
       FOREIGN KEY (savings_plan_id) REFERENCES savings_plans(id) ON DELETE CASCADE
     );
 
-    CREATE TABLE IF NOT EXISTS cash_flow_profile (
-      id TEXT PRIMARY KEY NOT NULL,
-      necessary_expenses REAL NOT NULL DEFAULT 0,
-      unnecessary_expenses REAL NOT NULL DEFAULT 0,
-      target_passive_income REAL NOT NULL DEFAULT 0,
-      target_months INTEGER NOT NULL DEFAULT 12,
-      seed_version INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      sync_status TEXT NOT NULL DEFAULT 'pending_create',
-      extra_data TEXT
-    );
-
-    CREATE TABLE IF NOT EXISTS cash_flow_incomes (
-      id TEXT PRIMARY KEY NOT NULL,
-      name TEXT NOT NULL,
-      amount REAL NOT NULL,
-      quadrant TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 1000,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      sync_status TEXT NOT NULL DEFAULT 'pending_create',
-      extra_data TEXT
-    );
-
-    CREATE TABLE IF NOT EXISTS cash_flow_holdings (
-      id TEXT PRIMARY KEY NOT NULL,
-      name TEXT NOT NULL,
-      principal REAL NOT NULL DEFAULT 0,
-      inflow REAL NOT NULL DEFAULT 0,
-      outflow REAL NOT NULL DEFAULT 0,
-      sort_order INTEGER NOT NULL DEFAULT 1000,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      sync_status TEXT NOT NULL DEFAULT 'pending_create',
-      extra_data TEXT
-    );
-
-    CREATE TABLE IF NOT EXISTS cash_flow_expense_lines (
-      id TEXT PRIMARY KEY NOT NULL,
-      name TEXT NOT NULL,
-      amount REAL NOT NULL,
-      bucket TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 1000,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      sync_status TEXT NOT NULL DEFAULT 'pending_create',
-      extra_data TEXT
-    );
-
     CREATE TABLE IF NOT EXISTS points_wallet (
       id TEXT PRIMARY KEY NOT NULL,
       balance REAL NOT NULL DEFAULT 0,

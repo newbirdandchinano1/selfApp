@@ -54,7 +54,7 @@ UI (app | screens | components | features)
 | 域 | 典型路径前缀 |
 |---|---|
 | tasks | `app/(tasks)` · `hooks/tasks` · `components/tasks` · `lib/repositories/{tasks,habits,projects,schedule,progress}` · `lib/tasks` |
-| finance | `app/(finance)` · `hooks/finance` · `components/finance` · `lib/finance` · `lib/repositories/{finance,cash-flow,savings-plan}` |
+| finance | `app/(finance)` · `hooks/finance` · `components/finance` · `lib/finance` · `lib/repositories/{finance,savings-plan}` |
 | home（含 health / recipes） | `hooks/home|health` · `components/{home,health,recipe}` · `lib/home` · `lib/repositories/health` |
 | review | `app/(review)` · `hooks/review` · `components/review` · `lib/review` · `lib/repositories/insights` |
 | profile / wish-board / memo / points | `hooks/{profile,wish-board,memo}` · `components/{profile,wish-board,memo}` · `lib/{profile,memo,wish-board}` |

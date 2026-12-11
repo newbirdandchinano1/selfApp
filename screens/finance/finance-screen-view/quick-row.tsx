@@ -17,7 +17,6 @@ export type FinanceScreenQuickRowProps = {
   atmosphereActive: boolean;
   atmosphereShellBg: string;
   atmosphereShellBorder: string;
-  isDark: boolean;
   accountCount: number;
   scheduledEnabledCount: number;
   hasScheduledUnread: boolean;
@@ -72,29 +71,6 @@ export function FinanceScreenQuickRow(p: FinanceScreenQuickRowProps) {
               <Text style={[styles.quickTitle, { color: p.text }]}>定时支出</Text>
               <Text style={[styles.quickSub, { color: p.subtle }]} numberOfLines={1}>
                 {p.scheduledEnabledCount} 项启用
-              </Text>
-            </View>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/cash-flow')}
-            style={({ pressed }) => [styles.quickBtn, btnBg, pressed && { opacity: 0.9 }]}
-            accessibilityRole="button"
-            accessibilityLabel="现金流">
-            <View
-              style={[
-                styles.quickIcon,
-                { backgroundColor: p.isDark ? 'rgba(100,131,140,0.22)' : '#E7EEF0' },
-              ]}>
-              <MaterialIcons
-                name="show-chart"
-                size={14}
-                color={p.isDark ? '#9BB5BC' : '#587A83'}
-              />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[styles.quickTitle, { color: p.text }]}>现金流</Text>
-              <Text style={[styles.quickSub, { color: p.subtle }]} numberOfLines={1}>
-                象限与覆盖率
               </Text>
             </View>
           </Pressable>

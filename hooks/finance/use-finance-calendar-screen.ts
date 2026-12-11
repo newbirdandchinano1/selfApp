@@ -28,16 +28,15 @@ import {
   Animated,
   Easing,
   FlatList,
-  Modal,
   PanResponder,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
+  PixelRatio,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+function roundCalendarWidth(width: number): number {
+  return PixelRatio.roundToNearestPixel(width);
+}
 
 type DayCell = {
   key: string;
@@ -226,18 +225,104 @@ export function useFinanceCalendarScreen(): FinanceCalendarScreenModel {
     setPickDay(today.getDate());
   }, [logicalTodayYmd, today]);
 
-  const [calendarWidth, setCalendarWidth] = React.useState(() => Math.max(1, windowWidth - 32 - 22));
+  /** 先测容器宽再挂 FlatList，避免 initialScrollIndex / getItemLayout 用错宽度导致两月叠显 */
+  const [calendarWidth, setCalendarWidth] = React.useState(0);
+  const [pagerMountKey, setPagerMountKey] = React.useState(0);
   const pagerRef = React.useRef<FlatList<number>>(null);
   const pagerCurrentIndexRef = React.useRef(MONTH_PAGE_CENTER_INDEX);
-  const pagerWidthReadyRef = React.useRef(false);
+  const pagerSettledRef = React.useRef(false);
+  const calendarWidthRef = React.useRef(0);
   const pagerData = React.useMemo(
     () => Array.from({ length: MONTH_PAGE_SPAN }, (_, i) => i - MONTH_PAGE_CENTER_INDEX),
     [],
   );
+  React.useEffect(() => {
+    calendarWidthRef.current = calendarWidth;
+  }, [calendarWidth]);
   const visibleMonth = React.useMemo(
     () => addMonths(todayMonthStart, visibleMonthOffset),
     [todayMonthStart, visibleMonthOffset],
   );
+
+  const commitPagerIndex = React.useCallback((nextIndex: number) => {
+    if (!pagerSettledRef.current) return;
+    const clamped = Math.max(0, Math.min(MONTH_PAGE_SPAN - 1, nextIndex));
+    pagerCurrentIndexRef.current = clamped;
+    const nextOffset = clamped - MONTH_PAGE_CENTER_INDEX;
+    setVisibleMonthOffset(nextOffset);
+    setMonthOffset((prev) => (prev === nextOffset ? prev : nextOffset));
+  }, []);
+
+  const snapPagerToOffset = React.useCallback(
+    (contentOffsetX: number, animatedScroll: boolean) => {
+      if (!pagerSettledRef.current) return;
+      const w = calendarWidthRef.current;
+      if (w <= 0) return;
+      const nextIndex = Math.round(contentOffsetX / w);
+      const targetOffset = nextIndex * w;
+      if (Math.abs(contentOffsetX - targetOffset) > 0.5) {
+        pagerRef.current?.scrollToOffset({
+          offset: targetOffset,
+          animated: animatedScroll,
+        });
+      }
+      commitPagerIndex(nextIndex);
+    },
+    [commitPagerIndex],
+  );
+
+  const scrollPagerToMonthOffset = React.useCallback((offset: number, animated: boolean) => {
+    const w = calendarWidthRef.current;
+    if (w <= 0) return;
+    const nextIndex = offset + MONTH_PAGE_CENTER_INDEX;
+    pagerCurrentIndexRef.current = nextIndex;
+    pagerRef.current?.scrollToOffset({
+      offset: nextIndex * w,
+      animated,
+    });
+  }, []);
+
+  const onPagerContainerLayout = React.useCallback(
+    (e: { nativeEvent: { layout: { width: number } } }) => {
+      const width = roundCalendarWidth(e.nativeEvent.layout.width);
+      if (width <= 0) return;
+      const prev = calendarWidthRef.current;
+      if (Math.abs(prev - width) < 0.5) return;
+      pagerSettledRef.current = false;
+      calendarWidthRef.current = width;
+      setCalendarWidth(width);
+      setPagerMountKey((k) => k + 1);
+      setMonthOffset(0);
+      setVisibleMonthOffset(0);
+    },
+    [],
+  );
+
+  const onPagerListLoad = React.useCallback(() => {
+    if (pagerSettledRef.current) return;
+    const w = calendarWidthRef.current;
+    if (w <= 0) return;
+    const targetIndex = MONTH_PAGE_CENTER_INDEX + monthOffset;
+    pagerCurrentIndexRef.current = targetIndex;
+    requestAnimationFrame(() => {
+      pagerRef.current?.scrollToOffset({
+        offset: targetIndex * w,
+        animated: false,
+      });
+      requestAnimationFrame(() => {
+        pagerSettledRef.current = true;
+        setVisibleMonthOffset(monthOffset);
+      });
+    });
+  }, [monthOffset]);
+
+  const onPagerScroll = React.useCallback((contentOffsetX: number) => {
+    if (!pagerSettledRef.current) return;
+    const w = calendarWidthRef.current;
+    if (w <= 0) return;
+    const previewOffset = Math.round(contentOffsetX / w) - MONTH_PAGE_CENTER_INDEX;
+    setVisibleMonthOffset((prev) => (prev === previewOffset ? prev : previewOffset));
+  }, []);
 
   const dayCellH = 44;
   const activeDate = selectedDate ?? today;
@@ -481,28 +566,12 @@ export function useFinanceCalendarScreen(): FinanceCalendarScreenModel {
   );
 
   React.useEffect(() => {
-    const nextWidth = Math.max(1, windowWidth - 32 - 22);
-    setCalendarWidth((prev) => (Math.abs(prev - nextWidth) < 1 ? prev : nextWidth));
-  }, [windowWidth]);
-
-  React.useEffect(() => {
     setVisibleMonthOffset(monthOffset);
-    if (calendarWidth <= 0) return;
-    const nextIndex = monthOffset + MONTH_PAGE_CENTER_INDEX;
-    if (!pagerWidthReadyRef.current) {
-      pagerWidthReadyRef.current = true;
-      pagerCurrentIndexRef.current = nextIndex;
-      requestAnimationFrame(() => {
-        pagerRef.current?.scrollToIndex({ index: nextIndex, animated: false });
-      });
-      return;
-    }
-    if (nextIndex === pagerCurrentIndexRef.current) return;
-    pagerCurrentIndexRef.current = nextIndex;
-    requestAnimationFrame(() => {
-      pagerRef.current?.scrollToIndex({ index: nextIndex, animated: true });
-    });
-  }, [calendarWidth, monthOffset]);
+    if (!pagerSettledRef.current || calendarWidth <= 0) return;
+    const expectedIndex = monthOffset + MONTH_PAGE_CENTER_INDEX;
+    if (expectedIndex === pagerCurrentIndexRef.current) return;
+    scrollPagerToMonthOffset(monthOffset, true);
+  }, [calendarWidth, monthOffset, scrollPagerToMonthOffset]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -512,7 +581,10 @@ export function useFinanceCalendarScreen(): FinanceCalendarScreenModel {
       setPickYear(today.getFullYear());
       setPickMonth(today.getMonth() + 1);
       setPickDay(today.getDate());
-    }, [today]),
+      if (pagerSettledRef.current) {
+        scrollPagerToMonthOffset(0, false);
+      }
+    }, [scrollPagerToMonthOffset, today]),
   );
 
   const motionOn = foldAnimate;
@@ -572,11 +644,14 @@ export function useFinanceCalendarScreen(): FinanceCalendarScreenModel {
     motionOn,
     onMonthStats,
     onOpenTxn,
+    onPagerContainerLayout,
+    onPagerListLoad,
+    onPagerScroll,
     openPicker,
     pagerCurrentIndexRef,
     pagerData,
+    pagerMountKey,
     pagerRef,
-    pagerWidthReadyRef,
     panResponder,
     pickDay,
     pickMonth,
@@ -592,7 +667,6 @@ export function useFinanceCalendarScreen(): FinanceCalendarScreenModel {
     selectedDate,
     setActiveTxns,
     setCalendarRefreshKey,
-    setCalendarWidth,
     setDayTotal,
     setMonthOffset,
     setMonthStats,
@@ -605,6 +679,7 @@ export function useFinanceCalendarScreen(): FinanceCalendarScreenModel {
     setSheetSnap,
     setSheetVisible,
     setVisibleMonthOffset,
+    snapPagerToOffset,
     sheetHeadSub,
     sheetHeadTitle,
     sheetMaxHeight,

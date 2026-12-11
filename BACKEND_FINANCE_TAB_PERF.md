@@ -14,7 +14,7 @@
 
 1. **权威账本是 `finance_*`（A）**，不是遗留 `accounts` / `account_transactions`。
    - 账户 / 流水 / 余额 / 分类 / 定时支出：只认 `finance_accounts`、`finance_transactions`、`finance_flow_categories`、`finance_account_types`、`finance_scheduled_expenses`。
-   - `cash_flow_*`、`savings_*` 是**卫星能力**（现金流规划台账、心愿储蓄），不是第二套账本；读路径走 `/pages/finance/cash-flow` 等专口，写仍可走本地仓库 + 通用同步。
+   - `savings_*` 是**卫星能力**（心愿储蓄），不是第二套账本；写仍可走本地仓库 + 通用同步。
    - `accounts` / `account_transactions` **已下线**：移出 `ALLOWED_TABLES` / 后台财务模块；本地 SQLite v53 与 MySQL `drop-legacy-accounts.sql` 丢弃表。
 2. **不要再给财务 Tab / 财务子页做 `GET /api/data/{table}` 通用 List 全量翻页。** APP 首屏与子页读路径已停用该路径。
 3. APP 现在只打 **`/api/pages/finance/*` 页面专用接口**。慢、缺字段、余额不对，都要在这些专用接口上修，而不是补 List。
@@ -29,10 +29,9 @@
 
 | 已停用 | 原因 |
 |--------|------|
-| `syncPageScopeFromApi('tabs/finance')` 串行全量拉多表 | 含 `finance_transactions` 无限增长、以及首页不用的 cash_flow / savings；遗留 `accounts` 已下线 |
+| `syncPageScopeFromApi('tabs/finance')` 串行全量拉多表 | 含 `finance_transactions` 无限增长、以及首页不用的 savings；遗留 `accounts` 已下线 |
 | `GET /api/data/finance_transactions` 全表翻页 | 首页 / 统计 / 日历 / 资产余额共用，主瓶颈 |
 | `GET /api/data/finance_accounts` 等 List 读路径 | 改走 catalog / home |
-| `GET /api/data/cash_flow_*` 四表 List | 改走 `/api/pages/finance/cash-flow` |
 | 把 `savings_plans` / `savings_plan_deposits` 绑在财务 Tab dirty | 已改绑 `tabs/profile` |
 
 财务 Tab 首屏实际请求（可并行，优先）：
@@ -54,8 +53,7 @@ GET /api/pages/finance/recent-days?...          // 首页触底更早流水
 GET /api/pages/finance/transactions?start&end... // 统计 / 日历单日
 GET /api/pages/finance/daily-summaries?start&end // 日历月网格
 GET /api/pages/finance/account-detail?...       // 账户详情
-GET /api/pages/finance/cash-flow                // 现金流台账
-GET /api/pages/finance/insights?months=6         // 现金流洞察聚合
+GET /api/pages/finance/insights?months=6         // 财务洞察聚合
 ```
 
 **写入**仍走现有 `POST/PUT/PATCH/DELETE /api/data/{table}`（`finance_transactions` 等），只停 **读路径的 List**。
@@ -316,27 +314,10 @@ GET /api/pages/finance/account-detail?accountId=...
 
 ---
 
-### P1 `GET /api/pages/finance/cash-flow`
-
-```
-GET /api/pages/finance/cash-flow
-```
-
-```json
-{
-  "profile": { /* cash_flow_profile 一行，id=default */ },
-  "incomes": [ /* cash_flow_incomes */ ],
-  "holdings": [ /* cash_flow_holdings */ ],
-  "expenseLines": [ /* cash_flow_expense_lines */ ],
-  "meta": { "serverTime": "..." }
-}
-```
-
----
 
 ### P1 `GET /api/pages/finance/insights`
 
-现金流页洞察：月汇总 / Top 分类 / 月末净值。**不要**回传 6 个月全量流水。
+财务洞察：月汇总 / Top 分类 / 月末净值。**不要**回传 6 个月全量流水。
 
 ```
 GET /api/pages/finance/insights?months=6
@@ -394,7 +375,6 @@ GET /api/pages/finance/insights?months=6
 - [ ] `GET /api/data/finance_account_types`
 - [ ] `GET /api/data/accounts` / `account_transactions`（表已下线，出现即回归）
 - [ ] `GET /api/data/savings_plans` / `savings_plan_deposits`
-- [ ] `GET /api/data/cash_flow_profile` / `cash_flow_incomes` / `cash_flow_holdings` / `cash_flow_expense_lines`
 
 **应**出现（视打开页面）：
 
@@ -403,7 +383,6 @@ GET /api/pages/finance/insights?months=6
 - [ ] `GET /api/pages/finance/daily-summaries`（日历）
 - [ ] `GET /api/pages/finance/transactions?...`（统计 / 日历日）
 - [ ] `GET /api/pages/finance/account-detail?...`
-- [ ] `GET /api/pages/finance/cash-flow`
 - [ ] `GET /api/pages/finance/insights?...`（洞察）
 
 ---
@@ -413,7 +392,7 @@ GET /api/pages/finance/insights?months=6
 1. **catalog** + **home**（含 balance / netWorth）→ 财务 Tab 与资产可测  
 2. **transactions** + **daily-summaries** → 统计 + 日历  
 3. **account-detail** + **recent-days**  
-4. **cash-flow** + **insights**  
+4. **insights**  
 5. 压测：万级流水下 home / transactions 延迟与 payload 大小  
 
 Stub 建议：第一期可用 SQL `SUM` + `WHERE happened_at BETWEEN` 实现窗口；余额单独 `SUM` 全表（可加账户维物化/缓存）。
@@ -430,7 +409,6 @@ Stub 建议：第一期可用 SQL `SUM` + `WHERE happened_at BETWEEN` 实现窗�
 | 停 List scope | `lib/page-api-scope.ts`（`tabs/finance` → `[]`） |
 | 首页 | `screens/finance/FinanceScreen.tsx` |
 | 统计 / 日历 / 资产 / 账户详情 | `app/(finance)/finance-stats.tsx` 等 |
-| 现金流 | `lib/repositories/cash-flow/cash-flow.ts`、`screens/finance/cash-flow/*` |
 
 ---
 

@@ -1,15 +1,11 @@
 /**
  * 服务端 ALLOWED_TABLES，与后端 src/config/tables.ts 对齐。
- * 财务权威：finance_*；卫星：cash_flow_* / savings_*；遗留 accounts / account_transactions 已下线。
+ * 财务权威：finance_*；卫星：savings_*；遗留 accounts / account_transactions 已下线。
  */
 export const API_ALLOWED_TABLES = new Set([
   'admin_users',
   'app_meta',
   'app_settings',
-  'cash_flow_expense_lines',
-  'cash_flow_holdings',
-  'cash_flow_incomes',
-  'cash_flow_profile',
   'daily_review_journal',
   'monthly_review_journal',
   'finance_account_types',

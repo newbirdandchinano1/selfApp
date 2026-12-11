@@ -3,18 +3,13 @@
  * 权威定义在 @/lib/ai-types；本文件只做兼容出口。
  */
 export type {
-  AiFinanceDashboardInsight,
-  AiFinanceDashboardPayload,
   DailyIntakeTargetsEstimateJson,
   FinanceAnomalyHintItem,
   FinanceAnomalyHintsJson,
   FinanceBudgetSuggestJson,
-  FinanceCashFlowEntryKind,
-  FinanceCashFlowQuadrant,
   FinanceDailyWrapupJson,
   FinanceDailyWrapupPeriod,
   FinanceMultiItemJson,
-  FinanceParseCashFlowEntryJson,
   FinanceParseMultiFromImageJson,
   FinanceParseScheduledExpenseJson,
   FinanceParseTransferJson,
@@ -22,8 +17,6 @@ export type {
   FinanceSavingsGoalAdjustOption,
   FinanceSavingsGoalCoachJson,
   FinanceScheduledRepeatHint,
-  FinanceSimulateAdviceJson,
-  FinanceSimulateRiskLevel,
   FinanceSuggestCategoryJson,
   FoodAdjustIntakeJson,
   FoodDailyWrapupJson,

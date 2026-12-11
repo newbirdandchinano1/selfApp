@@ -461,7 +461,6 @@ function RootLayoutInner() {
             <Stack.Screen name="(tasks)/tasks-calendar" />
             <Stack.Screen name="(tasks)/completion-heatmap" />
             <Stack.Screen name="(finance)/edit-finance-transaction/[id]" />
-            <Stack.Screen name="(finance)/cash-flow" />
             <Stack.Screen name="(tasks)/schedule-picker" />
             <Stack.Screen name="(profile)/edit-profile" />
             <Stack.Screen name="(tasks)/quick-add-edit" />
