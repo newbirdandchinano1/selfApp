@@ -101,19 +101,22 @@ export function MonthWeekProjectsEditor(props: Props) {
     resolveTaskImportLabel,
   } = model;
 
-  /** 本月已占用的月达标 id；重新指派时排除当前条目自身 */
+  /**
+   * 仅本周已占用的月达标 id（跨周可重复指派同一月达标）。
+   * 重新指派时排除当前条目自身。
+   */
   const takenParentIds = useMemo(() => {
     const ids: string[] = [];
+    const weekKey = assignTarget?.weekKey;
+    if (!weekKey) return ids;
     const skipGoalId = assignTarget?.goalId?.trim() || null;
-    for (const list of Object.values(weekGoals)) {
-      for (const g of list ?? []) {
-        if (skipGoalId && g.id === skipGoalId) continue;
-        const lid = g.link_item_id?.trim();
-        if (lid) ids.push(lid);
-      }
+    for (const g of weekGoalsOf(weekGoals, weekKey)) {
+      if (skipGoalId && g.id === skipGoalId) continue;
+      const lid = g.link_item_id?.trim();
+      if (lid) ids.push(lid);
     }
     return ids;
-  }, [assignTarget?.goalId, weekGoals]);
+  }, [assignTarget?.goalId, assignTarget?.weekKey, weekGoals]);
 
   const reassignGoal = useMemo(() => {
     const goalId = assignTarget?.goalId?.trim();

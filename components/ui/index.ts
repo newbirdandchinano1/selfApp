@@ -14,6 +14,7 @@ export { AppInput, type AppInputProps } from './app-input';
 export { AppScreen, type AppScreenProps } from './app-screen';
 export { AppText, type AppTextProps } from './app-text';
 export { ScreenHeader, ScreenHeaderIconAction, type ScreenHeaderProps } from './screen-header';
+export { PageDateTitle, type PageDateTitleProps } from './page-date-title';
 export {
   CrudDetailScreen,
   CrudEditScreen,

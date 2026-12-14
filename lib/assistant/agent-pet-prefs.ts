@@ -1,11 +1,13 @@
 /**
- * 桌宠 peek / 位置持久化（本地，不同步）。
- * 默认侧边扒边（peeked=true）；历史 visible=false 迁移为 peeked=true（藏边露头，不再整宠消失）。
+ * 桌宠显示 / peek / 位置持久化（本地，不同步）。
+ * enabled：设置里「是否显示侧边 agent 宠物」（默认开）。
+ * peeked：侧边扒边；历史 visible=false 迁移为 peeked=true（藏边露头，不再整宠消失）。
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { AgentPetPosition } from '@/types/agent-pet';
 
+const ENABLED_KEY = '@selfapp/agent_pet_enabled_v1';
 const VISIBLE_KEY = '@selfapp/agent_pet_visible_v1';
 const PEEKED_KEY = '@selfapp/agent_pet_peeked_v1';
 const POSITION_KEY = '@selfapp/agent_pet_position_v1';
@@ -13,12 +15,61 @@ const POSITION_KEY = '@selfapp/agent_pet_position_v1';
 /** 气泡提醒最小间隔，避免频繁打扰 */
 export const AGENT_PET_BUBBLE_COOLDOWN_MS = 45_000;
 
+let enabledCache: boolean | null = null;
 let peekedCache: boolean | null = null;
 let positionCache: AgentPetPosition | null = null;
 let lastBubbleAt = 0;
 let legacyVisibleMigrated = false;
 
+const enabledListeners = new Set<(enabled: boolean) => void>();
 const peekedListeners = new Set<(peeked: boolean) => void>();
+
+function notifyEnabled(enabled: boolean): void {
+  for (const fn of enabledListeners) {
+    try {
+      fn(enabled);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/** 未 hydrate 前默认显示 */
+export function getAgentPetEnabledSync(): boolean {
+  return enabledCache ?? true;
+}
+
+export async function loadAgentPetEnabled(): Promise<boolean> {
+  if (enabledCache != null) return enabledCache;
+  let next = true;
+  try {
+    const raw = await AsyncStorage.getItem(ENABLED_KEY);
+    if (raw === '0' || raw === 'false') next = false;
+    else if (raw === '1' || raw === 'true') next = true;
+  } catch {
+    /* ignore */
+  }
+  enabledCache = next;
+  notifyEnabled(next);
+  return next;
+}
+
+export async function setAgentPetEnabled(enabled: boolean): Promise<void> {
+  enabledCache = enabled;
+  try {
+    await AsyncStorage.setItem(ENABLED_KEY, enabled ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+  notifyEnabled(enabled);
+}
+
+export function subscribeAgentPetEnabled(listener: (enabled: boolean) => void): () => void {
+  enabledListeners.add(listener);
+  return () => {
+    enabledListeners.delete(listener);
+  };
+}
 
 function isValidPosition(raw: unknown): raw is AgentPetPosition {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;

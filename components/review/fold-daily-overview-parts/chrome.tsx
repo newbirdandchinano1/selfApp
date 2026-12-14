@@ -1,5 +1,6 @@
-import { FoldCard, FoldIconButton, FoldTag, foldFonts } from '@/components/review/fold-ui';
+import { FoldCard, FoldIconButton, FoldTag, foldFonts, useFoldTheme } from '@/components/review/fold-ui';
 import { DAILY_REVIEW_MOOD_OPTIONS, DAILY_REVIEW_WEATHER_OPTIONS } from '@/components/review/daily-review-grid-parts';
+import { PageDateTitle } from '@/components/ui/page-date-title';
 import { Typography } from '@/constants/design-tokens';
 import { type FoldSemanticPalette } from '@/constants/review-fold-theme';
 import type { ReviewDayFacts } from '@/lib/review/review-day-facts';
@@ -9,7 +10,6 @@ import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 import { styles } from './styles';
 
@@ -55,35 +55,35 @@ export function FoldDateTitle({
   weekdayLabel,
   subLabel,
   saveLabel,
+  trailing,
 }: {
   dateLabel: string;
   weekdayLabel: string;
   subLabel: string;
   saveLabel: string;
+  /** 替换右侧保存态（Hub 顶栏放模板/更多） */
+  trailing?: React.ReactNode;
 }) {
   const { palette } = useFoldTheme();
   return (
-    <View style={styles.dateTitle}>
-      <View style={styles.dateTitleLeft}>
-        <View style={styles.dateTitleRow}>
-          <Text style={[styles.dateBig, { color: palette.ink }]} maxFontSizeMultiplier={1.35}>
-            {dateLabel}
-          </Text>
-          <Text style={[styles.dateWeekday, { color: palette.muted }]} maxFontSizeMultiplier={1.35}>
-            {weekdayLabel}
-          </Text>
-        </View>
-        <Text style={[styles.dateSub, { color: palette.muted }]} maxFontSizeMultiplier={1.35}>
-          {subLabel}
-        </Text>
-      </View>
-      <View style={styles.saveState}>
-        <View style={[styles.saveDot, { backgroundColor: palette.sage }]} />
-        <Text style={[styles.saveText, { color: palette.muted }]} maxFontSizeMultiplier={1.35}>
-          {saveLabel}
-        </Text>
-      </View>
-    </View>
+    <PageDateTitle
+      dateLabel={dateLabel}
+      weekdayLabel={weekdayLabel}
+      subLabel={subLabel}
+      ink={palette.ink}
+      muted={palette.muted}
+      serifFontFamily={foldFonts.serif}
+      trailing={
+        trailing ?? (
+          <View style={styles.saveState}>
+            <View style={[styles.saveDot, { backgroundColor: palette.sage }]} />
+            <Text style={[styles.saveText, { color: palette.muted }]} maxFontSizeMultiplier={1.35}>
+              {saveLabel}
+            </Text>
+          </View>
+        )
+      }
+    />
   );
 }
 

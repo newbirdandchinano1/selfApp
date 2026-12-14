@@ -2,12 +2,14 @@
  * 首页头区：日期标题 / 状态行 / 周条 / 同步条（纯展示）。
  * 天气氛围透出靠 pageBackground（氛围开时透明）；Skia 层在 tabs layout。
  */
+import { AgentHeaderEntry } from '@/components/assistant';
 import { AppIconButton } from '@/components/ui/app-icon-button';
+import { PageDateTitle } from '@/components/ui/page-date-title';
 import { HealthPulseDot } from '@/hooks/health/health-motion';
 import { InboxSourceDot } from '@/components/ui/inbox-source-dot';
 import { Spacing } from '@/constants/design-tokens';
 import type { HealthHomePalette } from '@/constants/health-home-theme';
-import { formatYmd } from '@/lib/date';
+import { formatPageDateParts, formatYmd } from '@/lib/datetime';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
@@ -35,8 +37,6 @@ export type HomePageHeaderProps = {
   hh: HealthHomePalette;
   serifFontFamily: string;
   pageBackground: string;
-  headerEyebrow: string;
-  dateLabel: string;
   statusLine: string;
   statusDotColor: string;
   statusPulseActive: boolean;
@@ -71,18 +71,16 @@ function isFutureDate(d: Date, today: Date) {
   return normalizeDate(d).getTime() > normalizeDate(today).getTime();
 }
 
-/** 首页头区日期标题格式：`3月26日 周四` */
+/** 首页头区日期标题格式：`3月26日 周四`（兼容旧拼接） */
 export function formatHomeHeaderDate(d: Date) {
-  const weekLabels = ['日', '一', '二', '三', '四', '五', '六'] as const;
-  return `${d.getMonth() + 1}月${d.getDate()}日 周${weekLabels[d.getDay()]}`;
+  const { dateLabel, weekdayLabel } = formatPageDateParts(d);
+  return weekdayLabel ? `${dateLabel} ${weekdayLabel}` : dateLabel;
 }
 
 export function HomePageHeader({
   hh,
   serifFontFamily,
   pageBackground,
-  headerEyebrow,
-  dateLabel,
   statusLine,
   statusDotColor,
   statusPulseActive,
@@ -138,6 +136,9 @@ export function HomePageHeader({
     [motionReduced, onSelectDay, selectedDayPopAnim],
   );
 
+  // 显式局部绑定：避免热更新后仍引用已删除的 props.dateLabel
+  const { dateLabel, weekdayLabel } = formatPageDateParts(selectedDate);
+
   return (
     <View
       style={[
@@ -148,12 +149,14 @@ export function HomePageHeader({
           paddingTop: insets.top,
         },
       ]}>
-      <View style={styles.headerTopRow}>
-        <View style={styles.headerTitleBlock}>
-          <Text style={[styles.headerEyebrow, { color: hh.muted }]}>{headerEyebrow}</Text>
-          <Text style={[styles.headerTitle, { color: hh.ink, fontFamily: serifFontFamily }]}>
-            {dateLabel}
-          </Text>
+      <PageDateTitle
+        dateLabel={dateLabel}
+        weekdayLabel={weekdayLabel}
+        ink={hh.ink}
+        muted={hh.muted}
+        serifFontFamily={serifFontFamily}
+        style={styles.dateTitle}
+        sub={
           <Pressable
             onPress={onStatusPress}
             disabled={!statusPressEnabled}
@@ -175,13 +178,18 @@ export function HomePageHeader({
               style={{ position: 'relative', top: 0, right: 0, marginLeft: 4 }}
             />
           </Pressable>
-        </View>
-        <AppIconButton
-          icon="settings"
-          onPress={onOpenSettings}
-          accessibilityLabel="健康指标积分设置"
-        />
-      </View>
+        }
+        trailing={
+          <>
+            <AgentHeaderEntry color={hh.ink} size={22} />
+            <AppIconButton
+              icon="settings"
+              onPress={onOpenSettings}
+              accessibilityLabel="健康指标积分设置"
+            />
+          </>
+        }
+      />
 
       <View style={styles.weekNavRow}>
         <Pressable
@@ -295,35 +303,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     zIndex: 10,
   },
-  headerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.lg,
-    gap: 12,
-  },
-  headerTitleBlock: {
-    flex: 1,
-    minWidth: 0,
-    paddingTop: 4,
-  },
-  headerEyebrow: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-    marginBottom: 4,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-    lineHeight: 34,
+  dateTitle: {
+    marginBottom: Spacing.md,
   },
   headerStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 6,
+    marginTop: 3,
   },
   headerStatusDot: {
     width: 6,
@@ -332,7 +319,7 @@ const styles = StyleSheet.create({
   },
   headerStatusText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '500',
     lineHeight: 16,
   },

@@ -15,12 +15,14 @@ import {
   resolveCurrentYearBranch,
   resolveFocusQuarter,
 } from '@/hooks/life-road/life-road-road-aggregation';
+import { loadEditNodeAcceptanceLineage } from '@/hooks/life-road/edit-life-road-node-persist';
+import { writeLifeRoadNodeUpdate } from '@/hooks/life-road/life-road-entity-writes';
 import { useLifeRoadScreenLoad } from '@/hooks/life-road/use-life-road-screen-load';
-import {
-  getProjectById,
-  updateProject,
-} from '@/hooks/bridges/repositories/projects/project';
 import { toast, toUserMessage } from '@/lib/app-feedback';
+import {
+  parseAcceptanceCriteria,
+  type LifeRoadAcceptanceItem,
+} from '@/lib/life-road/life-road-acceptance';
 import {
   currentCalendarMonth,
   currentCalendarYear,
@@ -45,6 +47,12 @@ import type {
   RoadWeekTaskItem,
   RoadWeekTasksEmptyReason,
 } from '@/lib/life-road/road-week-tasks';
+import {
+  appendWeekGoal,
+  parseWeekGoals,
+  weekGoalsOf,
+  writeWeekGoals,
+} from '@/lib/life-road/life-road-weeks';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import type { ProjectCategoryRow } from '@/lib/repositories/projects/project.types';
 import type { TaskTreeNode } from '@/lib/repositories/tasks/task';
@@ -118,9 +126,22 @@ export type LifeRoadScreenModel = {
   openNode: (target: LifeRoadDraftTarget) => void;
   openCreateCurrentMonth: () => void;
   openCreateProject: () => void;
+  openAssignWeekFromMonth: (card: LifeRoadHubWeekCard) => void;
+  /** 已有周目标：跳转新建项目页，预填名=周目标名并自动挂载归属 */
+  openCreateProjectForWeekGoal: (input: {
+    weekKey: string;
+    weekGoalId: string;
+    weekGoalName: string;
+  }) => void;
+  closeAssignWeekFromMonth: () => void;
+  confirmAssignWeekFromMonth: (input: { linkItemId: string; text: string }) => void;
+  assignWeekKey: string | null;
+  monthAcceptance: LifeRoadAcceptanceItem[];
+  monthAssignLineageLayers: LifeRoadAcceptanceItem[][];
+  assignTakenParentIds: string[];
+  assignBusy: boolean;
   openTaskOrProject: (item: RoadWeekTaskItem) => void;
   openProject: (projectId: string) => void;
-  toggleMountedProject: (projectId: string) => void;
   commitWeekCenter: (weekKey: string) => void;
   onBack: () => void;
   onStationRef: (stationId: string, host: MeasurableStationHost | null) => void;
@@ -247,6 +268,144 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     });
   }, [currentMonthSlot?.node?.id, router]);
 
+  const [assignWeekKey, setAssignWeekKey] = useState<string | null>(null);
+  const [monthAssignLineageLayers, setMonthAssignLineageLayers] = useState<
+    LifeRoadAcceptanceItem[][]
+  >([]);
+  const [assignBusy, setAssignBusy] = useState(false);
+
+  const monthAcceptance = useMemo(
+    () => parseAcceptanceCriteria(hub.monthNode?.extra_data),
+    [hub.monthNode?.extra_data],
+  );
+
+  /** 仅当前指派周已占用；跨周可重复指派同一月达标 */
+  const assignTakenParentIds = useMemo(() => {
+    const ids: string[] = [];
+    const weekKey = assignWeekKey?.trim();
+    if (!weekKey) return ids;
+    const goals = parseWeekGoals(hub.monthNode?.extra_data);
+    for (const g of weekGoalsOf(goals, weekKey)) {
+      const lid = g.link_item_id?.trim();
+      if (lid) ids.push(lid);
+    }
+    return ids;
+  }, [assignWeekKey, hub.monthNode?.extra_data]);
+
+  const closeAssignWeekFromMonth = useCallback(() => {
+    if (assignBusy) return;
+    setAssignWeekKey(null);
+  }, [assignBusy]);
+
+  /** Hub「本周推进」：指派自月达标 → 写入周目标 → 跳转新建本周项目 */
+  const openAssignWeekFromMonth = useCallback(
+    (card: LifeRoadHubWeekCard) => {
+      const monthNode = currentMonthSlot?.node;
+      if (!monthNode?.id) {
+        toast.warn('请先创建本月目标');
+        return;
+      }
+      const weekKey = card.weekKey?.trim() || '';
+      if (!weekKey) {
+        toast.warn('当前周信息不可用');
+        return;
+      }
+      const acceptance = parseAcceptanceCriteria(monthNode.extra_data);
+      if (acceptance.length === 0) {
+        toast.warn('请先在本月目标中添加达标清单');
+        return;
+      }
+      setAssignWeekKey(weekKey);
+      void loadEditNodeAcceptanceLineage({
+        kind: 'month',
+        calendarYear: yearNow,
+        quarter: quarterNow,
+        month: monthNow,
+      }).then((next) => {
+        const layers: LifeRoadAcceptanceItem[][] = [];
+        if (next.parentAcceptance.length) layers.push(next.parentAcceptance);
+        if (next.grandparentAcceptance.length) layers.push(next.grandparentAcceptance);
+        setMonthAssignLineageLayers(layers);
+      });
+    },
+    [currentMonthSlot?.node, monthNow, quarterNow, yearNow],
+  );
+
+  const confirmAssignWeekFromMonth = useCallback(
+    (input: { linkItemId: string; text: string }) => {
+      const monthNode = currentMonthSlot?.node;
+      const weekKey = assignWeekKey?.trim() || '';
+      if (!monthNode?.id || !weekKey || assignBusy) return;
+
+      void (async () => {
+        setAssignBusy(true);
+        try {
+          const weekGoalName = input.text.trim();
+          const prevGoals = parseWeekGoals(monthNode.extra_data);
+          const nextGoals = appendWeekGoal(prevGoals, weekKey, {
+            text: weekGoalName,
+            linkItemId: input.linkItemId,
+          });
+          const createdList = weekGoalsOf(nextGoals, weekKey);
+          const created = createdList[createdList.length - 1];
+          const gid = created?.id?.trim() || '';
+          if (!gid) throw new Error('写入周目标失败');
+
+          const extra_data = writeWeekGoals(monthNode.extra_data, nextGoals);
+          await writeLifeRoadNodeUpdate(monthNode.id, { extra_data });
+          setAssignWeekKey(null);
+
+          // 跳转新建页：项目名默认=周目标名；归属参数自动挂载
+          const defaultName = weekGoalName.slice(0, 80);
+          router.push({
+            pathname: '/add-project',
+            params: {
+              life_month_goal_id: monthNode.id,
+              life_week_key: weekKey,
+              life_week_goal_id: gid,
+              ...(defaultName ? { title: defaultName } : {}),
+            },
+          });
+          void load.reload();
+        } catch (e) {
+          toast.error(toUserMessage(e, '指派周目标失败'));
+        } finally {
+          setAssignBusy(false);
+        }
+      })();
+    },
+    [assignBusy, assignWeekKey, currentMonthSlot?.node, load, router],
+  );
+
+  /** 已有周目标：跳转新建项目页，预填名=周目标名并带上挂载归属 */
+  const openCreateProjectForWeekGoal = useCallback(
+    (input: { weekKey: string; weekGoalId: string; weekGoalName: string }) => {
+      const monthId = currentMonthSlot?.node?.id?.trim() || '';
+      const weekKey = input.weekKey.trim();
+      const weekGoalId = input.weekGoalId.trim();
+      const weekGoalName = input.weekGoalName.trim();
+      if (!monthId) {
+        toast.warn('请先创建本月目标');
+        return;
+      }
+      if (!weekKey || !weekGoalId) {
+        toast.warn('请先创建本周目标，再挂项目');
+        return;
+      }
+      const defaultName = weekGoalName.slice(0, 80);
+      router.push({
+        pathname: '/add-project',
+        params: {
+          life_month_goal_id: monthId,
+          life_week_key: weekKey,
+          life_week_goal_id: weekGoalId,
+          ...(defaultName ? { title: defaultName } : {}),
+        },
+      });
+    },
+    [currentMonthSlot?.node?.id, router],
+  );
+
   const openTaskOrProject = useCallback(
     (item: RoadWeekTaskItem) => {
       router.push({
@@ -262,27 +421,6 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
       router.push({ pathname: '/edit-project', params: { id: projectId } });
     },
     [router],
-  );
-
-  /** 无任务的整挂项目：与任务行同款勾选，切换项目 done/todo */
-  const toggleMountedProject = useCallback(
-    async (projectId: string) => {
-      const id = projectId.trim();
-      if (!id) return;
-      try {
-        const row = await getProjectById(id);
-        if (!row) {
-          toast.warn('项目不存在或已删除');
-          return;
-        }
-        const done = row.status === 'done' || row.status === 'completed';
-        await updateProject(id, { status: done ? 'todo' : 'done' });
-        await load.reload();
-      } catch (e) {
-        toast.error(toUserMessage(e, '更新项目失败'));
-      }
-    },
-    [load],
   );
 
   const onBack = useCallback(() => {
@@ -346,9 +484,17 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     openNode,
     openCreateCurrentMonth,
     openCreateProject,
+    openAssignWeekFromMonth,
+    closeAssignWeekFromMonth,
+    confirmAssignWeekFromMonth,
+    openCreateProjectForWeekGoal,
+    assignWeekKey,
+    monthAcceptance,
+    monthAssignLineageLayers,
+    assignTakenParentIds,
+    assignBusy,
     openTaskOrProject,
     openProject,
-    toggleMountedProject,
     commitWeekCenter: load.commitWeekCenter,
     onBack,
     onStationRef,

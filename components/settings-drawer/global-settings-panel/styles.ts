@@ -49,6 +49,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rowTitle: { fontSize: 14, fontWeight: '700' },
+  rowHint: { fontSize: 11, fontWeight: '500', marginTop: 3, lineHeight: 15 },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,5 +1,7 @@
-/** 财务 Tab 顶栏（7.C.1） */
+/** 财务 Tab 顶栏（7.C.1）— 复盘同款 PageDateTitle */
+import { AgentHeaderEntry } from '@/components/assistant';
 import { InboxSourceDot } from '@/components/ui/inbox-source-dot';
+import { PageDateTitle } from '@/components/ui/page-date-title';
 import { acknowledgeInboxSources } from '@/hooks/bridges/repositories/notifications/notification-inbox';
 import { toast } from '@/lib/app-feedback';
 import { styles } from '@/screens/finance/finance-screen.styles';
@@ -18,6 +20,7 @@ export type FinanceScreenHeaderProps = {
   serifFont?: string;
   ink2: string;
   headerDateLabel: string;
+  headerWeekdayLabel: string;
   headerSubLabel: string;
   financeReminderLine: string | null | undefined;
   hasFinanceHomeUnread: boolean;
@@ -37,13 +40,14 @@ export function FinanceScreenHeader(p: FinanceScreenHeaderProps) {
         },
       ]}
       collapsable={false}>
-      <View style={styles.headerInnerFold}>
-        <View style={styles.headerFoldText}>
-          <Text
-            style={[styles.headerTitleFold, { color: p.text, fontFamily: p.serifFont }]}
-            numberOfLines={1}>
-            {p.headerDateLabel}
-          </Text>
+      <PageDateTitle
+        dateLabel={p.headerDateLabel}
+        weekdayLabel={p.headerWeekdayLabel}
+        ink={p.text}
+        muted={p.subtle}
+        serifFontFamily={p.serifFont}
+        style={{ marginHorizontal: 2 }}
+        sub={
           <Pressable
             onPress={() => {
               if (p.financeReminderLine) {
@@ -72,36 +76,46 @@ export function FinanceScreenHeader(p: FinanceScreenHeaderProps) {
               style={{ position: 'relative', top: 0, right: 0, marginLeft: 6 }}
             />
           </Pressable>
-        </View>
-        <View style={styles.headerFoldActions}>
-          <Pressable
-            onPress={() => router.push('/finance-calendar')}
-            style={({ pressed }) => [
-              styles.foldIconBtn,
-              { borderColor: p.outlineVariant, backgroundColor: p.surface },
-              pressed && { opacity: 0.85, transform: [{ scale: 0.94 }] },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="财务日历">
-            <MaterialIcons name="calendar-today" size={16} color={p.ink2} />
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              p.markPageDirty();
-              void p.reloadPage();
-              toast.success('已同步');
-            }}
-            style={({ pressed }) => [
-              styles.foldIconBtn,
-              { borderColor: p.outlineVariant, backgroundColor: p.surface },
-              pressed && { opacity: 0.85, transform: [{ scale: 0.94 }] },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="同步">
-            <MaterialIcons name="sync" size={16} color={p.ink2} />
-          </Pressable>
-        </View>
-      </View>
+        }
+        trailing={
+          <>
+            <AgentHeaderEntry
+              color={p.ink2}
+              size={16}
+              style={[
+                styles.foldIconBtn,
+                { borderColor: p.outlineVariant, backgroundColor: p.surface },
+              ]}
+            />
+            <Pressable
+              onPress={() => router.push('/finance-calendar')}
+              style={({ pressed }) => [
+                styles.foldIconBtn,
+                { borderColor: p.outlineVariant, backgroundColor: p.surface },
+                pressed && { opacity: 0.85, transform: [{ scale: 0.94 }] },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="财务日历">
+              <MaterialIcons name="calendar-today" size={16} color={p.ink2} />
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                p.markPageDirty();
+                void p.reloadPage();
+                toast.success('已同步');
+              }}
+              style={({ pressed }) => [
+                styles.foldIconBtn,
+                { borderColor: p.outlineVariant, backgroundColor: p.surface },
+                pressed && { opacity: 0.85, transform: [{ scale: 0.94 }] },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="同步">
+              <MaterialIcons name="sync" size={16} color={p.ink2} />
+            </Pressable>
+          </>
+        }
+      />
     </View>
   );
 }

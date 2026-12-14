@@ -1,11 +1,12 @@
 /**
- * 我的页 · 身份头（1.E.1）：头像呼吸环、昵称、资料进度、编辑入口。纯展示。
+ * 我的页 · 身份头（1.E.1）：头像呼吸环、昵称、资料进度、编辑入口；
+ * 可与身体资料栏合并为一卡（children 接在头像行下方）。纯展示。
  */
 import { AppIcon } from '@/components/ui/app-icon';
 import { getMinTouchTarget } from '@/constants/design-tokens';
 import { foldFonts } from '@/constants/review-fold-theme';
 import { useWeatherAwareFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 const MIN_TOUCH = getMinTouchTarget(Platform.OS);
@@ -84,6 +85,8 @@ export type ProfileHeroPaneProps = {
   animate: boolean;
   toolBtnBg?: string;
   onEdit: () => void;
+  /** 合并进本卡的下半区（如身体资料） */
+  children?: ReactNode;
 };
 
 export function ProfileHeroPane({
@@ -96,11 +99,14 @@ export function ProfileHeroPane({
   animate,
   toolBtnBg,
   onEdit,
+  children,
 }: ProfileHeroPaneProps) {
   const { fold, isDark } = useWeatherAwareFoldTheme();
   const idleBg = toolBtnBg ?? (isDark ? fold.cardSoft : 'rgba(255,252,245,0.62)');
-  return (
-    <View style={styles.hero}>
+  const hasBody = children != null;
+
+  const heroRow = (
+    <View style={[styles.hero, hasBody && styles.heroInCard]}>
       <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="编辑资料">
         <BreathingAvatar
           label={monogramFromName(hasRealName ? displayName : '我')}
@@ -142,15 +148,45 @@ export function ProfileHeroPane({
       </Pressable>
     </View>
   );
+
+  if (!hasBody) return heroRow;
+
+  return (
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: fold.card,
+          borderColor: fold.line,
+        },
+      ]}>
+      {heroRow}
+      <View style={[styles.divider, { backgroundColor: fold.line }]} />
+      {children}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  card: {
+    borderRadius: 19,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 11,
+  },
   hero: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
     paddingVertical: 4,
     paddingHorizontal: 2,
+  },
+  heroInCard: {
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 10,
   },
   avatarWrap: {
     width: 50,

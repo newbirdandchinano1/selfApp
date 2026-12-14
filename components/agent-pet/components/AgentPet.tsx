@@ -15,6 +15,7 @@ import type {
   AgentPetRenderEngine,
 } from '@/components/agent-pet/types/agentPet.types';
 import { glassTabBarContentInset } from '@/components/recipe/recipe-glass-tab-bar';
+import { useAgentPetEnabledSetting } from '@/hooks/assistant/use-agent-pet-enabled';
 import { subscribeAgentPetEvents } from '@/hooks/bridges/assistant/agent-pet-events';
 import { subscribeGlobalAssistant } from '@/hooks/bridges/assistant/host-controller';
 import { createThinkingState } from '@/lib/assistant/agent-thinking-status';
@@ -65,6 +66,7 @@ export function AgentPet({
   const pathname = usePathname();
   const segments = useSegments();
   const router = useRouter();
+  const { enabled: petEnabled } = useAgentPetEnabledSetting();
   const pet = useAgentPet();
   const { hidePet, showPet, peeked } = pet;
   const anim = useAgentPetAnimation(pet.visualState);
@@ -77,7 +79,7 @@ export function AgentPet({
     [hidePet, showPet],
   );
   const position = useAgentPetPosition({
-    enabled: !pet.menuOpen,
+    enabled: petEnabled && !pet.menuOpen,
     bottomReserve,
     peeked,
     onPeekChange,
@@ -171,7 +173,7 @@ export function AgentPet({
     });
   }, []);
 
-  if (!onTabPrimary) return null;
+  if (!petEnabled || !onTabPrimary) return null;
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.host]}>

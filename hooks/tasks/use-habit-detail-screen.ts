@@ -432,6 +432,29 @@ export function useHabitDetailScreen(): HabitDetailScreenModel {
     logicalTodayYmd,
   });
 
+  /** 总完成天数：历史达标日合计（含今天，不含未来） */
+  const totalCompletedDays = React.useMemo(() => {
+    let metDays = 0;
+    for (const [ymd, count] of Object.entries(checkIns)) {
+      if (ymd > logicalTodayYmd) continue;
+      const hasDayRecord =
+        habitKind === 'break' ? Object.prototype.hasOwnProperty.call(checkIns, ymd) : undefined;
+      if (
+        isHabitDayGoalMet({
+          kind: habitKind,
+          todayCount: count,
+          dailyGoal,
+          hasDayRecord,
+          ymd: habitKind === 'break' ? ymd : undefined,
+          logicalTodayYmd,
+        })
+      ) {
+        metDays += 1;
+      }
+    }
+    return metDays;
+  }, [checkIns, dailyGoal, habitKind, logicalTodayYmd]);
+
   const recentRows = React.useMemo(() => {
     const limit = recentExpanded ? 12 : 3;
     return checkInMeta
@@ -845,6 +868,7 @@ export function useHabitDetailScreen(): HabitDetailScreenModel {
     taskRepeatPeriod,
     tf,
     todayDone,
+    totalCompletedDays,
     wrapLoad,
   };
 }

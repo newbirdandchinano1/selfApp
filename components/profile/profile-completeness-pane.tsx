@@ -22,6 +22,8 @@ export type ProfileCompletenessPaneProps = {
   completenessPercent: number;
   animate: boolean;
   onEdit: (tab?: string) => void;
+  /** 嵌入身体与资料卡时不包外层卡片边框 */
+  embedded?: boolean;
 };
 
 export function ProfileCompletenessPane({
@@ -31,6 +33,7 @@ export function ProfileCompletenessPane({
   completenessPercent,
   animate,
   onEdit,
+  embedded = false,
 }: ProfileCompletenessPaneProps) {
   const { fold } = useWeatherAwareFoldTheme();
   if (fillChips.length === 0 || completenessPercent >= 100) return null;
@@ -40,8 +43,8 @@ export function ProfileCompletenessPane({
     borderColor: fold.line,
   } as const;
 
-  return (
-    <View style={[styles.card, cardSurface]}>
+  const body = (
+    <>
       <View style={styles.rowBetween}>
         <Text style={[styles.cardTitle, { color: fold.ink2 }]}>资料待完善</Text>
         <Text style={[styles.cardHint, { color: fold.faint }]}>补全后 AI 建议更准</Text>
@@ -114,8 +117,14 @@ export function ProfileCompletenessPane({
           ]}
         />
       </View>
-    </View>
+    </>
   );
+
+  if (embedded) {
+    return <View>{body}</View>;
+  }
+
+  return <View style={[styles.card, cardSurface]}>{body}</View>;
 }
 
 const styles = StyleSheet.create({

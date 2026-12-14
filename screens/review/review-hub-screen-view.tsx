@@ -1,18 +1,20 @@
-import { FoldCard, FoldIconButton, FoldPillButton, FoldSegment } from '@/components/review/fold-ui';
-import { FoldDailyJournal } from '@/components/review/fold-daily-journal';
+import { AgentHeaderEntry } from '@/components/assistant';
+import { FoldDateTitle } from '@/components/review/fold-daily-overview-parts';
+import { FoldDailyDayStrip } from '@/components/review/fold-daily-journal';
+import { FoldIconButton, FoldPillButton, FoldSegment } from '@/components/review/fold-ui';
 import { ReviewPeriodInsightsSheet } from '@/components/review/review-ai-p2-sheets';
 import { ReviewJournalScreen } from '@/components/review/review-journal-screen';
-import { ReviewListSkeleton } from '@/components/skeletons/review';
-import { Typography } from '@/constants/design-tokens';
+import { useFoldMotionGate } from '@/hooks/fold-motion';
+import type { ReviewHubDailyDateTitle } from '@/hooks/review/review-hub-derived';
 import type { ReviewHubScreenModel } from '@/hooks/review/use-review-hub-screen';
 import { useWeatherAwareFoldTheme as useFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
+import { Spacing } from '@/constants/design-tokens';
 import { reviewContentMaxWidth } from '@/lib/review/review-layout';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import {
   Animated,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -20,6 +22,17 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { styles } from './review-hub-screen.styles';
+
+function HubHeaderTools({ onTemplate, onMore }: { onTemplate: () => void; onMore: () => void }) {
+  const { fold } = useFoldTheme();
+  return (
+    <View style={styles.brandTools}>
+      <AgentHeaderEntry color={fold.ink2} size={17} style={styles.agentEntryBtn} />
+      <FoldPillButton label="模板" icon="grid-view" onPress={onTemplate} accessibilityLabel="编辑复盘标题与栏目" />
+      <FoldIconButton icon="more-horiz" onPress={onMore} accessibilityLabel="更多：复盘日历与设置" variant="soft" />
+    </View>
+  );
+}
 
 function HubBrand({
   dateLabel,
@@ -56,11 +69,29 @@ function HubBrand({
           ) : null}
         </View>
       </View>
-      <View style={styles.brandTools}>
-        <FoldPillButton label="模板" icon="grid-view" onPress={onTemplate} accessibilityLabel="编辑复盘标题与栏目" />
-        <FoldIconButton icon="more-horiz" onPress={onMore} accessibilityLabel="更多：复盘日历与设置" variant="soft" />
-      </View>
+      <HubHeaderTools onTemplate={onTemplate} onMore={onMore} />
     </View>
+  );
+}
+
+/** 日 tab：日期标题放顶部，去掉折页品牌头；右侧仍保留模板 / 更多。 */
+function HubDailyHeader({
+  title,
+  onTemplate,
+  onMore,
+}: {
+  title: ReviewHubDailyDateTitle;
+  onTemplate: () => void;
+  onMore: () => void;
+}) {
+  return (
+    <FoldDateTitle
+      dateLabel={title.dateLabel}
+      weekdayLabel={title.weekdayLabel}
+      subLabel={title.subLabel}
+      saveLabel="本地优先"
+      trailing={<HubHeaderTools onTemplate={onTemplate} onMore={onMore} />}
+    />
   );
 }
 
@@ -172,12 +203,15 @@ function MoreMenu({
 
 export function ReviewHubScreenView({ model }: { model: ReviewHubScreenModel }) {
   const insets = useSafeAreaInsets();
-  const { palette, pageBackground } = useFoldTheme();
+  const { pageBackground } = useFoldTheme();
+  const { animate } = useFoldMotionGate();
   const { width } = useWindowDimensions();
   const contentMaxWidth = reviewContentMaxWidth(width);
-  const moreTop = insets.top + 50;
+  const moreTop = insets.top + (model.scope === 'daily' ? 72 : 50);
   const moreRight =
-    contentMaxWidth != null ? Math.max(16, (width - contentMaxWidth) / 2 + 16) : 16;
+    contentMaxWidth != null
+      ? Math.max(Spacing.md, (width - contentMaxWidth) / 2 + Spacing.md)
+      : Spacing.md;
 
   return (
     <SafeAreaView
@@ -185,12 +219,20 @@ export function ReviewHubScreenView({ model }: { model: ReviewHubScreenModel }) 
       edges={['left', 'right']}>
       <View style={[styles.header, { paddingTop: insets.top + 4 }]}>
         <View style={[styles.headerInner, contentMaxWidth != null ? { maxWidth: contentMaxWidth } : null]}>
-          <HubBrand
-            dateLabel={model.headerDateLabel}
-            weeklyHint={model.weeklyHint}
-            onTemplate={model.openTemplate}
-            onMore={model.openHeaderMore}
-          />
+          {model.scope === 'daily' ? (
+            <HubDailyHeader
+              title={model.dailyDateTitle}
+              onTemplate={model.openTemplate}
+              onMore={model.openHeaderMore}
+            />
+          ) : (
+            <HubBrand
+              dateLabel={model.headerDateLabel}
+              weeklyHint={model.weeklyHint}
+              onTemplate={model.openTemplate}
+              onMore={model.openHeaderMore}
+            />
+          )}
 
           <FoldSegment
             options={model.scopeOptions}
@@ -203,36 +245,33 @@ export function ReviewHubScreenView({ model }: { model: ReviewHubScreenModel }) 
 
       <View style={[styles.body, contentMaxWidth != null ? { maxWidth: contentMaxWidth } : null]}>
         {model.scope === 'daily' ? (
-          model.loading && model.entries.length === 0 ? (
-            <ReviewListSkeleton />
-          ) : model.dailyTemplate.length === 0 && model.entries.length === 0 ? (
-            <ScrollView contentContainerStyle={styles.emptyWrap} refreshControl={model.refreshControl}>
-              <FoldCard tone="muted" style={styles.emptyCard}>
-                <Text style={[Typography.bodyStrong, { color: palette.ink }]} maxFontSizeMultiplier={1.35}>
-                  还没有日刊
-                </Text>
-                <Text style={[Typography.body, { color: palette.muted, lineHeight: 20 }]} maxFontSizeMultiplier={1.35}>
-                  请先在右上角「模板」里设置日复盘维度，再回来写今天。
-                </Text>
-              </FoldCard>
-            </ScrollView>
-          ) : (
-            <FoldDailyJournal
-              entries={model.entries}
-              template={model.dailyTemplate}
-              todayYmd={model.todayYmd}
-              yesterdayYmd={model.yesterdayYmd}
-              filledCount={model.filledCount}
-              totalCount={model.totalCount}
-              streak={model.streak}
-              configuredDow={model.configuredDow}
-              reviewCycleEndYmd={model.reviewCycleEndYmd}
-              lastSyncLabel={model.lastSyncLabel}
-              weekNumber={model.weekNumber}
-              onOpenDay={model.openDay}
-              refreshControl={model.refreshControl}
-            />
-          )
+          <View style={styles.dailyBody}>
+            {model.dailyEntries.length > 0 ? (
+              <View style={styles.dayStripWrap}>
+                <FoldDailyDayStrip
+                  entries={model.dailyEntries}
+                  todayYmd={model.todayYmd}
+                  selectedYmd={model.dailyYmd}
+                  reviewCycleEndYmd={model.reviewCycleEndYmd}
+                  configuredDow={model.configuredDow}
+                  onSelectDay={model.onDailyYmdChange}
+                  animate={animate}
+                />
+              </View>
+            ) : null}
+            <View style={styles.dailyJournal}>
+              <ReviewJournalScreen
+                scope="daily"
+                ymd={model.dailyYmd}
+                onYmdChange={model.onDailyYmdChange}
+                pageApiKey={model.pageApiKey}
+                refreshControl={model.refreshControl}
+                onRegisterReload={model.registerDailyReload}
+                onSwitchToWeekly={model.switchToWeekly}
+                embedded
+              />
+            </View>
+          </View>
         ) : model.scope === 'weekly' ? (
           <ReviewJournalScreen
             scope="weekly"

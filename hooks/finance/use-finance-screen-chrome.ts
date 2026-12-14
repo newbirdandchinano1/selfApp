@@ -9,6 +9,7 @@ import { useHomeSkeletonReveal } from '@/hooks/use-home-skeleton-reveal';
 import { useNotificationSourceBadges } from '@/hooks/use-notification-source-badges';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
 import type { FinanceAnomalyHintItem } from '@/lib/assistant/ai-types';
+import { formatPageDateParts } from '@/lib/datetime';
 import { formatCurrencyWithDecimals as formatCurrencyWithDecimalsShared } from '@/lib/money';
 import { addDaysToLogicalYmd } from '@/lib/tasks/tasks-logical-day';
 import { useRouter } from 'expo-router';
@@ -98,7 +99,7 @@ export function useFinanceScreenChrome(deps: UseFinanceScreenChromeDeps) {
     () => addDaysToLogicalYmd(calendarTodayYmd, -1),
     [calendarTodayYmd],
   );
-  const headerDateLabel = `${today.getMonth() + 1}月${today.getDate()}日 · ${weekdayCn[today.getDay()]}`;
+  const { dateLabel: headerDateLabel, weekdayLabel: headerWeekdayLabel } = formatPageDateParts(today);
   const calendarMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const daysToMonthEnd = Math.max(0, calendarMonthEnd - today.getDate());
   const monthCountdownLabel =
@@ -184,6 +185,7 @@ export function useFinanceScreenChrome(deps: UseFinanceScreenChromeDeps) {
     foldAnimate,
     formatCurrencyWithDecimals,
     headerDateLabel,
+    headerWeekdayLabel,
     headerScrim,
     headerSubLabel,
     insets,

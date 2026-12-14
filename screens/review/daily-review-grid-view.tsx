@@ -4,17 +4,15 @@ import {
   FoldBoundaryBanner,
   FoldDateTitle,
   FoldDayAppBar,
-  FoldDayMetaStrip,
   FoldDimensionGrid,
   FoldProgressCard,
   FoldTodayDataCard,
 } from '@/components/review/fold-daily-overview-parts';
-import { FoldCard, FoldSectionHeader } from '@/components/review/fold-ui';
+import { FoldCard, FoldSectionHeader, useFoldTheme } from '@/components/review/fold-ui';
 import { ReviewAiAnalysisScreen } from '@/components/review/review-ai-analysis-screen';
 import { ReviewOutlineSheet } from '@/components/review/review-ai-p1-sheets';
 import { ReviewGridSkeleton } from '@/components/skeletons/review';
 import { Typography } from '@/constants/design-tokens';
-import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 import type { DailyReviewGridModel } from '@/hooks/review/use-daily-review-grid';
 import { reviewDayFactsIsEmpty } from '@/hooks/bridges/review-day-facts';
@@ -26,6 +24,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type DailyReviewGridViewProps = DailyReviewGridModel & {
   refreshControl?: React.ReactElement<RefreshControlProps>;
+  /** Hub 一级页内嵌：不渲染独立顶栏 */
+  embedded?: boolean;
 };
 
 export function DailyReviewGridView({
@@ -41,8 +41,6 @@ export function DailyReviewGridView({
   meta,
   dailyTemplate,
   facts,
-  dailyReminderEnabled,
-  dailyReminderTimeLabel,
   highlightDimensionId,
   skipped,
   canEdit,
@@ -55,7 +53,6 @@ export function DailyReviewGridView({
   weekNo,
   weekStartYmd,
   ymd,
-  todayYmd,
   aiPeriodLabel,
   dailyEntries,
   goBack,
@@ -64,10 +61,7 @@ export function DailyReviewGridView({
   outlineBusy,
   outlineError,
   outlineData,
-  setMetaPatch,
-  navigateDay,
   openDimension,
-  openReminderSettings,
   insertFacts,
   persistAiText,
   openAiAnalysis,
@@ -80,9 +74,12 @@ export function DailyReviewGridView({
   closeOutlineSheet,
   onCloseAi,
   refreshControl,
+  embedded = false,
 }: DailyReviewGridViewProps) {
   const insets = useSafeAreaInsets();
-  const { palette } = useFoldTheme();
+  const { palette, pageBackground, atmosphereActive } = useFoldTheme();
+  /** 氛围开启时透出天气层，内容靠各 FoldCard 米白/玻璃面分割，勿铺整页纸底 */
+  const rootBg = atmosphereActive ? pageBackground : palette.paper;
 
   if (invalidYmd) {
     return (
@@ -98,26 +95,31 @@ export function DailyReviewGridView({
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.paper }]}>
-      <FoldDayAppBar
-        title="日复盘"
-        subtitle={appbarSub}
-        onBack={goBack}
-        onMore={openMore}
-        topInset={insets.top}
-      />
+    <View style={[styles.root, { backgroundColor: rootBg }]}>
+      {!embedded ? (
+        <FoldDayAppBar
+          title="日复盘"
+          subtitle={appbarSub}
+          onBack={goBack}
+          onMore={openMore}
+          topInset={insets.top}
+        />
+      ) : null}
 
       <ScrollView
         refreshControl={refreshControl}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 56 }]}>
-        <FoldDateTitle
-          dateLabel={dateLabel}
-          weekdayLabel={weekdayLabel}
-          subLabel={subLabel}
-          saveLabel={saving ? '保存中' : savedAt ? '已自动保存' : '本地优先'}
-        />
+        {/* Hub 内嵌时日期标题已抬到顶栏，避免与 HubDailyHeader 重复 */}
+        {!embedded ? (
+          <FoldDateTitle
+            dateLabel={dateLabel}
+            weekdayLabel={weekdayLabel}
+            subLabel={subLabel}
+            saveLabel={saving ? '保存中' : savedAt ? '已自动保存' : '本地优先'}
+          />
+        ) : null}
 
         {skipped ? (
           <FoldBoundaryBanner
@@ -141,18 +143,6 @@ export function DailyReviewGridView({
           weekFilled={weekFilled}
           weekTotal={Math.max(weekTotal, 1)}
           streak={streak}
-        />
-
-        <FoldDayMetaStrip
-          meta={meta}
-          canEdit={canEdit}
-          onMetaChange={setMetaPatch}
-          reminderEnabled={dailyReminderEnabled}
-          reminderTimeLabel={dailyReminderTimeLabel}
-          onOpenReminderSettings={openReminderSettings}
-          onPrevDay={() => navigateDay(-1)}
-          onNextDay={() => navigateDay(1)}
-          canGoNext={ymd < todayYmd}
         />
 
         {!skipped && facts ? (

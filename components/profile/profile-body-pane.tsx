@@ -1,13 +1,17 @@
 /**
- * 我的页 · 身体与档案（1.E.1）：体征网格、体重柱图、档案摘要。纯展示。
+ * 我的页 · 身体与资料（1.E.1）：体征网格、体重柱图，并与资料待完善合并为一卡。纯展示。
  */
 import { AppIcon } from '@/components/ui/app-icon';
+import {
+  ProfileCompletenessPane,
+  type ProfileCompletenessChip,
+  type ProfileCompletenessPaneProps,
+} from '@/components/profile/profile-completeness-pane';
 import { foldFonts } from '@/constants/review-fold-theme';
 import { FOLD_MOTION_EASE } from '@/hooks/fold-motion';
 import React, { useEffect, useRef } from 'react';
 import {
   Animated,
-  Easing,
   Pressable,
   StyleSheet,
   Text,
@@ -103,15 +107,15 @@ export type ProfileBodyPaneProps = {
   animate: boolean;
   onEditBody: () => void;
   onOpenWeightComment: () => void;
-  onEditBasic: () => void;
-  archive: {
-    goal?: string | null;
-    lifestyle?: string | null;
-    workoutDaysLabel?: string | null;
-    personaFilled?: boolean;
-    personaCharCount?: number;
-    dietaryEmpty?: boolean;
-    dietarySummary?: string | null;
+  /** 嵌入身份头卡时不包外层分区标题与卡片边框 */
+  embedded?: boolean;
+  /** 资料待完善；有未填项时内嵌到本区下半 */
+  completeness?: {
+    fillChips: ProfileCompletenessChip[];
+    completenessNudge: ProfileCompletenessPaneProps['completenessNudge'];
+    primaryNudgeChip?: string | null;
+    completenessPercent: number;
+    onEdit: (tab?: string) => void;
   } | null;
 };
 
@@ -127,8 +131,8 @@ export function ProfileBodyPane({
   animate,
   onEditBody,
   onOpenWeightComment,
-  onEditBasic,
-  archive,
+  embedded = false,
+  completeness,
 }: ProfileBodyPaneProps) {
   const { fold } = useFoldTheme();
   const cardSurface = {
@@ -136,23 +140,18 @@ export function ProfileBodyPane({
     borderColor: fold.line,
   } as const;
 
-  const archiveGoal = archive?.goal && archive.goal !== '无' ? archive.goal : '未设置';
+  const showCompleteness =
+    completeness != null &&
+    completeness.fillChips.some((c) => !c.filled) &&
+    completeness.completenessPercent < 100;
 
-  return (
+  const bodyBlock = (
     <>
-      <View style={styles.sectionHead}>
-        <Text style={[styles.sectionKicker, { color: fold.muted }]}>身体与档案</Text>
-        <Text style={[styles.sectionHint, { color: fold.faint }]}>体征与画像，按需完善</Text>
-      </View>
       <Pressable
         onPress={onEditBody}
         accessibilityRole="button"
         accessibilityLabel="身体数据，进入体征"
-        style={({ pressed }) => [
-          styles.card,
-          cardSurface,
-          { opacity: pressed ? 0.94 : 1 },
-        ]}>
+        style={({ pressed }) => [{ opacity: pressed ? 0.94 : 1 }]}>
         <View style={[styles.rowBetween, { marginBottom: 6 }]}>
           <Text style={[styles.cardTitle, { color: fold.ink2 }]}>身体数据</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -204,52 +203,35 @@ export function ProfileBodyPane({
           </Text>
         </View>
       </Pressable>
-      <Pressable
-        onPress={onEditBasic}
-        accessibilityRole="button"
-        accessibilityLabel="档案摘要，点击编辑资料"
-        style={({ pressed }) => [
-          styles.card,
-          cardSurface,
-          { opacity: pressed ? 0.94 : 1 },
-        ]}>
-        <View style={[styles.rowBetween, { marginBottom: 5 }]}>
-          <Text style={[styles.cardTitle, { color: fold.ink2 }]}>档案摘要</Text>
-          <Text style={[styles.cardHint, { color: fold.faint }]}>点击编辑资料 ›</Text>
-        </View>
-        <View style={styles.sumGrid}>
-          <View style={[styles.sumItem, { backgroundColor: fold.paper2 }]}>
-            <Text style={[styles.sumKey, { color: fold.ink2 }]}>目标</Text>
-            <Text style={[styles.sumVal, { color: fold.muted }]} numberOfLines={1}>
-              {archiveGoal}
-            </Text>
-          </View>
-          <View style={[styles.sumItem, { backgroundColor: fold.paper2 }]}>
-            <Text style={[styles.sumKey, { color: fold.ink2 }]}>生活习惯</Text>
-            <Text style={[styles.sumVal, { color: fold.muted }]} numberOfLines={1}>
-              {archive?.lifestyle ?? '未设置'}
-            </Text>
-          </View>
-          <View style={[styles.sumItem, { backgroundColor: fold.paper2 }]}>
-            <Text style={[styles.sumKey, { color: fold.ink2 }]}>健身日</Text>
-            <Text style={[styles.sumVal, { color: fold.muted }]} numberOfLines={1}>
-              {archive?.workoutDaysLabel ?? '未设置'}
-            </Text>
-          </View>
-          <View style={[styles.sumItem, { backgroundColor: fold.paper2 }]}>
-            <Text style={[styles.sumKey, { color: fold.ink2 }]}>人物画像</Text>
-            <Text style={[styles.sumVal, { color: fold.muted }]} numberOfLines={1}>
-              {archive?.personaFilled ? `已填写 · ${archive.personaCharCount} 字` : '未填写'}
-            </Text>
-          </View>
-        </View>
-        <View style={[styles.sumItem, { backgroundColor: fold.paper2, marginTop: 5 }]}>
-          <Text style={[styles.sumKey, { color: fold.ink2 }]}>饮食偏好</Text>
-          <Text style={[styles.sumVal, { color: fold.muted }]} numberOfLines={2}>
-            {archive?.dietaryEmpty ? '未设置' : archive?.dietarySummary ?? '未设置'}
-          </Text>
-        </View>
-      </Pressable>
+
+      {showCompleteness && completeness ? (
+        <>
+          <View style={[styles.divider, { backgroundColor: fold.line }]} />
+          <ProfileCompletenessPane
+            embedded
+            fillChips={completeness.fillChips}
+            completenessNudge={completeness.completenessNudge}
+            primaryNudgeChip={completeness.primaryNudgeChip}
+            completenessPercent={completeness.completenessPercent}
+            animate={animate}
+            onEdit={completeness.onEdit}
+          />
+        </>
+      ) : null}
+    </>
+  );
+
+  if (embedded) {
+    return <View>{bodyBlock}</View>;
+  }
+
+  return (
+    <>
+      <View style={styles.sectionHead}>
+        <Text style={[styles.sectionKicker, { color: fold.muted }]}>身体与资料</Text>
+        <Text style={[styles.sectionHint, { color: fold.faint }]}>体征与完善项，按需补充</Text>
+      </View>
+      <View style={[styles.card, cardSurface]}>{bodyBlock}</View>
     </>
   );
 }
@@ -346,19 +328,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   miniNoteText: { fontSize: 11, flex: 1 },
-  sumGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 5,
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 10,
   },
-  sumItem: {
-    width: '48%',
-    flexGrow: 1,
-    minWidth: '46%',
-    borderRadius: 9,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-  },
-  sumKey: { fontSize: 11, fontWeight: '700' },
-  sumVal: { fontSize: 11, marginTop: 2 },
 });

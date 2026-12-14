@@ -1,5 +1,6 @@
 /** 周复盘网格样式（1.F.1b）。 */
 import { foldFonts } from '@/components/review/fold-ui';
+import { Spacing } from '@/constants/design-tokens';
 import { StyleSheet, type TextStyle } from 'react-native';
 
 /** 等宽数字（统计/日期刻度）。 */
@@ -15,7 +16,7 @@ export const styles = StyleSheet.create({
   },
   page: {
     width: '100%',
-    paddingHorizontal: 16,
+    paddingHorizontal: Spacing.md,
     gap: 12,
   },
   weekHead: {

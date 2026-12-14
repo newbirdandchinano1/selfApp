@@ -466,7 +466,7 @@ export function FoldDimensionGrid({
                 <Pressable
                   onPress={() => onOpenDimension(dim.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${dim.title}，${filled ? '已填' : '待填'}，${canEdit ? '点击编辑' : '点击查看'}`}
+                  accessibilityLabel={`${dim.title}，${filled ? '已记录' : '未写'}，${canEdit ? '点击编辑' : '点击查看'}`}
                   style={({ pressed }) => [styles.dimPress, { opacity: pressed ? 0.9 : 1 }]}>
                   <View style={[styles.dimCard, { backgroundColor: fold.card, borderColor: fold.line }]}>
                     <View style={styles.dimHead}>
@@ -481,7 +481,7 @@ export function FoldDimensionGrid({
                           {dim.title}
                         </Text>
                       </View>
-                      <FoldTag tone={filled ? 'green' : 'gray'}>{filled ? '已填' : '待填'}</FoldTag>
+                      <FoldTag tone={filled ? 'green' : 'gray'}>{filled ? '已记录' : canEdit ? '待补' : '未写'}</FoldTag>
                     </View>
                     <Text
                       style={[styles.dimPreview, { color: fold.muted }]}

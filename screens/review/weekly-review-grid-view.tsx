@@ -108,7 +108,7 @@ export function WeeklyReviewGridView({
                 ) : canEdit ? (
                   <FoldTag tone="green">今天是复盘日</FoldTag>
                 ) : (
-                  <FoldTag tone="gray">未到复盘日 · 只读</FoldTag>
+                  <FoldTag tone="amber">素材积累中</FoldTag>
                 )}
               </View>
             </View>

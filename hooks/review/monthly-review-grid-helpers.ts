@@ -44,6 +44,21 @@ export function dailyFillLevel(fields: ReviewFieldValues): number {
   return 1;
 }
 
+/** 热力档位文案（与 dailyFillLevel 0～4 对齐，展示时合并为 4 档） */
+export function heatLevelLabel(level: number): string {
+  if (level <= 0) return '未记录';
+  if (level === 1) return '轻记录';
+  if (level <= 3) return '较完整';
+  return '完整复盘';
+}
+
+export const HEAT_LEGEND_STEPS = [
+  { level: 0, label: '未记录' },
+  { level: 1, label: '轻记录' },
+  { level: 2, label: '较完整' },
+  { level: 4, label: '完整' },
+] as const;
+
 export type MonthlyHeatCell = {
   key: string;
   ymd?: string;

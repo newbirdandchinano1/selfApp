@@ -65,4 +65,3 @@ export async function writeLifeRoadNodeDelete(
 ): Promise<Awaited<ReturnType<typeof deleteLifeRoadNode>>> {
   return deleteLifeRoadNode(id);
 }
-

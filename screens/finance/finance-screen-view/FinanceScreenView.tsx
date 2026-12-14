@@ -41,6 +41,7 @@ export function FinanceScreenView(m: FinanceScreenViewProps) {
           serifFont={m.ffFonts.serif}
           ink2={m.ff.ink2}
           headerDateLabel={m.headerDateLabel}
+          headerWeekdayLabel={m.headerWeekdayLabel}
           headerSubLabel={m.headerSubLabel}
           financeReminderLine={m.financeReminderLine}
           hasFinanceHomeUnread={m.sourceBadges.hasFinanceHomeUnread}

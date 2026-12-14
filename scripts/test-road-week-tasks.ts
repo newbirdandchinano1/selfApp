@@ -275,4 +275,35 @@ assert.equal(
   assert.equal(tree[0]!.goals[0]!.projects[0]!.tasks.length, 0);
 }
 
+// 已指派周目标但尚未挂载项目：本周推进仍应展示达标 → 周目标骨架
+{
+  const weekKey = '2026-12-07';
+  const monthExtra = JSON.stringify({
+    acceptance_criteria: [{ id: 'acc1', text: '月达标·方案评审', done: false, priority: 'p1' }],
+    week_goals: {
+      [weekKey]: [{ id: 'wg-bare', text: '本周先定范围', done: false, link_item_id: 'acc1' }],
+    },
+  });
+  const r = selectCurrentMonthWeekTasks({
+    monthGoalId: 'm1',
+    projects: [],
+    tasks: [],
+    now: new Date(2026, 11, 7),
+    monthExtraData: monthExtra,
+  });
+  assert.equal(r.tasks.length, 0);
+  assert.equal(r.mountedProjects.length, 0);
+  assert.equal(r.weekGoalShells.length, 1);
+  assert.equal(r.weekGoalShells[0]!.weekGoalName, '本周先定范围');
+  assert.equal(r.weekGoalShells[0]!.acceptanceText, '月达标·方案评审');
+  assert.equal(r.emptyReason, null);
+
+  const tree = groupRoadWeekTasksAsTree(r.tasks, r.mountedProjects, r.weekGoalShells);
+  assert.equal(tree.length, 1);
+  assert.equal(tree[0]!.acceptanceText, '月达标·方案评审');
+  assert.equal(tree[0]!.goals.length, 1);
+  assert.equal(tree[0]!.goals[0]!.weekGoalName, '本周先定范围');
+  assert.equal(tree[0]!.goals[0]!.projects.length, 0);
+}
+
 console.log('ok: road-week-tasks');

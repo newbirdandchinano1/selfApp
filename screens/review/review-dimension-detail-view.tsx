@@ -175,7 +175,13 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 <View style={styles.contextLeft}>
                   <View style={[styles.contextDot, { backgroundColor: canEdit ? fold.sage : fold.faint }]} />
                   <Text maxFontSizeMultiplier={1.3} style={[styles.contextText, { color: fold.muted }]}>
-                    {canEdit ? '可编辑 · 今日 · 自动保存已开启' : '只读 · 当前周期不可编辑'}
+                    {canEdit
+                      ? scope === 'weekly'
+                        ? '可写 · 自动保存（复盘日解锁 AI 定稿）'
+                        : '可编辑 · 自动保存已开启'
+                      : scope === 'weekly'
+                        ? '自动摘要 · 周日解锁手写'
+                        : '只读 · 当前周期不可编辑'}
                   </Text>
                 </View>
                 <Text maxFontSizeMultiplier={1.3} style={[styles.contextText, { color: fold.faint }]}>

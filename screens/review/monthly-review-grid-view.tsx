@@ -10,10 +10,12 @@ import { reportTabBarScroll } from '@/lib/tab-bar-auto-hide';
 import {
   formatMonthTitle,
   HEAT_COLS,
+  HEAT_LEGEND_STEPS,
+  heatLevelLabel,
 } from '@/hooks/review/monthly-review-grid-helpers';
 import { styles } from '@/screens/review/monthly-review-grid.styles';
 import { MaterialIcons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -41,10 +43,14 @@ export function MonthlyReviewGridView({
   fields,
   monthlyTemplate,
   heatCells,
+  heatDayByYmd,
   reviewedDays,
   completionRate,
   monthStreak,
   badgeText,
+  weeklyLinkedCount,
+  emptyDimensionIds,
+  importingRollup,
   aiText,
   aiPreview,
   aiReadable,
@@ -58,7 +64,9 @@ export function MonthlyReviewGridView({
   goCurrentMonth,
   goNextMonth,
   openDimension,
+  openDay,
   openTemplateSettings,
+  importEmptyFromWeekly,
   runAi,
   openPeriodInsights,
   retryPeriodInsights,
@@ -71,6 +79,24 @@ export function MonthlyReviewGridView({
   const { fold, pageBackground, atmosphereActive } = useFoldTheme();
   const { animate: motionOn } = useFoldMotionGate();
   const [aiExpanded, setAiExpanded] = useState(false);
+  const [selectedHeatYmd, setSelectedHeatYmd] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedHeatYmd(null);
+  }, [monthStartYmd]);
+
+  const selectedHeat = useMemo(() => {
+    if (!selectedHeatYmd) return null;
+    const known = heatDayByYmd[selectedHeatYmd];
+    if (known) return known;
+    const day = Number(selectedHeatYmd.slice(8, 10));
+    return {
+      ymd: selectedHeatYmd,
+      day: Number.isFinite(day) ? day : 0,
+      level: 0,
+      preview: '这天还没有日复盘，点此去写',
+    };
+  }, [heatDayByYmd, selectedHeatYmd]);
   /** 氛围开启时透出天气层，分页靠各 FoldCard 米白/玻璃面分割，勿铺整页纸底 */
   const scrollBg = atmosphereActive ? pageBackground : fold.paper;
 
@@ -179,44 +205,52 @@ export function MonthlyReviewGridView({
                 </Text>
               </View>
             </View>
-            <View style={styles.summaryStats}>
-              <View style={styles.summaryStat}>
-                <FoldCountUpText
-                  value={reviewedDays}
-                  animate={motionOn}
-                  delayMs={160}
-                  textStyle={[styles.summaryValue, { color: fold.pine }]}
-                />
-                <Text style={[styles.summaryLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-                  天已复盘
-                </Text>
+            {reviewedDays === 0 ? (
+              <Text style={[styles.summaryEmptyHint, { color: fold.muted }]} maxFontSizeMultiplier={1.3}>
+                {weeklyLinkedCount > 0
+                  ? `本月已有 ${weeklyLinkedCount} 篇周复盘可带入 · 热力会随日刊慢慢亮起来`
+                  : '从今天写一笔日刊，或先从周复盘带入素材，不必盯着 0%'}
+              </Text>
+            ) : (
+              <View style={styles.summaryStats}>
+                <View style={styles.summaryStat}>
+                  <FoldCountUpText
+                    value={reviewedDays}
+                    animate={motionOn}
+                    delayMs={160}
+                    textStyle={[styles.summaryValue, { color: fold.pine }]}
+                  />
+                  <Text style={[styles.summaryLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+                    天已复盘
+                  </Text>
+                </View>
+                <View style={[styles.summaryDivider, { backgroundColor: fold.line }]} />
+                <View style={styles.summaryStat}>
+                  <FoldCountUpText
+                    value={monthStreak}
+                    animate={motionOn}
+                    delayMs={240}
+                    textStyle={[styles.summaryValue, { color: fold.pine }]}
+                  />
+                  <Text style={[styles.summaryLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+                    个月连续
+                  </Text>
+                </View>
+                <View style={[styles.summaryDivider, { backgroundColor: fold.line }]} />
+                <View style={styles.summaryStat}>
+                  <FoldCountUpText
+                    value={completionRate}
+                    animate={motionOn}
+                    delayMs={320}
+                    formatter={n => `${Math.round(n)}%`}
+                    textStyle={[styles.summaryValue, { color: fold.pine }]}
+                  />
+                  <Text style={[styles.summaryLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+                    完成率
+                  </Text>
+                </View>
               </View>
-              <View style={[styles.summaryDivider, { backgroundColor: fold.line }]} />
-              <View style={styles.summaryStat}>
-                <FoldCountUpText
-                  value={monthStreak}
-                  animate={motionOn}
-                  delayMs={240}
-                  textStyle={[styles.summaryValue, { color: fold.pine }]}
-                />
-                <Text style={[styles.summaryLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-                  个月连续
-                </Text>
-              </View>
-              <View style={[styles.summaryDivider, { backgroundColor: fold.line }]} />
-              <View style={styles.summaryStat}>
-                <FoldCountUpText
-                  value={completionRate}
-                  animate={motionOn}
-                  delayMs={320}
-                  formatter={n => `${Math.round(n)}%`}
-                  textStyle={[styles.summaryValue, { color: fold.pine }]}
-                />
-                <Text style={[styles.summaryLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-                  完成率
-                </Text>
-              </View>
-            </View>
+            )}
           </FoldCard>
         </FoldRiseIn>
 
@@ -238,7 +272,7 @@ export function MonthlyReviewGridView({
                 {monthNumber}月记录热力
               </Text>
               <Text style={[styles.cardHint, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-                颜色越深，记录越完整
+                点格子看当日摘要
               </Text>
             </View>
             <View style={styles.heatBody}>
@@ -253,35 +287,46 @@ export function MonthlyReviewGridView({
                     duration={360}
                     fromY={8}>
                     <View style={[styles.heatRow, { gap: cellGap }]}>
-                      {row.map(cell => (
-                        <View
-                          key={cell.key}
-                          accessibilityLabel={
-                            cell.day != null
-                              ? `${monthNumber}月${cell.day}日，${cell.future ? '未来日期' : cell.level > 0 ? '已复盘' : '未复盘'}`
-                              : undefined
-                          }
-                          style={[
-                            styles.heatCell,
-                            {
-                              width: heatCellSize,
-                              height: heatCellSize,
-                              borderRadius: Math.max(2, Math.round(heatCellSize * 0.22)),
-                              backgroundColor:
-                                cell.level < 0
-                                  ? 'transparent'
-                                  : cell.future
-                                    ? atmosphereActive
-                                      ? fold.cardSoft
-                                      : fold.paper
-                                    : heatLevelColors[Math.max(0, Math.min(4, cell.level))],
-                              borderWidth: cell.today ? 1.5 : 0,
-                              borderColor: fold.pine,
-                              opacity: cell.future ? 0.55 : cell.level < 0 ? 0 : 1,
-                            },
-                          ]}
-                        />
-                      ))}
+                      {row.map(cell => {
+                        const selected = !!cell.ymd && cell.ymd === selectedHeatYmd;
+                        return (
+                          <Pressable
+                            key={cell.key}
+                            disabled={cell.level < 0 || !cell.ymd || cell.future}
+                            onPress={() => {
+                              if (!cell.ymd || cell.future) return;
+                              setSelectedHeatYmd(prev => (prev === cell.ymd ? null : cell.ymd!));
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                              cell.day != null
+                                ? `${monthNumber}月${cell.day}日，${
+                                    cell.future ? '未来日期' : heatLevelLabel(cell.level)
+                                  }`
+                                : undefined
+                            }
+                            style={[
+                              styles.heatCell,
+                              {
+                                width: heatCellSize,
+                                height: heatCellSize,
+                                borderRadius: Math.max(2, Math.round(heatCellSize * 0.22)),
+                                backgroundColor:
+                                  cell.level < 0
+                                    ? 'transparent'
+                                    : cell.future
+                                      ? atmosphereActive
+                                        ? fold.cardSoft
+                                        : fold.paper
+                                      : heatLevelColors[Math.max(0, Math.min(4, cell.level))],
+                                borderWidth: selected || cell.today ? 1.5 : 0,
+                                borderColor: selected ? fold.amber : fold.pine,
+                                opacity: cell.future ? 0.55 : cell.level < 0 ? 0 : 1,
+                              },
+                            ]}
+                          />
+                        );
+                      })}
                     </View>
                   </FoldRiseIn>
                 ))}
@@ -297,13 +342,82 @@ export function MonthlyReviewGridView({
                   </Text>
                 ))}
               </View>
+              <View style={styles.heatLegend}>
+                {HEAT_LEGEND_STEPS.map(step => (
+                  <View key={step.label} style={styles.heatLegendItem}>
+                    <View
+                      style={[
+                        styles.heatLegendSwatch,
+                        { backgroundColor: heatLevelColors[step.level] },
+                      ]}
+                    />
+                    <Text style={[styles.heatLegendText, { color: fold.muted }]} maxFontSizeMultiplier={1.1}>
+                      {step.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              {selectedHeat ? (
+                <Pressable
+                  onPress={() => openDay(selectedHeat.ymd)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${monthNumber}月${selectedHeat.day}日摘要，点击打开日复盘`}
+                  style={({ pressed }) => [
+                    styles.heatPreview,
+                    { borderColor: fold.line, backgroundColor: fold.cardSoft, opacity: pressed ? 0.88 : 1 },
+                  ]}>
+                  <View style={styles.heatPreviewTop}>
+                    <Text style={[styles.heatPreviewTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
+                      {monthNumber}月{selectedHeat.day}日 · {heatLevelLabel(selectedHeat.level)}
+                    </Text>
+                    <MaterialIcons name="chevron-right" size={16} color={fold.muted} />
+                  </View>
+                  <Text
+                    style={[styles.heatPreviewBody, { color: fold.muted }]}
+                    numberOfLines={2}
+                    maxFontSizeMultiplier={1.3}>
+                    {selectedHeat.preview}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           </FoldCard>
         </FoldRiseIn>
 
         <FoldRiseIn animate={motionOn} index={4} staggerMs={70} duration={420}>
           <View style={styles.dimensionSection}>
-            <FoldSectionHeader title="月度维度" hint="空栏已汇总本月各周复盘" />
+            <FoldSectionHeader
+              title="月度维度"
+              hint={
+                weeklyLinkedCount > 0
+                  ? `已关联 ${weeklyLinkedCount} 篇周复盘`
+                  : '空栏可从周复盘一键导入'
+              }
+            />
+            {canEdit && emptyDimensionIds.length > 0 && weeklyLinkedCount > 0 ? (
+              <Pressable
+                onPress={() => void importEmptyFromWeekly()}
+                disabled={importingRollup}
+                accessibilityRole="button"
+                accessibilityLabel="从本月周复盘一键导入空栏"
+                style={({ pressed }) => [
+                  styles.importBtn,
+                  {
+                    borderColor: fold.line,
+                    backgroundColor: fold.cardSoft,
+                    opacity: importingRollup ? 0.5 : pressed ? 0.8 : 1,
+                  },
+                ]}>
+                {importingRollup ? (
+                  <ActivityIndicator size="small" color={fold.pine} />
+                ) : (
+                  <MaterialIcons name="file-download" size={14} color={fold.pine} />
+                )}
+                <Text style={[styles.importBtnText, { color: fold.pine }]} maxFontSizeMultiplier={1.2}>
+                  一键带入本月周复盘空栏
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         </FoldRiseIn>
         {monthlyTemplate.length === 0 ? (
@@ -380,7 +494,9 @@ export function MonthlyReviewGridView({
               </Text>
             ) : (
               <Text style={[styles.aiHint, { color: fold.muted }]} maxFontSizeMultiplier={1.3}>
-                汇总本月各周复盘后，可生成一段对本月节奏的回看与建议。
+                {weeklyLinkedCount > 0
+                  ? `已关联 ${weeklyLinkedCount} 篇周复盘 · 点击生成月度洞察`
+                  : '先写满至少一篇周复盘并汇总到月栏，再生成月度洞察'}
               </Text>
             )}
 

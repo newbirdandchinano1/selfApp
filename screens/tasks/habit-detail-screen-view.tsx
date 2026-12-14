@@ -217,6 +217,7 @@ export function HabitDetailScreenView(m: HabitDetailScreenViewProps) {
     taskRepeatPeriod,
     tf,
     todayDone,
+    totalCompletedDays,
     wrapLoad,
   } = m;
 
@@ -343,6 +344,12 @@ return (
                   {monthStats.hit} / {daysInMonth}
                 </Text>
                 <Text style={[styles.hhstatLabel, { color: tf.faint }]}>本月达标</Text>
+              </View>
+              <View style={[styles.hhstat, { backgroundColor: isDark ? tf.paper2 : 'rgba(255,252,245,0.62)' }]}>
+                <Text style={[styles.hhstatNum, { color: '#4E6552', fontFamily: fonts.mono }]}>
+                  {totalCompletedDays}
+                </Text>
+                <Text style={[styles.hhstatLabel, { color: tf.faint }]}>总完成天数</Text>
               </View>
               <View style={[styles.hhstat, { backgroundColor: isDark ? tf.paper2 : 'rgba(255,252,245,0.62)' }]}>
                 <Text style={[styles.hhstatNum, { color: '#4E6552', fontFamily: fonts.mono }]}>

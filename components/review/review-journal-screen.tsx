@@ -20,6 +20,7 @@ type DailyProps = CommonProps & {
   onYmdChange: (ymd: string) => void;
   onRegisterReload?: (reload: () => Promise<void>) => void;
   onSwitchToWeekly?: () => void;
+  embedded?: boolean;
 };
 
 type WeeklyProps = CommonProps & {
@@ -46,6 +47,7 @@ export function ReviewJournalScreen(props: ReviewJournalScreenProps) {
         refreshControl={props.refreshControl}
         onRegisterReload={props.onRegisterReload}
         onSwitchToWeekly={props.onSwitchToWeekly}
+        embedded={props.embedded}
       />
     );
   }

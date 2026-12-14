@@ -56,6 +56,7 @@ export function normalizeDate(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
+/** 拼接日期文案：`3月26日 周四`（趋势 tip / 记录 sheet 等） */
 export function formatHeaderDate(d: Date) {
   return `${d.getMonth() + 1}月${d.getDate()}日 周${weekLabels[d.getDay()]}`;
 }

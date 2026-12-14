@@ -17,6 +17,7 @@ export {
   selectCurrentMonthWeekTasks as selectCurrentMonthWeekTasksWithPredicate,
   weekRangeFromAnchor,
   type ProjectWeekContext,
+  type RoadWeekGoalShell,
   type RoadWeekMountedProject,
   type RoadWeekTaskItem,
   type RoadWeekTaskTreeAcceptance,
@@ -29,6 +30,7 @@ export {
 
 export {
   collectMountedProjectsForWeek,
+  collectWeekGoalShellsForWeek,
   isMountedToWeekGoal,
   resolveCurrentMonthWeekSlot,
   resolveMonthWeekSlotForYmd,

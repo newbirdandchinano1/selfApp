@@ -39,7 +39,11 @@ import { mergeProgressCountersIntoExtraData, stampProgressCountersSinceYmd, vali
 import { mergePrerequisiteIdsIntoExtraData, validatePrerequisiteSelection } from '@/lib/repositories/projects/project-prerequisites';
 import { ensureProjectScheduleMetaForSave } from '@/lib/repositories/projects/project-schedule-save';
 import type { ProjectCategoryRow, ProjectRow } from '@/lib/repositories/projects/project.types';
-import { mergeRewardPointsIntoExtraData, normalizeRewardPoints } from '@/lib/reward-points';
+import {
+  DEFAULT_NEW_PROJECT_REWARD_POINTS,
+  mergeRewardPointsIntoExtraData,
+  normalizeRewardPoints,
+} from '@/lib/reward-points';
 import { dueDateFromScheduleMeta } from '@/lib/tasks/schedule-inherit';
 import { normalizeRouteParam } from '@/lib/tasks/schedule-picker-bridge';
 import { addProjectEntity, addProjectNameDuplicate, bindOwnerNoteImages, ensureOwnerNoteImagesRemote, loadHabitContexts, loadHabits, loadProjectCategories, loadProjects } from '@/hooks/tasks/add-project-entity-writes';
@@ -145,7 +149,7 @@ const routeWeekGoalId = React.useMemo(() => {
 const selectedMonthGoalId = routeMonthGoalId;
 const selectedWeekKey = routeWeekKey;
 const selectedWeekGoalId = routeWeekGoalId;
-const [rewardPointsText, setRewardPointsText] = React.useState('20');
+const [rewardPointsText, setRewardPointsText] = React.useState(String(DEFAULT_NEW_PROJECT_REWARD_POINTS));
 const [priority, setPriority] = React.useState<TaskPriorityKey>('urgent-not-important');
 const appliedRouteCategoryRef = React.useRef(false);
 const titleShake = React.useRef(new Animated.Value(0)).current;

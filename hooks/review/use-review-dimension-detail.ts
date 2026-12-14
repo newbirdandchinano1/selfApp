@@ -41,6 +41,7 @@ import { listReviewTemplate } from '@/lib/repositories/insights/review-template'
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import { getWeeklyReviewJournalByWeek } from '@/lib/repositories/insights/weekly-review-journal';
 import { fetchReviewCatalog, fetchReviewJournal, shouldFetchReviewFromApi } from '@/lib/review-page-api';
+import { canEditWeeklyDimension } from '@/hooks/review/weekly-draft';
 import {
   SCOPE_FALLBACK_TITLE,
   SCOPE_PAGE_KEY,
@@ -163,6 +164,7 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
     template,
     periodLabel,
     canEdit,
+    setCanEdit,
     fields,
     meta,
     setMeta,
@@ -184,6 +186,8 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
     applyToolbarAction,
     insertTimeIntoColumn,
   } = editor;
+
+  const weeklyFullEditRef = useRef(false);
 
   useEffect(() => {
     if (paramDimensionId) setDimensionId(paramDimensionId);
@@ -264,13 +268,17 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
               adjust_plans: row?.adjust_plans === 1,
               ai_coaching: row?.ai_coaching ?? null,
             };
+            weeklyFullEditRef.current = snapshot.canEditWeekly;
             applyLoadedState({
               tpl: weeklyTpl,
               models,
               payload: serializeWeeklyPersistPayload(fieldModelsToValues(models), weeklyMeta),
               title: weeklyTpl.find(d => d.id === activeDimId)?.title ?? fallbackTitle,
               label: snapshot.weekRangeLabel,
-              editable: snapshot.canEditWeekly,
+              editable: canEditWeeklyDimension({
+                canEditWeekly: snapshot.canEditWeekly,
+                dimensionId: activeDimId,
+              }),
               weeklyMeta,
             });
             return;
@@ -352,9 +360,17 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
       if (nextId === dimensionId || !periodYmd) return;
       flushPendingSave();
       setDimensionId(nextId);
+      if (scope === 'weekly') {
+        setCanEdit(
+          canEditWeeklyDimension({
+            canEditWeekly: weeklyFullEditRef.current,
+            dimensionId: nextId,
+          }),
+        );
+      }
       if (template.length > 0) focusDimension(nextId, template);
     },
-    [dimensionId, flushPendingSave, focusDimension, periodYmd, template],
+    [dimensionId, flushPendingSave, focusDimension, periodYmd, scope, setCanEdit, template],
   );
 
   const headerTitle = `${dimensionTitle || fallbackTitle} · ${scopeLabel(scope)}`;

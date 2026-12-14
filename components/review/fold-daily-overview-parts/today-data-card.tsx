@@ -1,4 +1,4 @@
-import { FoldCard, FoldIconButton, FoldTag, foldFonts } from '@/components/review/fold-ui';
+import { FoldCard, FoldIconButton, FoldTag, foldFonts, useFoldTheme } from '@/components/review/fold-ui';
 import { DAILY_REVIEW_MOOD_OPTIONS, DAILY_REVIEW_WEATHER_OPTIONS } from '@/components/review/daily-review-grid-parts';
 import { Typography } from '@/constants/design-tokens';
 import { type FoldSemanticPalette } from '@/constants/review-fold-theme';
@@ -9,7 +9,6 @@ import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFoldTheme } from '@/hooks/use-fold-theme';
 
 import { styles } from './styles';
 import { moneyText } from './helpers';

@@ -2,6 +2,10 @@ import { FoldPopIn, FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
 import { FoldCard, foldDimensionGlyph, useFoldTheme } from '@/components/review/fold-ui';
 import type { DailyEntry } from '@/hooks/review/review-utils';
 import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
+import {
+  isWeeklyAutoSummaryDimension,
+  isWeeklyDraftDimension,
+} from '@/hooks/review/weekly-draft';
 import type { ReviewFieldValues } from '@/lib/repositories/insights/review-journal-body';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -42,8 +46,8 @@ export type WeeklyReviewLockedViewProps = {
 };
 
 /**
- * 周复盘只读态（设计稿 12）：未到复盘日时的整页结构。
- * 只保留「为什么只读 → 什么时候能写 → 现在还能做什么」三步，其余内容全部收拢。
+ * 非复盘日：素材暂存台（不是全锁死）。
+ * 自动摘要健康/任务/财务；日常/缺陷/新想法可随时丢草稿，周日定稿。
  */
 export function WeeklyReviewLockedView({
   weekNo,
@@ -74,14 +78,14 @@ export function WeeklyReviewLockedView({
     return parts ? `${parts.month}/${parts.day}` : '';
   }, [reviewCycleEndYmd]);
 
-  const bannerTitle = configuredDow === null ? '请先设置每周复盘日' : `请在每${dowLabel}填写本周复盘`;
+  const bannerTitle = configuredDow === null ? '请先设置每周复盘日' : `素材暂存区 · ${dowLabel}定稿`;
 
   const bannerBody =
     configuredDow === null
-      ? '设定一个固定的复盘日；当天可填写并保存周维度，其余时间保持只读。'
+      ? '设定固定复盘日；平时可往日常/缺陷/新想法丢灵感，复盘日再正式生成周报。'
       : daysLeft != null && daysLeft > 0
-        ? `本周期为 ${weekRangeLabel} · 距离可编辑还有 ${daysLeft} 天`
-        : `本周期为 ${weekRangeLabel} · 复盘日已到，写入后即可保存`;
+        ? `${weekRangeLabel} · 还有 ${daysLeft} 天解锁 AI 周报与定稿`
+        : `${weekRangeLabel} · 复盘日已到，可正式定稿`;
 
   const dayChips = useMemo(
     () =>
@@ -115,11 +119,18 @@ export function WeeklyReviewLockedView({
           .map(col => reviewContentToPlainDisplay(fields[col.id] ?? '').replace(/\s+/g, ' ').trim())
           .filter(Boolean)
           .join(' · ');
+        const draftable = isWeeklyDraftDimension(dim.id);
+        const autoSummary = isWeeklyAutoSummaryDimension(dim.id);
+        const filled = !!preview;
         return {
           id: dim.id,
           title: dim.title,
           glyph: foldDimensionGlyph(dim.id),
           preview: preview || (dim.columns[0]?.placeholder ?? '还没有填写'),
+          draftable,
+          autoSummary,
+          filled,
+          badge: draftable ? (filled ? '草稿' : '可写草稿') : autoSummary ? '自动摘要' : '周日定稿',
         };
       }),
     [dimensions, fields],
@@ -136,7 +147,7 @@ export function WeeklyReviewLockedView({
       <FoldRiseIn animate={motionOn} index={0} duration={420} fromY={12}>
         <FoldCard style={styles.bannerCard}>
           <View style={[styles.bannerIcon, { backgroundColor: '#FFFFFF88' }]}>
-            <MaterialIcons name="lock-outline" size={18} color={palette.amberInk} />
+            <MaterialIcons name="edit-note" size={18} color={palette.amberInk} />
           </View>
           <View style={styles.bannerCopy}>
             <Text style={[styles.bannerTitle, { color: palette.amberInk }]} maxFontSizeMultiplier={1.3}>
@@ -159,7 +170,7 @@ export function WeeklyReviewLockedView({
           ) : (
             <View style={[styles.bannerChip, { backgroundColor: fold.amber2 }]}>
               <Text style={[styles.bannerChipText, { color: palette.amberInk }]} maxFontSizeMultiplier={1.2}>
-                {writableDate} 可写
+                {writableDate} 定稿
               </Text>
             </View>
           )}
@@ -169,19 +180,19 @@ export function WeeklyReviewLockedView({
       <FoldRiseIn animate={motionOn} index={1} staggerMs={70} duration={400}>
         <View style={styles.stripHead}>
           <Text style={[styles.stripLabel, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
-            本周期滚动 7 天
+            滚动 7 天
           </Text>
           <Text style={[styles.stripHint, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
-            日复盘仍可正常填写
+            圆点 = 日复盘已写
           </Text>
         </View>
       </FoldRiseIn>
       <View style={styles.dayStrip}>
         {dayChips.map((chip, index) => {
-          const isLocked = chip.isReviewDay;
-          const bg = chip.isToday ? fold.pineButton : isLocked ? fold.amber2 : fold.card;
-          const border = chip.isToday ? fold.pineButton : isLocked ? fold.amber : fold.line;
-          const color = chip.isToday ? fold.onPineButton : isLocked ? palette.amberInk : fold.ink2;
+          const isReview = chip.isReviewDay;
+          const bg = chip.isToday ? fold.pineButton : isReview ? fold.amber2 : fold.card;
+          const border = chip.isToday ? fold.pineButton : isReview ? fold.amber : fold.line;
+          const color = chip.isToday ? fold.onPineButton : isReview ? palette.amberInk : fold.ink2;
           return (
             <FoldPopIn
               key={chip.ymd}
@@ -194,7 +205,7 @@ export function WeeklyReviewLockedView({
                 onPress={() => onOpenDay(chip.ymd)}
                 accessibilityRole="button"
                 accessibilityLabel={`${chip.day}日 ${chip.weekday}${
-                  chip.isToday ? ' 今天' : isLocked ? ' 复盘日' : chip.filled ? ' 已复盘' : ' 未复盘'
+                  chip.isToday ? ' 今天' : isReview ? ' 复盘日' : chip.filled ? ' 已复盘' : ' 未复盘'
                 }`}
                 style={({ pressed }) => [
                   styles.dayChip,
@@ -208,11 +219,21 @@ export function WeeklyReviewLockedView({
                   maxFontSizeMultiplier={1.2}>
                   {chip.weekday}
                 </Text>
-                <Text
-                  style={[styles.dayChipNote, { color: chip.isToday ? fold.onPineButton : fold.faint }]}
-                  maxFontSizeMultiplier={1.15}>
-                  {chip.isToday ? '今天' : isLocked ? '复盘日' : chip.filled ? '已写' : '—'}
-                </Text>
+                <View
+                  style={[
+                    styles.dayDot,
+                    {
+                      backgroundColor: chip.isToday
+                        ? fold.onPineButton
+                        : chip.filled
+                          ? fold.sage
+                          : isReview
+                            ? fold.amber
+                            : fold.line2,
+                      opacity: chip.filled || chip.isToday || isReview ? 1 : 0.45,
+                    },
+                  ]}
+                />
               </Pressable>
             </FoldPopIn>
           );
@@ -222,18 +243,11 @@ export function WeeklyReviewLockedView({
       <FoldRiseIn animate={motionOn} index={2} staggerMs={70} duration={400}>
         <View style={styles.sectionHead}>
           <Text style={[styles.sectionTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
-            维度预览 · 只读
+            本周素材
           </Text>
-          <Pressable
-            onPress={() => onOpenDay(todayYmd)}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="可先填写每日复盘"
-            style={({ pressed }) => [{ opacity: pressed ? 0.6 : 1 }]}>
-            <Text style={[styles.sectionAction, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
-              可先填写每日复盘 ›
-            </Text>
-          </Pressable>
+          <Text style={[styles.sectionAction, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
+            草稿 · {dowLabel}解锁定稿
+          </Text>
         </View>
       </FoldRiseIn>
 
@@ -242,6 +256,7 @@ export function WeeklyReviewLockedView({
           <View key={`dim-row-${rowIndex}`} style={styles.dimRow}>
             {pair.map((dim, colIndex) => {
               const index = rowIndex * 2 + colIndex;
+              const accent = dim.draftable ? fold.amber : fold.muted;
               return (
                 <FoldRiseIn
                   key={dim.id}
@@ -254,12 +269,12 @@ export function WeeklyReviewLockedView({
                   <Pressable
                     onPress={() => onOpenDimension(dim.id)}
                     accessibilityRole="button"
-                    accessibilityLabel={`${dim.title}，只读，点击查看`}
+                    accessibilityLabel={`${dim.title}，${dim.badge}，点击${dim.draftable ? '写草稿' : '查看'}`}
                     style={({ pressed }) => [styles.dimPress, { opacity: pressed ? 0.9 : 1 }]}>
                     <FoldCard style={styles.dimCard} padded={false}>
                       <View style={styles.dimHead}>
                         <View style={styles.dimNameRow}>
-                          <Text style={[styles.dimGlyph, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+                          <Text style={[styles.dimGlyph, { color: accent }]} maxFontSizeMultiplier={1.2}>
                             {dim.glyph}
                           </Text>
                           <Text
@@ -269,8 +284,18 @@ export function WeeklyReviewLockedView({
                             {dim.title}
                           </Text>
                         </View>
-                        <MaterialIcons name="lock-outline" size={13} color={fold.faint} />
+                        {dim.draftable ? (
+                          <MaterialIcons name="edit" size={13} color={fold.amber} />
+                        ) : (
+                          <MaterialIcons name="lock-outline" size={12} color={fold.faint} />
+                        )}
                       </View>
+                      <Text
+                        style={[styles.dimBadge, { color: dim.draftable ? palette.amberInk : fold.faint }]}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.2}>
+                        {dim.badge}
+                      </Text>
                       <Text
                         style={[styles.dimPreview, { color: fold.muted }]}
                         numberOfLines={2}
@@ -296,44 +321,24 @@ export function WeeklyReviewLockedView({
 
       <FoldRiseIn animate={motionOn} index={3} delayMs={260} staggerMs={0} duration={400}>
         <View style={[styles.lockBar, { borderColor: fold.line2, backgroundColor: fold.paper2 }]}>
-          <MaterialIcons name="lock-outline" size={14} color={fold.muted} />
+          <MaterialIcons name="auto-awesome" size={14} color={fold.muted} />
           <Text style={[styles.lockBarText, { color: fold.muted }]} maxFontSizeMultiplier={1.3}>
-            请在{dowLabel}填写本周复盘
+            AI 周报与正式定稿：请在{dowLabel}解锁
           </Text>
         </View>
       </FoldRiseIn>
 
       <FoldRiseIn animate={motionOn} index={4} delayMs={300} staggerMs={0} duration={400}>
-        <FoldCard tone="muted" style={styles.notesCard}>
-          {[
-            { icon: 'schedule' as const, text: '未来日期：整体只读，避免提前填写不真实的复盘。' },
-            { icon: 'event-busy' as const, text: '非复盘日：周维度只读，但日复盘仍可填写。' },
-            { icon: 'lock-open' as const, text: '复盘日解锁：解锁本周维度，可保存并写入 AI 建议。' },
-          ].map((note, index) => (
-            <View key={note.text} style={styles.noteRow}>
-              {index > 0 ? <View style={[styles.divider, { backgroundColor: fold.line }]} /> : null}
-              <View style={styles.noteItem}>
-                <MaterialIcons name={note.icon} size={13} color={fold.faint} />
-                <Text style={[styles.noteText, { color: fold.muted }]} maxFontSizeMultiplier={1.3}>
-                  {note.text}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </FoldCard>
-      </FoldRiseIn>
-
-      <FoldRiseIn animate={motionOn} index={5} delayMs={340} staggerMs={0} duration={400}>
         <FoldCard style={styles.todayCard}>
           <View style={[styles.todayIcon, { backgroundColor: fold.sage2 }]}>
-            <MaterialIcons name="edit-note" size={17} color={fold.pine} />
+            <MaterialIcons name="wb-sunny" size={17} color={fold.pine} />
           </View>
           <View style={styles.todayCopy}>
             <Text style={[styles.todayTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.3}>
-              今天仍然可以写日复盘
+              今天仍可写日复盘
             </Text>
             <Text style={[styles.todayBody, { color: fold.muted }]} maxFontSizeMultiplier={1.3}>
-              未来日期整体只读，但今天的内容可以正常保存。
+              日刊照常积累；灵感也可丢进上方草稿维度。
             </Text>
           </View>
           <Pressable
@@ -351,9 +356,9 @@ export function WeeklyReviewLockedView({
         </FoldCard>
       </FoldRiseIn>
 
-      <FoldRiseIn animate={motionOn} index={6} delayMs={380} staggerMs={0} duration={360}>
+      <FoldRiseIn animate={motionOn} index={5} delayMs={340} staggerMs={0} duration={360}>
         <Text style={[styles.footNote, { color: fold.faint }]} maxFontSizeMultiplier={1.25}>
-          第 {weekNo} 周 · {weekRangeLabel} · 维度在复盘日解锁
+          第 {weekNo} 周 · {weekRangeLabel} · 素材先攒，{dowLabel}定稿
         </Text>
       </FoldRiseIn>
     </View>
@@ -387,11 +392,12 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 1,
+    gap: 2,
+    paddingVertical: 6,
   },
   dayChipNumber: { fontSize: 15, fontWeight: '800' },
   dayChipWeekday: { fontSize: 9.5 },
-  dayChipNote: { fontSize: 8.5 },
+  dayDot: { width: 5, height: 5, borderRadius: 2.5, marginTop: 1 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, flexShrink: 0 },
   sectionAction: { fontSize: 9.5, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
@@ -399,11 +405,12 @@ const styles = StyleSheet.create({
   dimRow: { flexDirection: 'row', gap: 6 },
   dimCardWrap: { flex: 1, minWidth: 0 },
   dimPress: { flex: 1 },
-  dimCard: { minHeight: 64, gap: 4, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 13 },
+  dimCard: { minHeight: 72, gap: 3, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 13 },
   dimHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
   dimNameRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 },
   dimGlyph: { fontSize: 12 },
   dimTitle: { fontSize: 11, fontWeight: '800', flexShrink: 1 },
+  dimBadge: { fontSize: 9, fontWeight: '700' },
   dimPreview: { fontSize: 10, lineHeight: 14, height: 28 },
   dimEmpty: { width: '100%' },
   lockBar: {
@@ -415,13 +422,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 10,
   },
-  lockBarText: { fontSize: 12, fontWeight: '700' },
-  notesCard: { gap: 8, paddingVertical: 12 },
-  noteRow: { gap: 8 },
-  noteItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
-  noteText: { flex: 1, fontSize: 10.5, lineHeight: 15 },
-  divider: { height: StyleSheet.hairlineWidth },
+  lockBarText: { fontSize: 11.5, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   todayCard: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   todayIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   todayCopy: { flex: 1, minWidth: 0, gap: 2 },

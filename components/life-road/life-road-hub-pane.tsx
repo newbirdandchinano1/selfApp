@@ -38,8 +38,14 @@ export type LifeRoadHubPaneProps = {
   weekCenterKey: string;
   onCommitWeekCenter: (weekKey: string) => void;
   onPressWeekTask: (item: RoadWeekTaskItem) => void;
-  onToggleMountedProject: (projectId: string) => void;
+  onPressMountedProject: (projectId: string) => void;
   onPressWeekViewAll: (card: LifeRoadHubWeekCard) => void;
+  onAssignWeekFromMonth: (card: LifeRoadHubWeekCard) => void;
+  onCreateProjectForWeekGoal: (input: {
+    weekKey: string;
+    weekGoalId: string;
+    weekGoalName: string;
+  }) => void;
   onCreateProject: () => void;
   onPressWeekSchedule: () => void;
   onPressProject: (projectId: string) => void;
@@ -74,8 +80,10 @@ export function LifeRoadHubPane({
   weekCenterKey,
   onCommitWeekCenter,
   onPressWeekTask,
-  onToggleMountedProject,
+  onPressMountedProject,
   onPressWeekViewAll,
+  onAssignWeekFromMonth,
+  onCreateProjectForWeekGoal,
   onCreateProject,
   onPressWeekSchedule,
   onPressProject,
@@ -115,7 +123,9 @@ export function LifeRoadHubPane({
         onCommitWeekCenter={onCommitWeekCenter}
         onPressViewAll={onPressWeekViewAll}
         onPressTask={onPressWeekTask}
-        onToggleMountedProject={onToggleMountedProject}
+        onPressMountedProject={onPressMountedProject}
+        onAssignFromMonth={onAssignWeekFromMonth}
+        onCreateProjectForWeekGoal={onCreateProjectForWeekGoal}
       />
       <LifeRoadHubProjectsPane
         lr={lr}

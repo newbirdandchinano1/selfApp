@@ -1,19 +1,21 @@
-import { Spacing, Layout } from '@/constants/design-tokens';
+import { AgentHeaderEntry } from '@/components/assistant';
+import { PageDateTitle } from '@/components/ui/page-date-title';
+import { Spacing } from '@/constants/design-tokens';
 import { TaskFoldMotion, taskFoldFonts, type TaskFoldPalette } from '@/constants/task-fold-theme';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
-import { logicalYmdToLocalDate } from '@/hooks/bridges/tasks-logical-day';
+import { formatPageDateParts } from '@/lib/datetime';
 import { formatPoints } from '@/lib/reward-points';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六'] as const;
 const MAX_FONT_SCALE = 1.35;
 
+/** @deprecated 兼容旧拼接；新 UI 用 formatPageDateParts */
 export function formatTasksHeaderDate(ymd: string) {
-  const d = logicalYmdToLocalDate(ymd);
-  return `${d.getMonth() + 1}月${d.getDate()}日 周${WEEKDAY_LABELS[d.getDay()]}`;
+  const { dateLabel, weekdayLabel } = formatPageDateParts(ymd);
+  return weekdayLabel ? `${dateLabel} ${weekdayLabel}` : dateLabel;
 }
 
 export type TasksPageHeaderProps = {
@@ -28,7 +30,7 @@ export type TasksPageHeaderProps = {
   onOpenCalendar: () => void;
 };
 
-/** 任务 Tab 顶栏：积分筹码 / 逻辑日 / 日历入口。 */
+/** 任务 Tab 顶栏：复盘同款日期标题；右侧积分筹码 + 日历。 */
 export function TasksPageHeader({
   tf,
   isDark,
@@ -43,6 +45,7 @@ export function TasksPageHeader({
   const insets = useSafeAreaInsets();
   const { enabled: reduceMotion, ready: motionReady } = useReducedMotionState();
   const livePulse = React.useRef(new Animated.Value(0)).current;
+  const { dateLabel, weekdayLabel } = formatPageDateParts(logicalTodayYmd);
 
   React.useEffect(() => {
     if (reduceMotion || !motionReady) {
@@ -92,52 +95,19 @@ export function TasksPageHeader({
           backgroundColor: pageBackground,
         },
       ]}>
-      <View style={styles.pageHeaderRow}>
-        <View style={styles.pageHeaderSide}>
+      <PageDateTitle
+        dateLabel={dateLabel}
+        weekdayLabel={weekdayLabel}
+        ink={tf.pond}
+        muted={tf.faint}
+        serifFontFamily={taskFoldFonts.serif}
+        sub={
           <Pressable
-            onPress={onOpenWishBoard}
+            onPress={onOpenTaskSettings}
             accessibilityRole="button"
-            accessibilityLabel={`当前积分 ${formatPoints(pointsBalance)}，打开心愿板`}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.pointsBalanceChip,
-              {
-                minHeight: 32,
-                backgroundColor: isDark ? tf.scoreFrom : undefined,
-                borderColor: tf.scoreBorder,
-                opacity: pressed ? 0.82 : 1,
-              },
-              !isDark && styles.scorechipLight,
-            ]}>
-            <View style={[styles.scoreCoin, { backgroundColor: tf.sun }]}>
-              <Text style={styles.scoreCoinGlyph}>✦</Text>
-            </View>
-            <View style={styles.scorechipCopy}>
-              <Text
-                style={[
-                  styles.pointsBalanceValue,
-                  { color: tf.scoreInk, fontFamily: taskFoldFonts.mono },
-                ]}
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                numberOfLines={1}>
-                {formatPoints(pointsBalance)}
-              </Text>
-              <Text style={[styles.scorechipSub, { color: tf.scoreMuted }]}>积分筹码 ›</Text>
-            </View>
-          </Pressable>
-        </View>
-        <Pressable
-          style={styles.daymid}
-          onPress={onOpenTaskSettings}
-          accessibilityRole="button"
-          accessibilityLabel={`逻辑日设置，当前日界 ${dayBoundaryLabel}`}>
-          <Text
-            style={[styles.pageHeaderTitle, { color: tf.pond }]}
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-            numberOfLines={1}>
-            {formatTasksHeaderDate(logicalTodayYmd)}
-          </Text>
-          <View style={styles.daymidSubRow}>
+            accessibilityLabel={`逻辑日设置，当前日界 ${dayBoundaryLabel}`}
+            style={styles.daymidSubRow}
+            hitSlop={6}>
             <View style={styles.liveDotWrap}>
               <View style={[styles.liveDotCore, { backgroundColor: tf.sun }]} />
               <Animated.View
@@ -155,26 +125,70 @@ export function TasksPageHeader({
             <Text style={[styles.daymidSub, { color: tf.faint }]}>
               逻辑日 · {dayBoundaryLabel} 日界 ›
             </Text>
-          </View>
-        </Pressable>
-        <View style={[styles.pageHeaderSide, styles.pageHeaderSideRight]}>
-          <Pressable
-            onPress={onOpenCalendar}
-            accessibilityRole="button"
-            accessibilityLabel="任务日历"
-            style={({ pressed }) => [
-              styles.calBtn,
-              {
-                backgroundColor: isDark ? tf.paper2 : 'rgba(255,252,245,0.7)',
-                borderColor: isDark ? tf.line : 'rgba(216,205,187,0.7)',
-                opacity: pressed ? 0.85 : 1,
-              },
-            ]}>
-            <MaterialIcons name="calendar-today" size={18} color={tf.ink2} />
-            <View style={[styles.calBtnDot, { backgroundColor: tf.rose }]} />
           </Pressable>
-        </View>
-      </View>
+        }
+        trailing={
+          <>
+            <AgentHeaderEntry
+              color={tf.ink2}
+              size={18}
+              style={[
+                styles.calBtn,
+                {
+                  backgroundColor: isDark ? tf.paper2 : 'rgba(255,252,245,0.7)',
+                  borderColor: isDark ? tf.line : 'rgba(216,205,187,0.7)',
+                },
+              ]}
+            />
+            <Pressable
+              onPress={onOpenWishBoard}
+              accessibilityRole="button"
+              accessibilityLabel={`当前积分 ${formatPoints(pointsBalance)}，打开心愿板`}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.pointsBalanceChip,
+                {
+                  minHeight: 32,
+                  backgroundColor: isDark ? tf.scoreFrom : undefined,
+                  borderColor: tf.scoreBorder,
+                  opacity: pressed ? 0.82 : 1,
+                },
+                !isDark && styles.scorechipLight,
+              ]}>
+              <View style={[styles.scoreCoin, { backgroundColor: tf.sun }]}>
+                <Text style={styles.scoreCoinGlyph}>✦</Text>
+              </View>
+              <View style={styles.scorechipCopy}>
+                <Text
+                  style={[
+                    styles.pointsBalanceValue,
+                    { color: tf.scoreInk, fontFamily: taskFoldFonts.mono },
+                  ]}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  numberOfLines={1}>
+                  {formatPoints(pointsBalance)}
+                </Text>
+                <Text style={[styles.scorechipSub, { color: tf.scoreMuted }]}>积分 ›</Text>
+              </View>
+            </Pressable>
+            <Pressable
+              onPress={onOpenCalendar}
+              accessibilityRole="button"
+              accessibilityLabel="任务日历"
+              style={({ pressed }) => [
+                styles.calBtn,
+                {
+                  backgroundColor: isDark ? tf.paper2 : 'rgba(255,252,245,0.7)',
+                  borderColor: isDark ? tf.line : 'rgba(216,205,187,0.7)',
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}>
+              <MaterialIcons name="calendar-today" size={18} color={tf.ink2} />
+              <View style={[styles.calBtnDot, { backgroundColor: tf.rose }]} />
+            </Pressable>
+          </>
+        }
+      />
     </View>
   );
 }
@@ -182,23 +196,9 @@ export function TasksPageHeader({
 const styles = StyleSheet.create({
   pageHeader: {
     paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     zIndex: 10,
-  },
-  pageHeaderRow: {
-    height: Layout.headerHeight,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  pageHeaderSide: {
-    minWidth: 72,
-    height: Layout.headerHeight,
-    justifyContent: 'center',
-  },
-  pageHeaderSideRight: {
-    alignItems: 'flex-end',
   },
   pointsBalanceChip: {
     alignSelf: 'flex-start',
@@ -238,13 +238,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: -0.2,
-    maxWidth: 88,
-  },
-  daymid: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
+    maxWidth: 72,
   },
   daymidSubRow: {
     flexDirection: 'row',
@@ -253,7 +247,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   daymidSub: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
   },
   liveDotWrap: {
@@ -290,11 +284,5 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-  },
-  pageHeaderTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    textAlign: 'center',
-    letterSpacing: 0.1,
   },
 });

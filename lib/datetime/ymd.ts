@@ -91,3 +91,22 @@ export function formatYmdCN(ymd: string): string {
   if (!m) return ymd;
   return `${Number(m[1])}年${Number(m[2])}月${Number(m[3])}日`;
 }
+
+const PAGE_WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六'] as const;
+
+export type PageDateParts = {
+  dateLabel: string;
+  weekdayLabel: string;
+};
+
+/** 主 Tab 顶栏日期拆分：`3月26日` + `周四` */
+export function formatPageDateParts(input: Date | string): PageDateParts {
+  const d = typeof input === 'string' ? parseYmd(input) : input;
+  if (!d || Number.isNaN(d.getTime())) {
+    const fallback = typeof input === 'string' ? input : '';
+    return { dateLabel: fallback, weekdayLabel: '' };
+  }
+  const dateLabel = `${d.getMonth() + 1}月${d.getDate()}日`;
+  const weekdayLabel = `周${PAGE_WEEKDAY_LABELS[d.getDay()]}`;
+  return { dateLabel, weekdayLabel };
+}

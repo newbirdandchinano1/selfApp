@@ -27,11 +27,21 @@ import { getLifeDirectionLocal } from '@/lib/repositories/life-road/life-directi
 import { getLifeRoadNodesLocal } from '@/lib/repositories/life-road/life-road-node';
 import { getPointsEarnedAndSpentBetween } from '@/lib/repositories/points/points';
 import { countAllProjectCompletionLogs } from '@/lib/repositories/projects/project-completion-logs';
-import { listActiveProjectsLinkedToMonthGoals } from '@/lib/repositories/projects/project';
 import { countDoneTasksCompletedBetween } from '@/lib/repositories/tasks/task';
 import { listWishBoardItems } from '@/lib/repositories/wish-board/wish-board';
 import type { UserRow } from '@/lib/repositories/users/user.types';
 import { roundPoints } from '@/lib/reward-points';
+import {
+  EMPTY_ROAD_WEEK_PREVIEW,
+  listLinkedProjectsForRoadHub,
+  loadProfileRoadWeekPreview,
+  projectsByMonthIdFromLinked,
+  type ProfileRoadWeekPreview,
+} from '@/lib/profile/profile-road-week';
+import type {
+  RoadWeekTaskTreeAcceptance,
+  RoadWeekTasksEmptyReason,
+} from '@/lib/life-road/road-week-tasks';
 
 export type ProfileCompletenessItem = {
   key: 'birthday' | 'height' | 'weight' | 'persona' | 'dietary';
@@ -98,7 +108,7 @@ export type ProfileFillChip = {
   tab: 'basic' | 'persona' | 'body';
 };
 
-/** 我的页道路摘要：总方向 + 今年焦点（极简，不做清单） */
+/** 我的页道路摘要：空态用方向/焦点；有内容时主展本周推进树 */
 export type ProfileRoadHub = {
   direction: string | null;
   /** 当前月 / 季 / 年目标短句，择一 */
@@ -120,6 +130,15 @@ export type ProfileRoadHub = {
   arrivedCount: number;
   /** 有内容的月（1–12），供道路卡空态判断 */
   monthsWithContent: number[];
+  /** 本周推进日期区间文案，如 12/8–12/14 */
+  weekRangeLabel: string | null;
+  weekDone: number;
+  weekTotal: number;
+  weekEmptyReason: RoadWeekTasksEmptyReason;
+  /** 本周推进树（任务预览已截断） */
+  weekTree: RoadWeekTaskTreeAcceptance[];
+  /** 任务数超过卡片预览上限 */
+  weekHasMore: boolean;
   /** 读缓存失败时非空；UI 显示错误+重试，不编造清单 */
   error: string | null;
 };
@@ -147,6 +166,25 @@ export type ProfileHubStats = {
   };
 };
 
+function weekFieldsFromPreview(week: ProfileRoadWeekPreview): Pick<
+  ProfileRoadHub,
+  | 'weekRangeLabel'
+  | 'weekDone'
+  | 'weekTotal'
+  | 'weekEmptyReason'
+  | 'weekTree'
+  | 'weekHasMore'
+> {
+  return {
+    weekRangeLabel: week.weekRangeLabel,
+    weekDone: week.weekDone,
+    weekTotal: week.weekTotal,
+    weekEmptyReason: week.weekEmptyReason,
+    weekTree: week.weekTree,
+    weekHasMore: week.hasMore,
+  };
+}
+
 const EMPTY_ROAD: ProfileRoadHub = {
   direction: null,
   yearFocus: null,
@@ -159,6 +197,7 @@ const EMPTY_ROAD: ProfileRoadHub = {
   yearNodeCount: 0,
   arrivedCount: 0,
   monthsWithContent: [],
+  ...weekFieldsFromPreview(EMPTY_ROAD_WEEK_PREVIEW),
   error: null,
 };
 
@@ -168,15 +207,9 @@ async function loadRoadHub(): Promise<ProfileRoadHub> {
     const [direction, nodes, linked] = await Promise.all([
       getLifeDirectionLocal(),
       getLifeRoadNodesLocal(),
-      listActiveProjectsLinkedToMonthGoals().catch(() => []),
+      listLinkedProjectsForRoadHub().catch(() => []),
     ]);
-    const projectsByMonthId = new Map<string, { id: string; name: string; status: string }[]>();
-    for (const p of linked) {
-      const mid = p.life_month_goal_id;
-      const list = projectsByMonthId.get(mid) ?? [];
-      list.push({ id: p.id, name: p.name, status: p.status });
-      projectsByMonthId.set(mid, list);
-    }
+    const projectsByMonthId = projectsByMonthIdFromLinked(linked);
     const model = buildRoadMindMap(nodes, projectsByMonthId);
     const focus = resolveYearFocusDetail(model);
     const progress = focus?.node
@@ -194,6 +227,7 @@ async function loadRoadHub(): Promise<ProfileRoadHub> {
     const monthsWithContent = yearMonths
       .filter((m) => Boolean(m.node?.title?.trim()) || m.projects.length > 0)
       .map((m) => m.month);
+    const week = await loadProfileRoadWeekPreview(model, linked).catch(() => EMPTY_ROAD_WEEK_PREVIEW);
     return {
       direction: direction?.body?.trim() || null,
       yearFocus: focus?.title ?? resolveYearFocusLine(model),
@@ -206,6 +240,7 @@ async function loadRoadHub(): Promise<ProfileRoadHub> {
       yearNodeCount: yearScoped.length,
       arrivedCount: yearScoped.filter((n) => n.status === 'arrived').length,
       monthsWithContent,
+      ...weekFieldsFromPreview(week),
       error: null,
     };
   } catch (e) {

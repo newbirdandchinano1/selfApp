@@ -1,27 +1,21 @@
 /**
  * 复盘 Hub 业务 Hook（2.F.5）：无 JSX。
  * 加载/洞察/导航 → 本 Hook；纯文案派生 → review-hub-derived。
+ * 日刊一级页直接嵌入日复盘网格（与周/月一致），不再经「今日日刊」卡片跳转。
  */
-import {
-  countDailyReviewStreak,
-  countFilledDailyEntries,
-  getYesterdayYmd,
-  isoWeekNumber,
-  loadDailyStreakEntries,
-  loadReviewPeriodSnapshot,
-  type DailyEntry,
-} from '@/hooks/review/review-utils';
+import { loadReviewPeriodSnapshot, type DailyEntry } from '@/hooks/review/review-utils';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
 import {
+  buildReviewHubDailyDateTitle,
   buildReviewHubHeaderDateLabel,
   buildReviewHubHeaderSubtitle,
   buildReviewHubWeeklyHint,
-  clockNow,
   resolveReviewHubInsightsScope,
   resolveReviewHubScopeFromFocus,
   reviewHubInsightsScopeLabel,
   REVIEW_HUB_PAGE_API_KEY,
   REVIEW_HUB_SCOPE_OPTIONS_BASE,
+  type ReviewHubDailyDateTitle,
   type ReviewHubScope,
 } from '@/hooks/review/review-hub-derived';
 import { useLocalQuery } from '@/hooks/use-local-query';
@@ -32,7 +26,6 @@ import type { ReviewPeriodInsightsResult } from '@/lib/ai-api-client';
 import { toUserMessage } from '@/lib/app-feedback';
 import { listUiRefreshTables } from '@/lib/page-api-scope';
 import { markTabHomeUiLoadEnd, markTabHomeUiLoadStart } from '@/lib/page-api-ui-load-timing';
-import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import { acknowledgeInboxSources } from '@/lib/repositories/notifications/notification-inbox';
 import { hrefForReviewAiSuggestion } from '@/lib/review/review-ai-quick-create';
 import type { ReviewAiSuggestion, ReviewAiSuggestionAction } from '@/lib/review/review-ai-sections';
@@ -57,20 +50,17 @@ export type ReviewHubScreenModel = {
   pageApiKey: string;
   scope: ReviewHubScope;
   scopeOptions: ReviewHubScopeOption[];
-  loading: boolean;
-  entries: DailyEntry[];
-  dailyTemplate: ReviewDimensionTemplate[];
   todayYmd: string;
-  yesterdayYmd: string;
-  filledCount: number;
-  totalCount: number;
-  streak: number;
-  configuredDow: number | null;
+  dailyYmd: string;
+  onDailyYmdChange: (ymd: string) => void;
+  /** 本周日期条数据（一级日刊页顶部日历） */
+  dailyEntries: DailyEntry[];
   reviewCycleEndYmd: string;
-  lastSyncLabel: string | null;
-  weekNumber: number;
+  configuredDow: number | null;
   headerDateLabel: string;
   weeklyHint: string | null;
+  /** 日 tab 顶栏日期标题（替换折页品牌头） */
+  dailyDateTitle: ReviewHubDailyDateTitle;
   refreshControl: React.ReactElement<RefreshControlProps>;
   moreOpen: boolean;
   moreAnim: Animated.Value;
@@ -80,7 +70,6 @@ export type ReviewHubScreenModel = {
   insightsData: ReviewPeriodInsightsResult | null;
   insightsScopeLabel: string;
   onChangeScope: (next: ReviewHubScope) => void;
-  openDay: (ymd: string) => void;
   openHeaderMore: () => void;
   closeHeaderMore: () => void;
   openTemplate: () => void;
@@ -90,9 +79,11 @@ export type ReviewHubScreenModel = {
   closeInsights: () => void;
   runPeriodInsights: () => void;
   onAddInsightSuggestion: (suggestion: ReviewAiSuggestion, action: ReviewAiSuggestionAction) => void;
+  registerDailyReload: (fn: () => Promise<void>) => void;
   registerWeeklyReload: (fn: () => Promise<void>) => void;
   registerMonthlyReload: (fn: () => Promise<void>) => void;
   setMonthLabel: (label: string) => void;
+  switchToWeekly: () => void;
   switchToMonthly: () => void;
 };
 
@@ -143,15 +134,12 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     }
   }, [acknowledgeReviewScope, focusParam]);
 
-  const [loading, setLoading] = useState(true);
   const [weekRangeLabel, setWeekRangeLabel] = useState('');
   const [monthLabel, setMonthLabel] = useState('');
-  const [lastSyncLabel, setLastSyncLabel] = useState<string | null>(null);
-  const [entries, setEntries] = useState<DailyEntry[]>([]);
-  const [dailyTemplate, setDailyTemplate] = useState<ReviewDimensionTemplate[]>([]);
-  const [reviewCycleEndYmd, setReviewCycleEndYmd] = useState('');
   const [configuredDow, setConfiguredDow] = useState<number | null>(null);
-  const [streakEntries, setStreakEntries] = useState<DailyEntry[]>([]);
+  const [dailyEntries, setDailyEntries] = useState<DailyEntry[]>([]);
+  const [reviewCycleEndYmd, setReviewCycleEndYmd] = useState('');
+  const [dailyYmd, setDailyYmd] = useState(todayYmd);
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreAnim] = useState(() => new Animated.Value(0));
   const [insightsOpen, setInsightsOpen] = useState(false);
@@ -160,6 +148,7 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
   const [insightsData, setInsightsData] = useState<ReviewPeriodInsightsResult | null>(null);
 
   const scopeRef = useRef(scope);
+  const dailyReloadRef = useRef<(() => Promise<void>) | null>(null);
   const weeklyReloadRef = useRef<(() => Promise<void>) | null>(null);
   const monthlyReloadRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -171,6 +160,10 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     resetTabBarAutoHide();
   }, [scope]);
 
+  useEffect(() => {
+    setDailyYmd(todayYmd);
+  }, [todayYmd]);
+
   const reloadSnapshot = useCallback(
     async (forceRefresh = false) => {
       markTabHomeUiLoadStart(REVIEW_HUB_PAGE_API_KEY, { forceRefresh });
@@ -178,17 +171,11 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
         await wrapLoad(async () => {
           const snapshot = await loadReviewPeriodSnapshot(todayYmd);
           setWeekRangeLabel(snapshot.weekRangeLabel);
-          setEntries(snapshot.dailyEntries);
-          setDailyTemplate(snapshot.dailyTemplate);
-          setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
           setConfiguredDow(snapshot.configuredDow);
-          setLastSyncLabel(clockNow());
-
-          const streak = await loadDailyStreakEntries(todayYmd).catch(() => []);
-          setStreakEntries(streak);
+          setDailyEntries(snapshot.dailyEntries);
+          setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
         }, forceRefresh);
       } finally {
-        setLoading(false);
         markTabHomeUiLoadEnd(REVIEW_HUB_PAGE_API_KEY);
       }
     },
@@ -198,7 +185,9 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
   const reload = useCallback(
     async (forceRefresh = false) => {
       await reloadSnapshot(forceRefresh);
-      if (scopeRef.current === 'weekly') {
+      if (scopeRef.current === 'daily') {
+        await dailyReloadRef.current?.();
+      } else if (scopeRef.current === 'weekly') {
         await weeklyReloadRef.current?.();
       } else if (scopeRef.current === 'monthly') {
         await monthlyReloadRef.current?.();
@@ -207,6 +196,9 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     [reloadSnapshot],
   );
 
+  const registerDailyReload = useCallback((fn: () => Promise<void>) => {
+    dailyReloadRef.current = fn;
+  }, []);
   const registerWeeklyReload = useCallback((fn: () => Promise<void>) => {
     weeklyReloadRef.current = fn;
   }, []);
@@ -242,24 +234,9 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     }
   }, [moreAnim, moreOpen]);
 
-  const openDay = useCallback(
-    (ymd: string) => {
-      void acknowledgeInboxSources({ anchors: ['daily-review'] });
-      router.push({ pathname: '/daily-review/[ymd]', params: { ymd } });
-    },
-    [router],
-  );
-
-  const filledCount = useMemo(
-    () => countFilledDailyEntries(entries, reviewCycleEndYmd, configuredDow),
-    [configuredDow, entries, reviewCycleEndYmd],
-  );
-  const totalCount = useMemo(() => Math.max(entries.length, 1), [entries.length]);
-  const streak = useMemo(
-    () => countDailyReviewStreak(streakEntries, reviewCycleEndYmd, configuredDow, todayYmd),
-    [configuredDow, reviewCycleEndYmd, streakEntries, todayYmd],
-  );
-  const weekNumber = useMemo(() => isoWeekNumber(todayYmd), [todayYmd]);
+  const onDailyYmdChange = useCallback((ymd: string) => {
+    setDailyYmd(ymd);
+  }, []);
 
   const headerSubtitle = buildReviewHubHeaderSubtitle({
     scope,
@@ -272,6 +249,7 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     () => buildReviewHubHeaderDateLabel({ scope, todayYmd, headerSubtitle }),
     [headerSubtitle, scope, todayYmd],
   );
+  const dailyDateTitle = useMemo(() => buildReviewHubDailyDateTitle(dailyYmd), [dailyYmd]);
 
   const closeAnd = useCallback(
     (fn: () => void) => () => {
@@ -346,20 +324,15 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     pageApiKey: REVIEW_HUB_PAGE_API_KEY,
     scope,
     scopeOptions,
-    loading,
-    entries,
-    dailyTemplate,
     todayYmd,
-    yesterdayYmd: getYesterdayYmd(todayYmd),
-    filledCount,
-    totalCount,
-    streak,
-    configuredDow,
+    dailyYmd,
+    onDailyYmdChange,
+    dailyEntries,
     reviewCycleEndYmd,
-    lastSyncLabel,
-    weekNumber,
+    configuredDow,
     headerDateLabel,
     weeklyHint,
+    dailyDateTitle,
     refreshControl,
     moreOpen,
     moreAnim,
@@ -369,7 +342,6 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     insightsData,
     insightsScopeLabel,
     onChangeScope,
-    openDay,
     openHeaderMore,
     closeHeaderMore,
     openTemplate: () => router.push(`/review-template-settings?scope=${scope}`),
@@ -381,9 +353,11 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
       void runPeriodInsights();
     },
     onAddInsightSuggestion,
+    registerDailyReload,
     registerWeeklyReload,
     registerMonthlyReload,
     setMonthLabel,
+    switchToWeekly: () => setScope('weekly'),
     switchToMonthly: () => setScope('monthly'),
   };
 }

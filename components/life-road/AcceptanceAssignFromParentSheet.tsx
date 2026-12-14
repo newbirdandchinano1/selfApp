@@ -115,6 +115,7 @@ export function AcceptanceAssignFromParentSheet({
     }
     return set;
   }, [takenParentIds]);
+  const keepParentId = initialParentId?.trim() || null;
 
   useEffect(() => {
     if (!visible) {
@@ -181,9 +182,19 @@ export function AcceptanceAssignFromParentSheet({
     keyboardInset > 0 ? keyboardInset : Math.max(insets.bottom, 14);
 
   const isTaken = (parentId: string) => takenSet.has(parentId);
+  /** 已完成不可新指派；重新指派时允许保留当前这条 */
+  const isDoneBlocked = (parent: LifeRoadAcceptanceItem) =>
+    Boolean(parent.done) && parent.id !== keepParentId;
+  const isBlocked = (parent: LifeRoadAcceptanceItem) =>
+    isTaken(parent.id) || isDoneBlocked(parent);
+  const blockLabel = (parent: LifeRoadAcceptanceItem) => {
+    if (isDoneBlocked(parent)) return '已完成';
+    if (isTaken(parent.id)) return '已指派';
+    return null;
+  };
 
   const pickParent = (parent: LifeRoadAcceptanceItem) => {
-    if (isTaken(parent.id)) return;
+    if (isBlocked(parent)) return;
     setPickedId(parent.id);
     setNameDraft([...parent.text.trim()].slice(0, maxChars).join(''));
     requestAnimationFrame(() => {
@@ -194,7 +205,8 @@ export function AcceptanceAssignFromParentSheet({
   const submit = () => {
     const text = nameDraft.trim();
     if (!pickedId || !text) return;
-    if (isTaken(pickedId)) return;
+    const pickedParent = findAcceptanceById(parentItems, pickedId);
+    if (!pickedParent || isBlocked(pickedParent)) return;
     onConfirm({
       linkItemId: pickedId,
       text: [...text].slice(0, maxChars).join(''),
@@ -259,7 +271,8 @@ export function AcceptanceAssignFromParentSheet({
                     </View>
                     {rows.map(({ item: parent, depth }) => {
                       const on = pickedId === parent.id;
-                      const taken = isTaken(parent.id);
+                      const blocked = isBlocked(parent);
+                      const blockedLabel = blockLabel(parent);
                       const ancestors = acceptanceAncestorLabels(
                         parent,
                         lineageLayers,
@@ -272,16 +285,16 @@ export function AcceptanceAssignFromParentSheet({
                         <Pressable
                           key={parent.id}
                           onPress={() => pickParent(parent)}
-                          disabled={taken}
+                          disabled={blocked}
                           accessibilityRole="button"
-                          accessibilityState={{ selected: on, disabled: taken }}
+                          accessibilityState={{ selected: on, disabled: blocked }}
                           style={[
                             styles.parentRow,
                             {
                               paddingLeft: 10 + depth * 14,
                               borderColor: on ? pine : 'transparent',
                               backgroundColor: on ? chipOn : 'transparent',
-                              opacity: taken ? 0.45 : 1,
+                              opacity: blocked ? 0.45 : 1,
                             },
                           ]}>
                           <View style={{ flex: 1, minWidth: 0 }}>
@@ -289,7 +302,7 @@ export function AcceptanceAssignFromParentSheet({
                               style={{
                                 fontSize: 13,
                                 fontWeight: on ? '700' : '500',
-                                color: taken ? muted : on ? pine : ink3,
+                                color: blocked ? muted : on ? pine : ink3,
                               }}
                               numberOfLines={2}>
                               {parent.text.trim() || '未命名'}
@@ -307,14 +320,14 @@ export function AcceptanceAssignFromParentSheet({
                               </Text>
                             ) : null}
                           </View>
-                          {taken ? (
+                          {blockedLabel ? (
                             <Text
                               style={{
                                 fontSize: 11,
                                 color: muted2,
                                 fontWeight: '600',
                               }}>
-                              已指派
+                              {blockedLabel}
                             </Text>
                           ) : on ? (
                             <Text

@@ -1,4 +1,5 @@
 import { foldFonts } from '@/components/review/fold-ui';
+import { Spacing } from '@/constants/design-tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -9,7 +10,7 @@ export const styles = StyleSheet.create({
   headerInner: {
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: Spacing.md,
   },
   brandRow: {
     flexDirection: 'row',
@@ -59,6 +60,11 @@ export const styles = StyleSheet.create({
     gap: 6,
     paddingTop: 2,
   },
+  agentEntryBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+  },
   segment: {
     marginTop: 12,
   },
@@ -67,8 +73,19 @@ export const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  dailyBody: {
+    flex: 1,
+  },
+  dayStripWrap: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  dailyJournal: {
+    flex: 1,
+  },
   emptyWrap: {
-    paddingHorizontal: 16,
+    paddingHorizontal: Spacing.md,
     paddingTop: 16,
   },
   emptyCard: {

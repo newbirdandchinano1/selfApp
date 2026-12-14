@@ -1,5 +1,6 @@
 /** 月复盘网格样式（1.F.1a）。 */
 import { foldFonts } from '@/components/review/fold-ui';
+import { Spacing } from '@/constants/design-tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -9,7 +10,7 @@ export const styles = StyleSheet.create({
   },
   pageGap: {
     gap: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: Spacing.md,
   },
   monthNavCard: {
     paddingHorizontal: 14,
@@ -78,6 +79,7 @@ export const styles = StyleSheet.create({
   summaryValue: { fontSize: 30, lineHeight: 36, fontWeight: '600', fontFamily: foldFonts.mono },
   summaryLabel: { fontSize: 10, fontWeight: '600' },
   summaryDivider: { width: StyleSheet.hairlineWidth, height: 32, marginRight: 14 },
+  summaryEmptyHint: { fontSize: 12.5, lineHeight: 19 },
   noticeCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -95,7 +97,40 @@ export const styles = StyleSheet.create({
   heatCell: {},
   heatLabels: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 1 },
   heatLabel: { fontSize: 8, fontWeight: '500' },
+  heatLegend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
+    paddingTop: 6,
+  },
+  heatLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  heatLegendSwatch: { width: 8, height: 8, borderRadius: 2 },
+  heatLegendText: { fontSize: 9, fontWeight: '600' },
+  heatPreview: {
+    marginTop: 8,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    gap: 4,
+    width: '100%',
+  },
+  heatPreviewTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  heatPreviewTitle: { fontSize: 12, fontWeight: '800', flexShrink: 1 },
+  heatPreviewBody: { fontSize: 11.5, lineHeight: 17 },
   dimensionSection: { gap: 8, marginTop: 2 },
+  importBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  importBtnText: { fontSize: 11, fontWeight: '700' },
   emptyCard: { alignItems: 'center', gap: 8, paddingVertical: 24 },
   emptyTitle: { fontSize: 15, fontWeight: '800' },
   emptyHint: { fontSize: 12, lineHeight: 18, textAlign: 'center' },

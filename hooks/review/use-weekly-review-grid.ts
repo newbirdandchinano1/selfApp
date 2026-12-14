@@ -53,6 +53,8 @@ export type WeeklyReviewGridModel = {
   saving: boolean;
   todayYmd: string;
   canEdit: boolean;
+  /** 非复盘日也可写草稿维度并落库 */
+  canDraft: boolean;
   fields: ReviewFieldValues;
   weeklyTemplate: ReviewDimensionTemplate[];
   dailyEntries: DailyEntry[];
@@ -188,8 +190,12 @@ export function useWeeklyReviewGrid({
 
   useReviewGridLoadLifecycle({ reload, onRegisterReload });
 
+  /** 复盘日全开；非复盘日也允许草稿维度落库（素材暂存） */
+  const canDraft = configuredDow !== null;
+  const canPersist = canEdit || canDraft;
+
   const persist = useCallback(async () => {
-    if (!canEdit || !periodStartYmd) return;
+    if (!canPersist || !periodStartYmd) return;
     setSaving(true);
     try {
       const meta = journalMetaRef.current;
@@ -209,10 +215,10 @@ export function useWeeklyReviewGrid({
     } finally {
       setSaving(false);
     }
-  }, [canEdit, fields, periodStartYmd]);
+  }, [canPersist, fields, periodStartYmd]);
 
   useReviewGridAutosave({
-    canEdit,
+    canEdit: canPersist,
     persist,
     hydratedRef,
     watch: fields,
@@ -308,6 +314,7 @@ export function useWeeklyReviewGrid({
     saving,
     todayYmd,
     canEdit,
+    canDraft,
     fields,
     weeklyTemplate,
     dailyEntries,

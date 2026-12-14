@@ -1,5 +1,5 @@
 import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
-import { FoldCard, FoldSectionHeader, FoldTag, foldFonts } from '@/components/review/fold-ui';
+import { FoldCard, FoldSectionHeader, FoldTag, foldFonts, useFoldTheme } from '@/components/review/fold-ui';
 import {
   dailyEntryHasContent,
   formatClockFromDatetime,
@@ -9,12 +9,10 @@ import {
   type DailyEntry,
 } from '@/hooks/review/review-utils';
 import { Typography } from '@/constants/design-tokens';
-import { useFoldTheme } from '@/hooks/use-fold-theme';
-
 import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import { MaterialIcons } from '@expo/vector-icons';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -60,19 +58,22 @@ function summarize(
 
 type DayChipState = 'filled' | 'missing' | 'week';
 
-function DayStrip({
+/** 本周日期条：Hub 一级页与日刊列表共用。 */
+export function FoldDailyDayStrip({
   entries,
   todayYmd,
+  selectedYmd,
   reviewCycleEndYmd,
   configuredDow,
-  onOpenDay,
+  onSelectDay,
   animate,
 }: {
   entries: DailyEntry[];
   todayYmd: string;
+  selectedYmd: string;
   reviewCycleEndYmd: string;
   configuredDow: number | null;
-  onOpenDay: (ymd: string) => void;
+  onSelectDay: (ymd: string) => void;
   animate: boolean;
 }) {
   const { palette } = useFoldTheme();
@@ -80,6 +81,7 @@ function DayStrip({
     <View style={styles.strip}>
       {entries.map((entry, index) => {
         const isToday = entry.ymd === todayYmd;
+        const isSelected = entry.ymd === selectedYmd;
         const skipped = isDailySkipped(entry.ymd, reviewCycleEndYmd, configuredDow);
         const filled = !skipped && dailyEntryHasContent(entry.fields);
         const state: DayChipState = skipped ? 'week' : filled ? 'filled' : 'missing';
@@ -88,37 +90,63 @@ function DayStrip({
         const weekend = dow === 0 || dow === 6;
         const dotColor =
           state === 'week' ? palette.amber : state === 'filled' ? palette.sage : palette.lineStrong;
+        const statusLabel = state === 'week' ? '周复盘日' : filled ? '已填' : '待填';
 
         return (
           <FoldRiseIn key={entry.ymd} animate={animate} index={index} staggerMs={55} duration={420} style={styles.dayCapWrap}>
             <Pressable
-              onPress={() => onOpenDay(entry.ymd)}
+              onPress={() => onSelectDay(entry.ymd)}
               accessibilityRole="button"
-              accessibilityLabel={`${entry.label}，${state === 'week' ? '周复盘日' : filled ? '已填' : '待填'}`}
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={`${entry.label}${isToday ? '，今天' : ''}，${statusLabel}${isSelected ? '，当前查看' : ''}`}
               style={({ pressed }) => [
                 styles.dayCap,
-                isToday && { backgroundColor: palette.pineSolid, borderColor: palette.pineSolid },
+                isSelected && { backgroundColor: palette.pineSolid, borderColor: palette.pineSolid },
+                !isSelected && isToday && { borderColor: palette.pine + '66' },
                 pressed && { opacity: 0.85 },
               ]}>
               <Text
                 style={[
                   styles.dayCapDow,
-                  { color: isToday ? palette.onPine : weekend ? palette.clay : palette.muted },
+                  { color: isSelected ? palette.onPine : weekend ? palette.clay : palette.muted },
                 ]}
                 maxFontSizeMultiplier={1.35}>
                 {WEEKDAY_SHORT[dow]}
               </Text>
               <Text
-                style={[styles.dayCapNum, { color: isToday ? palette.onPine : palette.inkSoft }]}
+                style={[styles.dayCapNum, { color: isSelected ? palette.onPine : palette.inkSoft }]}
                 maxFontSizeMultiplier={1.35}>
                 {String(date).padStart(2, '0')}
               </Text>
-              <View style={[styles.dayCapDot, { backgroundColor: dotColor }]} />
+              <View style={[styles.dayCapDot, { backgroundColor: isSelected ? palette.onPine : dotColor }]} />
             </Pressable>
           </FoldRiseIn>
         );
       })}
     </View>
+  );
+}
+
+function StatusHint({
+  skipped,
+  filled,
+  canEdit,
+  isToday,
+  faintColor,
+}: {
+  skipped: boolean;
+  filled: boolean;
+  canEdit: boolean;
+  isToday: boolean;
+  faintColor: string;
+}) {
+  if (skipped) return <FoldTag tone="gray">周复盘日</FoldTag>;
+  if (filled) return <FoldTag tone="green">已记录</FoldTag>;
+  if (isToday || canEdit) return <FoldTag tone="amber">待补</FoldTag>;
+  return (
+    <Text style={[styles.lockHint, { color: faintColor }]} maxFontSizeMultiplier={1.2}>
+      未到
+    </Text>
   );
 }
 
@@ -135,6 +163,7 @@ export function FoldDailyJournal({
   lastSyncLabel,
   weekNumber,
   onOpenDay,
+  onOpenTemplate,
   refreshControl,
 }: {
   entries: DailyEntry[];
@@ -149,27 +178,60 @@ export function FoldDailyJournal({
   lastSyncLabel: string | null;
   weekNumber: number;
   onOpenDay: (ymd: string) => void;
+  onOpenTemplate?: () => void;
   refreshControl?: React.ReactElement<RefreshControlProps>;
 }) {
   const { palette } = useFoldTheme();
   const { animate } = useFoldMotionGate();
+  const [selectedYmd, setSelectedYmd] = useState(todayYmd);
 
-  const summaries = useMemo(
-    () => new Map(entries.map(entry => [entry.ymd, summarize(entry.fields, template)])),
-    [entries, template],
+  useEffect(() => {
+    setSelectedYmd(todayYmd);
+  }, [todayYmd]);
+
+  useEffect(() => {
+    if (entries.length === 0) return;
+    if (entries.some(e => e.ymd === selectedYmd)) return;
+    const fallback = entries.find(e => e.ymd === todayYmd)?.ymd ?? entries[0]?.ymd;
+    if (fallback) setSelectedYmd(fallback);
+  }, [entries, selectedYmd, todayYmd]);
+
+  const selectedEntry = useMemo(
+    () => entries.find(e => e.ymd === selectedYmd) ?? null,
+    [entries, selectedYmd],
   );
+
+  const summary = useMemo(
+    () => (selectedEntry ? summarize(selectedEntry.fields, template) : null),
+    [selectedEntry, template],
+  );
+
+  const skipped = selectedEntry
+    ? isDailySkipped(selectedEntry.ymd, reviewCycleEndYmd, configuredDow)
+    : false;
+  const filled = !!selectedEntry && !skipped && dailyEntryHasContent(selectedEntry.fields);
+  const canEdit =
+    !!selectedEntry && !skipped && isDailyReviewEditableYmd(selectedEntry.ymd, todayYmd);
+  const isToday = selectedEntry?.ymd === todayYmd;
+  const isYesterday = selectedEntry?.ymd === yesterdayYmd;
+  const { date, weekday } = selectedEntry
+    ? splitEntryLabel(selectedEntry.label, selectedEntry.ymd)
+    : { date: '', weekday: '' };
+  const clock = selectedEntry ? formatClockFromDatetime(selectedEntry.updatedAt) : '';
+  const sectionTitle = isToday ? '今日日刊' : isYesterday ? '昨日日刊' : '日刊';
 
   return (
     <ScrollView
       refreshControl={refreshControl}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.scroll}>
-      <DayStrip
+      <FoldDailyDayStrip
         entries={entries}
         todayYmd={todayYmd}
+        selectedYmd={selectedYmd}
         reviewCycleEndYmd={reviewCycleEndYmd}
         configuredDow={configuredDow}
-        onOpenDay={onOpenDay}
+        onSelectDay={setSelectedYmd}
         animate={animate}
       />
 
@@ -182,7 +244,7 @@ export function FoldDailyJournal({
             </Text>
           </View>
           <Text style={[styles.syncText, { color: palette.faint }]} maxFontSizeMultiplier={1.35}>
-            聚焦刷新
+            点顶部日期切换
           </Text>
         </View>
       </FoldRiseIn>
@@ -190,130 +252,151 @@ export function FoldDailyJournal({
       <FoldRiseIn animate={animate} index={1} delayMs={140} staggerMs={0} duration={360}>
         <View style={styles.sectionHead}>
           <FoldSectionHeader
-            title="本周日刊"
-            hint={`已填 ${filledCount} / ${totalCount}${streak > 0 ? ` · 连续 ${streak} 天` : ''}`}
+            title={sectionTitle}
+            hint={`本周已填 ${filledCount} / ${totalCount}${streak > 0 ? ` · 连续 ${streak} 天` : ''}`}
           />
+          {onOpenTemplate ? (
+            <Pressable
+              onPress={onOpenTemplate}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="编辑复盘模板"
+              style={({ pressed }) => [styles.templateLink, { opacity: pressed ? 0.7 : 1 }]}>
+              <MaterialIcons name="grid-view" size={14} color={palette.pine} />
+              <Text style={[styles.templateLinkText, { color: palette.pine }]} maxFontSizeMultiplier={1.25}>
+                模板
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </FoldRiseIn>
 
-      <View style={styles.list}>
-        {entries.map((entry, index) => {
-          const skipped = isDailySkipped(entry.ymd, reviewCycleEndYmd, configuredDow);
-          const filled = !skipped && dailyEntryHasContent(entry.fields);
-          const canEdit = !skipped && isDailyReviewEditableYmd(entry.ymd, todayYmd);
-          const isToday = entry.ymd === todayYmd;
-          const isYesterday = entry.ymd === yesterdayYmd;
-          const { date, weekday } = splitEntryLabel(entry.label, entry.ymd);
-          const summary = summaries.get(entry.ymd);
-          const clock = formatClockFromDatetime(entry.updatedAt);
+      {selectedEntry ? (
+        <FoldRiseIn key={selectedEntry.ymd} animate={animate} index={0} delayMs={160} staggerMs={0} duration={420}>
+          <View
+            style={[
+              styles.focusCard,
+              {
+                backgroundColor: isToday ? palette.amberSoft : palette.card,
+                borderColor: isToday ? palette.amber + '99' : palette.line,
+              },
+            ]}>
+            <View style={styles.focusHead}>
+              <View style={styles.focusDate}>
+                <Text
+                  style={[styles.focusDateText, { color: isToday ? palette.amberInk : palette.inkSoft }]}
+                  maxFontSizeMultiplier={1.35}>
+                  {date}
+                </Text>
+                <Text
+                  style={[styles.focusWeekday, { color: isToday ? palette.amberInk : palette.muted }]}
+                  maxFontSizeMultiplier={1.3}>
+                  {isToday ? '今天' : isYesterday ? '昨天' : weekday}
+                </Text>
+              </View>
+              <View style={styles.focusStatus}>
+                <StatusHint
+                  skipped={skipped}
+                  filled={filled}
+                  canEdit={canEdit}
+                  isToday={isToday}
+                  faintColor={palette.faint}
+                />
+              </View>
+            </View>
 
-          const title = skipped
-            ? '请填写每周复盘'
-            : filled
-              ? summary?.title || '今日已落笔'
-              : canEdit
-                ? '今天还没有落笔'
-                : '留白的一天';
-          const preview = skipped
-            ? `本周已写 ${filledCount} 天。用 10 分钟回看这一周，再把下周的自己送到更好的位置。`
-            : filled
-              ? summary?.preview || '已写下的内容会出现在这里。'
-              : canEdit
-                ? '留三分钟给今天：记录一件完成的事，和一个想改的地方。'
-                : '这一天还没有留下文字。';
-
-          return (
-            <FoldRiseIn key={entry.ymd} animate={animate} index={index} delayMs={180} staggerMs={55} duration={420}>
+            {skipped ? (
               <Pressable
-                onPress={() => onOpenDay(entry.ymd)}
-                accessibilityRole="button"
-                accessibilityLabel={`${entry.label}，${
-                  skipped ? '周复盘日' : filled ? '已填' : canEdit ? '待填' : '未填写'
-                }`}
-                style={({ pressed }) => [
-                  styles.row,
-                  {
-                    backgroundColor: isToday ? palette.amberSoft : palette.card,
-                    borderColor: isToday ? palette.amber + '99' : palette.line,
-                    opacity: pressed ? 0.9 : 1,
-                  },
-                ]}>
-                <View style={styles.rowDate}>
-                  <Text style={[styles.rowDateText, { color: isToday ? palette.amberInk : palette.inkSoft }]} maxFontSizeMultiplier={1.35}>
-                    {date}
-                  </Text>
-                  <Text style={[styles.rowWeekday, { color: isToday ? palette.amberInk : palette.muted }]} maxFontSizeMultiplier={1.35}>
-                    {isToday ? '今天' : isYesterday ? '昨天' : weekday}
-                  </Text>
-                </View>
-
-                <View style={styles.rowMain}>
-                  <View style={styles.rowTop}>
-                    <Text
-                      style={[styles.rowTitle, { color: palette.ink }]}
-                      numberOfLines={1}
-                      maxFontSizeMultiplier={1.35}>
-                      {title}
-                    </Text>
-                    {skipped ? (
-                      <FoldTag tone="amber">周复盘日</FoldTag>
-                    ) : filled ? (
-                      <FoldTag tone="green">已填</FoldTag>
-                    ) : canEdit ? (
-                      <FoldTag tone="amber">待填</FoldTag>
-                    ) : (
-                      <FoldTag tone="gray">未写</FoldTag>
-                    )}
-                    {isToday ? <FoldTag tone="clay">今天</FoldTag> : null}
-                  </View>
-                  <Text
-                    style={[styles.rowPreview, { color: palette.muted }]}
-                    numberOfLines={2}
-                    maxFontSizeMultiplier={1.35}>
-                    {preview}
-                  </Text>
-                </View>
-
-                <View style={styles.rowState}>
-                  <FoldTag tone={skipped ? 'pine' : 'gray'}>
-                    {skipped ? (canEdit ? '可编辑' : '未到') : '日复盘'}
-                  </FoldTag>
-                  <Text style={[styles.rowMini, { color: palette.faint }]} maxFontSizeMultiplier={1.35}>
-                    {skipped
-                      ? `第 ${weekNumber} 周`
-                      : filled
-                        ? `${summary?.filledDims ?? 0} 维${clock ? ` · ${clock}` : ''}`
-                        : summary?.filledDims
-                          ? `${summary.filledDims} 维`
-                          : '未保存'}
-                  </Text>
-                </View>
+                onPress={() => onOpenDay(selectedEntry.ymd)}
+                style={({ pressed }) => [styles.focusBody, { opacity: pressed ? 0.85 : 1 }]}>
+                <Text style={[styles.focusHint, { color: palette.muted }]} maxFontSizeMultiplier={1.3}>
+                  本周已写 {filledCount} 天 · 点此进入周复盘
+                </Text>
               </Pressable>
-            </FoldRiseIn>
-          );
-        })}
-      </View>
-
-      <FoldRiseIn animate={animate} index={0} delayMs={180 + entries.length * 55} staggerMs={0} duration={400}>
-        <FoldCard tone="quote" style={styles.quote}>
-          <View style={styles.quoteBody}>
-            <Text style={[styles.quoteKicker, { color: palette.amberInk }]} maxFontSizeMultiplier={1.35}>
-              TODAY'S FOLD · 今日折角
-            </Text>
-            <Text style={[styles.quoteText, { color: palette.inkSoft }]} maxFontSizeMultiplier={1.35}>
-              把今天折起来，留给明天一页空白。
-            </Text>
+            ) : filled ? (
+              <Pressable
+                onPress={() => onOpenDay(selectedEntry.ymd)}
+                style={({ pressed }) => [styles.focusBody, { opacity: pressed ? 0.85 : 1 }]}>
+                <Text style={[styles.focusTitle, { color: palette.ink }]} numberOfLines={1} maxFontSizeMultiplier={1.35}>
+                  {summary?.title || (isToday ? '今日已落笔' : '已写下内容')}
+                </Text>
+                {summary?.preview ? (
+                  <Text style={[styles.focusPreview, { color: palette.muted }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+                    {summary.preview}
+                  </Text>
+                ) : null}
+                <Text style={[styles.focusMeta, { color: palette.faint }]} maxFontSizeMultiplier={1.25}>
+                  {summary?.filledDims ?? 0} 维{clock ? ` · ${clock}` : ''} · 点击继续编辑
+                </Text>
+              </Pressable>
+            ) : (
+              <View style={styles.focusBody}>
+                <Pressable
+                  onPress={() => onOpenDay(selectedEntry.ymd)}
+                  accessibilityRole="button"
+                  accessibilityLabel="记录做成的一件小事"
+                  style={({ pressed }) => [
+                    styles.promptRow,
+                    { borderColor: palette.line, backgroundColor: palette.card, opacity: pressed ? 0.88 : 1 },
+                  ]}>
+                  <MaterialIcons name="check-circle-outline" size={16} color={palette.sage} />
+                  <Text style={[styles.promptText, { color: palette.inkSoft }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                    {isToday ? '今天做成的一件小事' : '做成的一件小事'}
+                  </Text>
+                  <MaterialIcons name="edit" size={14} color={palette.faint} />
+                </Pressable>
+                <Pressable
+                  onPress={() => onOpenDay(selectedEntry.ymd)}
+                  accessibilityRole="button"
+                  accessibilityLabel="记录一个想微调的地方"
+                  style={({ pressed }) => [
+                    styles.promptRow,
+                    { borderColor: palette.line, backgroundColor: palette.card, opacity: pressed ? 0.88 : 1 },
+                  ]}>
+                  <MaterialIcons name="tune" size={16} color={palette.amber} />
+                  <Text style={[styles.promptText, { color: palette.inkSoft }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                    一个想微调的地方
+                  </Text>
+                  <MaterialIcons name="edit" size={14} color={palette.faint} />
+                </Pressable>
+              </View>
+            )}
           </View>
-          <Text style={[styles.quoteWeek, { color: palette.faint }]} maxFontSizeMultiplier={1.35}>
-            W{weekNumber}
-          </Text>
-        </FoldCard>
+        </FoldRiseIn>
+      ) : null}
+
+      <FoldRiseIn animate={animate} index={0} delayMs={220} staggerMs={0} duration={400}>
+        <Pressable
+          onPress={() => {
+            setSelectedYmd(todayYmd);
+            onOpenDay(todayYmd);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="今日折角，把今天折起来留给明天"
+          style={({ pressed }) => [{ opacity: pressed ? 0.88 : 1 }]}>
+          <FoldCard tone="quote" style={styles.quote}>
+            <View style={styles.quoteBody}>
+              <Text style={[styles.quoteKicker, { color: palette.amberInk }]} maxFontSizeMultiplier={1.35}>
+                TODAY'S FOLD · 今日折角
+              </Text>
+              <Text style={[styles.quoteText, { color: palette.inkSoft }]} maxFontSizeMultiplier={1.35}>
+                把今天折起来，留给明天一页空白。
+              </Text>
+            </View>
+            <View style={styles.quoteAction}>
+              <Text style={[styles.quoteWeek, { color: palette.faint }]} maxFontSizeMultiplier={1.35}>
+                W{weekNumber}
+              </Text>
+              <MaterialIcons name="keyboard-arrow-right" size={16} color={palette.amberInk} />
+            </View>
+          </FoldCard>
+        </Pressable>
       </FoldRiseIn>
 
       <View style={styles.pullHint}>
         <MaterialIcons name="keyboard-arrow-down" size={12} color={palette.faint} />
         <Text style={[styles.pullHintText, { color: palette.faint }]} maxFontSizeMultiplier={1.35}>
-          下拉 / 聚焦 / 本地变更 / 脏数据同步
+          下拉刷新 · 点顶部日期切换
         </Text>
       </View>
     </ScrollView>
@@ -376,60 +459,89 @@ const styles = StyleSheet.create({
   sectionHead: {
     marginBottom: 8,
     paddingHorizontal: 2,
-  },
-  list: {
-    gap: 6,
-  },
-  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  templateLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+  },
+  templateLinkText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  focusCard: {
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    gap: 10,
   },
-  rowDate: {
+  focusHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  focusDate: {
     width: 44,
     alignItems: 'center',
   },
-  rowDateText: {
+  focusDateText: {
     fontSize: 15,
     fontWeight: '700',
     fontFamily: foldFonts.mono,
     letterSpacing: -0.3,
   },
-  rowWeekday: {
+  focusWeekday: {
     fontSize: 10,
     marginTop: 2,
   },
-  rowMain: {
+  focusStatus: {
     flex: 1,
-    minWidth: 0,
+    alignItems: 'flex-end',
   },
-  rowTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+  lockHint: {
+    fontSize: 10,
   },
-  rowTitle: {
+  focusBody: {
+    gap: 8,
+  },
+  focusTitle: {
     ...Typography.bodyStrong,
     fontSize: 14,
-    flexShrink: 1,
   },
-  rowPreview: {
+  focusPreview: {
     fontSize: 12,
     lineHeight: 17,
-    marginTop: 3,
   },
-  rowState: {
-    width: 76,
-    alignItems: 'flex-end',
-    gap: 4,
+  focusHint: {
+    fontSize: 12,
+    lineHeight: 17,
   },
-  rowMini: {
+  focusMeta: {
     fontSize: 10,
-    textAlign: 'right',
+    marginTop: 2,
+  },
+  promptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 11,
+    paddingVertical: 11,
+    minHeight: 44,
+  },
+  promptText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    minWidth: 0,
   },
   quote: {
     marginTop: 12,
@@ -449,6 +561,10 @@ const styles = StyleSheet.create({
   quoteText: {
     fontSize: 14,
     lineHeight: 20,
+  },
+  quoteAction: {
+    alignItems: 'flex-end',
+    gap: 2,
   },
   quoteWeek: {
     fontSize: 10,

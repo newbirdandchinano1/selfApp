@@ -1,8 +1,44 @@
 /**
  * 复盘 Hub 纯规则（2.F.5）：无 React。
  */
+import { parseYmdParts, WEEKDAY_LABELS } from '@/hooks/review/daily-review-grid-helpers';
 import { formatReviewHeaderDate, isoWeekNumber } from '@/hooks/review/review-utils';
 import { WEEKLY_REVIEW_WEEKDAY_LABELS } from '@/lib/review/weekly-review-settings';
+
+/** 与日复盘 FoldDateTitle motto 同源（Hub 顶栏日标题用）。 */
+const DAY_MOTTOS = [
+  '宜慢慢收束',
+  '宜留一点空白',
+  '宜把难事放前面',
+  '宜早些睡',
+  '宜只做三件事',
+  '宜出门走走',
+  '宜把话说清楚',
+] as const;
+
+function foldDayMotto(ymd: string): string {
+  const n = Number(ymd.slice(8, 10)) + Number(ymd.slice(5, 7)) * 31;
+  return DAY_MOTTOS[Math.abs(n) % DAY_MOTTOS.length] ?? DAY_MOTTOS[0];
+}
+
+export type ReviewHubDailyDateTitle = {
+  dateLabel: string;
+  weekdayLabel: string;
+  subLabel: string;
+};
+
+/** 日 tab 顶栏：用选中日的日期标题替换「折页」品牌头。 */
+export function buildReviewHubDailyDateTitle(ymd: string): ReviewHubDailyDateTitle {
+  const parts = parseYmdParts(ymd);
+  if (!parts) {
+    return { dateLabel: ymd, weekdayLabel: '', subLabel: foldDayMotto(ymd) };
+  }
+  return {
+    dateLabel: `${parts.month}月${parts.day}日`,
+    weekdayLabel: `周${WEEKDAY_LABELS[parts.dow]}`,
+    subLabel: `${parts.year} · 第 ${isoWeekNumber(ymd)} 周 · ${foldDayMotto(ymd)}`,
+  };
+}
 
 export const REVIEW_HUB_PAGE_API_KEY = 'tabs/review';
 

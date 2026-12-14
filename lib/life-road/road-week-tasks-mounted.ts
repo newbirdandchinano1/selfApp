@@ -24,6 +24,7 @@ import {
   formatWeekRangeSlash,
   selectCurrentMonthWeekTasks as selectCore,
   type ProjectWeekContext,
+  type RoadWeekGoalShell,
   type RoadWeekMountedProject,
   type RoadWeekTaskItem,
   type RoadWeekTasksResult,
@@ -180,6 +181,33 @@ export function collectMountedProjectsForWeek(opts: {
   return out;
 }
 
+/** 本周已指派周目标壳（可无挂载项目） */
+export function collectWeekGoalShellsForWeek(opts: {
+  weekKey: string | null | undefined;
+  weekGoals: LifeRoadWeekGoalsMap;
+  acceptance: LifeRoadAcceptanceItem[];
+}): RoadWeekGoalShell[] {
+  const key = opts.weekKey?.trim() || '';
+  if (!key) return [];
+  const out: RoadWeekGoalShell[] = [];
+  for (const goal of weekGoalsOf(opts.weekGoals, key)) {
+    const goalId = goal.id?.trim() || '';
+    if (!goalId) continue;
+    const lineage = resolveWeekTaskLineage({
+      weekKey: key,
+      weekGoalId: goalId,
+      weekGoals: opts.weekGoals,
+      acceptance: opts.acceptance,
+    });
+    out.push({
+      weekGoalId: lineage.weekGoalId ?? goalId,
+      weekGoalName: lineage.weekGoalName ?? (goal.text?.trim() || null),
+      acceptanceText: lineage.acceptanceText,
+    });
+  }
+  return out;
+}
+
 /** 本周判定：与编辑页周目标挂载同口径（weekKey 精确匹配） */
 export function selectCurrentMonthWeekTasks(opts: {
   monthGoalId: string | null | undefined;
@@ -228,24 +256,43 @@ export function selectCurrentMonthWeekTasks(opts: {
     weekGoals,
     acceptance,
   });
+  const weekGoalShells = collectWeekGoalShellsForWeek({
+    weekKey,
+    weekGoals,
+    acceptance,
+  });
 
+  // 已有周目标壳时不算空（即使尚未挂项目）；仅无月目标仍保留 no_month_goal
+  const hasWeekContent =
+    enrichedTasks.length > 0 ||
+    mountedProjects.length > 0 ||
+    weekGoalShells.length > 0;
   const emptyReason =
-    result.emptyReason === 'no_month_goal' || result.emptyReason === 'no_projects'
+    result.emptyReason === 'no_month_goal'
       ? result.emptyReason
-      : enrichedTasks.length === 0 && mountedProjects.length === 0
-        ? 'no_week_tasks'
-        : null;
+      : hasWeekContent
+        ? null
+        : opts.projects.length === 0
+          ? 'no_projects'
+          : 'no_week_tasks';
 
   if (slot) {
     return {
       ...result,
       tasks: enrichedTasks,
       mountedProjects,
+      weekGoalShells,
       emptyReason,
       weekStart: slot.startYmd,
       weekEnd: slot.endYmd,
       weekRangeLabel: formatWeekRangeSlash(slot.startYmd, slot.endYmd),
     };
   }
-  return { ...result, tasks: enrichedTasks, mountedProjects, emptyReason };
+  return {
+    ...result,
+    tasks: enrichedTasks,
+    mountedProjects,
+    weekGoalShells,
+    emptyReason,
+  };
 }

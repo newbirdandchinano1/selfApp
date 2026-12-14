@@ -58,6 +58,8 @@ export type GlobalSettingsPanelBodyProps = {
   onWeatherWebpBgSwitch: (enabled: boolean) => void;
   weatherWebpPick: WeatherAtmosphereWebpPick;
   onWeatherWebpPick: (pick: WeatherAtmosphereWebpPick) => void;
+  agentPetEnabled: boolean;
+  onAgentPetEnabledSwitch: (enabled: boolean) => void;
   dayBoundary: TasksDayBoundary;
   draftBoundary: TasksDayBoundary;
   setDraftBoundary: React.Dispatch<React.SetStateAction<TasksDayBoundary>>;
@@ -86,6 +88,8 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
     onWeatherWebpBgSwitch,
     weatherWebpPick,
     onWeatherWebpPick,
+    agentPetEnabled,
+    onAgentPetEnabledSwitch,
     dayBoundary,
     draftBoundary,
     setDraftBoundary,
@@ -288,6 +292,31 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
                   </View>
                 </View>
               ) : null}
+
+              <View
+                style={[
+                  styles.switchRow,
+                  {
+                    marginTop: 14,
+                    paddingTop: 14,
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    borderTopColor: palette.line,
+                  },
+                ]}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={[styles.rowTitle, { color: palette.ink }]}>显示侧边 Agent 宠物</Text>
+                  <Text style={[styles.rowHint, { color: palette.muted }]}>
+                    关闭后一级页仍可从右上角进入 Agent
+                  </Text>
+                </View>
+                <Switch
+                  value={agentPetEnabled}
+                  onValueChange={onAgentPetEnabledSwitch}
+                  trackColor={{ false: fold.line2, true: fold.pineButton }}
+                  thumbColor="#ffffff"
+                  ios_backgroundColor={fold.line2}
+                />
+              </View>
             </View>
           </View>
 

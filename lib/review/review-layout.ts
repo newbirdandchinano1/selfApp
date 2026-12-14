@@ -2,8 +2,8 @@ import { Layout, Spacing } from '@/constants/design-tokens';
 
 const TABLET_MIN_WIDTH = 768;
 
-/** 复盘页水平边距：比全局 20 更紧，减少两侧空档感 */
-export const REVIEW_PAGE_PADDING_X = Spacing['3xl']; // 16
+/** 复盘页水平边距：与主 Tab（首页/任务/财务）一致 */
+export const REVIEW_PAGE_PADDING_X = Spacing.md; // 8
 
 /** 手机全宽；平板才限宽 */
 export function reviewContentMaxWidth(windowWidth: number): number | undefined {

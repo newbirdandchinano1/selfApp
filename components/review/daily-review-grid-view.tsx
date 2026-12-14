@@ -12,6 +12,7 @@ export function DailyReviewGridView({
   onRegisterReload,
   onSwitchToWeekly,
   focusEmpty = false,
+  embedded = false,
 }: {
   ymd: string;
   onYmdChange?: (ymd: string) => void;
@@ -20,6 +21,8 @@ export function DailyReviewGridView({
   onRegisterReload?: (reload: () => Promise<void>) => void;
   onSwitchToWeekly?: () => void;
   focusEmpty?: boolean;
+  /** Hub 一级页内嵌时隐藏独立顶栏，避免与 Hub 头叠两层 */
+  embedded?: boolean;
 }) {
   const model = useDailyReviewGrid({
     ymd,
@@ -29,5 +32,5 @@ export function DailyReviewGridView({
     onSwitchToWeekly,
     focusEmpty,
   });
-  return <DailyReviewGridPureView {...model} refreshControl={refreshControl} />;
+  return <DailyReviewGridPureView {...model} refreshControl={refreshControl} embedded={embedded} />;
 }

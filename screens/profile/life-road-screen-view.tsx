@@ -1,12 +1,14 @@
 /**
  * 道路主页纯展示（1.D.4）：工作台 / 全景两态，数据与回调来自 useLifeRoadScreen。
  */
+import { AcceptanceAssignFromParentSheet } from '@/components/life-road/AcceptanceAssignFromParentSheet';
 import { LifeRoadHubPane } from '@/components/life-road/life-road-hub-pane';
 import { LifeRoadPanoramaPane } from '@/components/life-road/life-road-panorama-pane';
 import { AppIcon } from '@/components/ui/app-icon';
 import { Spacing } from '@/constants/design-tokens';
 import { lifeRoadType } from '@/constants/life-road-theme';
 import type { LifeRoadScreenModel } from '@/hooks/life-road/use-life-road-screen';
+import { LIFE_ROAD_WEEK_GOAL_TEXT_MAX } from '@/lib/life-road/life-road-weeks';
 import { lifeRoadScreenStyles as styles } from '@/screens/profile/life-road-screen.styles';
 import { Stack } from 'expo-router';
 import React from 'react';
@@ -69,9 +71,17 @@ export function LifeRoadScreenView({
   openNode,
   openCreateCurrentMonth,
   openCreateProject,
+  openAssignWeekFromMonth,
+  closeAssignWeekFromMonth,
+  confirmAssignWeekFromMonth,
+  openCreateProjectForWeekGoal,
+  assignWeekKey,
+  monthAcceptance,
+  monthAssignLineageLayers,
+  assignTakenParentIds,
+  assignBusy,
   openTaskOrProject,
   openProject,
-  toggleMountedProject,
   commitWeekCenter,
   onBack,
   onStationRef,
@@ -221,14 +231,14 @@ export function LifeRoadScreenView({
               void commitWeekCenter(weekKey);
             }}
             onPressWeekTask={openTaskOrProject}
-            onToggleMountedProject={(projectId) => {
-              void toggleMountedProject(projectId);
-            }}
+            onPressMountedProject={openProject}
             onPressWeekViewAll={(card) => {
               const pid =
                 card.weekTasks[0]?.projectId ?? card.mountedProjects[0]?.projectId;
               if (pid) openProject(pid);
             }}
+            onAssignWeekFromMonth={openAssignWeekFromMonth}
+            onCreateProjectForWeekGoal={openCreateProjectForWeekGoal}
             onCreateProject={openCreateProject}
             onPressWeekSchedule={() => {
               if (monthNode) openNode({ mode: 'edit', node: monthNode });
@@ -290,6 +300,33 @@ export function LifeRoadScreenView({
           />
         )}
       </ScrollView>
+
+      <AcceptanceAssignFromParentSheet
+        visible={assignWeekKey != null}
+        onClose={closeAssignWeekFromMonth}
+        onConfirm={confirmAssignWeekFromMonth}
+        parentLinkMode="month"
+        parentItems={monthAcceptance}
+        itemNoun="任务"
+        resultLabel="周目标"
+        textMax={LIFE_ROAD_WEEK_GOAL_TEXT_MAX}
+        namePlaceholder="本周目标名称"
+        confirmLabel={assignBusy ? '写入中…' : '写入本周目标'}
+        takenParentIds={assignTakenParentIds}
+        lineageLayers={monthAssignLineageLayers}
+        ink={lr.ink}
+        ink3={lr.ink3}
+        muted={lr.muted}
+        muted2={lr.muted2}
+        faint={lr.muted2}
+        line={lr.line}
+        pine={lr.pine}
+        onRoad={lr.onRoad}
+        card={lr.card}
+        chipIdle={lr.chipSoft}
+        chipOn={lr.sage2}
+        inputBg={lr.softPanel}
+      />
     </SafeAreaView>
   );
 }

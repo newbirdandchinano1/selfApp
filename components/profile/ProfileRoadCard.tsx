@@ -1,6 +1,7 @@
 /**
- * 我的页「我的道路」摘要卡：对齐奶油松墨高定版 `renderProfile` filled / empty。
+ * 我的页「我的道路」摘要卡：有内容时主展本周推进树；空态仍引导写总方向。
  */
+import { ProfileRoadWeekTree } from '@/components/profile/profile-road-week-tree';
 import { useWardrobeFonts } from '@/hooks/wardrobe/use-wardrobe-fonts';
 import { MotionPressable } from '@/components/ui/motion-pressable';
 import { getMinTouchTarget, Motion } from '@/constants/design-tokens';
@@ -305,8 +306,6 @@ export function ProfileRoadCard({
 
   const kickerColor = creamShell ? lr.sage : '#E0B072';
   const linkColor = creamShell ? lr.muted : '#A9C7B9';
-  const footBorder = creamShell ? lr.line : 'rgba(255,255,255,0.1)';
-  const focusColor = creamShell ? lr.onRoadFocus : 'rgba(255,255,255,0.9)';
 
   return (
     <MotionPressable
@@ -336,37 +335,21 @@ export function ProfileRoadCard({
 
       <View style={styles.rcTop}>
         <Text style={[lifeRoadType.kickerTiny, { color: kickerColor }]}>
-          MY ROAD · 我的道路
+          MY ROAD · 本周推进
         </Text>
         <Text style={{ fontSize: 11, color: linkColor }}>工作台 →</Text>
       </View>
 
-      <Text
-        style={[lifeRoadType.serifDir, styles.rcDir, { color: lr.onRoadDir }]}
-        numberOfLines={3}>
-        {road.direction?.trim() || '暂未写下总方向，点击开启本月工作台。'}
-      </Text>
-
-      {road.focusTag || road.yearFocus ? (
-        <View style={[styles.rcFoot, { borderTopColor: footBorder }]}>
-          <Text
-            style={[lifeRoadType.kickerTiny, { color: kickerColor, flexShrink: 0 }]}
-            numberOfLines={1}>
-            {road.focusTag ?? 'FOCUS'}
-          </Text>
-          <Text
-            style={{
-              flex: 1,
-              fontSize: 12,
-              fontWeight: '500',
-              color: focusColor,
-              textAlign: 'right',
-            }}
-            numberOfLines={1}>
-            {road.yearFocus ?? ''}
-          </Text>
-        </View>
-      ) : null}
+      <ProfileRoadWeekTree
+        lr={lr}
+        onDark={!creamShell}
+        weekRangeLabel={road.weekRangeLabel}
+        weekDone={road.weekDone}
+        weekTotal={road.weekTotal}
+        weekTree={road.weekTree}
+        weekEmptyReason={road.weekEmptyReason}
+        hasMore={road.weekHasMore}
+      />
     </MotionPressable>
   );
 }
@@ -412,20 +395,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    zIndex: 2,
-  },
-  rcDir: {
-    marginTop: 14,
-    zIndex: 2,
-  },
-  rcFoot: {
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 12,
     zIndex: 2,
   },
   lightCopy: {

@@ -4,6 +4,7 @@
  */
 import { useDayBoundary } from '@/contexts/day-boundary-context';
 import { useThemePreference } from '@/contexts/theme-preference-context';
+import { useAgentPetEnabledSetting } from '@/hooks/assistant/use-agent-pet-enabled';
 import { useWeatherAtmosphereWebpBgSetting } from '@/hooks/use-weather-atmosphere-webp';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import type { WeatherAtmosphereWebpPick } from '@/lib/weather-atmosphere-webp-assets';
@@ -44,6 +45,7 @@ export function useGlobalSettingsPanel({
     setEnabled: setWeatherWebpBgEnabled,
     setPick: setWeatherWebpPick,
   } = useWeatherAtmosphereWebpBgSetting();
+  const { enabled: agentPetEnabled, setEnabled: setAgentPetEnabled } = useAgentPetEnabledSetting();
 
   const scrollRef = useRef<ScrollHandle | null>(null);
   const sectionOffsets = useRef<Partial<Record<SettingsSection, number>>>({});
@@ -138,6 +140,15 @@ export function useGlobalSettingsPanel({
     [setWeatherWebpPick],
   );
 
+  const onAgentPetEnabledSwitch = useCallback(
+    (enabled: boolean) => {
+      void setAgentPetEnabled(enabled).catch(e => {
+        toast.error(toUserMessage(e, '未能保存 Agent 宠物设置'));
+      });
+    },
+    [setAgentPetEnabled],
+  );
+
   const setThemeMode = useCallback(
     (pref: ThemePreference) => {
       void setPreference(pref);
@@ -174,6 +185,8 @@ export function useGlobalSettingsPanel({
     onWeatherWebpBgSwitch,
     weatherWebpPick,
     onWeatherWebpPick,
+    agentPetEnabled,
+    onAgentPetEnabledSwitch,
     dayBoundary,
     draftBoundary,
     setDraftBoundary,

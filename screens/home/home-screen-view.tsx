@@ -67,7 +67,6 @@ export function HomeScreenView({
   goPrevWeek,
   handleRecordIntakeConfirm,
   hasIntakeGap,
-  headerEyebrow,
   headerStatusDotColor,
   headerStatusLine,
   healthReminderLine,
@@ -164,8 +163,6 @@ export function HomeScreenView({
         hh={hh}
         serifFontFamily={hhFonts.serif}
         pageBackground={pageBackground}
-        headerEyebrow={headerEyebrow}
-        dateLabel={formatHeaderDate(selectedDate)}
         statusLine={headerStatusLine}
         statusDotColor={headerStatusDotColor}
         statusPulseActive={intakeParseLocked}

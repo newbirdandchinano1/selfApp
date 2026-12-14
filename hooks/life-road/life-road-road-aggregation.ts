@@ -35,6 +35,7 @@ import {
   groupRoadWeekTasksAsTree,
   loadCurrentMonthWeekTasks,
   resolveCurrentMonthWeekSlot,
+  type RoadWeekGoalShell,
   type RoadWeekMountedProject,
   type RoadWeekTaskItem,
   type RoadWeekTaskTreeAcceptance,
@@ -42,7 +43,7 @@ import {
 } from '@/lib/life-road/road-week-tasks';
 
 export { groupRoadWeekTasksAsTree };
-export type { RoadWeekMountedProject, RoadWeekTaskTreeAcceptance };
+export type { RoadWeekGoalShell, RoadWeekMountedProject, RoadWeekTaskTreeAcceptance };
 import type { LifeDirectionRow } from '@/lib/repositories/life-road/life-direction.types';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import { isProjectInInboxCategory } from '@/lib/repositories/projects/constants';
@@ -70,6 +71,8 @@ export type LifeRoadHubWeekCard = {
   weekTasks: RoadWeekTaskItem[];
   /** 整挂本周的项目壳（可无任务） */
   mountedProjects: RoadWeekMountedProject[];
+  /** 本周已指派周目标（可尚无挂载项目） */
+  weekGoalShells: RoadWeekGoalShell[];
   weekEmptyReason: RoadWeekTasksEmptyReason;
   isThisWeek: boolean;
 };
@@ -281,6 +284,7 @@ function emptyWeekCard(
       : '',
     weekTasks: [],
     mountedProjects: [],
+    weekGoalShells: [],
     weekEmptyReason: reason,
     isThisWeek: Boolean(weekKey && thisWeekKey && weekKey === thisWeekKey),
   };
@@ -313,6 +317,7 @@ async function loadWeekCardForSlot(
       weekRangeLabel: week.weekRangeLabel,
       weekTasks: week.tasks,
       mountedProjects: week.mountedProjects,
+      weekGoalShells: week.weekGoalShells,
       weekEmptyReason: week.emptyReason,
       isThisWeek: Boolean(thisWeekKey && slot.weekKey === thisWeekKey),
     };

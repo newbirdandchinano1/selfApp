@@ -69,6 +69,7 @@ import {
   parseNoteImageUris,
 } from '@/lib/memo/note-image-extra';
 import {
+  DEFAULT_NEW_TASK_REWARD_POINTS,
   mergeRewardPointsIntoExtraData,
   normalizeRewardPoints,
   parseRewardPointsFromExtraData,
@@ -188,7 +189,7 @@ export function useAddTaskScreen(): AddTaskScreenModel {
   ]);
   const [note, setNote] = React.useState(() => firstRouteParam(params.note).trim());
   const [noteImageUris, setNoteImageUris] = React.useState<string[]>([]);
-  const [rewardPointsText, setRewardPointsText] = React.useState('0');
+  const [rewardPointsText, setRewardPointsText] = React.useState(String(DEFAULT_NEW_TASK_REWARD_POINTS));
   const [progressCounters, setProgressCounters] = React.useState<ProgressCounter[]>([]);
   const [priority, setPriority] = React.useState<TaskPriorityKey>(() => {
     const raw = Number(firstRouteParam(params.priority));

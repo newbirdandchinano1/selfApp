@@ -1,4 +1,5 @@
 /** 日复盘网格样式（1.F.1c）。 */
+import { Spacing } from '@/constants/design-tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
@@ -6,7 +7,7 @@ export const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: {
     width: '100%',
-    paddingHorizontal: 16,
+    paddingHorizontal: Spacing.md,
     paddingTop: 2,
   },
   dimSectionHead: {

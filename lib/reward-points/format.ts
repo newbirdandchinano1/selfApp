@@ -8,6 +8,12 @@ export const REWARD_BADGE_COLOR_MAX = 100;
 export const POINTS_DECIMAL_PLACES = 2;
 export const POINTS_ABS_MAX = 99999;
 
+/** 新建待办表单默认奖励积分 */
+export const DEFAULT_NEW_TASK_REWARD_POINTS = 10;
+
+/** 新建项目表单默认奖励积分 */
+export const DEFAULT_NEW_PROJECT_REWARD_POINTS = 20;
+
 /** 超过渐变上限后的统一红色 */
 const REWARD_BADGE_OVER_MAX_LIGHT = '#dc2626';
 const REWARD_BADGE_OVER_MAX_DARK = '#f87171';

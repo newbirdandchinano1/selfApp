@@ -28,6 +28,13 @@ export type RoadWeekMountedProject = {
   acceptanceText: string | null;
 };
 
+/** 本周已指派的周目标壳（可尚无挂载项目） */
+export type RoadWeekGoalShell = {
+  weekGoalId: string;
+  weekGoalName: string | null;
+  acceptanceText: string | null;
+};
+
 /** Hub「本周推进」树：达标 → 周目标 → 项目 → 任务 */
 export type RoadWeekTaskTreeProject = {
   projectId: string;
@@ -69,10 +76,12 @@ function goalKeyOf(
  * 把扁平本周任务挂成树：月达标 → 周目标 → 项目 → 任务。
  * 无达标 / 无周目标的孤儿各自成支，保持可点任务顺序稳定。
  * `mountedProjects`：整挂本周但尚无任务的项目壳，合并进同一棵树。
+ * `weekGoals`：已指派周目标但尚未挂项目时，仍保留达标→周目标骨架。
  */
 export function groupRoadWeekTasksAsTree(
   tasks: RoadWeekTaskItem[],
   mountedProjects: RoadWeekMountedProject[] = [],
+  weekGoals: RoadWeekGoalShell[] = [],
 ): RoadWeekTaskTreeAcceptance[] {
   type GoalBucket = {
     weekGoalId: string | null;
@@ -166,6 +175,17 @@ export function groupRoadWeekTasksAsTree(
     seenProjectIds.add(projectId);
   }
 
+  // 已指派周目标：无项目时仍露出达标 → 周目标骨架
+  for (const shell of weekGoals) {
+    const weekGoalId = shell.weekGoalId?.trim() || '';
+    if (!weekGoalId) continue;
+    ensureGoal(
+      shell.acceptanceText?.trim() || null,
+      weekGoalId,
+      shell.weekGoalName?.trim() || null,
+    );
+  }
+
   return accOrder.map((ak) => {
     const acc = accMap.get(ak)!;
     return {
@@ -196,6 +216,8 @@ export type RoadWeekTasksResult = {
   tasks: RoadWeekTaskItem[];
   /** 整挂本周的项目（含尚无任务的空壳） */
   mountedProjects: RoadWeekMountedProject[];
+  /** 本周已指派周目标（可尚无挂载项目） */
+  weekGoalShells: RoadWeekGoalShell[];
   emptyReason: RoadWeekTasksEmptyReason;
 };
 
@@ -263,6 +285,7 @@ export function selectCurrentMonthWeekTasks(opts: {
       weekRangeLabel,
       tasks: [],
       mountedProjects: [],
+      weekGoalShells: [],
       emptyReason: 'no_month_goal',
     };
   }
@@ -274,6 +297,7 @@ export function selectCurrentMonthWeekTasks(opts: {
       weekRangeLabel,
       tasks: [],
       mountedProjects: [],
+      weekGoalShells: [],
       emptyReason: 'no_projects',
     };
   }
@@ -326,6 +350,7 @@ export function selectCurrentMonthWeekTasks(opts: {
     weekRangeLabel,
     tasks,
     mountedProjects: [],
+    weekGoalShells: [],
     emptyReason: tasks.length === 0 ? 'no_week_tasks' : null,
   };
 }

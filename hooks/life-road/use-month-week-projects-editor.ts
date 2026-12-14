@@ -5,10 +5,7 @@
 import type { RoadProjectTreeItem } from '@/components/life-road/RoadProjectTaskTreeList';
 import type { LifeRoadPalette } from '@/constants/life-road-theme';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import {
-  findAcceptanceById,
-  type LifeRoadAcceptanceItem,
-} from '@/lib/life-road/life-road-acceptance';
+import type { LifeRoadAcceptanceItem } from '@/lib/life-road/life-road-acceptance';
 import {
   appendWeekGoal,
   findWeekContainingYmd,
@@ -264,11 +261,8 @@ export function useMonthWeekProjectsEditor({
         toast.warn('请先创建本周目标，再挂项目');
         return;
       }
-      const linkedAcceptance = goal.link_item_id
-        ? findAcceptanceById(monthAcceptance, goal.link_item_id)
-        : null;
-      // 项目名默认 = 所挂月达标文案（与新建页 title 预填约定一致，上限 80）
-      const defaultName = (linkedAcceptance?.text?.trim() || '').slice(0, 80);
+      // 项目名默认 = 周目标名称（与 Hub 快建口径一致，上限 80）
+      const defaultName = (goal.text?.trim() || '').slice(0, 80);
       router.push({
         pathname: '/add-project',
         params: {
@@ -279,7 +273,7 @@ export function useMonthWeekProjectsEditor({
         },
       });
     },
-    [ensureSaved, monthAcceptance, monthNodeId, router],
+    [ensureSaved, monthNodeId, router],
   );
 
   const openImport = useCallback(

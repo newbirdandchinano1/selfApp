@@ -1,10 +1,10 @@
 /**
  * 我的页纯展示（1.E.2）：全部数据与回调来自 useProfileScreen，View 只负责组装 pane。
  */
+import { AgentHeaderEntry } from '@/components/assistant';
 import { AiProfileWeightCommentSheet } from '@/components/profile/ai-profile-weight-comment-sheet';
 import { AiWeekRhythmInsightsSheet } from '@/components/profile/ai-week-rhythm-insights-sheet';
 import { ProfileBodyPane } from '@/components/profile/profile-body-pane';
-import { ProfileCompletenessPane } from '@/components/profile/profile-completeness-pane';
 import { ProfileHeroPane } from '@/components/profile/profile-hero-pane';
 import { ProfileHoroscopeCard } from '@/components/profile/ProfileHoroscopeCard';
 import { ProfileMoreSheet } from '@/components/profile/ProfileMoreSheet';
@@ -13,14 +13,20 @@ import { ProfileWeekRhythmPane } from '@/components/profile/profile-week-rhythm-
 import { ProfileWeatherCard } from '@/components/profile/ProfileWeatherCard';
 import { FoldRiseIn } from '@/hooks/fold-motion';
 import { AppIcon } from '@/components/ui/app-icon';
+import { PageDateTitle } from '@/components/ui/page-date-title';
 import { glassTabBarContentInset } from '@/components/recipe/recipe-glass-tab-bar';
+import { appFonts } from '@/constants/app-fonts';
+import { Spacing } from '@/constants/design-tokens';
 import type { ProfileScreenModel } from '@/hooks/profile/use-profile-screen';
+import { formatPageDateParts } from '@/lib/datetime';
 import { reportTabBarScroll } from '@/lib/tab-bar-auto-hide';
 import React from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
+  const { dateLabel, weekdayLabel } = formatPageDateParts(state.todayYmd);
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: state.pageBackground }]} edges={['left', 'right']}>
       <ScrollView
@@ -34,28 +40,68 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
             maxWidth: state.contentMaxWidth,
             width: '100%',
             alignSelf: 'center',
-            paddingHorizontal: 16,
+            paddingHorizontal: Spacing.md,
           },
         ]}
         onScroll={(e) => reportTabBarScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}>
-        {/* AppBar */}
+        {/* AppBar — 与复盘同款日期标题 */}
         <FoldRiseIn animate={state.motionOn} index={0} staggerMs={45} fromY={10}>
-          <View style={styles.appBar}>
-            <View style={styles.appBarTitleWrap}>
-              <Text style={[styles.appTitle, { color: state.fold.ink }]}>我的</Text>
-              <Text style={[styles.appSub, { color: state.fold.muted }]}>
-                PROFILE · 本机优先 · {state.syncClock} 已同步
-              </Text>
-            </View>
-            <View style={styles.appBarTools}>
-              <Animated.View style={{ transform: [{ rotate: state.bellRotate }] }}>
+          <PageDateTitle
+            dateLabel={dateLabel}
+            weekdayLabel={weekdayLabel}
+            subLabel={`PROFILE · 本机优先 · ${state.syncClock} 已同步`}
+            ink={state.fold.ink}
+            muted={state.fold.muted}
+            serifFontFamily={appFonts.serif}
+            trailing={
+              <>
+                <AgentHeaderEntry
+                  color={state.fold.ink2}
+                  size={18}
+                  style={[
+                    styles.iconBtn,
+                    {
+                      borderColor: state.fold.line,
+                      backgroundColor: state.toolBtnBg,
+                      minWidth: 33,
+                      minHeight: 33,
+                    },
+                  ]}
+                />
+                <Animated.View style={{ transform: [{ rotate: state.bellRotate }] }}>
+                  <Pressable
+                    onPress={state.onOpenMessages}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      state.bellBadgeLabel ? `消息，${state.bellBadgeLabel} 条未读` : '消息'
+                    }
+                    style={({ pressed }) => [
+                      styles.iconBtn,
+                      {
+                        borderColor: state.fold.line,
+                        backgroundColor: pressed ? state.fold.paper2 : state.toolBtnBg,
+                        minWidth: 33,
+                        minHeight: 33,
+                      },
+                    ]}>
+                    <AppIcon name="notifications-none" size={18} color={state.fold.ink2} />
+                    {state.bellBadgeLabel ? (
+                      <View
+                        pointerEvents="none"
+                        style={[
+                          styles.bellBadge,
+                          { backgroundColor: state.fold.clay, borderColor: state.fold.paper },
+                        ]}>
+                        <Text style={styles.bellBadgeText}>{state.bellBadgeLabel}</Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                </Animated.View>
                 <Pressable
-                  onPress={state.onOpenMessages}
+                  onPress={() => state.setMoreOpen(true)}
                   accessibilityRole="button"
-                  accessibilityLabel={
-                    state.bellBadgeLabel ? `消息，${state.bellBadgeLabel} 条未读` : '消息'
-                  }
+                  accessibilityLabel="更多菜单"
                   style={({ pressed }) => [
                     styles.iconBtn,
                     {
@@ -65,36 +111,14 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
                       minHeight: 33,
                     },
                   ]}>
-                  <AppIcon name="notifications-none" size={18} color={state.fold.ink2} />
-                  {state.bellBadgeLabel ? (
-                    <View
-                      pointerEvents="none"
-                      style={[styles.bellBadge, { backgroundColor: state.fold.clay, borderColor: state.fold.paper }]}>
-                      <Text style={styles.bellBadgeText}>{state.bellBadgeLabel}</Text>
-                    </View>
-                  ) : null}
+                  <AppIcon name="more-horiz" size={18} color={state.fold.ink2} />
                 </Pressable>
-              </Animated.View>
-              <Pressable
-                onPress={() => state.setMoreOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="更多菜单"
-                style={({ pressed }) => [
-                  styles.iconBtn,
-                  {
-                    borderColor: state.fold.line,
-                    backgroundColor: pressed ? state.fold.paper2 : state.toolBtnBg,
-                    minWidth: 33,
-                    minHeight: 33,
-                  },
-                ]}>
-                <AppIcon name="more-horiz" size={18} color={state.fold.ink2} />
-              </Pressable>
-            </View>
-          </View>
+              </>
+            }
+          />
         </FoldRiseIn>
 
-        {/* 身份 */}
+        {/* 身份 + 身体资料 + 本周节奏（合并一卡） */}
         <FoldRiseIn animate={state.motionOn} index={1} staggerMs={45} fromY={12}>
           <ProfileHeroPane
             displayName={state.displayName}
@@ -105,38 +129,47 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
             zodiacLabel={state.hub?.zodiacLabel ?? undefined}
             animate={state.motionOn}
             toolBtnBg={state.toolBtnBg}
-            onEdit={state.openEdit}
-          />
-        </FoldRiseIn>
-
-        {state.unfilledChips.length > 0 ? (
-          <FoldRiseIn animate={state.motionOn} index={2} staggerMs={45} fromY={12}>
-            <ProfileCompletenessPane
-              fillChips={state.fillChips}
-              completenessNudge={state.completenessNudge}
-              primaryNudgeChip={state.primaryNudgeChip}
-              completenessPercent={state.completenessPercent}
+            onEdit={state.openEdit}>
+            <ProfileBodyPane
+              embedded
+              heightText={state.heightText}
+              weightText={state.weightText}
+              bmiText={state.bmiText}
+              ageText={state.ageText}
+              weightDeltaLabel={state.weightDeltaLabel}
+              pointsLength={state.hub?.weightTrend.points.length ?? 0}
+              points={state.hub?.weightTrend.points ?? []}
+              lastRecordYmd={state.hub?.weightTrend.lastRecordYmd ?? null}
               animate={state.motionOn}
-              onEdit={state.openEdit}
+              onEditBody={() => state.openEdit('body')}
+              onOpenWeightComment={() => state.setWeightCommentOpen(true)}
+              completeness={
+                state.unfilledChips.length > 0
+                  ? {
+                      fillChips: state.fillChips,
+                      completenessNudge: state.completenessNudge,
+                      primaryNudgeChip: state.primaryNudgeChip,
+                      completenessPercent: state.completenessPercent,
+                      onEdit: state.openEdit,
+                    }
+                  : null
+              }
             />
-          </FoldRiseIn>
-        ) : null}
-
-        {/* 本周动态 */}
-        <FoldRiseIn animate={state.motionOn} index={3} staggerMs={45} fromY={10}>
-          <ProfileWeekRhythmPane
-            weekRange={state.weekRange}
-            week={state.hub?.week ?? null}
-            animate={state.motionOn}
-            onOpenInsights={state.onOpenInsights}
-            onPressHabit={state.onPressHabit}
-            onPressTasks={state.onPressTasks}
-            onPressReview={state.onPressReview}
-          />
+            <ProfileWeekRhythmPane
+              embedded
+              weekRange={state.weekRange}
+              week={state.hub?.week ?? null}
+              animate={state.motionOn}
+              onOpenInsights={state.onOpenInsights}
+              onPressHabit={state.onPressHabit}
+              onPressTasks={state.onPressTasks}
+              onPressReview={state.onPressReview}
+            />
+          </ProfileHeroPane>
         </FoldRiseIn>
 
         {/* 人生方向 */}
-        <FoldRiseIn animate={state.motionOn} index={4} staggerMs={45} fromY={12}>
+        <FoldRiseIn animate={state.motionOn} index={2} staggerMs={45} fromY={12}>
           <ProfileRoadCard
             road={state.hub?.road}
             loading={state.hub == null}
@@ -146,31 +179,12 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
           />
         </FoldRiseIn>
 
-        {/* 身体与档案 */}
-        <FoldRiseIn animate={state.motionOn} index={5} staggerMs={45} fromY={10}>
-          <ProfileBodyPane
-            heightText={state.heightText}
-            weightText={state.weightText}
-            bmiText={state.bmiText}
-            ageText={state.ageText}
-            weightDeltaLabel={state.weightDeltaLabel}
-            pointsLength={state.hub?.weightTrend.points.length ?? 0}
-            points={state.hub?.weightTrend.points ?? []}
-            lastRecordYmd={state.hub?.weightTrend.lastRecordYmd ?? null}
-            animate={state.motionOn}
-            onEditBody={() => state.openEdit('body')}
-            onOpenWeightComment={() => state.setWeightCommentOpen(true)}
-            onEditBasic={() => state.openEdit('basic')}
-            archive={state.archive}
-          />
-        </FoldRiseIn>
-
         {/* 环境与运势 */}
-        <FoldRiseIn animate={state.motionOn} index={6} staggerMs={45} fromY={10}>
+        <FoldRiseIn animate={state.motionOn} index={3} staggerMs={45} fromY={10}>
           <ProfileWeatherCard refreshToken={state.externalRefreshToken} />
         </FoldRiseIn>
         {state.hub?.zodiacLabel ? (
-          <FoldRiseIn animate={state.motionOn} index={7} staggerMs={45} fromY={12}>
+          <FoldRiseIn animate={state.motionOn} index={4} staggerMs={45} fromY={12}>
             <ProfileHoroscopeCard
               zodiacLabel={state.hub.zodiacLabel}
               refreshToken={state.externalRefreshToken}
@@ -227,18 +241,6 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { gap: 8 },
-  appBar: {
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    paddingHorizontal: 2,
-  },
-  appBarTitleWrap: { flex: 1, minWidth: 0 },
-  appTitle: { fontSize: 17, fontWeight: '700' },
-  appSub: { fontSize: 10, marginTop: 2 },
-  appBarTools: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   iconBtn: {
     width: 33,
     height: 33,

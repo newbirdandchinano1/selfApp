@@ -17,6 +17,8 @@ export type ProfileWeekRhythmPaneProps = {
   onPressHabit: () => void;
   onPressTasks: () => void;
   onPressReview: () => void;
+  /** 嵌入身份卡时不包分区标题与外层卡片；顶部自带分隔线 */
+  embedded?: boolean;
 };
 
 export function ProfileWeekRhythmPane({
@@ -27,6 +29,7 @@ export function ProfileWeekRhythmPane({
   onPressHabit,
   onPressTasks,
   onPressReview,
+  embedded = false,
 }: ProfileWeekRhythmPaneProps) {
   const { fold } = useFoldTheme();
   const cardSurface = {
@@ -44,97 +47,110 @@ export function ProfileWeekRhythmPane({
           ? `较上周 +${tasksDelta} ›`
           : `较上周 ${tasksDelta} ›`;
 
+  const rhythmBlock = (
+    <>
+      <View style={[styles.rowBetween, { marginBottom: 6 }]}>
+        <Text style={[styles.cardTitle, { color: fold.ink2 }]}>本周节奏</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Text style={[styles.cardHint, { color: fold.faint }]}>{weekRange}</Text>
+          <Pressable
+            onPress={onOpenInsights}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.insightChip,
+              {
+                borderColor: fold.line,
+                backgroundColor: fold.paper2,
+                opacity: pressed ? 0.88 : 1,
+              },
+            ]}>
+            <AppIcon name="auto-awesome" size={11} color={fold.pine} />
+            <Text style={[styles.insightChipText, { color: fold.pine }]}>洞察</Text>
+          </Pressable>
+        </View>
+      </View>
+      <View style={styles.rhythmGrid}>
+        <Pressable
+          onPress={onPressHabit}
+          style={[styles.rh, { backgroundColor: fold.paper2 }]}>
+          <FoldCountUpText
+            value={week?.habitCheckInRatePercent ?? 0}
+            animate={animate}
+            duration={700}
+            delayMs={80}
+            textStyle={[styles.rhNum, { color: fold.pine, fontFamily: foldFonts.mono }]}
+          />
+          <Text style={[styles.rhLabel, { color: fold.muted }]}>习惯打卡率 %</Text>
+          <Text style={[styles.rhEm, { color: fold.faint }]}>
+            {week?.habitCheckInTotal ?? 0} / {week?.habitExpectedSlots ?? 0} ›
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={onPressTasks}
+          style={[styles.rh, { backgroundColor: fold.paper2 }]}>
+          <FoldCountUpText
+            value={week?.tasksCompleted ?? 0}
+            animate={animate}
+            duration={700}
+            delayMs={120}
+            textStyle={[styles.rhNum, { color: fold.pine, fontFamily: foldFonts.mono }]}
+          />
+          <Text style={[styles.rhLabel, { color: fold.muted }]}>任务完成</Text>
+          <Text style={[styles.rhEm, { color: fold.faint }]}>{tasksDeltaLabel}</Text>
+        </Pressable>
+        <Pressable
+          onPress={onPressReview}
+          style={[styles.rh, { backgroundColor: fold.paper2 }]}>
+          <Text style={[styles.rhNum, { color: fold.pine, fontFamily: foldFonts.mono }]}>
+            {week?.dailyReviewDays ?? 0}/{week?.daysElapsedInclusive ?? 1}
+          </Text>
+          <Text style={[styles.rhLabel, { color: fold.muted }]}>日复盘已写</Text>
+          <Text style={[styles.rhEm, { color: fold.faint }]}>
+            {week?.weeklyReviewDone ? '含周复盘 ✓ ›' : '写复盘 ›'}
+          </Text>
+        </Pressable>
+      </View>
+      <View style={styles.rhStrip}>
+        {(week?.dayStrip ?? [false, false, false, false, false, false, false]).map(
+          (on, i) => {
+            const isToday = week?.todayStripIndex === i;
+            return (
+              <View
+                key={`d${i}`}
+                style={[
+                  styles.rhDot,
+                  {
+                    backgroundColor: isToday
+                      ? fold.amber
+                      : on
+                        ? fold.sage
+                        : fold.line2,
+                  },
+                ]}
+              />
+            );
+          },
+        )}
+      </View>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <View>
+        <View style={[styles.divider, { backgroundColor: fold.line }]} />
+        {rhythmBlock}
+      </View>
+    );
+  }
+
   return (
     <>
       <View style={styles.sectionHead}>
         <Text style={[styles.sectionKicker, { color: fold.muted }]}>本周动态</Text>
         <Text style={[styles.sectionHint, { color: fold.faint }]}>习惯 · 任务 · 复盘</Text>
       </View>
-      <View style={[styles.card, cardSurface]}>
-        <View style={[styles.rowBetween, { marginBottom: 6 }]}>
-          <Text style={[styles.cardTitle, { color: fold.ink2 }]}>本周节奏</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Text style={[styles.cardHint, { color: fold.faint }]}>{weekRange}</Text>
-            <Pressable
-              onPress={onOpenInsights}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.insightChip,
-                {
-                  borderColor: fold.line,
-                  backgroundColor: fold.paper2,
-                  opacity: pressed ? 0.88 : 1,
-                },
-              ]}>
-              <AppIcon name="auto-awesome" size={11} color={fold.pine} />
-              <Text style={[styles.insightChipText, { color: fold.pine }]}>洞察</Text>
-            </Pressable>
-          </View>
-        </View>
-        <View style={styles.rhythmGrid}>
-          <Pressable
-            onPress={onPressHabit}
-            style={[styles.rh, { backgroundColor: fold.paper2 }]}>
-            <FoldCountUpText
-              value={week?.habitCheckInRatePercent ?? 0}
-              animate={animate}
-              duration={700}
-              delayMs={80}
-              textStyle={[styles.rhNum, { color: fold.pine, fontFamily: foldFonts.mono }]}
-            />
-            <Text style={[styles.rhLabel, { color: fold.muted }]}>习惯打卡率 %</Text>
-            <Text style={[styles.rhEm, { color: fold.faint }]}>
-              {week?.habitCheckInTotal ?? 0} / {week?.habitExpectedSlots ?? 0} ›
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={onPressTasks}
-            style={[styles.rh, { backgroundColor: fold.paper2 }]}>
-            <FoldCountUpText
-              value={week?.tasksCompleted ?? 0}
-              animate={animate}
-              duration={700}
-              delayMs={120}
-              textStyle={[styles.rhNum, { color: fold.pine, fontFamily: foldFonts.mono }]}
-            />
-            <Text style={[styles.rhLabel, { color: fold.muted }]}>任务完成</Text>
-            <Text style={[styles.rhEm, { color: fold.faint }]}>{tasksDeltaLabel}</Text>
-          </Pressable>
-          <Pressable
-            onPress={onPressReview}
-            style={[styles.rh, { backgroundColor: fold.paper2 }]}>
-            <Text style={[styles.rhNum, { color: fold.pine, fontFamily: foldFonts.mono }]}>
-              {week?.dailyReviewDays ?? 0}/{week?.daysElapsedInclusive ?? 1}
-            </Text>
-            <Text style={[styles.rhLabel, { color: fold.muted }]}>日复盘已写</Text>
-            <Text style={[styles.rhEm, { color: fold.faint }]}>
-              {week?.weeklyReviewDone ? '含周复盘 ✓ ›' : '写复盘 ›'}
-            </Text>
-          </Pressable>
-        </View>
-        <View style={styles.rhStrip}>
-          {(week?.dayStrip ?? [false, false, false, false, false, false, false]).map(
-            (on, i) => {
-              const isToday = week?.todayStripIndex === i;
-              return (
-                <View
-                  key={`d${i}`}
-                  style={[
-                    styles.rhDot,
-                    {
-                      backgroundColor: isToday
-                        ? fold.amber
-                        : on
-                          ? fold.sage
-                          : fold.line2,
-                    },
-                  ]}
-                />
-              );
-            },
-          )}
-        </View>
-      </View>
+      <View style={[styles.card, cardSurface]}>{rhythmBlock}</View>
     </>
   );
 }
@@ -163,6 +179,10 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 11,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 10,
   },
   rowBetween: {
     flexDirection: 'row',
