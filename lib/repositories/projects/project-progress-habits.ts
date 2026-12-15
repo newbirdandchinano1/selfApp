@@ -43,10 +43,13 @@ export {
   countHabitProgressGoalMetDays,
   resolveHabitNativeProgressFuel,
   snapshotProgressTargetDaysForHabit,
+  resolveHabitProgressTitle,
+  enrichProgressHabitsEvaluationTitles,
   buildProgressHabitsPlaceholderEvaluation,
   evaluateProjectProgressHabits,
   evaluateProjectsProgressHabitsMap,
   type HabitNativeProgressFuel,
+  type HabitProgressTitleLookup,
 } from './project-progress-habits-evaluate';
 
 export {

@@ -48,6 +48,8 @@
     "test:finance-balance-correction": "node scripts/test-finance-balance-correction.mjs",
     "test:finance-scheduled-withholding": "node scripts/test-finance-scheduled-withholding.mjs",
     "test:memo-richdoc": "npx --yes tsx scripts/test-memo-richdoc.ts",
+    "test:memo-tiptap-bridge": "npx --yes tsx scripts/test-memo-tiptap-bridge.ts",
+    "test:memo-paste-import": "npx --yes tsx scripts/test-memo-paste-import.ts",
     "test:memo-richdoc-phase5": "npx --yes tsx scripts/test-memo-richdoc.ts",
     "test:due-soon-priority-bump": "npx --yes tsx scripts/test-due-soon-priority-bump.ts",
     "test:tasks-module-loading": "npx --yes tsx scripts/test-tasks-module-loading.mjs",
@@ -83,11 +85,12 @@
     "test:gate:schedule": "npm run test:schedule-placement-interval && npm run test:schedule-minutes-backfill && npm run test:schedule-placement-api-minutes && npm run test:schedule-timeline-layout && npm run test:schedule-timed-placement && npm run test:schedule-axis-remap-minutes && npm run test:schedule-reminder-minutes && npm run test:assign-kind-sort && npm run test:schedule-timed-virtual-long-span && npm run test:schedule-frog-invariants",
     "test:gate:notification": "npm run test:notification-inbox && npm run test:notification-copy && npm run test:notification-delivery && npm run test:strong-reminder && npm run test:notification-assistant-commit",
     "test:gate:assistant": "npm run test:assistant-p0 && npm run test:assistant-route-p0 && npm run test:assistant-clarify-p0 && npm run test:assistant-turn-p1 && npm run test:assistant-compose-p2 && npm run test:assistant-p3 && npm run test:assistant-p5 && npm run test:assistant-s9.2 && npm run test:assistant-s9.3 && npm run test:assistant-s9.6 && npm run test:assistant-s9.7 && npm run test:assistant-sse && npm run test:notification-assistant-commit",
-    "test:gate:memo": "npm run test:memo-richdoc",
+    "test:gate:memo": "npm run test:memo-richdoc && npm run test:memo-tiptap-bridge && npm run test:memo-paste-import",
     "test:gate:health": "npm run test:weather-scene && npm run test:health-intake-reminder",
     "test:gate:p0": "npm run check:layers && npm run check:file-size && npm run test:gate:sync && npm run test:gate:tasks && npm run test:gate:finance && npm run test:gate:schedule && npm run test:gate:notification && npm run test:gate:assistant"
   },
   "dependencies": {
+    "@10play/tentap-editor": "^1.1.0",
     "@expo-google-fonts/noto-sans-sc": "^0.4.4",
     "@expo-google-fonts/noto-serif-sc": "^0.4.4",
     "@expo-google-fonts/roboto-mono": "^0.4.2",

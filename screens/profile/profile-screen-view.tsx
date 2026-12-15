@@ -2,6 +2,7 @@
  * 我的页纯展示（1.E.2）：全部数据与回调来自 useProfileScreen，View 只负责组装 pane。
  */
 import { AgentHeaderEntry } from '@/components/assistant';
+import { MessagesHeaderEntry } from '@/components/notifications';
 import { AiProfileWeightCommentSheet } from '@/components/profile/ai-profile-weight-comment-sheet';
 import { AiWeekRhythmInsightsSheet } from '@/components/profile/ai-week-rhythm-insights-sheet';
 import { ProfileBodyPane } from '@/components/profile/profile-body-pane';
@@ -21,7 +22,7 @@ import type { ProfileScreenModel } from '@/hooks/profile/use-profile-screen';
 import { formatPageDateParts } from '@/lib/datetime';
 import { reportTabBarScroll } from '@/lib/tab-bar-auto-hide';
 import React from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
@@ -69,35 +70,21 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
                     },
                   ]}
                 />
-                <Animated.View style={{ transform: [{ rotate: state.bellRotate }] }}>
-                  <Pressable
-                    onPress={state.onOpenMessages}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      state.bellBadgeLabel ? `消息，${state.bellBadgeLabel} 条未读` : '消息'
-                    }
-                    style={({ pressed }) => [
-                      styles.iconBtn,
-                      {
-                        borderColor: state.fold.line,
-                        backgroundColor: pressed ? state.fold.paper2 : state.toolBtnBg,
-                        minWidth: 33,
-                        minHeight: 33,
-                      },
-                    ]}>
-                    <AppIcon name="notifications-none" size={18} color={state.fold.ink2} />
-                    {state.bellBadgeLabel ? (
-                      <View
-                        pointerEvents="none"
-                        style={[
-                          styles.bellBadge,
-                          { backgroundColor: state.fold.clay, borderColor: state.fold.paper },
-                        ]}>
-                        <Text style={styles.bellBadgeText}>{state.bellBadgeLabel}</Text>
-                      </View>
-                    ) : null}
-                  </Pressable>
-                </Animated.View>
+                <MessagesHeaderEntry
+                  color={state.fold.ink2}
+                  size={18}
+                  badgeColor={state.fold.clay}
+                  badgeBorderColor={state.fold.paper}
+                  style={[
+                    styles.iconBtn,
+                    {
+                      borderColor: state.fold.line,
+                      backgroundColor: state.toolBtnBg,
+                      minWidth: 33,
+                      minHeight: 33,
+                    },
+                  ]}
+                />
                 <Pressable
                   onPress={() => state.setMoreOpen(true)}
                   accessibilityRole="button"
@@ -248,23 +235,5 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  bellBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 16,
-    height: 16,
-    paddingHorizontal: 4,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bellBadgeText: {
-    color: '#fff',
-    fontSize: 9,
-    fontWeight: '800',
-    lineHeight: 11,
   },
 });

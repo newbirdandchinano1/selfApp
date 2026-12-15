@@ -4,6 +4,8 @@
  * 本 barrel 暴露频道详情可复用 chrome；pane 内脏勿跨域深挖。
  */
 
+export { MessagesHeaderEntry } from './messages-header-entry';
+export type { MessagesHeaderEntryProps } from './messages-header-entry';
 export { NotificationRouter } from './notification-router';
 export {
   NotificationChannelDetailAppBar,

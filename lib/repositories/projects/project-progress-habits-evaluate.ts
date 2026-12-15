@@ -252,17 +252,69 @@ function emptyEvaluation(
   };
 }
 
+/** 占位 / 缺失时的泛化标题；有 lookup 时应被真实习惯名替换 */
+const GENERIC_HABIT_PROGRESS_TITLES = new Set(['习惯', '未知习惯', '未命名习惯']);
+
+export type HabitProgressTitleLookup = ReadonlyMap<
+  string,
+  string | { name: string; icon?: string }
+>;
+
+function lookupHabitProgressTitle(
+  habitId: string,
+  habitTitleById?: HabitProgressTitleLookup | null,
+): string {
+  if (!habitTitleById) return '';
+  const raw = habitTitleById.get(habitId);
+  if (typeof raw === 'string') return raw.trim();
+  if (raw && typeof raw.name === 'string') return raw.name.trim();
+  return '';
+}
+
+/** 优先保留已解析的具体标题；泛化标题用 lookup 回填 */
+export function resolveHabitProgressTitle(
+  habitId: string,
+  currentTitle: string,
+  habitTitleById?: HabitProgressTitleLookup | null,
+): string {
+  const current = currentTitle.trim();
+  const fromLookup = lookupHabitProgressTitle(habitId, habitTitleById);
+  if (fromLookup && (!current || GENERIC_HABIT_PROGRESS_TITLES.has(current))) {
+    return fromLookup;
+  }
+  if (current && !GENERIC_HABIT_PROGRESS_TITLES.has(current)) return current;
+  return fromLookup || current || '习惯';
+}
+
+/** 用已加载的习惯名回填评价轨标题（占位 / 未知 / 未命名） */
+export function enrichProgressHabitsEvaluationTitles(
+  evaluation: ProjectProgressHabitsEvaluation,
+  habitTitleById?: HabitProgressTitleLookup | null,
+): ProjectProgressHabitsEvaluation {
+  if (!habitTitleById || habitTitleById.size === 0) return evaluation;
+  let changed = false;
+  const checks = evaluation.checks.map((check) => {
+    const nextTitle = resolveHabitProgressTitle(check.habitId, check.title, habitTitleById);
+    if (nextTitle === check.title) return check;
+    changed = true;
+    return { ...check, title: nextTitle };
+  });
+  return changed ? { ...evaluation, checks } : evaluation;
+}
+
 /**
  * 列表占位：有绑定但评价尚未回填时，立刻画出 0 进度轨（避免「不打卡就不显示」）。
+ * 若传入 habitTitleById，占位轨直接显示习惯名，避免长时间只显示「习惯」。
  */
 export function buildProgressHabitsPlaceholderEvaluation(
   extraData: string | null | undefined,
+  habitTitleById?: HabitProgressTitleLookup | null,
 ): ProjectProgressHabitsEvaluation | null {
   const bindings = parseProgressHabitBindings(extraData);
   if (bindings.length === 0) return null;
   const checks: ProjectProgressHabitBindingCheck[] = bindings.map((b) => ({
     habitId: b.habitId,
-    title: '习惯',
+    title: resolveHabitProgressTitle(b.habitId, '习惯', habitTitleById),
     kind: 'unknown',
     mode: 'fallback_days',
     kindLabel: '习惯',

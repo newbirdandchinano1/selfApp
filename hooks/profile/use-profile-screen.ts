@@ -15,10 +15,6 @@ import {
   buildProfileWeightDeltaLabel,
   buildProfileWishLine,
 } from '@/hooks/profile/profile-screen-derived';
-import {
-  formatInboxBadgeCount,
-  useNotificationInboxBadges,
-} from '@/hooks/use-notification-inbox-badges';
 import type {
   ProfileCompletenessNudgeJson,
   ProfileWeekRhythmOpenHint,
@@ -26,10 +22,8 @@ import type {
 import { formatYmd } from '@/lib/date';
 import type { ProfileHubStats } from '@/lib/profile/profile-hub-stats';
 import type { UserRow } from '@/lib/repositories/users/user.types';
-import { useEffect, useMemo, useRef, type ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import {
-  Animated,
-  Easing,
   type RefreshControlProps,
   useWindowDimensions,
 } from 'react-native';
@@ -50,8 +44,6 @@ export type ProfileScreenModel = {
   hub: ProfileHubStats | null;
   syncClock: string;
   pointsBalance: number;
-  bellBadgeLabel: string | undefined;
-  bellRotate: Animated.AnimatedInterpolation<string | number>;
   displayName: string;
   hasRealName: boolean;
   heightText: string;
@@ -82,7 +74,6 @@ export type ProfileScreenModel = {
   openLifeRoad: () => void;
   openEditDirection: () => void;
   retryHub: () => void;
-  onOpenMessages: () => void;
   onOpenInsights: () => void;
   onPressHabit: () => void;
   onPressTasks: () => void;
@@ -108,44 +99,6 @@ export function useProfileScreen(): ProfileScreenModel {
     user: load.user,
     hub: load.hub,
     reloadPage: load.reloadPage,
-  });
-
-  const inboxBadges = useNotificationInboxBadges();
-  const bellBadgeLabel = formatInboxBadgeCount(inboxBadges.total);
-  const bellShake = useRef(new Animated.Value(0)).current;
-  const prevBadgeRef = useRef(0);
-
-  useEffect(() => {
-    const total = inboxBadges.total;
-    if (total > prevBadgeRef.current && motionOn) {
-      bellShake.setValue(0);
-      Animated.sequence([
-        Animated.timing(bellShake, {
-          toValue: 1,
-          duration: 120,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(bellShake, {
-          toValue: -1,
-          duration: 140,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(bellShake, {
-          toValue: 0,
-          duration: 160,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
-    prevBadgeRef.current = total;
-  }, [bellShake, inboxBadges.total, motionOn]);
-
-  const bellRotate = bellShake.interpolate({
-    inputRange: [-1, 0, 1],
-    outputRange: ['-8deg', '0deg', '8deg'],
   });
 
   const contentMaxWidth = windowWidth >= 768 ? Layout.contentMaxWidthWide : undefined;
@@ -179,8 +132,6 @@ export function useProfileScreen(): ProfileScreenModel {
     hub: load.hub,
     syncClock: load.syncClock,
     pointsBalance: load.pointsBalance,
-    bellBadgeLabel,
-    bellRotate,
     displayName: body.displayName,
     hasRealName: body.hasRealName,
     heightText: body.heightText,
@@ -211,7 +162,6 @@ export function useProfileScreen(): ProfileScreenModel {
     openLifeRoad: actions.openLifeRoad,
     openEditDirection: actions.openEditDirection,
     retryHub: actions.retryHub,
-    onOpenMessages: actions.onOpenMessages,
     onOpenInsights: actions.onOpenInsights,
     onPressHabit: actions.onPressHabit,
     onPressTasks: actions.onPressTasks,

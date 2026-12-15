@@ -22,6 +22,7 @@ import {
   validateFinanceTransactionBeforeSave,
 } from '@/hooks/bridges/repositories/finance/finance';
 import { budgetExtraPatchForTransaction } from '@/hooks/bridges/repositories/finance/finance-transaction-extra';
+import { persistAiCommentAfterCreate } from '@/hooks/finance/finance-txn-save';
 import { parseFinanceOneLinerFromImage } from '@/hooks/bridges/zhipu-image-parse';
 import { useFinanceFoldTheme } from '@/hooks/use-finance-fold-theme';
 import { parseStoredDatetime } from '@/lib/api-mysql-datetime';
@@ -320,6 +321,7 @@ export function useFinanceTransactionSheetBody({ c }: { c: FinanceTransactionShe
     setAlbumConfirming(true);
     try {
       const txnId = makeTimestampEntityId('ft_', 8);
+      const note = `图片记账 · ${payload.name}`;
       await createFinanceTransaction(
         {
           id: txnId,
@@ -328,7 +330,7 @@ export function useFinanceTransactionSheetBody({ c }: { c: FinanceTransactionShe
           account_id: account.id,
           transaction_type: payload.transaction_type,
           amount: signedAmount,
-          note: `图片记账 · ${payload.name}`,
+          note,
           extra_data: JSON.stringify({
             manual: true,
             sentence: true,
@@ -344,6 +346,15 @@ export function useFinanceTransactionSheetBody({ c }: { c: FinanceTransactionShe
         },
         { skipBalanceRecheck: true },
       );
+      await persistAiCommentAfterCreate(txnId, {
+        name: payload.name,
+        happened_at: payload.happened_at,
+        transaction_type: payload.transaction_type,
+        amount: signedAmount,
+        note,
+        accountLabel: account.name,
+        categoryLabel: payload.category_label || '未分类',
+      });
       await loadFinanceAccounts();
       resetAlbumScanState();
       notifyFinanceSheetSaved();

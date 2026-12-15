@@ -26,7 +26,10 @@ import {
 import { getIsLongTermProject, isFrogAbandonedOn } from '@/hooks/bridges/long-term-task';
 import { hasActiveFrogAssignment } from '@/lib/tasks/frog-assignment';
 import { parseLifeWeekKey, roadWeekCaptionKey } from '@/hooks/bridges/life-road/project-road-link';
-import { buildProgressHabitsPlaceholderEvaluation } from '@/hooks/bridges/repositories/projects/project-progress-habits';
+import {
+  buildProgressHabitsPlaceholderEvaluation,
+  enrichProgressHabitsEvaluationTitles,
+} from '@/hooks/bridges/repositories/projects/project-progress-habits';
 import { parseRewardPointsFromExtraData, getRewardBadgeBackgroundColor } from '@/lib/reward-points';
 import { evaluateProgressCounters } from '@/hooks/bridges/repositories/progress/progress-counters';
 import {
@@ -171,6 +174,7 @@ export function useTasksProjectListItem(props: ProjectListRowProps): TasksProjec
     primary, secondary, tertiary, error, success, projectDoneSurface, projectCancelledSurface,
     logicalTodayYmd, projectTaskTreeMap, projectLockMap, projectCategoryMap, projectListTasksByProjectId,
     projectListFilter, hideCompletedProjectTasks, expandedProjectIds, collapsedTaskIds, projectHabitProgressById,
+    habitLookupById,
     lifeRoadMap,
     sourceBadges, onOpenCompletionLog, onOpenInboxProject, onRestoreInboxProject, onDeleteInboxProject,
     onOpenProject, onOpenQuickAddTask, onOpenQuickPriority, onProjectLongPressForSchedule,
@@ -347,9 +351,12 @@ export function useTasksProjectListItem(props: ProjectListRowProps): TasksProjec
       !!expandedProjectIds[project.id] ||
       (projectFilterActive && filterMatchKind === 'task');
     const progress = getProjectTreeTaskProgress(taskTree);
-    const habitProgress =
+    const habitProgressRaw =
       projectHabitProgressById.get(project.id) ??
-      buildProgressHabitsPlaceholderEvaluation(project.extra_data ?? undefined);
+      buildProgressHabitsPlaceholderEvaluation(project.extra_data ?? undefined, habitLookupById);
+    const habitProgress = habitProgressRaw
+      ? enrichProgressHabitsEvaluationTitles(habitProgressRaw, habitLookupById)
+      : null;
     const showHabitProgress =
       !!habitProgress &&
       habitProgress.checks.length > 0 &&
@@ -469,6 +476,7 @@ export function useTasksProjectListItem(props: ProjectListRowProps): TasksProjec
     primary, secondary, tertiary, error, success, projectDoneSurface, projectCancelledSurface,
     logicalTodayYmd, projectTaskTreeMap, projectLockMap, projectCategoryMap, projectListTasksByProjectId,
     projectListFilter, hideCompletedProjectTasks, expandedProjectIds, collapsedTaskIds, projectHabitProgressById,
+    habitLookupById,
     lifeRoadMap, sourceBadges, onOpenCompletionLog, onOpenInboxProject, onRestoreInboxProject, onDeleteInboxProject,
     onOpenProject, onOpenQuickAddTask, onOpenQuickPriority, onProjectLongPressForSchedule,
     onProjectCompleteToggle, onConfirmActivateProject, onConfirmShelveProject, onConfirmCancelProject,

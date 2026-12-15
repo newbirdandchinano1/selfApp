@@ -50,6 +50,8 @@ export type ProjectListRowProps = {
   expandedProjectIds: Record<string, boolean>;
   collapsedTaskIds: Record<string, boolean>;
   projectHabitProgressById: Map<string, ProjectProgressHabitsEvaluation>;
+  /** 习惯网格已加载的 id→名称，用于项目习惯进度轨回填具体标题 */
+  habitLookupById: Map<string, { name: string; icon: string }>;
   lifeRoadMap: Map<string, string>;
   sourceBadges: NotificationSourceBadges;
   onOpenCompletionLog: (id: string) => void;

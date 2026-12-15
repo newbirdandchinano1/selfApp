@@ -128,14 +128,13 @@ export function MemoListScreenView(m: MemoListScreenViewProps) {
     loading,
     muted,
     onDeleteMemo,
-    onRefresh,
     openNewMemo,
     openRow,
     openRowActions,
     performConvertToProject,
     performConvertToTodo,
     primary,
-    refreshing,
+    refreshControl,
     reload,
     resetSync,
     router,
@@ -229,10 +228,6 @@ export function MemoListScreenView(m: MemoListScreenViewProps) {
           usedTags={usedTags}
           onManageTags={() => router.push({ pathname: '/project-tags', params: { domain: 'memo' } })}
           onSort={() => setSortMenuVisible(true)}
-          refreshing={refreshing}
-          onRefresh={() => {
-            void onRefresh();
-          }}
           paper={wall.drawerPaper}
           cavity={wall.drawerCavity}
           searchBg={wall.searchBg}
@@ -241,21 +236,17 @@ export function MemoListScreenView(m: MemoListScreenViewProps) {
           muted={wall.muted}
           line={wall.line}
           primary={primary}
-          renderList={({ scrollEnabled, onScroll }) => (
+          renderList={() => (
             <FlatList
               ref={listRef}
               data={listRows}
               style={styles.list}
               keyExtractor={r => r.key}
               renderItem={renderRow}
-              scrollEnabled={scrollEnabled}
-              bounces={false}
-              overScrollMode="never"
+              refreshControl={refreshControl}
               removeClippedSubviews={false}
               onScroll={event => {
-                const offsetY = event.nativeEvent.contentOffset.y;
-                scrollYRef.current = offsetY;
-                onScroll(offsetY);
+                scrollYRef.current = event.nativeEvent.contentOffset.y;
               }}
               scrollEventThrottle={16}
               contentContainerStyle={[

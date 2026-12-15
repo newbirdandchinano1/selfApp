@@ -220,7 +220,7 @@ export function useMemoListScreen(): MemoListScreenModel {
     [armHighlight, scrollToNewMemoIfNeeded, wrapLoad],
   );
 
-  const { refreshing, onRefresh } = usePagePullRefresh(MEMO_LIST_PAGE_KEY, reload);
+  const { refreshControl } = usePagePullRefresh(MEMO_LIST_PAGE_KEY, reload);
   usePageFocusReload(MEMO_LIST_PAGE_KEY, reload);
 
   const filteredItems = useMemo(() => {
@@ -411,14 +411,13 @@ export function useMemoListScreen(): MemoListScreenModel {
     loading,
     muted,
     onDeleteMemo,
-    onRefresh,
     openNewMemo,
     openRow,
     openRowActions,
     performConvertToProject,
     performConvertToTodo,
     primary,
-    refreshing,
+    refreshControl,
     reload,
     resetSync,
     router,

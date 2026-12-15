@@ -29,6 +29,10 @@ import {
 import { insertTaskExecutionEvent } from '@/lib/repositories/tasks/task-execution-events';
 import type { CreateTaskInput, TaskRow } from '@/lib/repositories/tasks/task.types';
 import { normalizeTaskPriority } from '@/lib/repositories/tasks/task.types';
+import {
+  DEFAULT_NEW_TODO_REWARD_POINTS,
+  mergeRewardPointsIntoExtraData,
+} from '@/lib/reward-points';
 import { isStandaloneTodoOverdue } from '@/lib/tasks/standalone-todo-visibility';
 import {
   upgradeStandaloneTodoToProject,
@@ -45,7 +49,10 @@ export type QuickStandaloneTodoBuild = {
 export function buildQuickStandaloneTodo(title: string): QuickStandaloneTodoBuild {
   const id = makeTimestampEntityId('tsk_', 8);
   const now = formatTaskAuditDatetimeLocal();
-  const quickExtra = mergeIconIntoExtraData(null, DEFAULT_TODO_ICON, DEFAULT_TODO_ICON);
+  const quickExtra = mergeRewardPointsIntoExtraData(
+    mergeIconIntoExtraData(null, DEFAULT_TODO_ICON, DEFAULT_TODO_ICON),
+    DEFAULT_NEW_TODO_REWARD_POINTS,
+  );
   const optimisticTask: TaskRow = {
     id,
     project_id: null,

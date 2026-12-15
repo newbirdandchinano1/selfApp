@@ -1,10 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Image,
+  Pressable,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,9 +18,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/colors';
 import { loadZlogPost } from '@/hooks/zlog/zlog-entity-writes';
+import { imageUrl } from '../api/client';
 import type { PostVO } from '../api/types';
 import { useAppStore } from '../store/AppStore';
-import { GradientCover } from '../components/GradientCover';
+import { ImageLightbox } from '../components/ImageLightbox';
+import { PostCover } from '../components/PostCover';
 import { PressableScale } from '../components/PressableScale';
 import { fmtCount, formatTime } from '../utils/format';
 import { htmlToBlocks } from '../utils/html';
@@ -35,9 +40,11 @@ export default function DetailScreen() {
   const { show } = useToast();
   const { posts } = useAppStore();
 
+  const { width: windowWidth } = useWindowDimensions();
   const cached = posts.find((p) => p.id === postId);
   const [post, setPost] = useState<PostVO | null>(cached ?? null);
   const [loading, setLoading] = useState(!cached);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
   const scrollY = useRef(new Animated.Value(0)).current;
 
@@ -83,6 +90,20 @@ export default function DetailScreen() {
     extrapolate: 'clamp',
   });
 
+  const blocks = useMemo(
+    () => htmlToBlocks(post?.contentHtml, post?.summary),
+    [post?.contentHtml, post?.summary],
+  );
+  const contentImageUris = useMemo(
+    () =>
+      blocks
+        .filter((b) => b.type === 'img' && b.src)
+        .map((b) => imageUrl(b.src))
+        .filter((u): u is string => Boolean(u)),
+    [blocks],
+  );
+  const contentImgWidth = Math.min(windowWidth, 560) - 40;
+
   if (loading && !post) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -102,7 +123,6 @@ export default function DetailScreen() {
     );
   }
 
-  const blocks = htmlToBlocks(post.contentHtml, post.summary);
   const glyph = (post.categoryName || post.title || 'z').slice(0, 1);
 
   return (
@@ -120,7 +140,13 @@ export default function DetailScreen() {
           opacity: coverOpacity,
         }}
       >
-        <GradientCover seed={post.id} glyph={glyph} height={COVER_HEIGHT} radius={0} />
+        <PostCover
+          cover={post.cover}
+          seed={post.id}
+          glyph={glyph}
+          height={COVER_HEIGHT}
+          radius={0}
+        />
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.10)', colors.bg] as [string, string, string]}
           style={StyleSheet.absoluteFill}
@@ -207,6 +233,29 @@ export default function DetailScreen() {
 
           <View>
             {blocks.map((block, i) => {
+              if (block.type === 'img') {
+                const uri = imageUrl(block.src);
+                if (!uri) return null;
+                const previewAt = contentImageUris.indexOf(uri);
+                return (
+                  <Pressable
+                    key={`img-${i}-${uri}`}
+                    onPress={() => setPreviewIndex(previewAt >= 0 ? previewAt : 0)}
+                    style={{
+                      marginVertical: 12,
+                      borderRadius: 14,
+                      overflow: 'hidden',
+                      backgroundColor: colors.sageSoft,
+                    }}
+                  >
+                    <Image
+                      source={{ uri }}
+                      style={{ width: contentImgWidth, height: contentImgWidth * 0.62 }}
+                      resizeMode="cover"
+                    />
+                  </Pressable>
+                );
+              }
               if (block.type === 'h1' || block.type === 'h2' || block.type === 'h3') {
                 return (
                   <Text
@@ -269,6 +318,13 @@ export default function DetailScreen() {
           </View>
         </View>
       </Animated.ScrollView>
+
+      <ImageLightbox
+        uris={contentImageUris}
+        initialIndex={previewIndex ?? 0}
+        visible={previewIndex != null}
+        onClose={() => setPreviewIndex(null)}
+      />
 
       <BlurView
         intensity={isDark ? 40 : 70}

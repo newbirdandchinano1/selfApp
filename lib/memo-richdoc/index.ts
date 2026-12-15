@@ -14,7 +14,7 @@ export {
   type RichTextRun,
 } from './types';
 
-export { normalizeBlock } from './normalize';
+export { normalizeBlock, sortMarks } from './normalize';
 export { emptyRichDoc, legacyMarkupToRichDoc, parseInlineRuns } from './legacy';
 export { isRichDocString, parseMemoBody } from './parse';
 export { serializeRichDoc } from './serialize';

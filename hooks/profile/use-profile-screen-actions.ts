@@ -121,7 +121,6 @@ export function useProfileScreenActions(params: UseProfileScreenActionsParams) {
     [router],
   );
 
-  const onOpenMessages = useCallback(() => router.push('/messages'), [router]);
   const onOpenInsights = useCallback(() => setWeekInsightsOpen(true), []);
   const onPressHabit = useCallback(() => router.push('/(tabs)/tasks'), [router]);
   const onPressTasks = useCallback(() => router.push('/(tabs)/tasks'), [router]);
@@ -147,7 +146,6 @@ export function useProfileScreenActions(params: UseProfileScreenActionsParams) {
     openLifeRoad,
     openEditDirection,
     retryHub,
-    onOpenMessages,
     onOpenInsights,
     onPressHabit,
     onPressTasks,

@@ -1,6 +1,7 @@
 /**
  * 记一笔保存纯逻辑（无 React）：金额键盘、手动流水/转账校验与写入。
  * 经 finance-entity-writes 落库；句式写入亦收口于此，供 composer 编排。
+ * 新建支出/收入成功后主动生成 AI 评价并经 update 写回（含服务端持久化）；失败不阻断记账。
  */
 import {
   signedAmountForFinanceSave,
@@ -8,6 +9,7 @@ import {
   writeFinanceTransaction,
   writeFinanceTransferTransactions,
 } from '@/hooks/finance/finance-entity-writes';
+import { tryPersistFinanceTxnAiComment } from '@/hooks/bridges/repositories/finance/finance-txn-ai-comment';
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import {
   budgetExtraPatchForTransaction,
@@ -16,9 +18,21 @@ import {
 import type { FinanceAccountBalanceRow } from '@/lib/repositories/finance/finance.types';
 import type { SheetCategory } from '@/hooks/finance/finance-screen-helpers';
 
-export type FinanceTxnSaveOk = { ok: true };
+export type FinanceTxnSaveOk = { ok: true; txnId?: string };
 export type FinanceTxnSaveFail = { ok: false; message: string };
 export type FinanceTxnSaveResult = FinanceTxnSaveOk | FinanceTxnSaveFail;
+
+/** 新建流水后生成 AI 评价并 server-first 写回；失败静默，不阻断主流程。 */
+export async function persistAiCommentAfterCreate(
+  txnId: string,
+  input: Parameters<typeof tryPersistFinanceTxnAiComment>[1],
+): Promise<void> {
+  try {
+    await tryPersistFinanceTxnAiComment(txnId, input);
+  } catch (error) {
+    if (__DEV__) console.warn('[finance-ai-comment] persist after create failed', error);
+  }
+}
 
 /** 金额键盘按键应用到当前金额字符串（最多两位小数，上限 99999999.99） */
 export function applyAmountKeyToValue(prev: string, key: string): string {
@@ -216,7 +230,16 @@ export async function saveFinanceManualTxn(
       },
       { skipBalanceRecheck: true },
     );
-    return { ok: true };
+    await persistAiCommentAfterCreate(txnId, {
+      name: title,
+      happened_at: happenedAtIso,
+      transaction_type: transactionType,
+      amount: signedAmount,
+      note: noteTrim,
+      accountLabel: account.name,
+      categoryLabel: category?.label ?? '未分类',
+    });
+    return { ok: true, txnId };
   } catch (error) {
     console.warn('Failed to create finance transaction:', error);
     throw error;
@@ -298,7 +321,16 @@ export async function saveFinanceSentenceTxn(
       },
       { skipBalanceRecheck: true },
     );
-    return { ok: true };
+    await persistAiCommentAfterCreate(txnId, {
+      name,
+      happened_at: happenedAtIso,
+      transaction_type: transactionType,
+      amount: signedAmount,
+      note: noteLine,
+      accountLabel: account.name,
+      categoryLabel: category.label,
+    });
+    return { ok: true, txnId };
   } catch (error) {
     console.warn('Sentence ledger pipeline failed:', error);
     throw error;

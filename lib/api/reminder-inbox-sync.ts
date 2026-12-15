@@ -10,6 +10,7 @@ import {
 } from '@/lib/api/endpoints/reminders';
 import { AppSettingKey, getAppSetting, setAppSetting } from '@/lib/app-settings-store';
 import {
+  getInboxByDedupeKey,
   markReadByDedupeKey,
   upsertInboxFromNotification,
 } from '@/lib/repositories/notifications/notification-inbox';
@@ -50,6 +51,16 @@ async function applyRemoteItem(item: ReminderInboxItemDto): Promise<void> {
     serverReminderInboxId: item.id,
   };
 
+  // upsert 会强制 read_at=NULL；先记下本地已读，避免「cursor 边界重复拉取」把已读冲掉。
+  // 同一次送达（createdAt 相同）且服务端仍未读 → 保留本地已读并回写愈合。
+  // 重新派发会刷新 createdAt + 清服务端已读 → 应重新未读。
+  const prev = await getInboxByDedupeKey(item.dedupeKey);
+  const localWasRead = !!(prev?.readAt && String(prev.readAt).trim());
+  const sameDelivery =
+    !!prev?.createdAt &&
+    !!item.createdAt &&
+    String(prev.createdAt) === String(item.createdAt);
+
   await upsertInboxFromNotification({
     dedupeKey: item.dedupeKey,
     category: item.category,
@@ -62,6 +73,12 @@ async function applyRemoteItem(item: ReminderInboxItemDto): Promise<void> {
 
   if (item.readAt) {
     await markReadByDedupeKey(item.dedupeKey, { skipServerMirror: true });
+    return;
+  }
+
+  if (localWasRead && sameDelivery) {
+    await markReadByDedupeKey(item.dedupeKey, { skipServerMirror: true });
+    void mirrorReminderInboxReadToServer({ dedupeKey: item.dedupeKey });
   }
 }
 

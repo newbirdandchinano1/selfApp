@@ -99,6 +99,7 @@ export function TasksScreenView({
     habitGridItemWidth,
     habitScheduleAnchorDate,
     habitSections,
+    habitLookupById,
     habitsCollapseSummary,
     handleHabitIconPress,
     handleHabitIncrement,
@@ -270,11 +271,19 @@ export function TasksScreenView({
       onJumpToYmdConsumed={clearScheduleJumpYmd}
       onViewYmdChange={onScheduleViewYmdChange}
       onOpenSubject={(kind, id) => {
+        // 日程格点进主体：清 schedule 锚点 + 实体（均经 markRead → 回写服务端）
+        void acknowledgeInboxSources({
+          anchors: ['schedule'],
+          entity: { kind: kind === 'project' ? 'project' : 'task', id },
+        });
         if (kind === 'project') openProject(id);
         else openTask(id);
       }}
       onOpenHabit={(habitId) => {
-        void acknowledgeInboxSources({ entity: { kind: 'habit', id: habitId } });
+        void acknowledgeInboxSources({
+          anchors: ['schedule'],
+          entity: { kind: 'habit', id: habitId },
+        });
         router.push({ pathname: '/habit-detail', params: { habitId } });
       }}
       onToggleDone={onScheduleToggleDone}
@@ -438,12 +447,12 @@ export function TasksScreenView({
               onPressManage={() => router.push('/habit-manage')}
               onToggleSection={toggleHabitSection}
               onHabitItemsRowLayout={onHabitItemsRowLayout}
-              onHabitPress={({ item, scheduleAllowsToday, goalMet, breakChallengeDone, isBreak }) => {
-                if (breakChallengeDone) {
-                  void acknowledgeInboxSources({ entity: { kind: 'habit', id: item.id } });
-                  router.push({ pathname: '/habit-detail', params: { habitId: item.id } });
-                  return;
-                }
+              onHabitPressDetail={(item) => {
+                void acknowledgeInboxSources({ entity: { kind: 'habit', id: item.id } });
+                router.push({ pathname: '/habit-detail', params: { habitId: item.id } });
+              }}
+              onHabitCheckIn={({ item, scheduleAllowsToday, goalMet, breakChallengeDone, isBreak }) => {
+                if (breakChallengeDone) return;
                 if (!scheduleAllowsToday) return;
                 if (goalMet) {
                   if (item.hasSubHabits || hasActiveSubHabits(item.extraData)) {
@@ -458,10 +467,6 @@ export function TasksScreenView({
                   return;
                 }
                 handleHabitIconPress(item);
-              }}
-              onHabitLongPressDetail={(item) => {
-                void acknowledgeInboxSources({ entity: { kind: 'habit', id: item.id } });
-                router.push({ pathname: '/habit-detail', params: { habitId: item.id } });
               }}
             />
             ) : secondaryPane === 'todos' ? (
@@ -609,6 +614,7 @@ export function TasksScreenView({
             expandedProjectIds={expandedProjectIds}
             collapsedTaskIds={collapsedTaskIds}
             projectHabitProgressById={projectHabitProgressById}
+            habitLookupById={habitLookupById}
             lifeRoadMap={lifeRoadTitleById}
             sourceBadges={sourceBadges}
             onOpenCompletionLog={(id) =>

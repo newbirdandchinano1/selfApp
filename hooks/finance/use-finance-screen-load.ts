@@ -94,15 +94,19 @@ export function useFinanceScreenLoad(deps: UseFinanceScreenLoadDeps) {
   }, []);
 
   const loadFinanceTransactions = React.useCallback(async (forceRefresh = false) => {
+    const generation = financeReloadGenerationRef.current;
     try {
       const [rows, categories] = await Promise.all([
         loadFinanceTransactionRows({ forceRefresh, cacheOnly: true }),
         loadFinanceFlowCategoryRows({ cacheOnly: true }),
       ]);
+      // 写后 invalidate 会抬 generation；避免慢读把新流水盖回旧列表
+      if (generation !== financeReloadGenerationRef.current) return;
       flowCategoryNamesRef.current = Object.fromEntries(categories.map((c) => [c.id, c.name]));
       financeTransactionsRef.current = rows;
       setFinanceTransactions(rows);
     } catch (error) {
+      if (generation !== financeReloadGenerationRef.current) return;
       console.warn('Failed to load finance transactions:', error);
       flowCategoryNamesRef.current = {};
       financeTransactionsRef.current = [];
@@ -110,21 +114,28 @@ export function useFinanceScreenLoad(deps: UseFinanceScreenLoadDeps) {
     }
   }, []);
 
+  /**
+   * 写后立刻刷列表：只读本地 SQLite，不经 wrapLoad。
+   * markPageDirty 会清会话；若再走 wrapLoad 会误触发 page REST，且可能复用 stale inflight，
+   * 导致新记账偶发不出现在列表（网络慢/失败时更明显）。
+   * 聚焦 / 下拉仍走 reloadPage（wrapLoad）。
+   */
   const reloadFinanceTransactions = React.useCallback(
-    async (forceRefresh = false) => {
-      await wrapLoad(async () => {
-        await loadFinanceTransactions(forceRefresh);
-      }, forceRefresh);
+    async (_forceRefresh = false) => {
+      await loadFinanceTransactions(false);
     },
-    [loadFinanceTransactions, wrapLoad],
+    [loadFinanceTransactions],
   );
 
   const loadFinanceAccounts = React.useCallback(async () => {
+    const generation = financeReloadGenerationRef.current;
     try {
       const rows = await loadFinanceAccountsWithBalance();
+      if (generation !== financeReloadGenerationRef.current) return;
       financeAccountsRef.current = rows;
       setFinanceAccounts(rows);
     } catch (error) {
+      if (generation !== financeReloadGenerationRef.current) return;
       console.warn('Failed to load finance accounts:', error);
       financeAccountsRef.current = [];
       setFinanceAccounts([]);
@@ -132,12 +143,10 @@ export function useFinanceScreenLoad(deps: UseFinanceScreenLoadDeps) {
   }, []);
 
   const reloadFinanceAccounts = React.useCallback(
-    async (forceRefresh = false) => {
-      await wrapLoad(async () => {
-        await loadFinanceAccounts();
-      }, forceRefresh);
+    async (_forceRefresh = false) => {
+      await loadFinanceAccounts();
     },
-    [loadFinanceAccounts, wrapLoad],
+    [loadFinanceAccounts],
   );
 
   const getDayKey = React.useCallback(
@@ -245,7 +254,9 @@ export function useFinanceScreenLoad(deps: UseFinanceScreenLoadDeps) {
 
   const reload = React.useCallback(
     async (forceRefresh = false) => {
-      const generation = ++financeReloadGenerationRef.current;
+      // 只快照、不自增：自增会误伤写后立刻触发的本地 reloadFinance*
+      // 作废慢 home 仅靠 invalidateFinanceReload（记账前/写后会抬 generation）
+      const generation = financeReloadGenerationRef.current;
       const isStale = () => generation !== financeReloadGenerationRef.current;
 
       return wrapLoad(async () => {

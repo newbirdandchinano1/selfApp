@@ -1,4 +1,5 @@
 import { AgentHeaderEntry } from '@/components/assistant';
+import { MessagesHeaderEntry } from '@/components/notifications';
 import { PageDateTitle } from '@/components/ui/page-date-title';
 import { Spacing } from '@/constants/design-tokens';
 import { TaskFoldMotion, taskFoldFonts, type TaskFoldPalette } from '@/constants/task-fold-theme';
@@ -132,6 +133,19 @@ export function TasksPageHeader({
             <AgentHeaderEntry
               color={tf.ink2}
               size={18}
+              style={[
+                styles.calBtn,
+                {
+                  backgroundColor: isDark ? tf.paper2 : 'rgba(255,252,245,0.7)',
+                  borderColor: isDark ? tf.line : 'rgba(216,205,187,0.7)',
+                },
+              ]}
+            />
+            <MessagesHeaderEntry
+              color={tf.ink2}
+              size={18}
+              badgeColor={tf.rose}
+              badgeBorderColor={pageBackground}
               style={[
                 styles.calBtn,
                 {

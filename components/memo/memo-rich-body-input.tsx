@@ -1,14 +1,34 @@
+/**
+ * 备忘正文编辑器：10tap (TipTap/ProseMirror)。
+ * 编辑态权威为 TipTap；进出以 RichDoc 为准，禁止 HTML 落库。
+ *
+ * 注意：预置 WebView 只含 TenTapStartKit，不能挂自定义 codeBlock/hr 扩展。
+ * 代码/分割线用内置 mark/段落约定表达（见 tiptap-richdoc）。
+ */
+import type { MemoFormatAction } from '@/lib/memo/memo-format';
 import {
-  buildMemoEditorDocument,
-  memoModelToEditorHtml,
-  stylesKey,
-} from '@/hooks/bridges/memo-visual-html';
-import { getApiBaseUrl } from '@/hooks/bridges/api-config';
+  buildMemoMdPasteInjectScript,
+  markdownClipboardToTipTapContent,
+  parseMemoMdPasteMessage,
+  shouldImportClipboardAsMarkdown,
+} from '@/hooks/bridges/memo-paste-import';
 import {
-  applyMemoFormatToModel,
-  type MemoEditModel,
-  type MemoFormatAction,
-} from '@/lib/memo/memo-format';
+  mapTipTapImageSrcs,
+  richDocToTiptapJSON,
+  tipTapDocKey,
+  tiptapJSONToRichDoc,
+} from '@/hooks/bridges/memo-tiptap-richdoc';
+import type { MemoRichDoc } from '@/hooks/bridges/memo-richdoc';
+import { resolveStoredImageDisplayUri } from '@/hooks/bridges/stored-images';
+import {
+  CoreBridge,
+  PlaceholderBridge,
+  RichText,
+  TenTapStartKit,
+  useEditorBridge,
+  useEditorContent,
+  type EditorBridge,
+} from '@10play/tentap-editor';
 import React, {
   forwardRef,
   useCallback,
@@ -16,24 +36,37 @@ import React, {
   useImperativeHandle,
   useMemo,
   useRef,
-  useState,
 } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import {
+  Platform,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import type { WebViewMessageEvent } from 'react-native-webview';
+
+/** WebView 里 `/uploads/...` 相对路径加载不了，需绝对 URL（或 file/content） */
+async function displayUriForTipTap(uri: string): Promise<string> {
+  const raw = uri.trim();
+  if (!raw) return raw;
+  if (/^(https?:|data:|file:|content:)/i.test(raw)) return raw;
+  const resolved = await resolveStoredImageDisplayUri(raw);
+  return (resolved && resolved.trim()) || raw;
+}
 
 type Props = {
-  model: MemoEditModel;
-  onChangeModel: (model: MemoEditModel) => void;
-  onSelectionChange: (selection: { start: number; end: number }) => void;
-  onNeedSelection?: () => void;
+  doc: MemoRichDoc;
+  /** 仅在外部加载/重置正文时递增，避免编辑回写触发 setContent 冲掉格式 */
+  docEpoch: number;
+  onChangeDoc: (doc: MemoRichDoc) => void;
   placeholder?: string;
   textColor: string;
   placeholderColor: string;
   caretColor: string;
   backgroundColor?: string;
   containerStyle?: StyleProp<ViewStyle>;
-  minHeight?: number;
-  /** 铺满剩余高度，高度跟着键盘上方的可见区域走，不再按内容把 WebView 撑高。 */
+  /** 铺满剩余高度 */
   fill?: boolean;
 };
 
@@ -41,221 +74,294 @@ export type MemoRichBodyInputHandle = {
   applyFormat: (action: MemoFormatAction, extras?: { imageUri?: string }) => void;
 };
 
-type BridgeMsg =
-  | { type: 'ready' }
-  | { type: 'change'; model: MemoEditModel }
-  | { type: 'selection'; selection: { start: number; end: number } }
-  | { type: 'height'; height: number }
-  | { type: 'needSelection' }
-  | {
-      type: 'formatContext';
-      token: string;
-      selection: { start: number; end: number };
-      model: MemoEditModel;
-    };
+function chromeCss(opts: {
+  textColor: string;
+  placeholderColor: string;
+  caretColor: string;
+  backgroundColor: string;
+}): string {
+  return `
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: ${opts.backgroundColor};
+      color: ${opts.textColor};
+      caret-color: ${opts.caretColor};
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .ProseMirror {
+      min-height: 100%;
+      padding: 14px;
+      outline: none;
+      line-height: 1.5;
+      font-size: 16px;
+      font-weight: 600;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .ProseMirror p { margin: 0 0 0.35em; }
+    .ProseMirror h1 { font-size: 22px; font-weight: 800; line-height: 1.35; margin: 0.4em 0 0.3em; }
+    .ProseMirror h2 { font-size: 19px; font-weight: 800; line-height: 1.4; margin: 0.35em 0 0.25em; }
+    .ProseMirror h3 { font-size: 17px; font-weight: 800; line-height: 1.45; margin: 0.3em 0 0.2em; }
+    .ProseMirror blockquote {
+      margin: 0.4em 0;
+      padding-left: 10px;
+      border-left: 3px solid ${opts.placeholderColor};
+      opacity: 0.92;
+    }
+    .ProseMirror ul, .ProseMirror ol { padding-left: 1.35em; margin: 0.25em 0; }
+    .ProseMirror img {
+      display: block;
+      max-width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+    .is-editor-empty:first-child::before {
+      color: ${opts.placeholderColor};
+      font-weight: 600;
+    }
+    strong { font-weight: 800; }
+    code {
+      background: rgba(127, 127, 127, 0.14);
+      border-radius: 4px;
+      padding: 0.1em 0.35em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92em;
+      font-weight: 500;
+    }
+  `;
+}
 
-const INLINE_CMD: Partial<Record<MemoFormatAction, string>> = {
-  bold: 'bold',
-  italic: 'italic',
-  strike: 'strikeThrough',
-};
+function runFormat(editor: EditorBridge, action: MemoFormatAction, extras?: { imageUri?: string }) {
+  const state = editor.getEditorState() as {
+    isTaskListActive?: boolean;
+    isBulletListActive?: boolean;
+    isOrderedListActive?: boolean;
+  };
+  const inList =
+    Boolean(state.isTaskListActive) ||
+    Boolean(state.isBulletListActive) ||
+    Boolean(state.isOrderedListActive);
 
-/**
- * WebView contentEditable：行内格式走 execCommand（即时可见），
- * 块级格式用缓存选区 + 模型重刷 HTML。
- */
+  switch (action) {
+    case 'bold':
+      editor.toggleBold();
+      break;
+    case 'italic':
+      editor.toggleItalic();
+      break;
+    case 'strike':
+      editor.toggleStrike();
+      break;
+    case 'heading-1':
+      editor.toggleHeading(1);
+      break;
+    case 'heading-2':
+      editor.toggleHeading(2);
+      break;
+    case 'heading-3':
+      editor.toggleHeading(3);
+      break;
+    case 'bullet':
+      editor.toggleBulletList();
+      break;
+    case 'ordered':
+      editor.toggleOrderedList();
+      break;
+    case 'todo':
+      editor.toggleTaskList();
+      break;
+    case 'quote':
+      editor.toggleBlockquote();
+      break;
+    case 'code':
+      // 预置 schema 无 codeBlock，行内 code mark 可工作
+      editor.toggleCode();
+      break;
+    case 'divider':
+      // 预置 schema 无 horizontalRule；用约定段落，保存时还原为 divider
+      editor.insertContent([
+        { type: 'paragraph', content: [{ type: 'text', text: '---' }] },
+        { type: 'paragraph' },
+      ]);
+      break;
+    case 'image':
+      if (extras?.imageUri) {
+        const uri = extras.imageUri;
+        void displayUriForTipTap(uri).then((src) => {
+          editor.setImage(src);
+        });
+      }
+      break;
+    case 'indent-in':
+      if (state.isTaskListActive) editor.sinkTaskListItem();
+      else if (inList) editor.sink();
+      break;
+    case 'indent-out':
+      if (state.isTaskListActive) editor.liftTaskListItem();
+      else if (inList) editor.lift();
+      break;
+    default:
+      break;
+  }
+}
+
 export const MemoRichBodyInput = forwardRef<MemoRichBodyInputHandle, Props>(
   function MemoRichBodyInput(
     {
-      model,
-      onChangeModel,
-      onSelectionChange,
-      onNeedSelection,
+      doc,
+      docEpoch,
+      onChangeDoc,
       placeholder = '写下想法…',
       textColor,
       placeholderColor,
       caretColor,
       backgroundColor = 'transparent',
       containerStyle,
-      minHeight = 280,
       fill = false,
     },
     ref,
   ) {
-    const webRef = useRef<WebView>(null);
-    const readyRef = useRef(false);
-    const imageBaseRef = useRef('');
-    const modelRef = useRef(model);
-    modelRef.current = model;
-    const lastPlainRef = useRef(model.plain);
-    const lastStylesKeyRef = useRef(stylesKey(model));
     const suppressEchoRef = useRef(false);
-    const pendingFormatRef = useRef<{
-      token: string;
-      action: MemoFormatAction;
-      extras?: { imageUri?: string };
-    } | null>(null);
-    const [height, setHeight] = useState(minHeight);
+    const lastKeyRef = useRef(tipTapDocKey(richDocToTiptapJSON(doc)));
+    const appliedEpochRef = useRef<number | null>(null);
+    const docRef = useRef(doc);
+    docRef.current = doc;
+    const onChangeDocRef = useRef(onChangeDoc);
+    onChangeDocRef.current = onChangeDoc;
 
-    const documentHtml = useMemo(
-      () =>
-        buildMemoEditorDocument({
-          textColor,
-          placeholderColor,
-          caretColor,
-          backgroundColor,
-          placeholder,
-          fitViewport: fill,
-        }),
-      [backgroundColor, caretColor, fill, placeholder, placeholderColor, textColor],
+    const bridgeExtensions = useMemo(
+      () => [
+        ...TenTapStartKit,
+        PlaceholderBridge.configureExtension({ placeholder }),
+        CoreBridge.configureCSS(
+          chromeCss({ textColor, placeholderColor, caretColor, backgroundColor }),
+        ),
+      ],
+      [backgroundColor, caretColor, placeholder, placeholderColor, textColor],
     );
 
-    const pushHtml = useCallback(
-      (next: MemoEditModel, selection?: { start: number; end: number }) => {
-        const html = memoModelToEditorHtml(next, imageBaseRef.current);
-        const htmlLit = JSON.stringify(html);
-        const selLit = selection ? JSON.stringify(selection) : 'null';
-        suppressEchoRef.current = true;
-        webRef.current?.injectJavaScript(`
-          (function(){
-            if (!window.__memoEditor) return true;
-            window.__memoEditor.setHtml(${htmlLit});
-            if (${selLit}) window.__memoEditor.setSelection(${selLit});
-            true;
-          })();
-        `);
-        lastPlainRef.current = next.plain;
-        lastStylesKeyRef.current = stylesKey(next);
-        setTimeout(() => {
-          suppressEchoRef.current = false;
-        }, 120);
+    const initialContent = useMemo(() => richDocToTiptapJSON(doc), []);
+
+    // tentap + bridge 组合会触发 TS2589
+    const editor = useEditorBridge({
+      autofocus: false,
+      avoidIosKeyboard: true,
+      dynamicHeight: !fill,
+      initialContent,
+      bridgeExtensions,
+      theme: {
+        webview: {
+          backgroundColor: 'transparent',
+        },
+        webviewContainer: {
+          flex: fill ? 1 : undefined,
+          backgroundColor: 'transparent',
+        },
       },
-      [],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any);
+
+    const jsonContent = useEditorContent(editor, { type: 'json', debounceInterval: 80 });
+
+    useEffect(() => {
+      if (!jsonContent) return;
+      if (suppressEchoRef.current) return;
+      const key = tipTapDocKey(jsonContent);
+      if (key === lastKeyRef.current) return;
+      lastKeyRef.current = key;
+      onChangeDocRef.current(tiptapJSONToRichDoc(jsonContent));
+    }, [jsonContent]);
+
+    // 只在外部 epoch 变化时灌入文档，禁止把编辑回写再 setContent
+    useEffect(() => {
+      if (appliedEpochRef.current === docEpoch) return;
+      appliedEpochRef.current = docEpoch;
+      let cancelled = false;
+      suppressEchoRef.current = true;
+      void (async () => {
+        const base = richDocToTiptapJSON(docRef.current);
+        const next = await mapTipTapImageSrcs(base, displayUriForTipTap);
+        if (cancelled) return;
+        lastKeyRef.current = tipTapDocKey(next);
+        editor.setContent(next, { emitUpdate: false });
+        setTimeout(() => {
+          if (!cancelled) suppressEchoRef.current = false;
+        }, 160);
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [docEpoch, editor]);
+
+    useEffect(() => {
+      editor.setPlaceholder?.(placeholder);
+    }, [editor, placeholder]);
+
+    // 外部 MD 粘贴：注入 capture 监听（脚本幂等）；编辑器 ready / 回声后补注
+    const pasteScript = useMemo(() => buildMemoMdPasteInjectScript(), []);
+    useEffect(() => {
+      const inject = () => {
+        try {
+          editor.injectJS?.(pasteScript);
+        } catch {
+          /* WebView 未就绪 */
+        }
+      };
+      inject();
+      const t1 = setTimeout(inject, 400);
+      const t2 = setTimeout(inject, 1200);
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+      };
+    }, [editor, pasteScript, jsonContent]);
+
+    const handleWebMessage = useCallback(
+      (event: WebViewMessageEvent) => {
+        let raw: unknown = event.nativeEvent.data;
+        if (typeof raw === 'string') {
+          try {
+            raw = JSON.parse(raw);
+          } catch {
+            return;
+          }
+        }
+        const msg = parseMemoMdPasteMessage(raw);
+        if (!msg) return;
+        if (shouldImportClipboardAsMarkdown({ text: msg.text, html: msg.html })) {
+          editor.insertContent(markdownClipboardToTipTapContent(msg.text));
+        } else {
+          // 已 preventDefault：退化为纯文本插入
+          editor.insertContent(msg.text);
+        }
+      },
+      [editor],
     );
 
     const applyFormat = useCallback(
       (action: MemoFormatAction, extras?: { imageUri?: string }) => {
-        const inline = INLINE_CMD[action];
-        if (inline) {
-          webRef.current?.injectJavaScript(`
-            (function(){
-              if (window.__memoEditor) window.__memoEditor.applyInline(${JSON.stringify(inline)});
-              true;
-            })();
-          `);
-          return;
-        }
-        const token = `f_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        pendingFormatRef.current = { token, action, extras };
-        webRef.current?.injectJavaScript(`
-          (function(){
-            if (window.__memoEditor) window.__memoEditor.queryFormatContext(${JSON.stringify(token)});
-            true;
-          })();
-        `);
+        // 各 bridge 命令内部已 chain().focus()；勿再 focus('end') 以免选区跳走
+        runFormat(editor, action, extras);
       },
-      [],
+      [editor],
     );
 
     useImperativeHandle(ref, () => ({ applyFormat }), [applyFormat]);
 
-    useEffect(() => {
-      let alive = true;
-      void getApiBaseUrl().then((url) => {
-        if (!alive) return;
-        imageBaseRef.current = url.replace(/\/$/, '');
-        if (readyRef.current) pushHtml(modelRef.current);
-      });
-      return () => {
-        alive = false;
-      };
-    }, [pushHtml]);
-
-    const onMessage = useCallback(
-      (e: WebViewMessageEvent) => {
-        let msg: BridgeMsg;
-        try {
-          msg = JSON.parse(e.nativeEvent.data) as BridgeMsg;
-        } catch {
-          return;
-        }
-
-        if (msg.type === 'ready') {
-          readyRef.current = true;
-          pushHtml(model);
-          return;
-        }
-        if (msg.type === 'height') {
-          if (fill) return;
-          setHeight(Math.max(minHeight, Math.ceil(msg.height)));
-          return;
-        }
-        if (msg.type === 'needSelection') {
-          onNeedSelection?.();
-          return;
-        }
-        if (msg.type === 'selection') {
-          onSelectionChange(msg.selection);
-          return;
-        }
-        if (msg.type === 'formatContext') {
-          const pending = pendingFormatRef.current;
-          if (!pending || pending.token !== msg.token) return;
-          pendingFormatRef.current = null;
-          const base: MemoEditModel = {
-            plain: msg.model?.plain ?? '',
-            styles: Array.isArray(msg.model?.styles) ? msg.model.styles : [],
-          };
-          const result = applyMemoFormatToModel(base, msg.selection, pending.action, pending.extras);
-          lastPlainRef.current = result.model.plain;
-          lastStylesKeyRef.current = stylesKey(result.model);
-          onChangeModel(result.model);
-          onSelectionChange(result.selection);
-          pushHtml(result.model, result.selection);
-          return;
-        }
-        if (msg.type === 'change') {
-          if (suppressEchoRef.current) return;
-          const next = msg.model ?? { plain: '', styles: [] };
-          lastPlainRef.current = next.plain;
-          lastStylesKeyRef.current = stylesKey(next);
-          onChangeModel({
-            plain: next.plain ?? '',
-            styles: Array.isArray(next.styles) ? next.styles : [],
-          });
-        }
-      },
-      [fill, minHeight, model, onChangeModel, onNeedSelection, onSelectionChange, pushHtml],
-    );
-
-    // 外部加载/同步模型时刷 DOM（跳过编辑器自己 emit 的回声）
-    useEffect(() => {
-      if (!readyRef.current) return;
-      const key = stylesKey(model);
-      if (model.plain === lastPlainRef.current && key === lastStylesKeyRef.current) {
-        return;
-      }
-      pushHtml(model);
-    }, [model, pushHtml]);
-
     return (
-      <View style={[styles.wrap, fill ? styles.fill : { minHeight }, containerStyle]}>
-        <WebView
-          ref={webRef}
+      <View style={[styles.wrap, fill ? styles.fill : null, containerStyle]}>
+        <RichText
+          editor={editor}
+          style={fill ? styles.fillWeb : undefined}
+          onMessage={handleWebMessage}
+          exclusivelyUseCustomOnMessage={false}
           originWhitelist={['*']}
-          source={{ html: documentHtml }}
-          onMessage={onMessage}
-          style={[styles.web, fill ? StyleSheet.absoluteFill : { height: Math.max(minHeight, height) }]}
-          scrollEnabled={false}
-          nestedScrollEnabled={false}
-          keyboardDisplayRequiresUserAction={false}
-          hideKeyboardAccessoryView
-          allowsInlineMediaPlayback
-          setSupportMultipleWindows={false}
-          javaScriptEnabled
-          domStorageEnabled={false}
-          automaticallyAdjustContentInsets={false}
           mixedContentMode="always"
+          allowFileAccess
+          allowingReadAccessToURL={Platform.OS === 'ios' ? 'file://' : undefined}
         />
       </View>
     );
@@ -270,8 +376,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 0,
   },
-  web: {
+  fillWeb: {
+    flex: 1,
     backgroundColor: 'transparent',
-    width: '100%',
   },
 });

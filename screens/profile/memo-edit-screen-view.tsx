@@ -30,7 +30,8 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
     MEMO_TITLE_MAX,
     allTags,
     bodyBytes,
-    bodyModel,
+    bodyDoc,
+    docEpoch,
     colors,
     editorRef,
     error,
@@ -42,9 +43,8 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
     measureSheet,
     metaHeightRef,
     missingId,
-    onBodyModelChange,
+    onBodyDocChange,
     onFormatAction,
-    onNeedSelection,
     onSave,
     overLimit,
     pagePaper,
@@ -194,17 +194,16 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
                 ]}>
                 {overLimit
                   ? `内容过大（${Math.ceil(bodyBytes / 1024)}KB / ${MEMO_BODY_MAX_BYTES / 1024}KB），请删减`
-                  : `选中文字设行内格式；约 ${Math.ceil(bodyBytes / 1024)}KB / ${MEMO_BODY_MAX_BYTES / 1024}KB`}
+                  : `点工具栏设格式（行内请先选中文字）；约 ${Math.ceil(bodyBytes / 1024)}KB / ${MEMO_BODY_MAX_BYTES / 1024}KB`}
               </Text>
             </ScrollView>
             <View style={slots ? { height: slots.editor, flexGrow: 0, overflow: 'hidden' } : styles.bodyFill}>
               <MemoRichBodyInput
                 ref={editorRef}
                 fill
-                model={bodyModel}
-                onChangeModel={onBodyModelChange}
-                onSelectionChange={() => {}}
-                onNeedSelection={onNeedSelection}
+                doc={bodyDoc}
+                docEpoch={docEpoch}
+                onChangeDoc={onBodyDocChange}
                 placeholder="写下想法…"
                 textColor={paperInk}
                 placeholderColor={paperInkSoft}

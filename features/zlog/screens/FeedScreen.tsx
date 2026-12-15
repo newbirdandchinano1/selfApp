@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Image,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -10,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { imageUrl } from '../api/client';
 import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/colors';
 import { useAppStore } from '../store/AppStore';
@@ -17,6 +20,8 @@ import { Chip } from '../components/Chip';
 import { PostCard } from '../components/PostCard';
 import { PressableScale } from '../components/PressableScale';
 import { FeedSkeleton } from '../components/Skeleton';
+
+const FEATURED_COVER_HEIGHT = 168;
 
 export default function FeedScreen() {
   const { colors } = useTheme();
@@ -48,6 +53,7 @@ export default function FeedScreen() {
   }, [keyword, categoryId, refreshPosts]);
 
   const featured = posts.find((p) => p.isFeatured) || posts[0];
+  const featuredCover = imageUrl(featured?.cover);
   const initialLoading = postsLoading && posts.length === 0;
 
   const openDetail = (id: number) => {
@@ -174,88 +180,106 @@ export default function FeedScreen() {
             onPress={() => openDetail(featured.id)}
             style={{ borderRadius: 22, overflow: 'hidden' }}
           >
-            <LinearGradient
-              colors={[colors.brand, colors.sage] as [string, string]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={{ padding: 20 }}
-            >
-              <View
-                style={{
-                  position: 'absolute',
-                  width: 180,
-                  height: 180,
-                  borderRadius: 90,
-                  top: -60,
-                  right: -40,
-                  backgroundColor: 'rgba(255,255,255,0.14)',
-                }}
-              />
-              <View
-                style={{
-                  position: 'absolute',
-                  width: 120,
-                  height: 120,
-                  borderRadius: 60,
-                  bottom: -40,
-                  right: 20,
-                  backgroundColor: colors.amber,
-                  opacity: 0.45,
-                }}
-              />
-              <Text
-                style={{
-                  fontSize: 11,
-                  letterSpacing: 2,
-                  color: colors.onBrand,
-                  opacity: 0.8,
-                  fontWeight: '600',
-                }}
+            {/* 固定高度：避免封面 Image 按原图像素撑破布局 */}
+            <View style={{ height: FEATURED_COVER_HEIGHT, overflow: 'hidden' }}>
+              {featuredCover ? (
+                <Image
+                  source={{ uri: featuredCover }}
+                  style={StyleSheet.absoluteFill}
+                  resizeMode="cover"
+                />
+              ) : null}
+              <LinearGradient
+                colors={
+                  featuredCover
+                    ? (['rgba(0,0,0,0.15)', 'rgba(0,0,0,0.62)'] as [string, string])
+                    : ([colors.brand, colors.sage] as [string, string])
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{ flex: 1, padding: 20, justifyContent: 'flex-end' }}
               >
-                ✦ 精选 · FEATURED
-              </Text>
-              <Text
-                numberOfLines={2}
-                style={{
-                  fontFamily: fonts.serif,
-                  fontWeight: '700',
-                  fontSize: 19,
-                  lineHeight: 27,
-                  color: colors.onBrand,
-                  marginTop: 8,
-                }}
-              >
-                {featured.title}
-              </Text>
-              <Text
-                style={{
-                  fontSize: 12.5,
-                  color: colors.onBrand,
-                  opacity: 0.85,
-                  marginTop: 4,
-                }}
-              >
-                本周编辑精选 · 阅读 {featured.readTime || 5} 分钟
-              </Text>
-              <View
-                style={{
-                  marginTop: 14,
-                  alignSelf: 'flex-start',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  backgroundColor: 'rgba(255,255,255,0.18)',
-                  paddingHorizontal: 15,
-                  paddingVertical: 8,
-                  borderRadius: 999,
-                }}
-              >
-                <Text style={{ color: colors.onBrand, fontSize: 13, fontWeight: '600' }}>
-                  立即阅读
+                {!featuredCover ? (
+                  <>
+                    <View
+                      style={{
+                        position: 'absolute',
+                        width: 180,
+                        height: 180,
+                        borderRadius: 90,
+                        top: -60,
+                        right: -40,
+                        backgroundColor: 'rgba(255,255,255,0.14)',
+                      }}
+                    />
+                    <View
+                      style={{
+                        position: 'absolute',
+                        width: 120,
+                        height: 120,
+                        borderRadius: 60,
+                        bottom: -40,
+                        right: 20,
+                        backgroundColor: colors.amber,
+                        opacity: 0.45,
+                      }}
+                    />
+                  </>
+                ) : null}
+                <Text
+                  style={{
+                    fontSize: 11,
+                    letterSpacing: 2,
+                    color: colors.onBrand,
+                    opacity: 0.8,
+                    fontWeight: '600',
+                  }}
+                >
+                  ✦ 精选 · FEATURED
                 </Text>
-                <Ionicons name="arrow-forward" size={14} color={colors.onBrand} />
-              </View>
-            </LinearGradient>
+                <Text
+                  numberOfLines={2}
+                  style={{
+                    fontFamily: fonts.serif,
+                    fontWeight: '700',
+                    fontSize: 19,
+                    lineHeight: 27,
+                    color: colors.onBrand,
+                    marginTop: 8,
+                  }}
+                >
+                  {featured.title}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    color: colors.onBrand,
+                    opacity: 0.85,
+                    marginTop: 4,
+                  }}
+                >
+                  本周编辑精选 · 阅读 {featured.readTime || 5} 分钟
+                </Text>
+                <View
+                  style={{
+                    marginTop: 14,
+                    alignSelf: 'flex-start',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    backgroundColor: 'rgba(255,255,255,0.18)',
+                    paddingHorizontal: 15,
+                    paddingVertical: 8,
+                    borderRadius: 999,
+                  }}
+                >
+                  <Text style={{ color: colors.onBrand, fontSize: 13, fontWeight: '600' }}>
+                    立即阅读
+                  </Text>
+                  <Ionicons name="arrow-forward" size={14} color={colors.onBrand} />
+                </View>
+              </LinearGradient>
+            </View>
           </PressableScale>
         </View>
       ) : null}

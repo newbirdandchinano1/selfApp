@@ -23,6 +23,14 @@ import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+export type TasksHabitCheckInPressCtx = {
+  item: HabitGridItem;
+  scheduleAllowsToday: boolean;
+  goalMet: boolean;
+  breakChallengeDone: boolean;
+  isBreak: boolean;
+};
+
 export type TasksHabitCardProps = {
   item: HabitGridItem;
   tf: TaskFoldPalette;
@@ -34,17 +42,13 @@ export type TasksHabitCardProps = {
   logicalTodayYmd: string;
   habitScheduleAnchorDate: Date;
   hasUnread: boolean;
-  onPress: (ctx: {
-    item: HabitGridItem;
-    scheduleAllowsToday: boolean;
-    goalMet: boolean;
-    breakChallengeDone: boolean;
-    isBreak: boolean;
-  }) => void;
-  onLongPressDetail: (item: HabitGridItem) => void;
+  /** 点行主体 → 习惯详情 */
+  onPressDetail: (item: HabitGridItem) => void;
+  /** 点右侧打卡按钮 → 打卡/撤销等 */
+  onPressCheckIn: (ctx: TasksHabitCheckInPressCtx) => void;
 };
 
-/** 小习惯列表行卡（纯展示；打卡/详情经回调）。 */
+/** 小习惯列表行卡（纯展示；详情/打卡经回调）。 */
 export function TasksHabitCard({
   item,
   tf,
@@ -56,8 +60,8 @@ export function TasksHabitCard({
   logicalTodayYmd,
   habitScheduleAnchorDate,
   hasUnread,
-  onPress,
-  onLongPressDetail,
+  onPressDetail,
+  onPressCheckIn,
 }: TasksHabitCardProps) {
   const scheduleAllowsToday = item.extraData
     ? isHabitScheduledToday(item.extraData, habitScheduleAnchorDate)
@@ -156,119 +160,133 @@ export function TasksHabitCard({
   const tickPart =
     hasSubs && subTotal > 0 && !goalMet && subDone > 0 ? `${subDone}/${subTotal}` : null;
 
+  const checkInA11y =
+    !scheduleAllowsToday
+      ? '，今日不可打卡'
+      : breakChallengeDone
+        ? '，挑战已完成'
+        : isBreak && brokeToday
+          ? '，点击继续记录破戒'
+          : isBreak && goalMet
+            ? '，今日已保持戒除，撤销请到习惯详情'
+            : goalMet
+              ? '，点击撤销打卡'
+              : isBreak
+                ? '，点击确认戒除状态'
+                : '，点击打卡';
+
+  const checkInCtx: TasksHabitCheckInPressCtx = {
+    item,
+    scheduleAllowsToday,
+    goalMet,
+    breakChallengeDone,
+    isBreak,
+  };
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${item.name}${
-        !scheduleAllowsToday
-          ? '，今日不可打卡'
-          : breakChallengeDone
-            ? '，挑战已完成'
-            : isBreak && brokeToday
-              ? '，点击继续记录破戒'
-              : isBreak && goalMet
-                ? '，今日已保持戒除，撤销请到习惯详情'
-                : goalMet
-                  ? '，今日已完成'
-                  : isBreak
-                    ? '，点击确认戒除状态'
-                    : '，点击打卡'
-      }`}
-      onPress={() =>
-        onPress({ item, scheduleAllowsToday, goalMet, breakChallengeDone, isBreak })
-      }
-      onLongPress={() => onLongPressDetail(item)}
-      delayLongPress={260}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.habitCard,
         {
           borderTopColor: isDark ? tf.line : 'rgba(232,224,210,0.52)',
-          opacity: scheduleAllowsToday ? (pressed ? 0.9 : goalMet ? 0.72 : 1) : 0.55,
+          opacity: scheduleAllowsToday ? (goalMet ? 0.72 : 1) : 0.55,
         },
       ]}>
-      <View
-        style={[
-          styles.habitCardIconWrap,
-          {
-            backgroundColor:
-              item.kind === 'break' ? tf.rose2 : item.kind === 'task' ? tf.sun2 : tf.lily2,
-          },
-        ]}>
-        <Text style={styles.habitCardIcon}>{item.icon}</Text>
-        <InboxSourceDot visible={hasUnread} size={7} />
-        {!scheduleAllowsToday ? (
-          <View style={styles.habitCardLockMark} pointerEvents="none">
-            <MaterialIcons name="lock" size={12} color={colors.textSecondary} />
-          </View>
-        ) : null}
-      </View>
-
-      <View style={styles.habitCardBody}>
-        <Text
-          style={[
-            styles.habitCardTitle,
-            {
-              color: colors.text,
-              textDecorationLine: goalMet ? 'line-through' : 'none',
-              opacity: goalMet ? 0.55 : 1,
-            },
-          ]}
-          numberOfLines={1}>
-          {item.name}
-        </Text>
-        <Text style={[styles.habitCardMeta, { color: tf.faint }]} numberOfLines={1}>
-          {metaLine}
-        </Text>
-      </View>
-
-      {useProgressDots ? (
-        <View style={styles.habitDotsWrap}>
-          <HabitProgressDots
-            current={progressCurrent}
-            total={dotsTotal}
-            activeColor={
-              brokeToday ? breakSlipBadgeColor(item.todayCount, item.dailyGoal, isDark) : kindTone
-            }
-            idleColor={isDark ? '#3A4540' : '#D4DCCD'}
-            nowColor={tf.sun}
-          />
-        </View>
-      ) : null}
-
-      <FoldStampPop active={tickOn && !brokeToday} durationMs={TaskFoldMotion.stampPop}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}，查看详情`}
+        onPress={() => onPressDetail(item)}
+        style={({ pressed }) => [styles.habitCardMain, pressed && { opacity: 0.9 }]}>
         <View
           style={[
-            styles.habitTick,
-            tickOn
-              ? {
-                  backgroundColor: brokeToday
-                    ? breakSlipBadgeColor(item.todayCount, item.dailyGoal, isDark)
-                    : breakChallengeDone
-                      ? habitBreakSuccess
-                      : tf.frog,
-                  borderColor: brokeToday
-                    ? breakSlipBadgeColor(item.todayCount, item.dailyGoal, isDark)
-                    : breakChallengeDone
-                      ? habitBreakSuccess
-                      : tf.frog,
-                }
-              : tickPart
-                ? { borderColor: '#B7CAA0' }
-                : { borderColor: isDark ? tf.line : '#C9D2C2' },
-          ]}
-          pointerEvents="none">
-          {tickPart && !tickOn ? (
-            <Text style={[styles.habitTickPartText, { color: '#7C9869' }]}>{tickPart}</Text>
-          ) : (
-            <MaterialIcons
-              name={brokeToday ? 'close' : 'check'}
-              size={12}
-              color={tickOn ? '#fff' : isDark ? tf.muted : '#C9D2C2'}
-            />
-          )}
+            styles.habitCardIconWrap,
+            {
+              backgroundColor:
+                item.kind === 'break' ? tf.rose2 : item.kind === 'task' ? tf.sun2 : tf.lily2,
+            },
+          ]}>
+          <Text style={styles.habitCardIcon}>{item.icon}</Text>
+          <InboxSourceDot visible={hasUnread} size={7} />
+          {!scheduleAllowsToday ? (
+            <View style={styles.habitCardLockMark} pointerEvents="none">
+              <MaterialIcons name="lock" size={12} color={colors.textSecondary} />
+            </View>
+          ) : null}
         </View>
-      </FoldStampPop>
-    </Pressable>
+
+        <View style={styles.habitCardBody}>
+          <Text
+            style={[
+              styles.habitCardTitle,
+              {
+                color: colors.text,
+                textDecorationLine: goalMet ? 'line-through' : 'none',
+                opacity: goalMet ? 0.55 : 1,
+              },
+            ]}
+            numberOfLines={1}>
+            {item.name}
+          </Text>
+          <Text style={[styles.habitCardMeta, { color: tf.faint }]} numberOfLines={1}>
+            {metaLine}
+          </Text>
+        </View>
+
+        {useProgressDots ? (
+          <View style={styles.habitDotsWrap} pointerEvents="none">
+            <HabitProgressDots
+              current={progressCurrent}
+              total={dotsTotal}
+              activeColor={
+                brokeToday ? breakSlipBadgeColor(item.todayCount, item.dailyGoal, isDark) : kindTone
+              }
+              idleColor={isDark ? '#3A4540' : '#D4DCCD'}
+              nowColor={tf.sun}
+            />
+          </View>
+        ) : null}
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}${checkInA11y}`}
+        hitSlop={8}
+        onPress={() => onPressCheckIn(checkInCtx)}
+        style={({ pressed }) => [styles.habitTickHit, pressed && { opacity: 0.85 }]}>
+        <FoldStampPop active={tickOn && !brokeToday} durationMs={TaskFoldMotion.stampPop}>
+          <View
+            style={[
+              styles.habitTick,
+              tickOn
+                ? {
+                    backgroundColor: brokeToday
+                      ? breakSlipBadgeColor(item.todayCount, item.dailyGoal, isDark)
+                      : breakChallengeDone
+                        ? habitBreakSuccess
+                        : tf.frog,
+                    borderColor: brokeToday
+                      ? breakSlipBadgeColor(item.todayCount, item.dailyGoal, isDark)
+                      : breakChallengeDone
+                        ? habitBreakSuccess
+                        : tf.frog,
+                  }
+                : tickPart
+                  ? { borderColor: '#B7CAA0' }
+                  : { borderColor: isDark ? tf.line : '#C9D2C2' },
+            ]}>
+            {tickPart && !tickOn ? (
+              <Text style={[styles.habitTickPartText, { color: '#7C9869' }]}>{tickPart}</Text>
+            ) : (
+              <MaterialIcons
+                name={brokeToday ? 'close' : 'check'}
+                size={12}
+                color={tickOn ? '#fff' : isDark ? tf.muted : '#C9D2C2'}
+              />
+            )}
+          </View>
+        </FoldStampPop>
+      </Pressable>
+    </View>
   );
 }
 
@@ -283,6 +301,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
     width: '100%',
+  },
+  habitCardMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    minWidth: 0,
   },
   habitCardIconWrap: {
     position: 'relative',
@@ -321,6 +346,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexShrink: 0,
     paddingHorizontal: 2,
+  },
+  habitTickHit: {
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   habitTick: {
     width: 21,

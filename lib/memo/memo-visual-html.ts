@@ -1,6 +1,7 @@
 /**
- * contentEditable HTML 适配（与桌面 memo-visual-html 对齐）。
- * DOM 仅临时；落库必须走 RichDoc。
+ * @deprecated App 编辑器已换 10tap/TipTap（见 memo-rich-body-input）。
+ * 本文件仅保留给历史对照；桌面仍有独立 `memo-visual-html`。
+ * 禁止新代码 import；落库必须走 RichDoc。
  */
 import type { CharStyle, MemoEditModel } from '@/lib/memo/memo-format';
 

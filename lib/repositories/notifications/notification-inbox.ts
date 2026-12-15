@@ -508,7 +508,8 @@ export async function getUnreadSourceSnapshot(): Promise<UnreadSourceSnapshot> {
 
 /**
  * 用户点进对应功能后确认已读：按来源锚点与/或实体匹配未读 local 行。
- * 与消息页点开标已读共用同一 read_at，红点 / Tab 角标一并消失。
+ * 一律走 markReadByDedupeKey（本地 read_at + 回写 reminder_inbox），
+ * 与消息列表点开 / 全部已读同一条写回路径——业务红点不得只清本地。
  */
 export async function acknowledgeInboxSources(opts: {
   anchors?: readonly InboxSourceAnchor[];
@@ -519,28 +520,16 @@ export async function acknowledgeInboxSources(opts: {
   if (anchors.length === 0 && !entity?.id) return 0;
 
   const rows = await listInbox({ onlyUnread: true, source: 'local', limit: NOTIFICATION_INBOX_MAX_ROWS });
-  const ids = rows
-    .filter(row => inboxRowMatchesAcknowledge(row, { anchors, entity }))
-    .map(row => row.id);
-  if (ids.length === 0) return 0;
+  const matched = rows.filter(row => inboxRowMatchesAcknowledge(row, { anchors, entity }));
+  if (matched.length === 0) return 0;
 
-  await ensureNotificationInboxTable();
-  const db = await getDatabase();
-  if (!db) return 0;
-  const now = new Date().toISOString();
   let changed = 0;
-  const chunkSize = 50;
-  for (let i = 0; i < ids.length; i += chunkSize) {
-    const chunk = ids.slice(i, i + chunkSize);
-    const placeholders = chunk.map(() => '?').join(',');
-    const result = await db.runAsync(
-      `UPDATE notification_inbox
-       SET read_at = ?
-       WHERE id IN (${placeholders}) AND read_at IS NULL`,
-      [now, ...chunk],
-    );
-    changed += result?.changes ?? 0;
+  const seen = new Set<string>();
+  for (const row of matched) {
+    const key = stripReminderAccessorySuffix(String(row.dedupeKey ?? '').trim());
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    if (await markReadByDedupeKey(key)) changed += 1;
   }
-  if (changed > 0) emitNotificationInboxChanged();
   return changed;
 }

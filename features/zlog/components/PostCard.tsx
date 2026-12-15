@@ -5,7 +5,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { fonts } from '../theme/colors';
 import { fmtCount } from '../utils/format';
 import { Avatar } from './Avatar';
-import { GradientCover } from './GradientCover';
+import { PostCover } from './PostCover';
 import { PressableScale } from './PressableScale';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -61,7 +61,13 @@ export function PostCard({ post, index, onPress }: Props) {
           overflow: 'hidden',
         }}
       >
-        <GradientCover seed={post.id || index + 1} glyph={glyph} height={170} radius={0} />
+        <PostCover
+          cover={post.cover}
+          seed={post.id || index + 1}
+          glyph={glyph}
+          height={170}
+          radius={0}
+        />
 
         <View style={{ position: 'absolute', top: 12, left: 12, flexDirection: 'row', gap: 6 }}>
           {post.isTop ? <Badge label="置顶" bg={colors.amber} fg="#3A2A08" /> : null}

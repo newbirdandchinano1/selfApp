@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { MotionPressable } from '@/components/ui';
@@ -20,8 +20,6 @@ type Props = {
   usedTags: TagRow[];
   onManageTags: () => void;
   onSort: () => void;
-  refreshing: boolean;
-  onRefresh: () => void;
   paper: string;
   cavity: string;
   searchBg: string;
@@ -30,33 +28,25 @@ type Props = {
   muted: string;
   line: string;
   primary: string;
-  renderList: (listProps: {
-    scrollEnabled: boolean;
-    onScroll: (offsetY: number) => void;
-  }) => React.ReactNode;
+  renderList: () => React.ReactNode;
 };
 
-const REFRESH_EXTRA = 64;
 const OPEN_RATIO = 0.38;
 
 /**
- * 页顶抽屉：在列表顶部下拉，先露出标签，再继续下拉才刷新。
+ * 页顶抽屉：在搜索栏区域下拉露出标签；列表区走 FlatList RefreshControl 下拉刷新。
  * 不响应点击展开。
  */
 export function MemoFilterDrawer(props: Props) {
-  const { refreshing, onRefresh, paper, cavity, line, primary, renderList } = props;
+  const { paper, cavity, line, renderList } = props;
   const { enabled: reduceMotion, ready: motionReady } = useReducedMotionState();
   const motionOff = reduceMotion || !motionReady;
   const pull = useSharedValue(0);
   const interior = useSharedValue(1);
-  const scrollY = useSharedValue(0);
   const touchStartY = useSharedValue(0);
   const touchStartX = useSharedValue(0);
   const gestureStart = useSharedValue(0);
   const engaged = useSharedValue(false);
-  const refreshingRef = useRef(refreshing);
-  refreshingRef.current = refreshing;
-  const [scrollEnabled, setScrollEnabled] = useState(true);
   const [interiorHeight, setInteriorHeight] = useState(0);
 
   useEffect(() => {
@@ -64,15 +54,6 @@ export function MemoFilterDrawer(props: Props) {
     interior.value = next;
     if (pull.value > 8) pull.value = next;
   }, [interior, interiorHeight, pull]);
-
-  const requestRefresh = useCallback(() => {
-    if (refreshingRef.current) return;
-    onRefresh();
-  }, [onRefresh]);
-
-  const setListScrollEnabled = useCallback((enabled: boolean) => {
-    setScrollEnabled(enabled);
-  }, []);
 
   const pan = useMemo(
     () =>
@@ -95,10 +76,6 @@ export function MemoFilterDrawer(props: Props) {
             state.fail();
             return;
           }
-          if (scrollY.value > 6) {
-            state.fail();
-            return;
-          }
           const open = pull.value > interior.value * 0.5;
           if (dy > 10 || (dy < -12 && open)) state.activate();
         })
@@ -106,14 +83,13 @@ export function MemoFilterDrawer(props: Props) {
           'worklet';
           engaged.value = true;
           gestureStart.value = pull.value;
-          runOnJS(setListScrollEnabled)(false);
         })
         .onUpdate((e) => {
           'worklet';
-          const ceiling = interior.value + REFRESH_EXTRA;
+          const ceiling = interior.value;
           let next = gestureStart.value + e.translationY;
           if (next < 0) next = 0;
-          if (next > ceiling) next = ceiling + (next - ceiling) * 0.25;
+          if (next > ceiling) next = ceiling + (next - ceiling) * 0.2;
           pull.value = next;
         })
         .onFinalize(() => {
@@ -123,17 +99,13 @@ export function MemoFilterDrawer(props: Props) {
           const interiorH = interior.value;
           const current = pull.value;
           const duration = motionOff ? 0 : 220;
-          if (current >= interiorH + REFRESH_EXTRA * 0.72) {
-            pull.value = withTiming(interiorH, { duration });
-            runOnJS(requestRefresh)();
-          } else if (current > interiorH * OPEN_RATIO) {
+          if (current > interiorH * OPEN_RATIO) {
             pull.value = withTiming(interiorH, { duration });
           } else {
             pull.value = withTiming(0, { duration });
           }
-          runOnJS(setListScrollEnabled)(true);
         }),
-    [engaged, gestureStart, interior, motionOff, pull, requestRefresh, scrollY, setListScrollEnabled, touchStartX, touchStartY],
+    [engaged, gestureStart, interior, motionOff, pull, touchStartX, touchStartY],
   );
 
   const clipStyle = useAnimatedStyle(() => ({
@@ -141,14 +113,9 @@ export function MemoFilterDrawer(props: Props) {
     overflow: 'hidden' as const,
   }));
 
-  const refreshStyle = useAnimatedStyle(() => {
-    const extra = Math.max(0, pull.value - interior.value);
-    return { height: extra, opacity: extra > 6 ? 1 : 0 };
-  });
-
   return (
-    <GestureDetector gesture={pan}>
-      <View style={styles.column}>
+    <View style={styles.column}>
+      <GestureDetector gesture={pan}>
         <View style={[styles.shell, { backgroundColor: paper, borderBottomColor: line }]}>
           <DrawerFace {...props} />
           <Animated.View style={[styles.clip, clipStyle, { backgroundColor: cavity }]}>
@@ -165,22 +132,9 @@ export function MemoFilterDrawer(props: Props) {
             <View style={[styles.handle, { backgroundColor: line }]} />
           </View>
         </View>
-        <Animated.View style={[styles.refreshSlot, refreshStyle]} pointerEvents="none">
-          <ActivityIndicator color={primary} />
-        </Animated.View>
-        {refreshing ? (
-          <View style={styles.refreshingRow}>
-            <ActivityIndicator color={primary} />
-          </View>
-        ) : null}
-        {renderList({
-          scrollEnabled,
-          onScroll: (offsetY) => {
-            scrollY.value = offsetY;
-          },
-        })}
-      </View>
-    </GestureDetector>
+      </GestureDetector>
+      {renderList()}
+    </View>
   );
 }
 
@@ -418,7 +372,4 @@ const styles = StyleSheet.create({
   chipText: MemoText.chip,
   handleRow: { alignItems: 'center', paddingBottom: 8 },
   handle: { width: 42, height: 4, borderRadius: 2 },
-  refreshSlot: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  refreshingRow: { alignItems: 'center', paddingVertical: 6 },
 });
-

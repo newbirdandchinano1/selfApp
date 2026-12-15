@@ -1,7 +1,7 @@
 import { resolveStoredImageDisplayUri } from '@/hooks/bridges/stored-images';
 import { Image, type ImageContentFit } from 'expo-image';
 import React, { useEffect, useState } from 'react';
-import type { ImageStyle, StyleProp } from 'react-native';
+import { View, type ImageStyle, type StyleProp } from 'react-native';
 
 type Props = {
   uri: string;
@@ -14,9 +14,11 @@ type Props = {
 export function StoredImage({ uri, style, contentFit = 'cover', onError }: Props) {
   const immediate = uri.startsWith('/uploads/') ? null : uri;
   const [resolved, setResolved] = useState<string | null>(immediate);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
+    setFailed(false);
     if (!uri.startsWith('/uploads/')) {
       setResolved(uri);
       return () => {
@@ -32,6 +34,18 @@ export function StoredImage({ uri, style, contentFit = 'cover', onError }: Props
     };
   }, [uri]);
 
-  if (!resolved) return null;
-  return <Image source={{ uri: resolved }} style={style} contentFit={contentFit} onError={onError} />;
+  if (!resolved || failed) {
+    return <View style={[style, { backgroundColor: 'rgba(127,127,127,0.14)', minHeight: 120 }]} />;
+  }
+  return (
+    <Image
+      source={{ uri: resolved }}
+      style={style}
+      contentFit={contentFit}
+      onError={() => {
+        setFailed(true);
+        onError?.();
+      }}
+    />
+  );
 }

@@ -42,14 +42,14 @@ export type TasksHabitsPaneProps = {
   onPressManage: () => void;
   onToggleSection: (sectionId: string) => void;
   onHabitItemsRowLayout: (e: { nativeEvent: { layout: { width: number } } }) => void;
-  onHabitPress: (ctx: {
+  onHabitPressDetail: (item: HabitGridItem) => void;
+  onHabitCheckIn: (ctx: {
     item: HabitGridItem;
     scheduleAllowsToday: boolean;
     goalMet: boolean;
     breakChallengeDone: boolean;
     isBreak: boolean;
   }) => void;
-  onHabitLongPressDetail: (item: HabitGridItem) => void;
 };
 
 /** 小习惯窗格：顶栏 / 分区头 / 行卡 / 底栏（纯展示）。 */
@@ -76,8 +76,8 @@ export function TasksHabitsPane({
   onPressManage,
   onToggleSection,
   onHabitItemsRowLayout,
-  onHabitPress,
-  onHabitLongPressDetail,
+  onHabitPressDetail,
+  onHabitCheckIn,
 }: TasksHabitsPaneProps) {
   return (
     <FoldRiseIn
@@ -89,7 +89,7 @@ export function TasksHabitsPane({
       style={styles.habitsBodyQuiet}>
       <View style={styles.habitHeaderRow}>
         <Text style={{ fontSize: 11, color: tf.faint, flex: 1 }} numberOfLines={1}>
-          按情境分组 · 点行打卡
+          按情境分组 · 点行详情 · 右侧打卡
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           <ScalePressable
@@ -193,8 +193,8 @@ export function TasksHabitsPane({
                           logicalTodayYmd={logicalTodayYmd}
                           habitScheduleAnchorDate={habitScheduleAnchorDate}
                           hasUnread={sourceBadges.hasEntity('habit', item.id)}
-                          onPress={onHabitPress}
-                          onLongPressDetail={onHabitLongPressDetail}
+                          onPressDetail={onHabitPressDetail}
+                          onPressCheckIn={onHabitCheckIn}
                         />
                       ))}
                   </View>

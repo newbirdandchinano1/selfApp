@@ -164,7 +164,7 @@ export function useFinanceScreen() {
       markPageDirty();
       // 作废进行中的 home 拉取，防止慢响应盖掉刚写入的流水
       invalidateFinanceReload();
-      // 经 wrapLoad 读本地，与自动记账一致；勿裸调 load*（会强制 REST，列表不及时更新）
+      // 直读本地（reloadFinance* 已绕过 wrapLoad），避免 dirty 后误走 page REST / inflight 去重
       void reloadFinanceTransactions();
       void reloadFinanceAccounts();
       void syncAllFinanceReminders().then(async () => {

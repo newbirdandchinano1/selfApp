@@ -1,4 +1,5 @@
 import { AgentHeaderEntry } from '@/components/assistant';
+import { MessagesHeaderEntry } from '@/components/notifications';
 import { FoldDateTitle } from '@/components/review/fold-daily-overview-parts';
 import { FoldDailyDayStrip } from '@/components/review/fold-daily-journal';
 import { FoldIconButton, FoldPillButton, FoldSegment } from '@/components/review/fold-ui';
@@ -24,10 +25,17 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { styles } from './review-hub-screen.styles';
 
 function HubHeaderTools({ onTemplate, onMore }: { onTemplate: () => void; onMore: () => void }) {
-  const { fold } = useFoldTheme();
+  const { fold, pageBackground } = useFoldTheme();
   return (
     <View style={styles.brandTools}>
       <AgentHeaderEntry color={fold.ink2} size={17} style={styles.agentEntryBtn} />
+      <MessagesHeaderEntry
+        color={fold.ink2}
+        size={17}
+        badgeColor={fold.clay}
+        badgeBorderColor={pageBackground}
+        style={styles.agentEntryBtn}
+      />
       <FoldPillButton label="模板" icon="grid-view" onPress={onTemplate} accessibilityLabel="编辑复盘标题与栏目" />
       <FoldIconButton icon="more-horiz" onPress={onMore} accessibilityLabel="更多：复盘日历与设置" variant="soft" />
     </View>

@@ -1,5 +1,6 @@
 /** 财务 Tab 顶栏（7.C.1）— 复盘同款 PageDateTitle */
 import { AgentHeaderEntry } from '@/components/assistant';
+import { MessagesHeaderEntry } from '@/components/notifications';
 import { InboxSourceDot } from '@/components/ui/inbox-source-dot';
 import { PageDateTitle } from '@/components/ui/page-date-title';
 import { acknowledgeInboxSources } from '@/hooks/bridges/repositories/notifications/notification-inbox';
@@ -82,6 +83,15 @@ export function FinanceScreenHeader(p: FinanceScreenHeaderProps) {
             <AgentHeaderEntry
               color={p.ink2}
               size={16}
+              style={[
+                styles.foldIconBtn,
+                { borderColor: p.outlineVariant, backgroundColor: p.surface },
+              ]}
+            />
+            <MessagesHeaderEntry
+              color={p.ink2}
+              size={16}
+              badgeBorderColor={p.headerScrim}
               style={[
                 styles.foldIconBtn,
                 { borderColor: p.outlineVariant, backgroundColor: p.surface },

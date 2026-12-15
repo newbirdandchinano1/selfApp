@@ -3,6 +3,7 @@
  * 天气氛围透出靠 pageBackground（氛围开时透明）；Skia 层在 tabs layout。
  */
 import { AgentHeaderEntry } from '@/components/assistant';
+import { MessagesHeaderEntry } from '@/components/notifications';
 import { AppIconButton } from '@/components/ui/app-icon-button';
 import { PageDateTitle } from '@/components/ui/page-date-title';
 import { HealthPulseDot } from '@/hooks/health/health-motion';
@@ -182,6 +183,7 @@ export function HomePageHeader({
         trailing={
           <>
             <AgentHeaderEntry color={hh.ink} size={22} />
+            <MessagesHeaderEntry color={hh.ink} size={22} />
             <AppIconButton
               icon="settings"
               onPress={onOpenSettings}

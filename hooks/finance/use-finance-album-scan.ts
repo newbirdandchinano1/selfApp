@@ -7,6 +7,7 @@ import {
   validateFinanceTxnBeforeSave,
   writeFinanceTransaction,
 } from '@/hooks/finance/finance-entity-writes';
+import { persistAiCommentAfterCreate } from '@/hooks/finance/finance-txn-save';
 import { pickAccountForAutoLedger } from '@/hooks/finance/use-finance-auto-ledger';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import { makeTimestampEntityId } from '@/lib/entity-id';
@@ -499,6 +500,7 @@ export function useFinanceAlbumScan(deps: UseFinanceAlbumScanDeps) {
         return false;
       }
       const txnId = makeTimestampEntityId('ft_', 8);
+      const note = `图片记账 · ${payload.name}`;
       await writeFinanceTransaction(
         {
           id: txnId,
@@ -507,7 +509,7 @@ export function useFinanceAlbumScan(deps: UseFinanceAlbumScanDeps) {
           account_id: account.id,
           transaction_type: payload.transaction_type,
           amount: signedAmount,
-          note: `图片记账 · ${payload.name}`,
+          note,
           extra_data: JSON.stringify({
             manual: true,
             sentence: true,
@@ -523,6 +525,15 @@ export function useFinanceAlbumScan(deps: UseFinanceAlbumScanDeps) {
         },
         { skipBalanceRecheck: true },
       );
+      await persistAiCommentAfterCreate(txnId, {
+        name: payload.name,
+        happened_at: payload.happened_at,
+        transaction_type: payload.transaction_type,
+        amount: signedAmount,
+        note,
+        accountLabel: account.name,
+        categoryLabel: payload.category_label || '未分类',
+      });
       return true;
     },
     [getAccounts, getIncludeInBudget],

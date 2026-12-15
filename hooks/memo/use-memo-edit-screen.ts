@@ -1,25 +1,21 @@
 /**
  * useMemoEditScreen（2.I.8）：无 JSX。
+ * 正文状态为 RichDoc；编辑器内部为 TipTap。
  */
 import { memoPagePaper, memoPaperColor } from '@/hooks/memo/memo-paper-tokens';
 import type { MemoRichBodyInputHandle } from '@/components/memo/memo-rich-body-input';
 import { memoWallTone } from '@/hooks/memo/memo-wall-tone';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import {
-  emptyMemoEditModel,
-  updateMemoEditModelPlain,
-  type MemoEditModel,
-  type MemoFormatAction,
-} from '@/lib/memo/memo-format';
+import type { MemoFormatAction } from '@/lib/memo/memo-format';
 import { forgetUnusedMemoUploads, uploadMemoImage } from '@/hooks/bridges/memo-images';
 import {
-  editModelToRichDoc,
+  emptyRichDoc,
   MEMO_BODY_MAX_BYTES,
   parseMemoBody,
-  richDocToEditModel,
-  serializeEditModelToBody,
+  plainTextFromRichDoc,
   serializeRichDoc,
+  type MemoRichDoc,
 } from '@/hooks/bridges/memo-richdoc';
 import {
   createMemo,
@@ -29,6 +25,7 @@ import {
   updateMemo,
 } from '@/hooks/bridges/memos';
 import { getTagIdsByEntity, getMemoTags } from '@/hooks/memo/memo-list-entity-writes';
+import { usePageApiSync } from '@/hooks/use-page-api-sync';
 import type { TagRow } from '@/lib/repositories/tags/tag.types';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -36,6 +33,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, Keyboard, Platform } from 'react-native';
 
+const MEMO_EDIT_PAGE_KEY = 'memo-edit';
 const MIN_EDITOR = 168;
 
 type MeasureInWindowHost = {
@@ -51,6 +49,19 @@ function normalizeId(raw: string | string[] | undefined): string {
   if (typeof raw === 'string') return raw;
   if (Array.isArray(raw) && raw[0]) return raw[0];
   return '';
+}
+
+function plainTextToRichDoc(text: string): MemoRichDoc {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  return {
+    ...emptyRichDoc(),
+    doc: {
+      blocks: lines.map((line) => ({
+        type: 'paragraph' as const,
+        runs: [{ text: line, marks: [] }],
+      })),
+    },
+  };
 }
 
 async function pickMemoImageUri(memoId: string | null): Promise<string | null> {
@@ -85,6 +96,7 @@ export function useMemoEditScreen() {
   const prefillTitle = typeof titleParam === 'string' ? titleParam.trim() : '';
   const prefillBody = typeof bodyParam === 'string' ? bodyParam.trim() : '';
   const { colors, isDark } = useAppTheme();
+  const { notifyAncestorsDataChanged } = usePageApiSync(MEMO_EDIT_PAGE_KEY);
   const wall = useMemo(() => memoWallTone(isDark), [isDark]);
   const pagePaper = useMemo(
     () => memoPagePaper(memoPaperColor(id || 'new', isDark), isDark),
@@ -157,7 +169,9 @@ export function useMemoEditScreen() {
   const editorRef = useRef<MemoRichBodyInputHandle>(null);
   const uploadedUrisRef = useRef<string[]>([]);
   const [title, setTitle] = useState('');
-  const [bodyModel, setBodyModel] = useState<MemoEditModel>(emptyMemoEditModel);
+  const [bodyDoc, setBodyDoc] = useState<MemoRichDoc>(emptyRichDoc);
+  /** 仅 reload/外部重置时递增，防止编辑回写触发编辑器 setContent */
+  const [docEpoch, setDocEpoch] = useState(0);
   const [allTags, setAllTags] = useState<TagRow[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [tagsLoading, setTagsLoading] = useState(true);
@@ -169,8 +183,8 @@ export function useMemoEditScreen() {
   const savingRef = useRef(false);
 
   const bodyBytes = useMemo(
-    () => memoBodyByteLength(serializeRichDoc(editModelToRichDoc(bodyModel))),
-    [bodyModel],
+    () => memoBodyByteLength(serializeRichDoc(bodyDoc)),
+    [bodyDoc],
   );
   const overLimit = bodyBytes > MEMO_BODY_MAX_BYTES;
 
@@ -188,8 +202,11 @@ export function useMemoEditScreen() {
         setPinned(false);
         if (prefillTitle) setTitle(prefillTitle.slice(0, 80));
         if (prefillBody) {
-          setBodyModel(updateMemoEditModelPlain(emptyMemoEditModel(), prefillBody));
+          setBodyDoc(plainTextToRichDoc(prefillBody));
+        } else {
+          setBodyDoc(emptyRichDoc());
         }
+        setDocEpoch((e) => e + 1);
         return;
       }
 
@@ -200,7 +217,8 @@ export function useMemoEditScreen() {
         return;
       }
       setTitle(row.title);
-      setBodyModel(richDocToEditModel(parseMemoBody(row.body)) as MemoEditModel);
+      setBodyDoc(parseMemoBody(row.body));
+      setDocEpoch((e) => e + 1);
       setPinned(Boolean(row.is_pinned));
       const selected = await getTagIdsByEntity('memo', id);
       const memoTagIdSet = new Set(tags.map(t => t.id));
@@ -235,26 +253,26 @@ export function useMemoEditScreen() {
     editorRef.current?.applyFormat(action, extras);
   }, [id, isNew]);
 
-  const onBodyModelChange = useCallback((next: MemoEditModel) => {
-    setBodyModel(next);
-  }, []);
-
-  const onNeedSelection = useCallback(() => {
-    toast.warn('请先选中文字再设置格式');
+  const onBodyDocChange = useCallback((next: MemoRichDoc) => {
+    setBodyDoc(next);
   }, []);
 
   const onSave = useCallback(async () => {
     if (saving || savingRef.current) return;
     savingRef.current = true;
     const t = title.trim();
-    if (!t && !bodyModel.plain.trim()) {
+    const plain = plainTextFromRichDoc(bodyDoc).trim();
+    if (!t && !plain) {
       savingRef.current = false;
       toast.warn('请填写标题或正文');
       return;
     }
     let body: string;
     try {
-      body = serializeEditModelToBody(bodyModel);
+      body = serializeRichDoc(bodyDoc);
+      if (memoBodyByteLength(body) > MEMO_BODY_MAX_BYTES) {
+        throw new Error('正文过大');
+      }
     } catch (e) {
       savingRef.current = false;
       toast.error(toUserMessage(e, '正文过大或格式无效'));
@@ -285,6 +303,7 @@ export function useMemoEditScreen() {
       toast.success('已保存');
       await forgetUnusedMemoUploads(uploadedUrisRef.current, body);
       uploadedUrisRef.current = [];
+      notifyAncestorsDataChanged();
       router.back();
     } catch (e) {
       toast.error(toUserMessage(e, '保存失败，请稍后重试'));
@@ -292,7 +311,7 @@ export function useMemoEditScreen() {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [bodyModel, id, isNew, pinned, router, saving, selectedTagIds, title]);
+  }, [bodyDoc, id, isNew, notifyAncestorsDataChanged, pinned, router, saving, selectedTagIds, title]);
 
   const missingId = !id || (!isNew && id === '');
 
@@ -301,7 +320,8 @@ export function useMemoEditScreen() {
     MEMO_TITLE_MAX,
     allTags,
     bodyBytes,
-    bodyModel,
+    bodyDoc,
+    docEpoch,
     colors,
     editorRef,
     error,
@@ -313,9 +333,8 @@ export function useMemoEditScreen() {
     measureSheet,
     metaHeightRef,
     missingId,
-    onBodyModelChange,
+    onBodyDocChange,
     onFormatAction,
-    onNeedSelection,
     onSave,
     overLimit,
     pagePaper,
@@ -325,7 +344,6 @@ export function useMemoEditScreen() {
     router,
     saving,
     selectedTagIds,
-    setBodyModel,
     setPinned,
     setSelectedTagIds,
     setTitle,

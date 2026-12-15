@@ -70,6 +70,7 @@ import {
 } from '@/lib/memo/note-image-extra';
 import {
   DEFAULT_NEW_TASK_REWARD_POINTS,
+  DEFAULT_NEW_TODO_REWARD_POINTS,
   mergeRewardPointsIntoExtraData,
   normalizeRewardPoints,
   parseRewardPointsFromExtraData,
@@ -182,6 +183,15 @@ export function useAddTaskScreen(): AddTaskScreenModel {
   const { animate: foldAnimate } = useFoldMotionGate();
   const titleInputRef = React.useRef<React.ElementRef<typeof TextInput>>(null);
 
+  const isStandalone =
+    firstRouteParam(params.standalone) === '1' || firstRouteParam(params.standalone).toLowerCase() === 'true';
+  const editTaskId = isStandalone ? firstRouteParam(params.id) : '';
+  const isEditStandalone = isStandalone && !!editTaskId;
+  const titleMaxLength = isStandalone ? ENTITY_TITLE_MAX.standaloneTodo : ENTITY_TITLE_MAX.projectTask;
+  const defaultRewardPoints = isStandalone
+    ? DEFAULT_NEW_TODO_REWARD_POINTS
+    : DEFAULT_NEW_TASK_REWARD_POINTS;
+
   const [title, setTitle] = React.useState(() => firstRouteParam(params.title).trim());
   const [entityIcon, setEntityIcon] = React.useState(DEFAULT_TODO_ICON);
   const [acceptanceItems, setAcceptanceItems] = React.useState<AcceptanceCriterionItem[]>([
@@ -189,7 +199,7 @@ export function useAddTaskScreen(): AddTaskScreenModel {
   ]);
   const [note, setNote] = React.useState(() => firstRouteParam(params.note).trim());
   const [noteImageUris, setNoteImageUris] = React.useState<string[]>([]);
-  const [rewardPointsText, setRewardPointsText] = React.useState(String(DEFAULT_NEW_TASK_REWARD_POINTS));
+  const [rewardPointsText, setRewardPointsText] = React.useState(String(defaultRewardPoints));
   const [progressCounters, setProgressCounters] = React.useState<ProgressCounter[]>([]);
   const [priority, setPriority] = React.useState<TaskPriorityKey>(() => {
     const raw = Number(firstRouteParam(params.priority));
@@ -208,12 +218,6 @@ export function useAddTaskScreen(): AddTaskScreenModel {
   const [inheritsProjectSchedule, setInheritsProjectSchedule] = React.useState(false);
   const editTaskStatusRef = React.useRef<string>('todo');
   const loadedNoteImageUrisRef = React.useRef<string[]>([]);
-
-  const isStandalone =
-    firstRouteParam(params.standalone) === '1' || firstRouteParam(params.standalone).toLowerCase() === 'true';
-  const editTaskId = isStandalone ? firstRouteParam(params.id) : '';
-  const isEditStandalone = isStandalone && !!editTaskId;
-  const titleMaxLength = isStandalone ? ENTITY_TITLE_MAX.standaloneTodo : ENTITY_TITLE_MAX.projectTask;
 
   const quickProjectId = isStandalone ? '' : firstRouteParam(params.projectId);
   const quickCategoryRaw = firstRouteParam(params.categoryId);
