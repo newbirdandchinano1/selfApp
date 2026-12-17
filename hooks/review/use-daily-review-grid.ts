@@ -43,10 +43,8 @@ import {
 import { reviewCanRunAiAnalysis } from '@/lib/review/review-ai-analysis';
 import { fetchReviewJournal, shouldFetchReviewFromApi } from '@/lib/review-page-api';
 import {
-  areAllReviewDimensionsFilled,
   collectColumnIds,
   emptyFieldValues,
-  findFirstEmptyReviewDimensionId,
   parseDailyReviewBody,
   parseDailyReviewJournal,
   serializeReviewBody,
@@ -61,8 +59,10 @@ import {
 import { ensureBuiltinDailyReviewModules, listReviewTemplate } from '@/lib/repositories/insights/review-template';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import {
+  areReflectionDimensionsFilled,
   clockNow,
-  countFilledDimensions,
+  countDimensionsWithContent,
+  findFirstEmptyReflectionDimensionId,
   formatNextReminderShort,
   parseYmdParts,
   WEEKDAY_LABELS,
@@ -192,7 +192,10 @@ export function useDailyReviewGrid({
     [configuredDow, reviewCycleEndYmd, streakEntries, todayYmd],
   );
 
-  const filledDims = useMemo(() => countFilledDimensions(dailyTemplate, fields), [dailyTemplate, fields]);
+  const filledDims = useMemo(
+    () => countDimensionsWithContent('daily', dailyTemplate, fields, facts),
+    [dailyTemplate, fields, facts],
+  );
 
   const reload = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -345,7 +348,7 @@ export function useDailyReviewGrid({
       focusEmptyDoneRef.current = true;
       return;
     }
-    const emptyId = findFirstEmptyReviewDimensionId(dailyTemplate, fields);
+    const emptyId = findFirstEmptyReflectionDimensionId('daily', dailyTemplate, fields);
     focusEmptyDoneRef.current = true;
     if (!emptyId) return;
     setHighlightDimensionId(emptyId);
@@ -469,7 +472,7 @@ export function useDailyReviewGrid({
     if (outlineFromFocusRef.current) {
       outlineFromFocusRef.current = false;
       const emptyId =
-        highlightDimensionId || findFirstEmptyReviewDimensionId(dailyTemplate, fields);
+        highlightDimensionId || findFirstEmptyReflectionDimensionId('daily', dailyTemplate, fields);
       if (emptyId) setTimeout(() => openDimension(emptyId), 220);
     }
   }, [dailyTemplate, fields, highlightDimensionId, openDimension]);
@@ -526,7 +529,7 @@ export function useDailyReviewGrid({
   }, [dailyTemplate]);
 
   const allDimsFilled = useMemo(
-    () => areAllReviewDimensionsFilled(dailyTemplate, fields),
+    () => areReflectionDimensionsFilled('daily', dailyTemplate, fields),
     [dailyTemplate, fields],
   );
 

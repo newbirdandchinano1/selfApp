@@ -25,6 +25,10 @@ import {
 } from '@/lib/review/review-ai-sections';
 import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import { buildReviewPeriodInsightPeriods } from '@/lib/review/review-period-insights';
+import {
+  loadReviewPeriodFacts,
+  type ReviewDayFacts,
+} from '@/lib/review/review-day-facts';
 import { periodInsightsReview } from '@/lib/zhipu-image-parse';
 import {
   collectColumnIds,
@@ -84,6 +88,7 @@ export type MonthlyReviewGridModel = {
   totalDays: number;
   fields: ReviewFieldValues;
   monthlyTemplate: ReviewDimensionTemplate[];
+  facts: ReviewDayFacts | null;
   heatCells: MonthlyHeatCell[][];
   heatDayByYmd: Record<string, MonthlyHeatDaySummary>;
   reviewedDays: number;
@@ -135,6 +140,7 @@ export function useMonthlyReviewGrid({
   const [fields, setFields] = useState<ReviewFieldValues>({});
   const [meta, setMeta] = useState<ReviewJournalMeta>({});
   const [monthlyTemplate, setMonthlyTemplate] = useState<ReviewDimensionTemplate[]>([]);
+  const [facts, setFacts] = useState<ReviewDayFacts | null>(null);
   const [dailyEntries, setDailyEntries] = useState<Array<{ ymd: string; fields: ReviewFieldValues }>>([]);
   const [filledMonthKeys, setFilledMonthKeys] = useState<Set<string>>(new Set());
   const [weeklyLinkedCount, setWeeklyLinkedCount] = useState(0);
@@ -188,15 +194,17 @@ export function useMonthlyReviewGrid({
               }),
             ]);
           }
-          const [tpl, row, dailyTpl, dailyRows, monthlyRows, weeklyRows] = await Promise.all([
+          const [tpl, row, dailyTpl, dailyRows, monthlyRows, weeklyRows, periodFacts] = await Promise.all([
             listReviewTemplate('monthly'),
             getMonthlyReviewJournalByMonth(monthStartYmd),
             listReviewTemplate('daily'),
             listDailyReviewsBetween(monthStartYmd, monthEnd),
             listMonthlyReviewsBetween(historyStart, monthEnd),
             listWeeklyReviewsBetween(monthStartYmd, monthEnd),
+            loadReviewPeriodFacts(monthStartYmd, monthEnd).catch(() => null),
           ]);
           setMonthlyTemplate(tpl);
+          setFacts(periodFacts);
           const colIds = collectColumnIds(tpl);
           const journal = parseDailyReviewJournal(row?.body ?? null, colIds);
           const migrated = migrateMonthlyLegacyFields(journal.fields, row?.body);
@@ -240,6 +248,7 @@ export function useMonthlyReviewGrid({
         setFields({});
         setMeta({});
         setMonthlyTemplate([]);
+        setFacts(null);
         setDailyEntries([]);
         setFilledMonthKeys(new Set());
         setWeeklyLinkedCount(0);
@@ -507,6 +516,7 @@ export function useMonthlyReviewGrid({
     totalDays,
     fields,
     monthlyTemplate,
+    facts,
     heatCells,
     heatDayByYmd,
     reviewedDays,

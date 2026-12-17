@@ -96,6 +96,13 @@ export type ReviewDayFacts = {
     weightKg: number | null;
     /** 仅供内部汇总热量；一键写入不再输出逐条 */
     records: ReviewDayHealthRecord[];
+    /** 周/月合并：有摄入或体重的天数 */
+    daysWithData?: number;
+    /** 周/月合并：区间总天数（用于「有记 a/b 天」） */
+    periodDays?: number;
+    /** 周/月合并：首条 / 末条体重 */
+    weightFirstKg?: number | null;
+    weightLastKg?: number | null;
   };
   finance: {
     income: number;
@@ -235,6 +242,18 @@ function listYmdsInclusive(startYmd: string, endYmd: string): string[] {
   return out;
 }
 
+function dayHasHealthData(part: ReviewDayFacts): boolean {
+  const h = part.health;
+  return (
+    h.weightKg != null ||
+    h.hydration > 0 ||
+    h.protein > 0 ||
+    h.carbohydrate > 0 ||
+    h.calories > 0 ||
+    h.records.length > 0
+  );
+}
+
 /** 合并多日事实（周/月结构化排版用） */
 export function mergeReviewDayFacts(parts: ReviewDayFacts[]): ReviewDayFacts {
   const out = emptyFacts();
@@ -242,6 +261,9 @@ export function mergeReviewDayFacts(parts: ReviewDayFacts[]): ReviewDayFacts {
   const todoMap = new Map<string, ReviewDayFactItem>();
   const habitMap = new Map<string, ReviewDayFactItem>();
   const txnSeen = new Set<string>();
+  let daysWithData = 0;
+  let weightFirst: number | null = null;
+  let weightLast: number | null = null;
 
   for (const part of parts) {
     out.health.hydration += part.health.hydration;
@@ -252,7 +274,12 @@ export function mergeReviewDayFacts(parts: ReviewDayFacts[]): ReviewDayFacts {
     if (part.health.targetProtein > 0) out.health.targetProtein = part.health.targetProtein;
     if (part.health.targetCarbohydrate > 0) out.health.targetCarbohydrate = part.health.targetCarbohydrate;
     if (part.health.targetCalories > 0) out.health.targetCalories = part.health.targetCalories;
-    if (part.health.weightKg != null) out.health.weightKg = part.health.weightKg;
+    if (part.health.weightKg != null) {
+      out.health.weightKg = part.health.weightKg;
+      if (weightFirst == null) weightFirst = part.health.weightKg;
+      weightLast = part.health.weightKg;
+    }
+    if (dayHasHealthData(part)) daysWithData += 1;
     // records 不并入输出；仅保留聚合热量
 
     for (const f of part.frogs) {
@@ -314,6 +341,10 @@ export function mergeReviewDayFacts(parts: ReviewDayFacts[]): ReviewDayFacts {
   out.todos = [...todoMap.values()];
   out.habits = [...habitMap.values()];
   out.tasks = [...out.frogs, ...out.todos];
+  out.health.daysWithData = daysWithData;
+  out.health.periodDays = parts.length;
+  out.health.weightFirstKg = weightFirst;
+  out.health.weightLastKg = weightLast;
   return out;
 }
 

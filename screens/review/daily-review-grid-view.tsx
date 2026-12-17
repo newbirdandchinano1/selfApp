@@ -38,6 +38,7 @@ export function DailyReviewGridView({
   fields,
   meta,
   dailyTemplate,
+  facts,
   highlightDimensionId,
   skipped,
   canEdit,
@@ -144,7 +145,7 @@ export function DailyReviewGridView({
             <View style={styles.dimSectionHead}>
               <FoldSectionHeader
                 title="维度预览"
-                hint={`点击进入编辑 · ${filledDims}/${dailyTemplate.length} 已填`}
+                hint={`事实看数据 · 感想可写 · ${filledDims}/${dailyTemplate.length} 有内容`}
               />
             </View>
             {dailyTemplate.length === 0 ? (
@@ -165,6 +166,7 @@ export function DailyReviewGridView({
                 canEdit={canEdit}
                 onOpenDimension={openDimension}
                 highlightDimensionId={highlightDimensionId}
+                facts={facts}
               />
             )}
 
@@ -172,7 +174,7 @@ export function DailyReviewGridView({
               text={meta.ai_analysis}
               onOpen={openAiAnalysis}
               ready={allDimsFilled}
-              readyHint={`请先写完全部维度（${filledDims}/${Math.max(dailyTemplate.length, 1)}），再生成分析`}
+              readyHint="请先写完「我的复盘」等感想栏，再生成分析"
             />
           </>
         ) : null}

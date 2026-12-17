@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
-  Animated,
   Modal,
   Pressable,
   ScrollView,
@@ -21,96 +20,7 @@ import type {
   DraftDimension,
   ReviewTemplateSettingsModel,
 } from '@/hooks/review/use-review-template-settings';
-import type { ReviewTemplateScope } from '@/lib/repositories/insights/review-template.types';
 import { styles } from './review-template-settings.styles';
-
-const SCOPES: ReviewTemplateScope[] = ['daily', 'weekly', 'monthly'];
-
-const SCOPE_LABEL: Record<ReviewTemplateScope, string> = {
-  daily: '日复盘',
-  weekly: '周复盘',
-  monthly: '月复盘',
-};
-
-const SCOPE_NOTE: Record<ReviewTemplateScope, string> = {
-  daily: '日复盘是每天落笔的最小单位，空栏目会汇总当天已记录的数据。',
-  weekly: '周复盘默认汇总近六天日复盘，空栏目可自行补充。',
-  monthly: '月复盘默认汇总本月各周复盘，空栏目可自行补充。',
-};
-
-function ScopeSegment({
-  value,
-  dirtyScopes,
-  onChange,
-}: {
-  value: ReviewTemplateScope;
-  dirtyScopes: ReviewTemplateScope[];
-  onChange: (next: ReviewTemplateScope) => void;
-}) {
-  const { fold } = useFoldTheme();
-  const [trackWidth, setTrackWidth] = useState(0);
-  const anim = useRef(new Animated.Value(0)).current;
-  const index = Math.max(0, SCOPES.indexOf(value));
-
-  useEffect(() => {
-    Animated.spring(anim, {
-      toValue: index,
-      speed: 18,
-      bounciness: 6,
-      useNativeDriver: true,
-    }).start();
-  }, [anim, index]);
-
-  const inner = Math.max(0, trackWidth - 8);
-  const segWidth = inner / SCOPES.length;
-
-  return (
-    <View
-      onLayout={e => setTrackWidth(e.nativeEvent.layout.width)}
-      style={[styles.scopeTrack, { backgroundColor: fold.paper2, borderColor: fold.line }]}>
-      {segWidth > 0 ? (
-        <Animated.View
-          style={[
-            styles.scopeIndicator,
-            {
-              width: segWidth,
-              backgroundColor: fold.card,
-              borderColor: fold.line,
-              transform: [
-                {
-                  translateX: anim.interpolate({
-                    inputRange: [0, 1, 2],
-                    outputRange: [0, segWidth, segWidth * 2],
-                  }),
-                },
-              ],
-            },
-          ]}
-        />
-      ) : null}
-      {SCOPES.map(item => {
-        const active = item === value;
-        const dirty = dirtyScopes.includes(item);
-        return (
-          <Pressable
-            key={item}
-            onPress={() => onChange(item)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={SCOPE_LABEL[item]}
-            style={({ pressed }) => [styles.scopeItem, { opacity: pressed ? 0.82 : 1 }]}>
-            <Text
-              style={[styles.scopeText, { color: active ? fold.pine : fold.muted }]}
-              numberOfLines={1}>
-              {SCOPE_LABEL[item]}
-            </Text>
-            {dirty ? <View style={[styles.scopeDot, { backgroundColor: fold.amber }]} /> : null}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 export function ReviewTemplateSettingsView({ model }: { model: ReviewTemplateSettingsModel }) {
   const insets = useSafeAreaInsets();
@@ -294,7 +204,7 @@ export function ReviewTemplateSettingsView({ model }: { model: ReviewTemplateSet
               复盘模板
             </Text>
             <Text style={[styles.headerSub, { color: fold.muted }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-              TEMPLATE · 日 / 周 / 月
+              TEMPLATE · 日周月统一
             </Text>
           </View>
           <Pressable
@@ -320,10 +230,6 @@ export function ReviewTemplateSettingsView({ model }: { model: ReviewTemplateSet
         </View>
       </View>
 
-      <View style={styles.scopeWrap}>
-        <ScopeSegment value={model.scope} dirtyScopes={model.dirtyScopes} onChange={model.onChangeScope} />
-      </View>
-
       {model.loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={fold.pine} />
@@ -338,7 +244,7 @@ export function ReviewTemplateSettingsView({ model }: { model: ReviewTemplateSet
             <View style={[styles.note, { backgroundColor: fold.paper2 }]}>
               <MaterialIcons name="auto-awesome" size={12} color={palette.sage} />
               <Text style={[styles.noteText, { color: fold.muted }]}>
-                三个 scope 的模板彼此独立。内置维度不可删除 / 改名，必须排在自定义模块之前；内置栏目不可删除。
+                日 / 周 / 月共用同一套模板。内置维度不可删除 / 改名，必须排在自定义模块之前；内置栏目不可删除。改动保存后同步到三种复盘。
               </Text>
             </View>
             <Pressable
@@ -421,7 +327,7 @@ export function ReviewTemplateSettingsView({ model }: { model: ReviewTemplateSet
             </Pressable>
 
             <Text style={[styles.footerHint, { color: fold.faint }]}>
-              {SCOPE_NOTE[model.scope]}进入页面时自动补齐内置模块，并软删除旧版周 / 月默认维度；APP 共享同一套 ID。
+              日复盘是落笔最小单位；周 / 月默认汇总下层同结构栏目。进入页面时自动补齐内置模块，自定义改动会对齐到日 / 周 / 月三份存储。
             </Text>
           </FoldRiseIn>
         </ScrollView>

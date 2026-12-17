@@ -1,8 +1,5 @@
 import { SwipeActionsReveal } from '@/components/tasks/swipe-actions-reveal';
-import {
-  TasksStandaloneTodoMetaChips,
-  truncateTodoNotePreview,
-} from '@/components/tasks/tasks-standalone-todo-meta-chips';
+import { TasksStandaloneTodoMetaChips } from '@/components/tasks/tasks-standalone-todo-meta-chips';
 import {
   shouldShowTaskStatusMarker,
   taskStatusMarkerLabel,
@@ -238,7 +235,6 @@ export function TasksStandaloneTodoRow({
 
   const pointsChipLabel =
     rewardPoints !== 0 ? `${rewardPoints > 0 ? '+' : ''}${formatPoints(rewardPoints)}` : null;
-  const notePreview = truncateTodoNotePreview(noteText);
 
   const prioLabel = formatTaskPriority(effectivePriority);
   const hasMetaLine = Boolean(prioLabel) || todoMetaParts.length > 0;
@@ -266,7 +262,7 @@ export function TasksStandaloneTodoRow({
             fg: isDark ? tf.rose : '#9A5B4A',
           }
         : hasFrogAssignment
-          ? { label: '已入格', bg: tf.sage2, fg: '#36594D' }
+          ? { label: '已入格', bg: tf.sage2, fg: isDark ? tf.pond : '#36594D' }
           : { label: '未入格', bg: tf.amber2, fg: tf.amberInk };
   const todoIcon = resolveTaskDisplayIcon(t.extra_data);
   const todoIconBg =
@@ -518,7 +514,7 @@ export function TasksStandaloneTodoRow({
                 {t.title}
               </Text>
               {hasMetaLine ? (
-                <Text style={[styles.habitCardMeta, { color: tf.faint }]} numberOfLines={1}>
+                <Text style={[styles.habitCardMeta, { color: tf.muted }]} numberOfLines={1}>
                   {prioLabel ? (
                     <>
                       <Text style={{ color: prioColor, fontWeight: '700' }}>P {prioLabel}</Text>
@@ -537,7 +533,7 @@ export function TasksStandaloneTodoRow({
                 dateChipDanger={dateChipDanger}
                 assignChipLabel={assignChipLabel}
                 pointsChipLabel={pointsChipLabel}
-                notePreview={notePreview}
+                noteText={noteText}
               />
               <ProgressCounterListHint
                 extraData={t.extra_data}

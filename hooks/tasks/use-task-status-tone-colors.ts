@@ -13,7 +13,7 @@ export function useTaskStatusToneColors(): Record<TaskStatusTone, ToneColors> {
       green: { bg: tf.lily2, fg: tf.frog },
       pond: { bg: tf.sage2, fg: isDark ? tf.pond : '#36594D' },
       amber: { bg: tf.amber2, fg: tf.amberInk },
-      gray: { bg: isDark ? tf.paper3 : '#EAE6DC', fg: '#777B75' },
+      gray: { bg: isDark ? tf.paper3 : '#EAE6DC', fg: isDark ? tf.muted : '#777B75' },
       rose: { bg: tf.rose2, fg: tf.rose },
     }),
     [isDark, tf],

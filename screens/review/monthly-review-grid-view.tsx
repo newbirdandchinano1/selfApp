@@ -42,6 +42,7 @@ export function MonthlyReviewGridView({
   totalDays,
   fields,
   monthlyTemplate,
+  facts,
   heatCells,
   heatDayByYmd,
   reviewedDays,
@@ -447,6 +448,7 @@ export function MonthlyReviewGridView({
             onOpenDimension={openDimension}
             animate={motionOn}
             staggerDelayMs={280}
+            facts={facts}
           />
         )}
 

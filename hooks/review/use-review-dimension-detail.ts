@@ -53,6 +53,7 @@ import {
   serializeWeeklyPersistPayload,
   type WeeklyJournalMeta,
 } from '@/hooks/review/review-dimension-detail-helpers';
+import type { ReviewDayFacts } from '@/lib/review/review-day-facts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -76,6 +77,7 @@ export type ReviewDimensionDetailModel = {
   activeColumnId: string;
   editorStateByColumn: Record<string, ReviewFieldEditorState>;
   controlledSelectionByColumn: Record<string, TextSelection | undefined>;
+  periodFacts: ReviewDayFacts | null;
   yesterdayRows: { label: string; current: number; prev: number }[];
   actionFeedOpenItems?: { id: string; title: string }[];
   factsTextByColumn: Record<string, string>;
@@ -407,6 +409,7 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
     activeColumnId,
     editorStateByColumn,
     controlledSelectionByColumn,
+    periodFacts: ai.periodFacts,
     yesterdayRows: ai.yesterdayRows,
     actionFeedOpenItems: ai.actionFeedOpenItems,
     factsTextByColumn: ai.factsTextByColumn,

@@ -16,7 +16,11 @@ import {
 } from '@/hooks/review/review-grid-shared';
 import { usePageApiSync } from '@/hooks/use-page-api-sync';
 import { toast, toUserMessage } from '@/lib/app-feedback';
-import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
+import { countDimensionsWithContent } from '@/hooks/review/daily-review-grid-helpers';
+import {
+  loadReviewPeriodFacts,
+  type ReviewDayFacts,
+} from '@/lib/review/review-day-facts';
 import {
   collectColumnIds,
   emptyFieldValues,
@@ -57,6 +61,7 @@ export type WeeklyReviewGridModel = {
   canDraft: boolean;
   fields: ReviewFieldValues;
   weeklyTemplate: ReviewDimensionTemplate[];
+  facts: ReviewDayFacts | null;
   dailyEntries: DailyEntry[];
   configuredDow: number | null;
   configuredDowLabel: string | undefined;
@@ -98,6 +103,7 @@ export function useWeeklyReviewGrid({
   const [saving, setSaving] = useState(false);
   const [fields, setFields] = useState<ReviewFieldValues>({});
   const [weeklyTemplate, setWeeklyTemplate] = useState<ReviewDimensionTemplate[]>([]);
+  const [facts, setFacts] = useState<ReviewDayFacts | null>(null);
   const [dailyEntries, setDailyEntries] = useState<DailyEntry[]>([]);
   const [metrics, setMetrics] = useState<WeeklyReviewMetrics | null>(null);
   const [canEdit, setCanEdit] = useState(false);
@@ -152,9 +158,16 @@ export function useWeeklyReviewGrid({
           setWeeklyTemplate(weeklyTpl);
 
           const wColIds = collectColumnIds(weeklyTpl);
-          const [row, weekMetrics] = await Promise.all([
+          const skipYmds = new Set<string>();
+          for (const e of snapshot.dailyEntries) {
+            if (isDailySkipped(e.ymd, snapshot.reviewCycleEndYmd, snapshot.configuredDow)) {
+              skipYmds.add(e.ymd);
+            }
+          }
+          const [row, weekMetrics, periodFacts] = await Promise.all([
             getWeeklyReviewJournalByWeek(startYmd),
             fetchWeeklyReviewMetrics(rolling.end, 'rolling-7').catch(() => null),
+            loadReviewPeriodFacts(startYmd, rolling.endYmd, { skipYmds }).catch(() => null),
           ]);
           const base = row ? parseWeeklyReviewFields(row, wColIds) : emptyFieldValues(wColIds);
           setFields(
@@ -165,6 +178,7 @@ export function useWeeklyReviewGrid({
               snapshot.configuredDow,
             ),
           );
+          setFacts(periodFacts);
           setAiCoaching(row?.ai_coaching ?? null);
           setMetrics(weekMetrics);
           setSummarizedAt(new Date());
@@ -178,6 +192,7 @@ export function useWeeklyReviewGrid({
       } catch {
         setFields({});
         setWeeklyTemplate([]);
+        setFacts(null);
         setAiCoaching(null);
         setMetrics(null);
       } finally {
@@ -281,21 +296,19 @@ export function useWeeklyReviewGrid({
   const weekNo = useMemo(() => isoWeekNumber(weekAnchorYmd), [weekAnchorYmd]);
   const weekYear = Number(weekAnchorYmd.slice(0, 4)) || new Date().getFullYear();
 
-  const dimensionCards = useMemo(
-    () =>
-      weeklyTemplate.map(dim => {
-        const filled = dim.columns.some(
-          col => reviewContentToPlainDisplay(fields[col.id] ?? '').replace(/\s/g, '').length > 0,
-        );
-        return { id: dim.id, filled };
-      }),
-    [fields, weeklyTemplate],
+  const filledDimensionCount = useMemo(
+    () => countDimensionsWithContent('weekly', weeklyTemplate, fields, facts),
+    [weeklyTemplate, fields, facts],
   );
-  const filledDimensionCount = dimensionCards.filter(card => card.filled).length;
-  const firstOpenDimensionId = useMemo(
-    () => dimensionCards.find(card => !card.filled)?.id ?? dimensionCards[0]?.id,
-    [dimensionCards],
-  );
+  const firstOpenDimensionId = useMemo(() => {
+    for (const dim of weeklyTemplate) {
+      const has = dim.columns.some(col => (fields[col.id] ?? '').trim().length > 0);
+      // 感想空优先打开；事实卡有数据也算有内容，这里仍优先未写感想
+      if (!has && (dim.title.includes('复盘') || dim.id.includes('my_review'))) return dim.id;
+    }
+    return weeklyTemplate.find(dim => dim.columns.every(col => !(fields[col.id] ?? '').trim()))?.id
+      ?? weeklyTemplate[0]?.id;
+  }, [weeklyTemplate, fields]);
 
   const stats: WeeklyReviewStat[] = metrics
     ? [
@@ -317,6 +330,7 @@ export function useWeeklyReviewGrid({
     canDraft,
     fields,
     weeklyTemplate,
+    facts,
     dailyEntries,
     configuredDow,
     configuredDowLabel,

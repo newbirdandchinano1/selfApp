@@ -1,17 +1,17 @@
 /**
  * 复盘模板设置：表单态（2.F.3）。
- * scope / drafts / editor / expand / 删除与提交 / AI 文案写入草稿。
+ * 日 / 周 / 月共用一套逻辑模板；编辑面固定 canonical（daily），变更经 mirror 同步三份草稿。
  * 加载/保存/AI 请求在 persist + 主 Hook；本 Hook 无 repository 直连。
  */
 import {
-  applyCopyColumnToDims,
+  applyCopyColumnToDrafts,
   cloneDrafts,
-  commitEditorToDims,
+  commitEditorToDrafts,
   dirtyScopesOf,
   emptyDrafts,
-  markColumnRemoved,
-  markDimensionRemoved,
-  normalizeScope,
+  markColumnRemovedAcrossScopes,
+  markDimensionRemovedAcrossScopes,
+  REVIEW_TEMPLATE_CANONICAL_SCOPE,
   type DraftColumn,
   type DraftDimension,
   type Drafts,
@@ -39,7 +39,6 @@ export type UseReviewTemplateSettingsFormResult = {
   builtinDims: DraftDimension[];
   customDims: DraftDimension[];
   applyLoadedDrafts: (next: Drafts) => void;
-  onChangeScope: (next: ReviewTemplateScope) => void;
   onToggleExpand: (key: string) => void;
   onOpenAddDimension: () => void;
   onOpenEditDimension: (dim: DraftDimension) => void;
@@ -62,9 +61,9 @@ export type UseReviewTemplateSettingsFormResult = {
 };
 
 export function useReviewTemplateSettingsForm(
-  scopeParam: string | undefined,
+  _scopeParam: string | undefined,
 ): UseReviewTemplateSettingsFormResult {
-  const [scope, setScope] = useState<ReviewTemplateScope>(() => normalizeScope(scopeParam));
+  const scope = REVIEW_TEMPLATE_CANONICAL_SCOPE;
   const [drafts, setDrafts] = useState<Drafts>(emptyDrafts);
   const [baseline, setBaseline] = useState<Drafts>(emptyDrafts);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
@@ -78,26 +77,12 @@ export function useReviewTemplateSettingsForm(
   const applyLoadedDrafts = useCallback((next: Drafts) => {
     setDrafts(next);
     setBaseline(cloneDrafts(next));
-    const allKeys = new Set(
-      (['daily', 'weekly', 'monthly'] as const).flatMap(s => next[s].map(d => d.key)),
-    );
-    setExpandedKey(prev => (prev && allKeys.has(prev) ? prev : null));
+    const canonKeys = new Set(next[REVIEW_TEMPLATE_CANONICAL_SCOPE].map(d => d.key));
+    setExpandedKey(prev => (prev && canonKeys.has(prev) ? prev : null));
   }, []);
-
-  const mutateScope = useCallback(
-    (target: ReviewTemplateScope, fn: (dims: DraftDimension[]) => DraftDimension[]) => {
-      setDrafts(prev => ({ ...prev, [target]: fn(prev[target]) }));
-    },
-    [],
-  );
 
   const dirtyScopes = useMemo(() => dirtyScopesOf(drafts, baseline), [baseline, drafts]);
   const dirty = dirtyScopes.length > 0;
-
-  const onChangeScope = useCallback((next: ReviewTemplateScope) => {
-    setScope(next);
-    setExpandedKey(null);
-  }, []);
 
   const onToggleExpand = useCallback((key: string) => {
     setExpandedKey(prev => (prev === key ? null : key));
@@ -141,58 +126,52 @@ export function useReviewTemplateSettingsForm(
 
   const onCloseEditor = useCallback(() => setEditor(null), []);
 
-  const onDeleteDimension = useCallback(
-    (dim: DraftDimension) => {
-      if (dim.builtin) {
-        Alert.alert('无法删除', '内置维度不可删除或改名。');
-        return;
-      }
-      Alert.alert('删除维度', `确定删除「${dim.title}」及其下全部栏目？`, [
-        { text: '取消', style: 'cancel' },
-        {
-          text: '删除',
-          style: 'destructive',
-          onPress: () => {
-            mutateScope(scope, dims => markDimensionRemoved(dims, dim.key));
-            setExpandedKey(prev => (prev === dim.key ? null : prev));
-          },
+  const onDeleteDimension = useCallback((dim: DraftDimension) => {
+    if (dim.builtin) {
+      Alert.alert('无法删除', '内置维度不可删除或改名。');
+      return;
+    }
+    Alert.alert('删除维度', `确定删除「${dim.title}」及其下全部栏目？将同步到日 / 周 / 月。`, [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '删除',
+        style: 'destructive',
+        onPress: () => {
+          setDrafts(prev => markDimensionRemovedAcrossScopes(prev, dim.key));
+          setExpandedKey(prev => (prev === dim.key ? null : prev));
         },
-      ]);
-    },
-    [mutateScope, scope],
-  );
+      },
+    ]);
+  }, []);
 
-  const onDeleteColumn = useCallback(
-    (dimKey: string, col: DraftColumn) => {
-      if (col.builtin) {
-        Alert.alert('无法删除', '内置栏目不可删除。');
-        return;
-      }
-      Alert.alert('删除栏目', `确定删除「${col.title}」？`, [
-        { text: '取消', style: 'cancel' },
-        {
-          text: '删除',
-          style: 'destructive',
-          onPress: () => {
-            mutateScope(scope, dims => markColumnRemoved(dims, dimKey, col.key));
-          },
+  const onDeleteColumn = useCallback((dimKey: string, col: DraftColumn) => {
+    if (col.builtin) {
+      Alert.alert('无法删除', '内置栏目不可删除。');
+      return;
+    }
+    Alert.alert('删除栏目', `确定删除「${col.title}」？将同步到日 / 周 / 月。`, [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '删除',
+        style: 'destructive',
+        onPress: () => {
+          setDrafts(prev => markColumnRemovedAcrossScopes(prev, dimKey, col.key));
         },
-      ]);
-    },
-    [mutateScope, scope],
-  );
+      },
+    ]);
+  }, []);
 
   const onCommitEditor = useCallback(() => {
     if (!editor) return;
-    const result = commitEditorToDims(drafts[scope], editor);
+    const result = commitEditorToDrafts(drafts, editor);
     if (!result.ok) {
       Alert.alert('无法保存', '请填写名称');
       return;
     }
-    mutateScope(scope, () => result.dims);
+    setDrafts(result.drafts);
     if (result.expandKey) setExpandedKey(result.expandKey);
     setEditor(null);
-  }, [drafts, editor, mutateScope, scope]);
+  }, [drafts, editor]);
 
   const onOpenCopy = useCallback(() => {
     setCopyError(null);
@@ -202,30 +181,41 @@ export function useReviewTemplateSettingsForm(
 
   const onCloseCopy = useCallback(() => setCopyOpen(false), []);
 
-  const onApplyCopyColumn = useCallback(
-    (col: ReviewTemplateCopyColumn) => {
-      const result = applyCopyColumnToDims(drafts[scope], col);
+  const onApplyCopyColumn = useCallback((col: ReviewTemplateCopyColumn) => {
+    setDrafts(prev => {
+      const result = applyCopyColumnToDrafts(prev, col);
       if (!result.matched) {
         const dimTitle = col.dimension_title.trim();
         if (dimTitle) toast.info(`未找到维度「${dimTitle}」，请核对标题`);
-        return;
+        return prev;
       }
-      mutateScope(scope, () => result.dims);
       toast.success(`已写入「${result.dimTitle}」占位文案（未保存）`);
-    },
-    [drafts, mutateScope, scope],
-  );
+      return result.drafts;
+    });
+  }, []);
 
   const onApplyAllCopy = useCallback(() => {
     if (!copyData?.columns.length) return;
-    for (const col of copyData.columns) {
-      onApplyCopyColumn(col);
-    }
+    setDrafts(prev => {
+      let next = prev;
+      let lastTitle = '';
+      for (const col of copyData.columns) {
+        const result = applyCopyColumnToDrafts(next, col);
+        if (result.matched) {
+          next = result.drafts;
+          lastTitle = result.dimTitle;
+        }
+      }
+      if (lastTitle) toast.success('已全部写入草稿，记得点保存');
+      return next;
+    });
     setCopyOpen(false);
-    toast.success('已全部写入草稿，记得点保存');
-  }, [copyData, onApplyCopyColumn]);
+  }, [copyData]);
 
-  const visibleDims = useMemo(() => drafts[scope].filter(d => !d.removed), [drafts, scope]);
+  const visibleDims = useMemo(
+    () => drafts[REVIEW_TEMPLATE_CANONICAL_SCOPE].filter(d => !d.removed),
+    [drafts],
+  );
   const builtinDims = useMemo(() => visibleDims.filter(d => d.builtin), [visibleDims]);
   const customDims = useMemo(() => visibleDims.filter(d => !d.builtin), [visibleDims]);
 
@@ -246,7 +236,6 @@ export function useReviewTemplateSettingsForm(
     builtinDims,
     customDims,
     applyLoadedDrafts,
-    onChangeScope,
     onToggleExpand,
     onOpenAddDimension,
     onOpenEditDimension,

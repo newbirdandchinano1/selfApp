@@ -166,14 +166,16 @@ export const styles = StyleSheet.create({
   pickerText: { fontSize: 11 },
   pickerEmoji: { fontSize: 14 },
   dimGrid: { gap: 8, marginTop: 8 },
-  dimRow: { flexDirection: 'row', gap: 8 },
-  dimPress: { flex: 1 },
   dimCard: {
-    flex: 1,
     gap: 6,
     paddingHorizontal: 11,
     paddingVertical: 10,
     minHeight: 96,
+  },
+  dimCardHealth: {
+    minHeight: 0,
+    paddingBottom: 12,
+    paddingRight: 22,
   },
   dimHead: {
     flexDirection: 'row',
@@ -197,6 +199,7 @@ export const styles = StyleSheet.create({
   dimGlyphText: { fontSize: 12, fontWeight: '700' },
   dimTitle: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
   dimPreview: { fontSize: 11, lineHeight: 16, paddingRight: 8 },
+  dimPrimary: { fontWeight: '600' },
   dimCorner: { position: 'absolute', right: 8, bottom: 8 },
   aiCard: { marginTop: 16, marginBottom: 4, gap: 12, paddingVertical: 14 },
   aiHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },

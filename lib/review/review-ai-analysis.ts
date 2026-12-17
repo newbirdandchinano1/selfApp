@@ -1,12 +1,24 @@
 import { buildReviewCoachingExtras } from '@/lib/review/review-ai-context';
+import {
+  REVIEW_BUILTIN_MODULE_KEYS,
+  builtinReviewDimensionId,
+  type ReviewBuiltinModuleKey,
+} from '@/lib/repositories/insights/review-template-defaults';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import {
-  areAllReviewDimensionsFilled,
-  countFilledReviewDimensions,
   totalFilledLength,
   type ReviewFieldValues,
 } from '@/lib/repositories/insights/review-journal-body';
 import { generateWeeklyReviewCoachingFromText } from '@/lib/zhipu-image-parse';
+
+const FACT_MODULE_KEYS = new Set<ReviewBuiltinModuleKey>(['health', 'tasks', 'finance', 'life_road']);
+
+function resolveBuiltinKey(scope: ReviewAiScope, dimensionId: string): ReviewBuiltinModuleKey | null {
+  for (const key of REVIEW_BUILTIN_MODULE_KEYS) {
+    if (dimensionId === builtinReviewDimensionId(scope, key)) return key;
+  }
+  return null;
+}
 
 export type ReviewAiScope = 'daily' | 'weekly' | 'monthly';
 
@@ -56,9 +68,33 @@ export type ReviewAiGateResult =
   | { ok: true }
   | { ok: false; reason: string };
 
+/** 感想类维度（我的复盘 + 自定义）；事实卡不再挡 AI */
+function reflectionDimensions(
+  scope: ReviewAiScope,
+  template: ReviewDimensionTemplate[],
+): ReviewDimensionTemplate[] {
+  return template.filter(dim => {
+    const key = resolveBuiltinKey(scope, dim.id);
+    return !key || !FACT_MODULE_KEYS.has(key);
+  });
+}
+
+function areReflectionDimensionsFilled(
+  scope: ReviewAiScope,
+  template: ReviewDimensionTemplate[],
+  fields: ReviewFieldValues,
+): { ok: boolean; filled: number; total: number } {
+  const dims = reflectionDimensions(scope, template);
+  const total = dims.length;
+  const filled = dims.filter(dim =>
+    dim.columns.some(col => (fields[col.id] ?? '').trim().length > 0),
+  ).length;
+  return { ok: total === 0 || filled >= total, filled, total };
+}
+
 /**
- * 日复盘 AI 门禁：须全部维度格子写完，且正文约满 30 字。
- * 周/月复盘仍以字数为主（不强制「格子全满」）。
+ * 日复盘 AI 门禁：感想卡（我的复盘/自定义）写完，且正文约满 30 字。
+ * 事实卡（健康/任务/财务/道路）不挡门禁。周/月仍以字数为主。
  */
 export function reviewCanRunAiAnalysis(opts: {
   scope: ReviewAiScope;
@@ -66,11 +102,11 @@ export function reviewCanRunAiAnalysis(opts: {
   fields: ReviewFieldValues;
 }): ReviewAiGateResult {
   if (opts.scope === 'daily') {
-    if (!areAllReviewDimensionsFilled(opts.template, opts.fields)) {
-      const { filled, total } = countFilledReviewDimensions(opts.template, opts.fields);
+    const gate = areReflectionDimensionsFilled(opts.scope, opts.template, opts.fields);
+    if (!gate.ok) {
       return {
         ok: false,
-        reason: `请先写完今日全部复盘格子（${filled}/${total}），再生成 AI 分析`,
+        reason: `请先写完「我的复盘」等感想栏（${gate.filled}/${gate.total}），再生成 AI 分析`,
       };
     }
   }

@@ -39,6 +39,7 @@ export function WeeklyReviewGridView({
   canEdit,
   fields,
   weeklyTemplate,
+  facts,
   dailyEntries,
   configuredDow,
   configuredDowLabel,
@@ -262,6 +263,7 @@ export function WeeklyReviewGridView({
                   onOpenDimension={openDimension}
                   animate={motionOn}
                   staggerDelayMs={220}
+                  facts={facts}
                 />
               )}
 

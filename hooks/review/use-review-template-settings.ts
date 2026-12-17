@@ -54,7 +54,6 @@ export type ReviewTemplateSettingsModel = {
   builtinDims: DraftDimension[];
   customDims: DraftDimension[];
   dimensionIcon: (builtinKey: ReviewBuiltinModuleKey | null, isCustom: boolean) => DimensionIconName;
-  onChangeScope: (next: ReviewTemplateScope) => void;
   onToggleExpand: (key: string) => void;
   onOpenAddDimension: () => void;
   onOpenEditDimension: (dim: DraftDimension) => void;
@@ -87,7 +86,6 @@ export function useReviewTemplateSettings(
     dirty,
     drafts,
     baseline,
-    scope,
     copyGoal,
     editor,
     setCopyBusy,
@@ -206,7 +204,6 @@ export function useReviewTemplateSettings(
     setCopyError(null);
     try {
       const r = await suggestReviewTemplateCopyForScope({
-        scope,
         drafts,
         userGoal: copyGoal,
       });
@@ -223,7 +220,7 @@ export function useReviewTemplateSettings(
     } finally {
       setCopyBusy(false);
     }
-  }, [copyGoal, drafts, scope, setCopyBusy, setCopyData, setCopyError]);
+  }, [copyGoal, drafts, setCopyBusy, setCopyData, setCopyError]);
 
   return {
     scope: form.scope,
@@ -245,7 +242,6 @@ export function useReviewTemplateSettings(
     builtinDims: form.builtinDims,
     customDims: form.customDims,
     dimensionIcon,
-    onChangeScope: form.onChangeScope,
     onToggleExpand: form.onToggleExpand,
     onOpenAddDimension: form.onOpenAddDimension,
     onOpenEditDimension: form.onOpenEditDimension,

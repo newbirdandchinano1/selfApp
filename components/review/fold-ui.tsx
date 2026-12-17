@@ -5,12 +5,12 @@ import {
   type FoldPalette,
 } from '@/constants/review-fold-theme';
 import { useWeatherAwareFoldTheme as useFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
-import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
+import type { ReviewDayFacts } from '@/lib/review/review-day-facts';
 import {
-  REVIEW_BUILTIN_MODULE_KEYS,
-  builtinReviewDimensionId,
-  type ReviewBuiltinModuleKey,
-} from '@/hooks/bridges/repositories/insights/review-template-defaults';
+  buildReviewDimensionCardPreview,
+  resolveReviewBuiltinModuleKey,
+} from '@/hooks/review/review-dimension-card-preview';
+import type { ReviewBuiltinModuleKey } from '@/hooks/bridges/repositories/insights/review-template-defaults';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import type { ReviewFieldValues } from '@/lib/repositories/insights/review-journal-body';
 import { FoldRiseIn } from '@/hooks/fold-motion';
@@ -365,13 +365,6 @@ function dimensionMeta(
   }
 }
 
-function resolveBuiltinKey(scope: 'weekly' | 'monthly' | 'daily', dimensionId: string): ReviewBuiltinModuleKey | null {
-  for (const key of REVIEW_BUILTIN_MODULE_KEYS) {
-    if (dimensionId === builtinReviewDimensionId(scope, key)) return key;
-  }
-  return null;
-}
-
 /** 内置维度图标（设计稿使用 🌿 ◎ ¥ ⇄ ✦ 字符） */
 export function foldDimensionGlyph(dimensionId: string): string {
   if (dimensionId.endsWith('_life_road')) return '⇄';
@@ -389,20 +382,6 @@ export function foldDimensionGlyph(dimensionId: string): string {
   }
 }
 
-function dimensionPreview(dim: ReviewDimensionTemplate, fields: ReviewFieldValues): string {
-  const parts: string[] = [];
-  for (const col of dim.columns) {
-    const plain = reviewContentToPlainDisplay(fields[col.id] ?? '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (plain) parts.push(plain);
-  }
-  const text = parts.join(' · ');
-  if (text) return text.length > 54 ? `${text.slice(0, 54)}…` : text;
-  const placeholder = dim.columns[0]?.placeholder ?? '还没有填写';
-  return placeholder;
-}
-
 export function FoldDimensionGrid({
   scope,
   dimensions,
@@ -411,6 +390,7 @@ export function FoldDimensionGrid({
   onOpenDimension,
   animate = false,
   staggerDelayMs = 180,
+  facts = null,
 }: {
   scope: 'weekly' | 'monthly';
   dimensions: ReviewDimensionTemplate[];
@@ -420,22 +400,29 @@ export function FoldDimensionGrid({
   /** 设计稿 dim-mini 级联：每卡 riseIn · stagger 55ms */
   animate?: boolean;
   staggerDelayMs?: number;
+  /** 周期合并事实；事实卡预览吃结构化字段 */
+  facts?: ReviewDayFacts | null;
 }) {
   const { fold } = useFoldTheme();
 
   const cards = useMemo(
     () =>
       dimensions.map(dim => {
-        const key = resolveBuiltinKey(scope, dim.id);
+        const key = resolveReviewBuiltinModuleKey(scope, dim.id);
         const meta = key
           ? dimensionMeta(key, fold)
           : { icon: 'dashboard-customize' as const, iconColor: fold.muted, iconBg: fold.paper2 };
-        const filled = dim.columns.some(
-          col => reviewContentToPlainDisplay(fields[col.id] ?? '').replace(/\s/g, '').length > 0,
-        );
-        return { dim, meta, filled, preview: dimensionPreview(dim, fields) };
+        const preview = buildReviewDimensionCardPreview({
+          scope,
+          moduleKey: key,
+          fields,
+          columnIds: dim.columns.map(c => c.id),
+          facts,
+          placeholder: dim.columns[0]?.placeholder ?? '写两句观察…',
+        });
+        return { dim, meta, preview };
       }),
-    [dimensions, fields, fold, scope],
+    [dimensions, fields, facts, fold, scope],
   );
 
   /** 设计稿 `.dim-grid { grid-template-columns: 1fr 1fr; gap: 6px }` —— 成对分行，避免 % 宽 + wrap 折行 */
@@ -446,8 +433,10 @@ export function FoldDimensionGrid({
     <View style={styles.dimGrid}>
       {rows.map((row, rowIndex) => (
         <View key={`dim-row-${rowIndex}`} style={styles.dimRow}>
-          {row.map(({ dim, meta, filled, preview }, colIndex) => {
+          {row.map(({ dim, meta, preview }, colIndex) => {
             const index = rowIndex * 2 + colIndex;
+            const tagTone =
+              preview.tagTone === 'amber' ? 'amber' : preview.tagTone === 'green' ? 'green' : 'gray';
             return (
               <FoldRiseIn
                 key={dim.id}
@@ -460,7 +449,9 @@ export function FoldDimensionGrid({
                 <Pressable
                   onPress={() => onOpenDimension(dim.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${dim.title}，${filled ? '已记录' : '未写'}，${canEdit ? '点击编辑' : '点击查看'}`}
+                  accessibilityLabel={`${dim.title}，${preview.tag}，${
+                    preview.kind === 'fact' ? '点击查看汇总' : canEdit ? '点击编辑' : '点击查看'
+                  }`}
                   style={({ pressed }) => [styles.dimPress, { opacity: pressed ? 0.9 : 1 }]}>
                   <View style={[styles.dimCard, { backgroundColor: fold.card, borderColor: fold.line }]}>
                     <View style={styles.dimHead}>
@@ -475,14 +466,25 @@ export function FoldDimensionGrid({
                           {dim.title}
                         </Text>
                       </View>
-                      <FoldTag tone={filled ? 'green' : 'gray'}>{filled ? '已记录' : canEdit ? '待补' : '未写'}</FoldTag>
+                      <FoldTag tone={tagTone}>{preview.tag}</FoldTag>
                     </View>
                     <Text
-                      style={[styles.dimPreview, { color: fold.muted }]}
-                      numberOfLines={2}
+                      style={[
+                        styles.dimPreview,
+                        { color: preview.hasContent ? fold.ink2 : fold.muted, fontWeight: '600' },
+                      ]}
+                      numberOfLines={preview.secondary ? 1 : 2}
                       maxFontSizeMultiplier={1.3}>
-                      {preview}
+                      {preview.primary}
                     </Text>
+                    {preview.secondary ? (
+                      <Text
+                        style={[styles.dimPreview, { color: fold.muted }]}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.25}>
+                        {preview.secondary}
+                      </Text>
+                    ) : null}
                   </View>
                 </Pressable>
               </FoldRiseIn>

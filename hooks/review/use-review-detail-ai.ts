@@ -42,6 +42,7 @@ import {
 } from 'react';
 
 export type ReviewDetailAiModel = {
+  periodFacts: ReviewDayFacts | null;
   yesterdayRows: { label: string; current: number; prev: number }[];
   actionFeedOpenItems?: { id: string; title: string }[];
   factsTextByColumn: Record<string, string>;
@@ -501,6 +502,7 @@ export function useReviewDetailAi(opts: {
   );
 
   return {
+    periodFacts,
     yesterdayRows,
     actionFeedOpenItems,
     factsTextByColumn,
