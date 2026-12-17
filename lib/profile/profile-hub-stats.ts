@@ -13,6 +13,18 @@ import { getDatabase } from '@/lib/database';
 import { acceptanceProgress, parseAcceptanceCriteria } from '@/lib/life-road/life-road-acceptance';
 import { currentCalendarYear } from '@/lib/life-road/life-road-limits';
 import {
+  currentCalendarMonth,
+} from '@/lib/life-road/life-road-node-model';
+import {
+  EMPTY_MONTH_PROJECT_PROGRESS,
+  loadMonthProjectProgress,
+  type MonthProjectProgress,
+} from '@/lib/life-road/month-project-progress';
+import type {
+  RoadWeekTaskTreeAcceptance,
+  RoadWeekTasksEmptyReason,
+} from '@/lib/life-road/road-week-tasks';
+import {
   buildRoadMindMap,
   resolveYearFocusDetail,
   resolveYearFocusLine,
@@ -38,10 +50,6 @@ import {
   projectsByMonthIdFromLinked,
   type ProfileRoadWeekPreview,
 } from '@/lib/profile/profile-road-week';
-import type {
-  RoadWeekTaskTreeAcceptance,
-  RoadWeekTasksEmptyReason,
-} from '@/lib/life-road/road-week-tasks';
 
 export type ProfileCompletenessItem = {
   key: 'birthday' | 'height' | 'weight' | 'persona' | 'dietary';
@@ -139,6 +147,8 @@ export type ProfileRoadHub = {
   weekTree: RoadWeekTaskTreeAcceptance[];
   /** 任务数超过卡片预览上限 */
   weekHasMore: boolean;
+  /** 本月目标绑定项目的任务综合进度 */
+  monthProjectProgress: MonthProjectProgress;
   /** 读缓存失败时非空；UI 显示错误+重试，不编造清单 */
   error: string | null;
 };
@@ -198,6 +208,7 @@ const EMPTY_ROAD: ProfileRoadHub = {
   arrivedCount: 0,
   monthsWithContent: [],
   ...weekFieldsFromPreview(EMPTY_ROAD_WEEK_PREVIEW),
+  monthProjectProgress: EMPTY_MONTH_PROJECT_PROGRESS,
   error: null,
 };
 
@@ -228,6 +239,11 @@ async function loadRoadHub(): Promise<ProfileRoadHub> {
       .filter((m) => Boolean(m.node?.title?.trim()) || m.projects.length > 0)
       .map((m) => m.month);
     const week = await loadProfileRoadWeekPreview(model, linked).catch(() => EMPTY_ROAD_WEEK_PREVIEW);
+    const cm = currentCalendarMonth();
+    const currentMonthSlot = yearMonths.find((m) => m.month === cm);
+    const monthProjectProgress = await loadMonthProjectProgress(
+      (currentMonthSlot?.projects ?? []).map((p) => p.id),
+    ).catch(() => EMPTY_MONTH_PROJECT_PROGRESS);
     return {
       direction: direction?.body?.trim() || null,
       yearFocus: focus?.title ?? resolveYearFocusLine(model),
@@ -241,6 +257,7 @@ async function loadRoadHub(): Promise<ProfileRoadHub> {
       arrivedCount: yearScoped.filter((n) => n.status === 'arrived').length,
       monthsWithContent,
       ...weekFieldsFromPreview(week),
+      monthProjectProgress,
       error: null,
     };
   } catch (e) {

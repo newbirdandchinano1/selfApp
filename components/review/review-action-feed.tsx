@@ -1,5 +1,5 @@
 /**
- * 复盘「缺陷 / 新想法」反哺执行：快捷新建 + AI 智能拆分。
+ * 「我的复盘」反哺执行：快捷新建 + AI 智能拆分。
  */
 import { FoldCard } from '@/components/review/fold-ui';
 import { useFoldTheme } from '@/hooks/use-fold-theme';
@@ -44,12 +44,9 @@ function buildReviewFeedTodoDefaultSchedule(): string {
 }
 
 const ACTION_FEED_DIMENSION_IDS = new Set<string>([
-  BUILTIN_REVIEW_DIMENSION_IDS.daily.defects,
-  BUILTIN_REVIEW_DIMENSION_IDS.daily.ideas,
-  BUILTIN_REVIEW_DIMENSION_IDS.weekly.defects,
-  BUILTIN_REVIEW_DIMENSION_IDS.weekly.ideas,
-  BUILTIN_REVIEW_DIMENSION_IDS.monthly.defects,
-  BUILTIN_REVIEW_DIMENSION_IDS.monthly.ideas,
+  BUILTIN_REVIEW_DIMENSION_IDS.daily.my_review,
+  BUILTIN_REVIEW_DIMENSION_IDS.weekly.my_review,
+  BUILTIN_REVIEW_DIMENSION_IDS.monthly.my_review,
 ]);
 
 export function isReviewActionFeedDimension(dimensionId: string | null | undefined): boolean {
@@ -136,16 +133,15 @@ export function ReviewActionFeedStrip({
   const runSmartSplit = useCallback(async () => {
     const text = (bodyText || hint || '').trim();
     if (!text) {
-      toast.error('请先写下缺陷或想法，再智能拆分');
+      toast.error('请先写下复盘内容，再智能拆分');
       return;
     }
     setSplitBusy(true);
     try {
-      const isDefect = dimensionId.endsWith('_defects');
       const r = await convertReviewActions({
         scope,
         periodLabel: periodLabel || '',
-        dimensionTitle: isDefect ? '缺陷' : '新想法',
+        dimensionTitle: '我的复盘',
         text,
         openItems,
       });
@@ -173,8 +169,7 @@ export function ReviewActionFeedStrip({
 
   if (!isReviewActionFeedDimension(dimensionId)) return null;
 
-  const isDefect = dimensionId.endsWith('_defects');
-  const title = isDefect ? '把缺陷落到执行' : '把想法落到执行';
+  const title = '把复盘落到执行';
   const sub =
     hint && hint.trim()
       ? '可智能拆分，或直接建备忘 / 项目 / 习惯 / 待办。'

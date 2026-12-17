@@ -1,3 +1,5 @@
+import { ymdFromDatetime } from '@/lib/api-mysql-datetime';
+import { makeTimestampEntityId } from '@/lib/entity-id';
 import { isProjectInInboxCategory, INBOX_PROJECT_CATEGORY_ID } from '@/lib/repositories/projects/constants';
 import { buildProjectLockMap } from '@/lib/repositories/projects/project-prerequisites';
 import {
@@ -27,7 +29,6 @@ import {
   nextExtraForCancelStandaloneTodo,
   shouldArchiveCancelledEntity,
 } from '@/lib/repositories/workflow-status';
-import { makeTimestampEntityId } from '@/lib/entity-id';
 
 /** 按指派/前置锁重算活跃项目与任务的 todo/doing/blocked */
 export async function syncDerivedWorkflowStatuses(params: {
@@ -170,7 +171,7 @@ export async function uncancelTask(taskId: string, opts?: { blocked?: boolean })
 }
 
 /**
- * 已取消且设了时间的项目/独立待办：次日或过期后收入收集箱。
+ * 已放弃的项目/独立待办：次日（或无放弃日时日程过期后）收入收集箱。
  * 独立待办会转为收集箱内的同名项目后删除原待办。
  */
 export async function archiveCancelledEntitiesDueForInbox(todayYmd: string): Promise<{
@@ -190,6 +191,7 @@ export async function archiveCancelledEntitiesDueForInbox(todayYmd: string): Pro
         extra_data: project.extra_data,
         todayYmd,
         project,
+        fallbackCancelledYmd: ymdFromDatetime(project.updated_at),
       })
     ) {
       continue;
@@ -209,6 +211,7 @@ export async function archiveCancelledEntitiesDueForInbox(todayYmd: string): Pro
         due_date: task.due_date,
         extra_data: task.extra_data,
         todayYmd,
+        fallbackCancelledYmd: ymdFromDatetime(task.updated_at),
       })
     ) {
       continue;

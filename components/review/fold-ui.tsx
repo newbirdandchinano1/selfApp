@@ -356,12 +356,10 @@ function dimensionMeta(
       return { icon: 'checklist', iconColor: fold.ink2, iconBg: fold.paper2 };
     case 'finance':
       return { icon: 'account-balance-wallet', iconColor: '#9B6520', iconBg: fold.amber2 };
-    case 'routine':
-      return { icon: 'wb-sunny', iconColor: fold.ink2, iconBg: fold.paper2 };
-    case 'defects':
-      return { icon: 'visibility', iconColor: fold.clay, iconBg: fold.clay2 };
-    case 'ideas':
-      return { icon: 'auto-awesome', iconColor: fold.pine, iconBg: fold.sage2 };
+    case 'life_road':
+      return { icon: 'alt-route', iconColor: fold.pine, iconBg: fold.sage2 };
+    case 'my_review':
+      return { icon: 'auto-awesome', iconColor: fold.clay, iconBg: fold.clay2 };
     default:
       return { icon: 'dashboard-customize', iconColor: fold.muted, iconBg: fold.paper2 };
   }
@@ -374,8 +372,10 @@ function resolveBuiltinKey(scope: 'weekly' | 'monthly' | 'daily', dimensionId: s
   return null;
 }
 
-/** 内置维度图标（设计稿使用 🌿 ◎ ¥ ☼ ◐ ✦ 字符） */
+/** 内置维度图标（设计稿使用 🌿 ◎ ¥ ⇄ ✦ 字符） */
 export function foldDimensionGlyph(dimensionId: string): string {
+  if (dimensionId.endsWith('_life_road')) return '⇄';
+  if (dimensionId.endsWith('_my_review')) return '✦';
   const key = dimensionId.split('_').pop() ?? '';
   switch (key) {
     case 'health':
@@ -384,12 +384,6 @@ export function foldDimensionGlyph(dimensionId: string): string {
       return '◎';
     case 'finance':
       return '¥';
-    case 'routine':
-      return '☼';
-    case 'defects':
-      return '◐';
-    case 'ideas':
-      return '✦';
     default:
       return '✦';
   }

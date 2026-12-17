@@ -615,12 +615,10 @@ function dimensionMeta(
       return { color: fold.ink2, bg: fold.paper2 };
     case daily.finance:
       return { color: palette.amberInk, bg: fold.amber2 };
-    case daily.routine:
-      return { color: fold.ink2, bg: fold.paper2 };
-    case daily.defects:
-      return { color: palette.clayInk, bg: fold.clay2 };
-    case daily.ideas:
+    case daily.life_road:
       return { color: fold.pine, bg: fold.sage2 };
+    case daily.my_review:
+      return { color: palette.clayInk, bg: fold.clay2 };
     default:
       return { color: fold.muted, bg: fold.paper2 };
   }

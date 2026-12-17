@@ -6,7 +6,6 @@ import {
   FoldDayAppBar,
   FoldDimensionGrid,
   FoldProgressCard,
-  FoldTodayDataCard,
 } from '@/components/review/fold-daily-overview-parts';
 import { FoldCard, FoldSectionHeader, useFoldTheme } from '@/components/review/fold-ui';
 import { ReviewAiAnalysisScreen } from '@/components/review/review-ai-analysis-screen';
@@ -15,7 +14,6 @@ import { ReviewGridSkeleton } from '@/components/skeletons/review';
 import { Typography } from '@/constants/design-tokens';
 
 import type { DailyReviewGridModel } from '@/hooks/review/use-daily-review-grid';
-import { reviewDayFactsIsEmpty } from '@/hooks/bridges/review-day-facts';
 import { styles } from '@/screens/review/daily-review-grid.styles';
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -40,7 +38,6 @@ export function DailyReviewGridView({
   fields,
   meta,
   dailyTemplate,
-  facts,
   highlightDimensionId,
   skipped,
   canEdit,
@@ -49,7 +46,6 @@ export function DailyReviewGridView({
   streak,
   filledDims,
   allDimsFilled,
-  todayTaskDimensionId,
   weekNo,
   weekStartYmd,
   ymd,
@@ -62,12 +58,10 @@ export function DailyReviewGridView({
   outlineError,
   outlineData,
   openDimension,
-  insertFacts,
   persistAiText,
   openAiAnalysis,
   openMore,
   goWeekly,
-  openOutlineSheet,
   runOutlineGenerate,
   fillOutlineIntoEmpty,
   openOutlineDimension,
@@ -145,14 +139,6 @@ export function DailyReviewGridView({
           streak={streak}
         />
 
-        {!skipped && facts ? (
-          <FoldTodayDataCard
-            facts={facts}
-            onViewAll={todayTaskDimensionId ? () => openDimension(todayTaskDimensionId) : undefined}
-            onInsertFacts={canEdit && !reviewDayFactsIsEmpty(facts) ? insertFacts : undefined}
-          />
-        ) : null}
-
         {!skipped ? (
           <>
             <View style={styles.dimSectionHead}>
@@ -181,26 +167,6 @@ export function DailyReviewGridView({
                 highlightDimensionId={highlightDimensionId}
               />
             )}
-
-            {canEdit && dailyTemplate.length > 0 && !allDimsFilled ? (
-              <FoldCard tone="muted" style={styles.outlineCard}>
-                <Text style={[Typography.bodyStrong, { color: palette.ink }]} maxFontSizeMultiplier={1.3}>
-                  不知道写什么？
-                </Text>
-                <Text
-                  style={[Typography.body, { color: palette.muted, lineHeight: 20, marginTop: 4 }]}
-                  maxFontSizeMultiplier={1.3}>
-                  根据今日事实与模板，生成各维起笔问句。
-                </Text>
-                <Text
-                  onPress={openOutlineSheet}
-                  style={[Typography.bodyStrong, { color: palette.pine, marginTop: 10 }]}
-                  maxFontSizeMultiplier={1.3}
-                  accessibilityRole="button">
-                  生成写前提纲 →
-                </Text>
-              </FoldCard>
-            ) : null}
 
             <FoldAiMini
               text={meta.ai_analysis}

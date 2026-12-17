@@ -11,6 +11,7 @@ import {
   FinanceFoldSheetHead,
   FinanceFoldTransferPanel,
 } from '@/components/finance/finance-fold-record-sheet';
+import { FINANCE_FOLD_DARK, FINANCE_FOLD_LIGHT } from '@/constants/finance-fold-theme';
 import type { FinanceTransactionSheetController } from '@/hooks/bridges/finance-transaction-sheet/controller';
 import { useFinanceTransactionSheetBody } from '@/hooks/finance/use-finance-transaction-sheet-body';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -377,7 +378,7 @@ export function FinanceTransactionSheetBody({ c }: { c: FinanceTransactionSheetC
               subtle={subtle}
               primary={primary}
               text={text}
-              surface={surface}
+              surface={isDark ? FINANCE_FOLD_DARK.paper2 : surface}
               outlineVariant={outlineVariant}
               styles={styles}
               onAddPress={() => openAddCategoryModal(activeSheetTab === 'income' ? 'income' : 'expense')}
@@ -405,7 +406,11 @@ export function FinanceTransactionSheetBody({ c }: { c: FinanceTransactionSheetC
           <View
             style={[
               styles.pickerModalCard,
-              { backgroundColor: ff.card, borderColor: ff.line, shadowColor: foldDark ? '#000' : '#0f172a' },
+              {
+                backgroundColor: foldDark ? FINANCE_FOLD_DARK.paper2 : FINANCE_FOLD_LIGHT.card,
+                borderColor: ff.line,
+                shadowColor: foldDark ? '#000' : '#0f172a',
+              },
             ]}>
             <View style={[styles.pickerModalHeader, { borderBottomColor: ff.line }]}>
               <Text style={[styles.pickerModalTitle, { color: ff.ink }]}>选择日期</Text>
@@ -452,7 +457,11 @@ export function FinanceTransactionSheetBody({ c }: { c: FinanceTransactionSheetC
           <View
             style={[
               styles.pickerModalCard,
-              { backgroundColor: ff.card, borderColor: ff.line, shadowColor: foldDark ? '#000' : '#0f172a' },
+              {
+                backgroundColor: foldDark ? FINANCE_FOLD_DARK.paper2 : FINANCE_FOLD_LIGHT.card,
+                borderColor: ff.line,
+                shadowColor: foldDark ? '#000' : '#0f172a',
+              },
             ]}>
             <View style={[styles.pickerModalHeader, { borderBottomColor: ff.line }]}>
               <Text style={[styles.pickerModalTitle, { color: ff.ink }]}>选择时间</Text>
@@ -506,7 +515,11 @@ export function FinanceTransactionSheetBody({ c }: { c: FinanceTransactionSheetC
           <View
             style={[
               styles.pickerModalCard,
-              { backgroundColor: surface, borderColor: outlineVariant, shadowColor: isDark ? '#000' : '#0f172a' },
+              {
+                backgroundColor: isDark ? FINANCE_FOLD_DARK.paper2 : surface,
+                borderColor: outlineVariant,
+                shadowColor: isDark ? '#000' : '#0f172a',
+              },
             ]}>
             <View style={[styles.pickerModalHeader, { borderBottomColor: outlineVariant }]}>
               <Text style={[styles.pickerModalTitle, { color: text }]}>

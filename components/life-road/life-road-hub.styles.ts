@@ -143,6 +143,19 @@ export const lifeRoadHubStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  /** 本月项目列表壳 */
+  projList: {
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  projListRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
   emptySurface: {
     paddingVertical: 20,
     paddingHorizontal: 16,

@@ -40,6 +40,36 @@ export function buildReviewHubDailyDateTitle(ymd: string): ReviewHubDailyDateTit
   };
 }
 
+export type ReviewHubWeeklyTitle = {
+  weekLabel: string;
+  subLabel: string;
+  tagTone: 'amber' | 'green';
+  tagLabel: string;
+};
+
+/** 周 tab 顶栏：用「第 N 周」块替换「折页」品牌头（与内容区 weekHead 同源）。 */
+export function buildReviewHubWeeklyTitle(params: {
+  weekAnchorYmd: string;
+  weekRangeLabel: string;
+  configuredDow: number | null;
+  canEditWeekly: boolean;
+}): ReviewHubWeeklyTitle {
+  const { weekAnchorYmd, weekRangeLabel, configuredDow, canEditWeekly } = params;
+  const weekNo = isoWeekNumber(weekAnchorYmd);
+  const configuredDowLabel =
+    configuredDow !== null ? WEEKLY_REVIEW_WEEKDAY_LABELS[configuredDow] : undefined;
+  const subLabel = `${weekRangeLabel || '本周期'}${
+    configuredDowLabel ? ` · 以${configuredDowLabel}为终点` : ''
+  }`;
+  if (configuredDow === null) {
+    return { weekLabel: `第 ${weekNo} 周`, subLabel, tagTone: 'amber', tagLabel: '未设置复盘日' };
+  }
+  if (canEditWeekly) {
+    return { weekLabel: `第 ${weekNo} 周`, subLabel, tagTone: 'green', tagLabel: '今天是复盘日' };
+  }
+  return { weekLabel: `第 ${weekNo} 周`, subLabel, tagTone: 'amber', tagLabel: '素材积累中' };
+}
+
 export const REVIEW_HUB_PAGE_API_KEY = 'tabs/review';
 
 /** 主切换：日 / 周 / 月 三个尺度并列 */

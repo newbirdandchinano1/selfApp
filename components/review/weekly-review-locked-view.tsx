@@ -1,6 +1,5 @@
-import { FoldPopIn, FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
+import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
 import { FoldCard, foldDimensionGlyph, useFoldTheme } from '@/components/review/fold-ui';
-import type { DailyEntry } from '@/hooks/review/review-utils';
 import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import {
   isWeeklyAutoSummaryDimension,
@@ -11,8 +10,6 @@ import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-
-const WEEKDAY_SHORT = ['日', '一', '二', '三', '四', '五', '六'] as const;
 
 function ymdParts(ymd: string): { month: number; day: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd.trim());
@@ -36,8 +33,6 @@ export type WeeklyReviewLockedViewProps = {
   configuredDowLabel?: string;
   reviewCycleEndYmd: string;
   todayYmd: string;
-  dailyEntries: DailyEntry[];
-  skippedYmds: Set<string>;
   dimensions: ReviewDimensionTemplate[];
   fields: ReviewFieldValues;
   onOpenDimension: (dimensionId: string) => void;
@@ -47,7 +42,7 @@ export type WeeklyReviewLockedViewProps = {
 
 /**
  * 非复盘日：素材暂存台（不是全锁死）。
- * 自动摘要健康/任务/财务；日常/缺陷/新想法可随时丢草稿，周日定稿。
+ * 自动摘要健康/任务/财务；我的道路/我的复盘可随时丢草稿，周日定稿。
  */
 export function WeeklyReviewLockedView({
   weekNo,
@@ -56,8 +51,6 @@ export function WeeklyReviewLockedView({
   configuredDowLabel,
   reviewCycleEndYmd,
   todayYmd,
-  dailyEntries,
-  skippedYmds,
   dimensions,
   fields,
   onOpenDimension,
@@ -82,35 +75,10 @@ export function WeeklyReviewLockedView({
 
   const bannerBody =
     configuredDow === null
-      ? '设定固定复盘日；平时可往日常/缺陷/新想法丢灵感，复盘日再正式生成周报。'
+      ? '设定固定复盘日；平时可往「我的道路 / 我的复盘」丢灵感，复盘日再正式生成周报。'
       : daysLeft != null && daysLeft > 0
         ? `${weekRangeLabel} · 还有 ${daysLeft} 天解锁 AI 周报与定稿`
         : `${weekRangeLabel} · 复盘日已到，可正式定稿`;
-
-  const dayChips = useMemo(
-    () =>
-      dailyEntries.map(entry => {
-        const parts = ymdParts(entry.ymd);
-        const weekday = WEEKDAY_SHORT[
-          new Date(
-            Number(entry.ymd.slice(0, 4)),
-            Number(entry.ymd.slice(5, 7)) - 1,
-            Number(entry.ymd.slice(8, 10)),
-          ).getDay()
-        ];
-        const skipped = skippedYmds.has(entry.ymd);
-        const filled = !skipped && Object.values(entry.fields ?? {}).some(v => (v ?? '').trim().length > 0);
-        return {
-          ymd: entry.ymd,
-          day: parts?.day ?? entry.ymd,
-          weekday,
-          isToday: entry.ymd === todayYmd,
-          isReviewDay: entry.ymd === reviewCycleEndYmd,
-          filled,
-        };
-      }),
-    [dailyEntries, reviewCycleEndYmd, skippedYmds, todayYmd],
-  );
 
   const dimensionRows = useMemo(
     () =>
@@ -178,69 +146,6 @@ export function WeeklyReviewLockedView({
       </FoldRiseIn>
 
       <FoldRiseIn animate={motionOn} index={1} staggerMs={70} duration={400}>
-        <View style={styles.stripHead}>
-          <Text style={[styles.stripLabel, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
-            滚动 7 天
-          </Text>
-          <Text style={[styles.stripHint, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
-            圆点 = 日复盘已写
-          </Text>
-        </View>
-      </FoldRiseIn>
-      <View style={styles.dayStrip}>
-        {dayChips.map((chip, index) => {
-          const isReview = chip.isReviewDay;
-          const bg = chip.isToday ? fold.pineButton : isReview ? fold.amber2 : fold.card;
-          const border = chip.isToday ? fold.pineButton : isReview ? fold.amber : fold.line;
-          const color = chip.isToday ? fold.onPineButton : isReview ? palette.amberInk : fold.ink2;
-          return (
-            <FoldPopIn
-              key={chip.ymd}
-              animate={motionOn}
-              index={index}
-              staggerMs={65}
-              delayMs={120}
-              style={styles.dayChipWrap}>
-              <Pressable
-                onPress={() => onOpenDay(chip.ymd)}
-                accessibilityRole="button"
-                accessibilityLabel={`${chip.day}日 ${chip.weekday}${
-                  chip.isToday ? ' 今天' : isReview ? ' 复盘日' : chip.filled ? ' 已复盘' : ' 未复盘'
-                }`}
-                style={({ pressed }) => [
-                  styles.dayChip,
-                  { backgroundColor: bg, borderColor: border, opacity: pressed ? 0.8 : 1 },
-                ]}>
-                <Text style={[styles.dayChipNumber, { color }]} maxFontSizeMultiplier={1.2}>
-                  {chip.day}
-                </Text>
-                <Text
-                  style={[styles.dayChipWeekday, { color: chip.isToday ? fold.onPineButton : fold.muted }]}
-                  maxFontSizeMultiplier={1.2}>
-                  {chip.weekday}
-                </Text>
-                <View
-                  style={[
-                    styles.dayDot,
-                    {
-                      backgroundColor: chip.isToday
-                        ? fold.onPineButton
-                        : chip.filled
-                          ? fold.sage
-                          : isReview
-                            ? fold.amber
-                            : fold.line2,
-                      opacity: chip.filled || chip.isToday || isReview ? 1 : 0.45,
-                    },
-                  ]}
-                />
-              </Pressable>
-            </FoldPopIn>
-          );
-        })}
-      </View>
-
-      <FoldRiseIn animate={motionOn} index={2} staggerMs={70} duration={400}>
         <View style={styles.sectionHead}>
           <Text style={[styles.sectionTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
             本周素材
@@ -381,23 +286,6 @@ const styles = StyleSheet.create({
   bannerBody: { fontSize: 10.5, lineHeight: 15 },
   bannerChip: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
   bannerChipText: { fontSize: 10, fontWeight: '800' },
-  stripHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  stripLabel: { fontSize: 11.5, fontWeight: '700' },
-  stripHint: { fontSize: 10.5 },
-  dayStrip: { flexDirection: 'row', gap: 5 },
-  dayChipWrap: { flex: 1, minWidth: 0 },
-  dayChip: {
-    minHeight: 52,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    paddingVertical: 6,
-  },
-  dayChipNumber: { fontSize: 15, fontWeight: '800' },
-  dayChipWeekday: { fontSize: 9.5 },
-  dayDot: { width: 5, height: 5, borderRadius: 2.5, marginTop: 1 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, flexShrink: 0 },
   sectionAction: { fontSize: 9.5, fontWeight: '600', flexShrink: 1, textAlign: 'right' },

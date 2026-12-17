@@ -1,5 +1,9 @@
 import { SwipeActionsReveal } from '@/components/tasks/swipe-actions-reveal';
 import {
+  TasksStandaloneTodoMetaChips,
+  truncateTodoNotePreview,
+} from '@/components/tasks/tasks-standalone-todo-meta-chips';
+import {
   shouldShowTaskStatusMarker,
   taskStatusMarkerLabel,
   resolveTaskStatusTone,
@@ -189,36 +193,55 @@ export function TasksStandaloneTodoRow({
     ? colors.textMuted
     : getTaskPriorityCheckTone(effectivePriority, isDark);
 
+  /** 状态/重复等仍走灰字；指派、日期、加分改独立标记；备注单独换行。 */
   const todoMetaParts: string[] = [];
   if (t.status === 'cancelled') todoMetaParts.push('已取消 · 可取消放弃');
   else if (isShelved) todoMetaParts.push('暂时搁置 · 不可入格');
   else if (isTomorrowPreview) todoMetaParts.push('明天');
   else if (isRepeatWaiting) todoMetaParts.push('未到执行日');
-  else {
-    if (overdue) todoMetaParts.push('已过期');
-    else if (due) todoMetaParts.push(formatTaskDueText(due, logicalTodayYmd));
-    else if (dueDisplayYmd) todoMetaParts.push(formatTaskDueText(dueDisplayYmd, logicalTodayYmd));
-    if (frogAbandonedToday) {
-      todoMetaParts.push(frogAssignedBadgeText || '已放弃 · 今日');
-    } else if (hasManualFrogAssignment) {
-      const assignLabel =
-        frogAssignedDates.map((d) => formatFrogAssignDayLabel(d, logicalTodayYmd)).join('、') ||
-        frogAssignedBadgeText;
-      todoMetaParts.push(`指派 ${assignLabel}`);
-    } else if (inGridToday) {
-      todoMetaParts.push('重复日入格');
-    } else if (!overdue && !due && !dueDisplayYmd) {
-      todoMetaParts.push('今天');
-    }
+  else if (frogAbandonedToday) {
+    todoMetaParts.push(frogAssignedBadgeText || '已放弃 · 今日');
+  } else if (!overdue && !due && !dueDisplayYmd && !hasManualFrogAssignment && !inGridToday) {
+    todoMetaParts.push('今天');
   }
   if (repeat) todoMetaParts.push(repeat);
   else if (reminder) todoMetaParts.push(reminder);
-  else if (noteText) todoMetaParts.push(noteText.slice(0, 24));
-  else if (acceptanceText) todoMetaParts.push(acceptanceText.slice(0, 24));
-  if (rewardPoints !== 0) {
-    todoMetaParts.push(`${rewardPoints > 0 ? '+' : ''}${formatPoints(rewardPoints)}`);
+  else if (!noteText && acceptanceText) todoMetaParts.push(acceptanceText.slice(0, 24));
+
+  const showSpecialMeta =
+    !isDone && !isShelved && t.status !== 'cancelled' && !isTomorrowPreview && !isRepeatWaiting;
+
+  let dateChipLabel: string | null = null;
+  let dateChipDanger = false;
+  if (showSpecialMeta) {
+    if (overdue) {
+      dateChipLabel = '已过期';
+      dateChipDanger = true;
+    } else if (due) {
+      dateChipLabel = formatTaskDueText(due, logicalTodayYmd);
+    } else if (dueDisplayYmd) {
+      dateChipLabel = formatTaskDueText(dueDisplayYmd, logicalTodayYmd);
+    }
   }
+
+  let assignChipLabel: string | null = null;
+  if (showSpecialMeta && !frogAbandonedToday) {
+    if (hasManualFrogAssignment) {
+      const assignLabel =
+        frogAssignedDates.map((d) => formatFrogAssignDayLabel(d, logicalTodayYmd)).join('、') ||
+        frogAssignedBadgeText;
+      assignChipLabel = assignLabel ? `已指派 · ${assignLabel}` : '已指派';
+    } else if (inGridToday) {
+      assignChipLabel = '已指派';
+    }
+  }
+
+  const pointsChipLabel =
+    rewardPoints !== 0 ? `${rewardPoints > 0 ? '+' : ''}${formatPoints(rewardPoints)}` : null;
+  const notePreview = truncateTodoNotePreview(noteText);
+
   const prioLabel = formatTaskPriority(effectivePriority);
+  const hasMetaLine = Boolean(prioLabel) || todoMetaParts.length > 0;
   const prioColor = getTaskPriorityTone(effectivePriority, isDark);
   const statusTag = shouldShowTaskStatusMarker(t.status)
     ? (() => {
@@ -494,15 +517,28 @@ export function TasksStandaloneTodoRow({
                 numberOfLines={1}>
                 {t.title}
               </Text>
-              <Text style={[styles.habitCardMeta, { color: tf.faint }]} numberOfLines={1}>
-                {prioLabel ? (
-                  <>
-                    <Text style={{ color: prioColor, fontWeight: '700' }}>P {prioLabel}</Text>
-                    {todoMetaParts.length > 0 ? ' · ' : ''}
-                  </>
-                ) : null}
-                {todoMetaParts.join(' · ')}
-              </Text>
+              {hasMetaLine ? (
+                <Text style={[styles.habitCardMeta, { color: tf.faint }]} numberOfLines={1}>
+                  {prioLabel ? (
+                    <>
+                      <Text style={{ color: prioColor, fontWeight: '700' }}>P {prioLabel}</Text>
+                      {todoMetaParts.length > 0 ? ' · ' : ''}
+                    </>
+                  ) : null}
+                  {todoMetaParts.join(' · ')}
+                </Text>
+              ) : null}
+              <TasksStandaloneTodoMetaChips
+                tf={tf}
+                isDark={isDark}
+                primary={primary}
+                error={error}
+                dateChipLabel={dateChipLabel}
+                dateChipDanger={dateChipDanger}
+                assignChipLabel={assignChipLabel}
+                pointsChipLabel={pointsChipLabel}
+                notePreview={notePreview}
+              />
               <ProgressCounterListHint
                 extraData={t.extra_data}
                 logicalTodayYmd={logicalTodayYmd}

@@ -11,8 +11,6 @@ import {
   FoldCard,
   FoldDimensionGrid,
   FoldSectionHeader,
-  FoldTag,
-  foldFonts,
   useFoldTheme,
 } from '@/components/review/fold-ui';
 import { WeeklyReviewLockedView } from '@/components/review/weekly-review-locked-view';
@@ -89,30 +87,7 @@ export function WeeklyReviewGridView({
         onScroll={e => reportTabBarScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}>
         <View style={styles.page}>
-          <FoldRiseIn animate={motionOn} index={0} duration={420} fromY={12}>
-            <View style={styles.weekHead}>
-              <View style={styles.weekHeadText}>
-                <Text
-                  maxFontSizeMultiplier={1.25}
-                  style={[styles.weekTitle, { color: fold.pine, fontFamily: foldFonts.serif }]}>
-                  第 {weekNo} 周
-                </Text>
-                <Text maxFontSizeMultiplier={1.3} style={[styles.weekSub, { color: fold.muted }]}>
-                  {weekRangeLabel || '本周期'}
-                  {configuredDowLabel ? ` · 以${configuredDowLabel}为终点` : ''}
-                </Text>
-              </View>
-              <View style={styles.weekTag}>
-                {configuredDow === null ? (
-                  <FoldTag tone="amber">未设置复盘日</FoldTag>
-                ) : canEdit ? (
-                  <FoldTag tone="green">今天是复盘日</FoldTag>
-                ) : (
-                  <FoldTag tone="amber">素材积累中</FoldTag>
-                )}
-              </View>
-            </View>
-          </FoldRiseIn>
+          {/* 周标题已抬到 Hub 顶栏（替换「折页」），此处不再重复渲染 */}
 
           {!canEdit ? (
             <WeeklyReviewLockedView
@@ -122,8 +97,6 @@ export function WeeklyReviewGridView({
               configuredDowLabel={configuredDowLabel}
               reviewCycleEndYmd={reviewCycleEndYmd}
               todayYmd={todayYmd}
-              dailyEntries={dailyEntries}
-              skippedYmds={skippedYmds}
               dimensions={weeklyTemplate}
               fields={fields}
               onOpenDimension={openDimension}

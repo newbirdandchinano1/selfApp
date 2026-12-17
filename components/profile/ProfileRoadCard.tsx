@@ -340,6 +340,50 @@ export function ProfileRoadCard({
         <Text style={{ fontSize: 11, color: linkColor }}>工作台 →</Text>
       </View>
 
+      {road.monthProjectProgress?.total > 0 ? (
+        <View style={styles.monthProgressBlock}>
+          <View style={styles.monthProgressHead}>
+            <Text
+              style={{
+                fontSize: 11,
+                color: creamShell ? lr.muted : 'rgba(233,242,237,0.75)',
+              }}>
+              本月绑定 · {road.monthProjectProgress.total} 个项目
+            </Text>
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '600',
+                color: creamShell ? lr.ink : '#E9F2ED',
+              }}>
+              {road.monthProjectProgress.percent}%
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.monthProgressTrack,
+              {
+                backgroundColor: creamShell ? lr.paper2 : 'rgba(255,255,255,0.12)',
+              },
+            ]}>
+            <View
+              style={[
+                styles.monthProgressFill,
+                {
+                  width: `${road.monthProjectProgress.percent}%`,
+                  backgroundColor:
+                    road.monthProjectProgress.percent >= 100
+                      ? '#E0B35A'
+                      : creamShell
+                        ? '#5F8A6E'
+                        : '#A9C7B9',
+                },
+              ]}
+            />
+          </View>
+        </View>
+      ) : null}
+
       <ProfileRoadWeekTree
         lr={lr}
         onDark={!creamShell}
@@ -396,6 +440,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
     zIndex: 2,
+  },
+  monthProgressBlock: {
+    marginTop: 12,
+    marginBottom: 4,
+    zIndex: 2,
+    gap: 6,
+  },
+  monthProgressHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  monthProgressTrack: {
+    height: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  monthProgressFill: {
+    height: '100%',
+    borderRadius: 999,
   },
   lightCopy: {
     fontSize: 12,

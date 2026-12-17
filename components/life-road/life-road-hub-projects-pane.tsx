@@ -1,13 +1,13 @@
 /**
- * Hub：「本月项目」区块（磁贴 / 空态 / CTA）+ 未归入道路横幅。
+ * Hub：「本月项目」区块（列表 / 空态 / CTA）+ 未归入道路横幅。
  */
-import { ProjectTileGlyph } from '@/components/life-road/life-road-hub-widgets';
 import { lifeRoadHubStyles as styles } from '@/components/life-road/life-road-hub.styles';
 import { FoldRiseIn } from '@/hooks/fold-motion';
+import { AppIcon } from '@/components/ui/app-icon';
 import { lifeRoadType, type LifeRoadPalette } from '@/constants/life-road-theme';
 import type { RoadProjectRef } from '@/lib/life-road/life-road-tree';
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 function weekKeyShort(weekKey?: string | null): string {
   if (!weekKey?.trim()) return '本月';
@@ -105,35 +105,35 @@ export function LifeRoadHubProjectsPane({
               </Pressable>
             </View>
           ) : (
-            <View style={styles.tileGrid}>
-              {monthProjects.slice(0, 4).map((p, idx) => (
+            <View
+              style={[
+                styles.projList,
+                { borderColor: lr.line, backgroundColor: lr.card },
+              ]}>
+              {monthProjects.map((p, idx) => (
                 <Pressable
                   key={p.id}
                   onPress={() => onPressProject(p.id)}
                   style={[
-                    styles.projTile,
-                    { borderColor: lr.line, backgroundColor: lr.card },
+                    styles.projListRow,
+                    idx < monthProjects.length - 1
+                      ? {
+                          borderBottomWidth: StyleSheet.hairlineWidth,
+                          borderBottomColor: lr.line,
+                        }
+                      : null,
                   ]}>
-                  <View style={styles.projTileTop}>
-                    <ProjectTileGlyph index={idx} color={lr.sage} />
-                    <Text style={{ fontSize: 10, color: lr.muted }}>
-                      {weekKeyShort(p.weekKey)}
+                  <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                    <Text
+                      style={{ fontSize: 14, fontWeight: '600', color: lr.ink, lineHeight: 20 }}
+                      numberOfLines={1}>
+                      {p.name}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: lr.muted }} numberOfLines={1}>
+                      {weekKeyShort(p.weekKey)} · {projectStatusLabel(p.status)}
                     </Text>
                   </View>
-                  <Text
-                    style={{
-                      marginTop: 12,
-                      fontSize: 13,
-                      fontWeight: '600',
-                      color: lr.ink,
-                      lineHeight: 18,
-                    }}
-                    numberOfLines={2}>
-                    {p.name}
-                  </Text>
-                  <Text style={{ marginTop: 8, fontSize: 10, color: lr.muted }} numberOfLines={1}>
-                    {projectStatusLabel(p.status)}
-                  </Text>
+                  <AppIcon name="chevron-right" size={16} color={lr.muted} />
                 </Pressable>
               ))}
             </View>

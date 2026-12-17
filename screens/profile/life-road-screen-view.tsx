@@ -45,6 +45,8 @@ export function LifeRoadScreenView({
   monthTitle,
   monthNote,
   monthProjects,
+  monthProjectProgress,
+  monthProjectProgressById,
   hubContextDrawerOpen,
   qPreviewTitle,
   qPreviewShort,
@@ -192,6 +194,7 @@ export function LifeRoadScreenView({
             monthTitle={monthTitle}
             monthNote={monthNote}
             monthProjects={monthProjects}
+            monthProjectProgress={monthProjectProgress}
             hubContextDrawerOpen={hubContextDrawerOpen}
             onToggleHubContextDrawer={() => setHubContextDrawerOpen((v) => !v)}
             qPreviewTitle={qPreviewTitle}
@@ -259,6 +262,7 @@ export function LifeRoadScreenView({
             monthNow={monthNow}
             revealEmptySeason={revealEmptySeason}
             focusPulseId={focusPulseId}
+            monthProjectProgressById={monthProjectProgressById}
             unplannedProjects={unplannedProjects}
             unplannedCategories={unplannedCategories}
             unplannedTreeMap={unplannedTreeMap}

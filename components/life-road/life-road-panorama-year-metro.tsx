@@ -5,6 +5,7 @@ import { EditorialStatus } from '@/components/life-road/life-road-hub-chrome';
 import { lifeRoadPanoramaStyles as styles } from '@/components/life-road/life-road-panorama.styles';
 import { AppIcon } from '@/components/ui/app-icon';
 import { lifeRoadType, type LifeRoadPalette } from '@/constants/life-road-theme';
+import type { MonthProjectProgress } from '@/lib/life-road/month-project-progress';
 import type { RoadYearBranch } from '@/lib/life-road/life-road-tree';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import React from 'react';
@@ -22,6 +23,8 @@ export type LifeRoadPanoramaYearMetroProps = {
   monthNow: number;
   revealEmptySeason: boolean;
   focusPulseId: string | null;
+  /** 月节点 id → 绑定项目综合进度 */
+  monthProjectProgressById?: Record<string, MonthProjectProgress>;
   onSelectQuarterTab: (q: 1 | 2 | 3 | 4) => void;
   onToggleRevealEmptySeason: () => void;
   onPressYear: (yearBranch: RoadYearBranch) => void;
@@ -50,6 +53,7 @@ export function LifeRoadPanoramaYearMetro({
   monthNow,
   revealEmptySeason,
   focusPulseId,
+  monthProjectProgressById,
   onSelectQuarterTab,
   onToggleRevealEmptySeason,
   onPressYear,
@@ -177,6 +181,10 @@ export function LifeRoadPanoramaYearMetro({
           const hasNode = !!m.node;
           const stationId = m.node?.id ?? null;
           const pulsing = stationId != null && focusPulseId === stationId;
+          const monthProgress =
+            stationId && monthProjectProgressById
+              ? monthProjectProgressById[stationId]
+              : undefined;
           return (
             <View
               key={m.month}
@@ -216,6 +224,11 @@ export function LifeRoadPanoramaYearMetro({
                     {m.month} 月
                   </Text>
                   <EditorialStatus status={m.node?.status} lr={lr} />
+                  {monthProgress && monthProgress.total > 0 ? (
+                    <Text style={{ fontSize: 10, fontWeight: '600', color: lr.muted }}>
+                      {monthProgress.percent}%
+                    </Text>
+                  ) : null}
                 </View>
                 <Text
                   style={[
@@ -227,6 +240,26 @@ export function LifeRoadPanoramaYearMetro({
                   numberOfLines={2}>
                   {m.node?.title?.trim() || '尚未落子'}
                 </Text>
+                {monthProgress && monthProgress.total > 0 ? (
+                  <View
+                    style={{
+                      marginTop: 8,
+                      height: 2,
+                      borderRadius: 999,
+                      overflow: 'hidden',
+                      backgroundColor: lr.paper2,
+                    }}>
+                    <View
+                      style={{
+                        height: '100%',
+                        width: `${monthProgress.percent}%`,
+                        borderRadius: 999,
+                        backgroundColor:
+                          monthProgress.percent >= 100 ? '#E0B35A' : '#5F8A6E',
+                      }}
+                    />
+                  </View>
+                ) : null}
               </Pressable>
               {m.projects.length > 0 ? (
                 <View style={styles.metroChips}>

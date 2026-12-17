@@ -479,10 +479,10 @@ export function useWeeklyReviewForm({
   const quoteColumnId = useMemo(() => {
     const columns = weeklyTemplate.flatMap(d => d.columns);
     if (columns.length === 0) return null;
-    const ideasId = builtinReviewColumnId('weekly', 'ideas');
+    const reviewId = builtinReviewColumnId('weekly', 'my_review');
     return (
-      columns.find(c => c.id === ideasId)?.id ??
-      columns.find(c => /想法|一句话|收获/.test(c.title))?.id ??
+      columns.find(c => c.id === reviewId)?.id ??
+      columns.find(c => /复盘|想法|一句话|收获/.test(c.title))?.id ??
       columns[columns.length - 1].id
     );
   }, [weeklyTemplate]);

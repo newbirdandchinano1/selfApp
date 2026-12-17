@@ -90,7 +90,14 @@ export function buildRoadMindMap(
     if (n.calendar_year != null) yearSet.add(n.calendar_year);
   }
 
-  const years = [...yearSet].sort((a, b) => b - a).map((year) => {
+  // 当前年（NOW）始终置顶；其余按年份降序（未来年在前）
+  const years = [...yearSet]
+    .sort((a, b) => {
+      if (a === cy) return -1;
+      if (b === cy) return 1;
+      return b - a;
+    })
+    .map((year) => {
     const yearNode =
       yearNodes.find((n) => n.calendar_year === year && n.status !== 'dropped') ??
       yearNodes.find((n) => n.calendar_year === year) ??

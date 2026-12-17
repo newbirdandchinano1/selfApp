@@ -22,6 +22,11 @@ import {
   type RoadYearBranch,
 } from '@/lib/life-road/life-road-tree';
 import {
+  EMPTY_MONTH_PROJECT_PROGRESS,
+  loadMonthProjectProgressByMonthId,
+  type MonthProjectProgress,
+} from '@/lib/life-road/month-project-progress';
+import {
   parseLifeWeekGoalId,
   parseLifeWeekKey,
 } from '@/lib/life-road/project-road-link';
@@ -80,6 +85,8 @@ export type LifeRoadHubWeekCard = {
 export type LifeRoadRebuildSlice = {
   direction: LifeDirectionRow | null;
   model: RoadMindMapModel;
+  /** 月节点 id → 绑定项目任务综合进度 */
+  monthProjectProgressById: Record<string, MonthProjectProgress>;
   unplannedCount: number;
   unplannedProjects: RoadProjectTreeItem[];
   unplannedCategories: ProjectCategoryRow[];
@@ -98,6 +105,8 @@ export type LifeRoadHubPresentation = {
   monthTitle: string;
   monthNote: string;
   monthProjects: RoadMonthSlot['projects'];
+  /** 本月绑定项目任务综合进度 */
+  monthProjectProgress: MonthProjectProgress;
   qPreviewTitle: string;
   qPreviewShort: string;
   currentQuarterTitle: string;
@@ -172,14 +181,20 @@ export function buildLifeRoadHubPresentation(input: {
   currentYearBranch: RoadYearBranch | null;
   currentMonthSlot: RoadMonthSlot | null;
   currentQuarterSlot: RoadQuarterSlot | null;
+  monthProjectProgressById?: Record<string, MonthProjectProgress>;
 }): LifeRoadHubPresentation {
   const monthNode = input.currentMonthSlot?.node ?? null;
   const qPreviewTitle = input.currentQuarterSlot?.node?.title?.trim() || '';
+  const monthId = monthNode?.id?.trim() || '';
+  const monthProjectProgress =
+    (monthId && input.monthProjectProgressById?.[monthId]) ||
+    EMPTY_MONTH_PROJECT_PROGRESS;
   return {
     monthNode,
     monthTitle: monthNode?.title?.trim() || '',
     monthNote: monthNode?.note?.trim() || '',
     monthProjects: input.currentMonthSlot?.projects ?? [],
+    monthProjectProgress,
     qPreviewTitle,
     qPreviewShort: truncatePreview(qPreviewTitle),
     currentQuarterTitle: input.currentQuarterSlot?.node?.title?.trim() || '',
@@ -377,11 +392,15 @@ export async function rebuildLifeRoadSlice(opts?: {
   const { unplannedCategories, unplannedTreeMap } =
     await loadUnplannedExtras(unplannedList);
   const model = buildRoadMindMap(nodes, projectsByMonthId);
-  const week = await loadWeekPagerSlice(model, opts?.centerWeekKey);
+  const [week, monthProjectProgressById] = await Promise.all([
+    loadWeekPagerSlice(model, opts?.centerWeekKey),
+    loadMonthProjectProgressByMonthId(projectsByMonthId),
+  ]);
 
   return {
     direction: dir,
     model,
+    monthProjectProgressById,
     unplannedCount: unplannedList.length,
     unplannedProjects: unplannedList,
     unplannedCategories,

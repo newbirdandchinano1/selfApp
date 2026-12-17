@@ -11,6 +11,7 @@ import { lifeRoadHubStyles as styles } from '@/components/life-road/life-road-hu
 import { FoldRiseIn } from '@/hooks/fold-motion';
 import { AppIcon } from '@/components/ui/app-icon';
 import { lifeRoadType, type LifeRoadPalette } from '@/constants/life-road-theme';
+import type { MonthProjectProgress } from '@/lib/life-road/month-project-progress';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -39,6 +40,8 @@ export type LifeRoadHubMonthHeroProps = {
   monthNode: LifeRoadNodeRow | null;
   monthTitle: string;
   monthNote: string;
+  /** 绑定项目任务综合进度；total=0 时不展示条 */
+  monthProjectProgress?: MonthProjectProgress;
   hubContextDrawerOpen: boolean;
   qPreviewTitle: string;
   qPreviewShort: string;
@@ -62,6 +65,7 @@ export function LifeRoadHubMonthHero({
   monthNode,
   monthTitle,
   monthNote,
+  monthProjectProgress,
   hubContextDrawerOpen,
   qPreviewTitle,
   qPreviewShort,
@@ -103,6 +107,40 @@ export function LifeRoadHubMonthHero({
                 </Text>
               ) : null}
             </Pressable>
+            {monthProjectProgress && monthProjectProgress.total > 0 ? (
+              <View style={[styles.heroFg, { marginTop: 12 }]}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'baseline',
+                    justifyContent: 'space-between',
+                    marginBottom: 6,
+                  }}>
+                  <Text style={{ fontSize: 11, color: 'rgba(233,242,237,0.75)' }}>
+                    本月绑定 · {monthProjectProgress.total} 个项目
+                  </Text>
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: '#E9F2ED' }}>
+                    {monthProjectProgress.percent}%
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.progressTrack,
+                    { backgroundColor: 'rgba(255,255,255,0.12)', marginBottom: 0 },
+                  ]}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${monthProjectProgress.percent}%`,
+                        backgroundColor:
+                          monthProjectProgress.percent >= 100 ? '#E0B35A' : '#A9C7B9',
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            ) : null}
             <View
               style={[
                 styles.heroFoot,

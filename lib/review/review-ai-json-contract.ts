@@ -19,9 +19,8 @@ export const REVIEW_AI_TAG_ALLOWLIST = [
   '健康',
   '任务',
   '财务',
-  '日常',
-  '缺陷',
-  '新想法',
+  '我的道路',
+  '我的复盘',
 ] as const;
 
 export type ReviewAiTagName = (typeof REVIEW_AI_TAG_ALLOWLIST)[number];

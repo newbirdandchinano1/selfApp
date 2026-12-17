@@ -661,7 +661,7 @@ async function softDeleteLegacyDefaultDimension(id: string): Promise<void> {
 }
 
 /**
- * 确保指定 scope 始终有六大内置模块（健康/任务/财务/日常/缺陷/新想法）；
+ * 确保指定 scope 始终有五大内置模块（健康/任务/财务/我的道路/我的复盘）；
  * 自定义维度排在 sort≥100 之后。
  */
 export async function ensureBuiltinReviewModules(scope: ReviewTemplateScope): Promise<void> {
@@ -693,7 +693,7 @@ export async function ensureBuiltinReviewModules(scope: ReviewTemplateScope): Pr
 }
 
 /**
- * 确保日复盘始终有六大内置模块；自定义维度排在其后。
+ * 确保日复盘始终有五大内置模块；自定义维度排在其后。
  * 已有自定义维度会保留，仅调整排序。
  */
 export async function ensureBuiltinDailyReviewModules(): Promise<void> {
@@ -705,7 +705,7 @@ export async function ensureBuiltinDailyReviewModules(): Promise<void> {
 }
 
 /**
- * 日/周/月对齐六大内置模块；软删除旧版周/月默认维度（汇总本周事件等）。
+ * 日/周/月对齐五大内置模块；软删除旧版周/月默认维度（汇总本周事件等）。
  */
 export async function ensureBuiltinCascadeReviewModules(): Promise<void> {
   const { AppSettingKey, getAppSettingRaw, setAppSetting } = await import('@/lib/app-settings-store');

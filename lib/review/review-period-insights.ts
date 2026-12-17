@@ -86,8 +86,8 @@ export async function buildReviewPeriodInsightPeriods(opts: {
     const rows = await listMonthlyReviewsBetween(rangeStart, rangeEnd).catch(() => []);
     const byStart = new Map(rows.map(r => [r.month_start_ymd, r]));
     const tpl = await listReviewTemplate('monthly').catch(() => []);
-    const defectId = BUILTIN_REVIEW_COLUMN_IDS.monthly.defects;
-    const ideasId = BUILTIN_REVIEW_COLUMN_IDS.monthly.ideas;
+    const roadId = BUILTIN_REVIEW_COLUMN_IDS.monthly.life_road;
+    const reviewId = BUILTIN_REVIEW_COLUMN_IDS.monthly.my_review;
     const periods: ReviewPeriodSummaryItem[] = [];
     for (const start of starts) {
       const row = byStart.get(start);
@@ -99,7 +99,7 @@ export async function buildReviewPeriodInsightPeriods(opts: {
       const overviewParts: string[] = [];
       for (const dim of tpl) {
         for (const col of dim.columns) {
-          if (col.id === defectId || col.id === ideasId) continue;
+          if (col.id === roadId || col.id === reviewId) continue;
           const v = (fields[col.id] ?? '').trim();
           if (v) overviewParts.push(v);
         }
@@ -107,8 +107,8 @@ export async function buildReviewPeriodInsightPeriods(opts: {
       periods.push({
         period_label: monthLabel(start),
         title_or_overview: clip(overviewParts.join('；'), 80),
-        defects_preview: fieldPreview(fields, defectId, 120),
-        ideas_preview: fieldPreview(fields, ideasId, 120),
+        defects_preview: fieldPreview(fields, roadId, 120),
+        ideas_preview: fieldPreview(fields, reviewId, 120),
       });
     }
     return {
@@ -134,8 +134,8 @@ export async function buildReviewPeriodInsightPeriods(opts: {
   const byStart = new Map(rows.map(r => [r.week_start_ymd, r]));
   const tpl = await listReviewTemplate('weekly').catch(() => []);
   const columnIds = tpl.flatMap(dim => dim.columns.map(col => col.id));
-  const defectId = BUILTIN_REVIEW_COLUMN_IDS.weekly.defects;
-  const ideasId = BUILTIN_REVIEW_COLUMN_IDS.weekly.ideas;
+  const roadId = BUILTIN_REVIEW_COLUMN_IDS.weekly.life_road;
+  const reviewId = BUILTIN_REVIEW_COLUMN_IDS.weekly.my_review;
   const periods: ReviewPeriodSummaryItem[] = [];
   let scoreSum = 0;
   let scoreN = 0;
@@ -152,7 +152,7 @@ export async function buildReviewPeriodInsightPeriods(opts: {
     else {
       for (const dim of tpl) {
         for (const col of dim.columns) {
-          if (col.id === defectId || col.id === ideasId) continue;
+          if (col.id === roadId || col.id === reviewId) continue;
           const v = (fields[col.id] ?? '').trim();
           if (v) overviewParts.push(v);
         }
@@ -170,8 +170,8 @@ export async function buildReviewPeriodInsightPeriods(opts: {
       period_label: formatWeekRangeLabel(start),
       tags: coaching.tags?.length ? coaching.tags.slice(0, 4) : undefined,
       title_or_overview: clip(overviewParts.join('；'), 80),
-      defects_preview: fieldPreview(fields, defectId, 120),
-      ideas_preview: fieldPreview(fields, ideasId, 120),
+      defects_preview: fieldPreview(fields, roadId, 120),
+      ideas_preview: fieldPreview(fields, reviewId, 120),
       metrics: score != null ? `执行分 ${score}/5` : undefined,
     });
   }

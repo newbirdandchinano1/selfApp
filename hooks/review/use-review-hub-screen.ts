@@ -10,6 +10,7 @@ import {
   buildReviewHubHeaderDateLabel,
   buildReviewHubHeaderSubtitle,
   buildReviewHubWeeklyHint,
+  buildReviewHubWeeklyTitle,
   resolveReviewHubInsightsScope,
   resolveReviewHubScopeFromFocus,
   reviewHubInsightsScopeLabel,
@@ -17,6 +18,7 @@ import {
   REVIEW_HUB_SCOPE_OPTIONS_BASE,
   type ReviewHubDailyDateTitle,
   type ReviewHubScope,
+  type ReviewHubWeeklyTitle,
 } from '@/hooks/review/review-hub-derived';
 import { useLocalQuery } from '@/hooks/use-local-query';
 import { useNotificationSourceBadges } from '@/hooks/use-notification-source-badges';
@@ -61,6 +63,8 @@ export type ReviewHubScreenModel = {
   weeklyHint: string | null;
   /** 日 tab 顶栏日期标题（替换折页品牌头） */
   dailyDateTitle: ReviewHubDailyDateTitle;
+  /** 周 tab 顶栏「第 N 周」标题（替换折页品牌头） */
+  weeklyTitle: ReviewHubWeeklyTitle;
   refreshControl: React.ReactElement<RefreshControlProps>;
   moreOpen: boolean;
   moreAnim: Animated.Value;
@@ -137,6 +141,8 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
   const [weekRangeLabel, setWeekRangeLabel] = useState('');
   const [monthLabel, setMonthLabel] = useState('');
   const [configuredDow, setConfiguredDow] = useState<number | null>(null);
+  const [canEditWeekly, setCanEditWeekly] = useState(false);
+  const [periodStartYmd, setPeriodStartYmd] = useState('');
   const [dailyEntries, setDailyEntries] = useState<DailyEntry[]>([]);
   const [reviewCycleEndYmd, setReviewCycleEndYmd] = useState('');
   const [dailyYmd, setDailyYmd] = useState(todayYmd);
@@ -172,6 +178,8 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
           const snapshot = await loadReviewPeriodSnapshot(todayYmd);
           setWeekRangeLabel(snapshot.weekRangeLabel);
           setConfiguredDow(snapshot.configuredDow);
+          setCanEditWeekly(snapshot.canEditWeekly);
+          setPeriodStartYmd(snapshot.periodStartYmd);
           setDailyEntries(snapshot.dailyEntries);
           setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
         }, forceRefresh);
@@ -250,6 +258,17 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     [headerSubtitle, scope, todayYmd],
   );
   const dailyDateTitle = useMemo(() => buildReviewHubDailyDateTitle(dailyYmd), [dailyYmd]);
+  const weekAnchorYmd = periodStartYmd || dailyEntries[0]?.ymd || todayYmd;
+  const weeklyTitle = useMemo(
+    () =>
+      buildReviewHubWeeklyTitle({
+        weekAnchorYmd,
+        weekRangeLabel,
+        configuredDow,
+        canEditWeekly,
+      }),
+    [canEditWeekly, configuredDow, weekAnchorYmd, weekRangeLabel],
+  );
 
   const closeAnd = useCallback(
     (fn: () => void) => () => {
@@ -333,6 +352,7 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     headerDateLabel,
     weeklyHint,
     dailyDateTitle,
+    weeklyTitle,
     refreshControl,
     moreOpen,
     moreAnim,

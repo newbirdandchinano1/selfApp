@@ -251,7 +251,7 @@ export async function commitReviewJournal(
     } else if (body) {
       fields = {
         ...fields,
-        [BUILTIN_REVIEW_COLUMN_IDS.weekly.ideas]: body.slice(0, 4000),
+        [BUILTIN_REVIEW_COLUMN_IDS.weekly.my_review]: body.slice(0, 4000),
       };
     }
     await upsertWeeklyReviewJournal({
@@ -326,8 +326,8 @@ export async function commitReviewJournal(
   if (Object.keys(fieldsPatch).length > 0) {
     fields = { ...fields, ...fieldsPatch };
   } else if (body) {
-    const ideasId = BUILTIN_REVIEW_COLUMN_IDS.daily.ideas;
-    const target = colIds.includes(ideasId) ? ideasId : colIds[0];
+    const reviewId = BUILTIN_REVIEW_COLUMN_IDS.daily.my_review;
+    const target = colIds.includes(reviewId) ? reviewId : colIds[0];
     if (target) fields[target] = body.slice(0, 8000);
     else {
       await upsertDailyReviewJournal(period, body.slice(0, 8000));

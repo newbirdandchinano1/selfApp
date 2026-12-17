@@ -26,8 +26,7 @@ export const DIM_GLYPH: Array<{ match: string; glyph: string; tint: keyof FoldSe
   { match: '健康', glyph: '🌿', tint: 'sageSoft' },
   { match: '任务', glyph: '◎', tint: 'paperAlt' },
   { match: '财务', glyph: '¥', tint: 'amberSoft' },
-  { match: '日常', glyph: '☼', tint: 'paperAlt' },
-  { match: '缺陷', glyph: '◐', tint: 'claySoft' },
-  { match: '新想法', glyph: '✦', tint: 'paperAlt' },
+  { match: '我的道路', glyph: '⇄', tint: 'sageSoft' },
+  { match: '我的复盘', glyph: '✦', tint: 'claySoft' },
 ];
 

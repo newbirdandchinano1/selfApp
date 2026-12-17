@@ -63,7 +63,7 @@ async function digestFromMonthlyRange(startYmd: string, endYmd: string): Promise
   return clipDigest(blocks.join('\n\n'));
 }
 
-/** 昨日缺陷栏截取一句，供提纲 / coaching 对照（无则空） */
+/** 昨日「我的复盘」截取一句，供提纲 / coaching 对照（无则空） */
 export async function loadPreviousOpenDefectHint(ymd: string): Promise<string> {
   const yesterday = addDaysToYmd(ymd, -1);
   const rows = await listDailyReviewsBetween(yesterday, yesterday).catch(() => []);
@@ -71,8 +71,8 @@ export async function loadPreviousOpenDefectHint(ymd: string): Promise<string> {
   if (!body.trim()) return '';
   const tpl = await listReviewTemplate('daily').catch(() => []);
   const parsed = parseDailyReviewJournal(body, tpl);
-  const defectColId = BUILTIN_REVIEW_COLUMN_IDS.daily.defects;
-  const raw = (parsed.fields[defectColId] ?? '').trim();
+  const reviewColId = BUILTIN_REVIEW_COLUMN_IDS.daily.my_review;
+  const raw = (parsed.fields[reviewColId] ?? '').trim();
   if (!raw) return '';
   return raw.replace(/\s+/g, ' ').slice(0, 120);
 }
@@ -181,7 +181,7 @@ export async function buildReviewCoachingExtras(input: {
       const yDigest = await digestFromDailyRange(yesterday, yesterday);
       if (yDigest) relatedParts.push(`昨日复盘：\n${yDigest}`);
       const defectHint = await loadPreviousOpenDefectHint(periodYmd);
-      if (defectHint) relatedParts.push(`昨日缺陷未闭环：${defectHint}`);
+      if (defectHint) relatedParts.push(`昨日复盘未闭环：${defectHint}`);
       const relatedDigest = relatedParts.join('\n\n') || undefined;
       return { metricsText, relatedDigest };
     }

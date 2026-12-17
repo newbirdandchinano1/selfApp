@@ -3,6 +3,7 @@ import {
   LEGACY_MONTHLY_COLUMN_TO_BUILTIN,
   LEGACY_WEEKLY_COLUMN_IDS,
   LEGACY_WEEKLY_COLUMN_TO_BUILTIN,
+  RETIRED_REVIEW_COLUMN_TO_BUILTIN,
   REVIEW_BUILTIN_MODULE_KEYS,
   builtinReviewColumnId,
   childToParentBuiltinColumnId,
@@ -83,7 +84,7 @@ export function parseDailyReviewBody(raw: string | null | undefined, columnIds: 
         for (const id of columnIds) {
           if (fields[id] != null) out[id] = String(fields[id]);
         }
-        return out;
+        return migrateLegacyFieldsIntoBuiltin(out, fields, RETIRED_REVIEW_COLUMN_TO_BUILTIN);
       }
       if (o.v === 1) {
         const out = { ...empty };
@@ -144,7 +145,16 @@ export function parseWeeklyReviewFields(
         for (const id of columnIds) {
           if (rawFields[id] != null) out[id] = String(rawFields[id]);
         }
-        return migrateLegacyFieldsIntoBuiltin(out, rawFields, LEGACY_WEEKLY_COLUMN_TO_BUILTIN);
+        const withLegacy = migrateLegacyFieldsIntoBuiltin(
+          out,
+          rawFields,
+          LEGACY_WEEKLY_COLUMN_TO_BUILTIN,
+        );
+        return migrateLegacyFieldsIntoBuiltin(
+          withLegacy,
+          rawFields,
+          RETIRED_REVIEW_COLUMN_TO_BUILTIN,
+        );
       }
     } catch {
       // fall through
@@ -158,7 +168,12 @@ export function parseWeeklyReviewFields(
     [LEGACY_WEEKLY_COLUMN_IDS.section_learnings]: row.section_learnings ?? '',
     [LEGACY_WEEKLY_COLUMN_IDS.section_next_week]: row.section_next_week ?? '',
   };
-  return migrateLegacyFieldsIntoBuiltin(empty, rawFields, LEGACY_WEEKLY_COLUMN_TO_BUILTIN);
+  const withLegacy = migrateLegacyFieldsIntoBuiltin(
+    empty,
+    rawFields,
+    LEGACY_WEEKLY_COLUMN_TO_BUILTIN,
+  );
+  return migrateLegacyFieldsIntoBuiltin(withLegacy, rawFields, RETIRED_REVIEW_COLUMN_TO_BUILTIN);
 }
 
 /** 解析月复盘时把旧栏目内容迁入新内置栏（仅空栏） */
@@ -170,10 +185,16 @@ export function migrateMonthlyLegacyFields(
   try {
     const o = JSON.parse(String(rawBody).trim()) as Record<string, unknown>;
     if (!o?.fields || typeof o.fields !== 'object') return fields;
-    return migrateLegacyFieldsIntoBuiltin(
+    const rawFields = o.fields as Record<string, unknown>;
+    const withLegacy = migrateLegacyFieldsIntoBuiltin(
       fields,
-      o.fields as Record<string, unknown>,
+      rawFields,
       LEGACY_MONTHLY_COLUMN_TO_BUILTIN,
+    );
+    return migrateLegacyFieldsIntoBuiltin(
+      withLegacy,
+      rawFields,
+      RETIRED_REVIEW_COLUMN_TO_BUILTIN,
     );
   } catch {
     return fields;
@@ -189,7 +210,7 @@ export type ReviewRollupChildEntry = {
  * 将子周期（日→周 / 周→月）同名内置栏目汇总为父周期默认正文。
  * 格式：【标签】\n正文，多天/周之间空行分隔；跳过空栏目。
  * 注意：健康 / 任务 / 财务在 `rollupWeekly*` / `rollupMonthly*` 中会优先覆盖为
- * `review-day-facts` 的结构化周期排版；本函数主要用于日常 / 缺陷 / 新想法等手写栏。
+ * `review-day-facts` 的结构化周期排版；本函数主要用于我的道路 / 我的复盘等手写栏。
  */
 export function aggregateBuiltinFieldsFromChildren(opts: {
   children: ReviewRollupChildEntry[];
@@ -248,13 +269,13 @@ export function legacyWeeklyColumnsFromFields(fields: ReviewFieldValues): {
   const w = BUILTIN_REVIEW_COLUMN_IDS.weekly;
   return {
     section_summary:
-      fields[LEGACY_WEEKLY_COLUMN_IDS.section_summary] || fields[w.routine] || '',
+      fields[LEGACY_WEEKLY_COLUMN_IDS.section_summary] || fields[w.my_review] || '',
     section_plans: fields[LEGACY_WEEKLY_COLUMN_IDS.section_plans] || fields[w.tasks] || '',
-    section_reflect: fields[LEGACY_WEEKLY_COLUMN_IDS.section_reflect] || fields[w.defects] || '',
+    section_reflect: fields[LEGACY_WEEKLY_COLUMN_IDS.section_reflect] || fields[w.my_review] || '',
     section_learnings:
-      fields[LEGACY_WEEKLY_COLUMN_IDS.section_learnings] || fields[w.ideas] || '',
+      fields[LEGACY_WEEKLY_COLUMN_IDS.section_learnings] || fields[w.my_review] || '',
     section_next_week:
-      fields[LEGACY_WEEKLY_COLUMN_IDS.section_next_week] || fields[w.routine] || '',
+      fields[LEGACY_WEEKLY_COLUMN_IDS.section_next_week] || fields[w.life_road] || '',
   };
 }
 

@@ -43,6 +43,7 @@ import type {
   RoadYearBranch,
 } from '@/lib/life-road/life-road-tree';
 import type { LifeRoadHubWeekCard } from '@/hooks/life-road/life-road-road-aggregation';
+import type { MonthProjectProgress } from '@/lib/life-road/month-project-progress';
 import type {
   RoadWeekTaskItem,
   RoadWeekTasksEmptyReason,
@@ -95,6 +96,8 @@ export type LifeRoadScreenModel = {
   monthTitle: string;
   monthNote: string;
   monthProjects: RoadMonthSlot['projects'];
+  monthProjectProgress: MonthProjectProgress;
+  monthProjectProgressById: Record<string, MonthProjectProgress>;
   hubContextDrawerOpen: boolean;
   qPreviewTitle: string;
   qPreviewShort: string;
@@ -208,8 +211,15 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
         currentYearBranch,
         currentMonthSlot,
         currentQuarterSlot,
+        monthProjectProgressById: load.monthProjectProgressById,
       }),
-    [load.direction, currentYearBranch, currentMonthSlot, currentQuarterSlot],
+    [
+      load.direction,
+      load.monthProjectProgressById,
+      currentYearBranch,
+      currentMonthSlot,
+      currentQuarterSlot,
+    ],
   );
 
   useEffect(() => {
@@ -455,6 +465,8 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     monthTitle: hub.monthTitle,
     monthNote: hub.monthNote,
     monthProjects: hub.monthProjects,
+    monthProjectProgress: hub.monthProjectProgress,
+    monthProjectProgressById: load.monthProjectProgressById,
     hubContextDrawerOpen,
     qPreviewTitle: hub.qPreviewTitle,
     qPreviewShort: hub.qPreviewShort,

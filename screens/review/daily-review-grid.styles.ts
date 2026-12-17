@@ -19,10 +19,6 @@ export const styles = StyleSheet.create({
     marginTop: 8,
     gap: 6,
   },
-  outlineCard: {
-    marginTop: 12,
-    gap: 2,
-  },
   autoSave: {
     flexDirection: 'row',
     alignItems: 'center',

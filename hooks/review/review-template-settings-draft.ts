@@ -141,11 +141,9 @@ export function dimensionIcon(
       return 'checklist';
     case 'finance':
       return 'account-balance-wallet';
-    case 'routine':
-      return 'wb-sunny';
-    case 'defects':
-      return 'visibility';
-    case 'ideas':
+    case 'life_road':
+      return 'alt-route';
+    case 'my_review':
       return 'auto-awesome';
     default:
       return 'grid-view';

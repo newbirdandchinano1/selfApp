@@ -504,7 +504,7 @@ export function useTasksProjectActions(params: UseTasksProjectActionsParams) {
     (projectId: string, nameLabel: string) => {
       Alert.alert(
         '放弃项目',
-        `确定放弃「${nameLabel}」吗？若已设置时间，将在次日或过期后收入收集箱；可随时取消放弃。`,
+        `确定放弃「${nameLabel}」吗？当天仍显示在项目列表，次日将收入收集箱；可随时取消放弃。`,
         [
           { text: '取消', style: 'cancel' },
           {

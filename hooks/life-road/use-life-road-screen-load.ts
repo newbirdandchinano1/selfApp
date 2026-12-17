@@ -14,6 +14,7 @@ import {
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
 import { usePageFocusReload } from '@/hooks/use-page-focus-reload';
 import { toast, toUserMessage } from '@/lib/app-feedback';
+import type { MonthProjectProgress } from '@/lib/life-road/month-project-progress';
 import type { RoadMindMapModel } from '@/lib/life-road/life-road-tree';
 import type {
   RoadWeekTaskItem,
@@ -32,6 +33,9 @@ export function useLifeRoadScreenLoad() {
 
   const [direction, setDirection] = useState<LifeDirectionRow | null>(null);
   const [model, setModel] = useState<RoadMindMapModel | null>(null);
+  const [monthProjectProgressById, setMonthProjectProgressById] = useState<
+    Record<string, MonthProjectProgress>
+  >({});
   const [unplannedCount, setUnplannedCount] = useState(0);
   const [unplannedProjects, setUnplannedProjects] = useState<RoadProjectTreeItem[]>([]);
   const [unplannedCategories, setUnplannedCategories] = useState<ProjectCategoryRow[]>([]);
@@ -59,6 +63,7 @@ export function useLifeRoadScreenLoad() {
     setUnplannedCategories(slice.unplannedCategories);
     setUnplannedTreeMap(slice.unplannedTreeMap);
     setModel(slice.model);
+    setMonthProjectProgressById(slice.monthProjectProgressById);
     setWeekTasks(slice.weekTasks);
     setWeekRangeLabel(slice.weekRangeLabel);
     setWeekEmptyReason(slice.weekEmptyReason);
@@ -134,6 +139,7 @@ export function useLifeRoadScreenLoad() {
   return {
     direction,
     model,
+    monthProjectProgressById,
     unplannedCount,
     unplannedProjects,
     unplannedCategories,

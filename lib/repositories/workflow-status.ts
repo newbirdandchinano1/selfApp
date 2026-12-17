@@ -6,7 +6,6 @@ import { setFrogSessionAbandonedOn } from '@/lib/tasks/long-term-task';
 import {
   compareYmd,
   projectHasScheduleBounds,
-  isProjectScheduleExpired,
 } from '@/lib/repositories/projects/project-schedule-status';
 import {
   isProjectActiveStatus,
@@ -130,7 +129,11 @@ function entityHasScheduleOrDue(params: {
   return !!(bounds.startYmd || bounds.endYmd);
 }
 
-/** 已取消且设置了时间：次日或过期后可归档收集箱 */
+/**
+ * 已放弃实体是否应收进收集箱：
+ * - 有放弃日（cancelled_at，缺省可回退 fallbackCancelledYmd）：次日即归档（不要求日程）
+ * - 无放弃日但有截止/区间：结束日过后也可归档（兼容旧数据）
+ */
 export function shouldArchiveCancelledEntity(params: {
   status: string;
   due_date: string | null | undefined;
@@ -138,31 +141,39 @@ export function shouldArchiveCancelledEntity(params: {
   todayYmd: string;
   /** 项目可用现成过期判断；任务不传 */
   project?: ProjectRow | null;
+  /** 无 cancelled_at 时回退（通常取 updated_at 的 ymd） */
+  fallbackCancelledYmd?: string | null;
 }): boolean {
   const status = String(params.status ?? '');
   const isCancelled =
     status === 'cancelled' || normalizeProjectStatus(status) === 'cancelled';
   if (!isCancelled) return false;
-  if (!entityHasScheduleOrDue(params)) return false;
 
-  const cancelledAt = getCancelledAtYmd(params.extra_data);
-  const dayAfterCancel =
-    cancelledAt != null && compareYmd(params.todayYmd, cancelledAt) > 0;
+  const cancelledAtRaw = getCancelledAtYmd(params.extra_data);
+  const fallbackYmd =
+    typeof params.fallbackCancelledYmd === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(params.fallbackCancelledYmd.trim())
+      ? params.fallbackCancelledYmd.trim()
+      : null;
+  const cancelledAt = cancelledAtRaw ?? fallbackYmd;
 
-  let expired = false;
-  if (params.project) {
-    expired = isProjectScheduleExpired(params.project, params.todayYmd);
-  } else {
-    const bounds = scheduleMetaToYmdBounds(
-      parseScheduleMetaFromExtra(params.extra_data ?? null),
-      params.due_date ?? null,
-    );
-    if (bounds.endYmd) {
-      expired = compareYmd(params.todayYmd, bounds.endYmd) > 0;
-    }
+  // 有放弃日：只按「次日」归档，当天即使日程已过期也留在列表
+  if (cancelledAt != null) {
+    return compareYmd(params.todayYmd, cancelledAt) > 0;
   }
 
-  return dayAfterCancel || expired;
+  // 无放弃日（旧数据）：有日程且已过结束日才归档
+  if (!entityHasScheduleOrDue(params)) return false;
+  const bounds = params.project
+    ? scheduleMetaToYmdBounds(
+        parseScheduleMetaFromExtra(params.project.extra_data),
+        params.project.due_date,
+      )
+    : scheduleMetaToYmdBounds(
+        parseScheduleMetaFromExtra(params.extra_data ?? null),
+        params.due_date ?? null,
+      );
+  return !!(bounds.endYmd && compareYmd(params.todayYmd, bounds.endYmd) > 0);
 }
 
 export function projectRowHasScheduleOrDue(project: ProjectRow): boolean {

@@ -5,20 +5,22 @@ export const REVIEW_BUILTIN_MODULE_KEYS = [
   'health',
   'tasks',
   'finance',
-  'routine',
-  'defects',
-  'ideas',
+  'life_road',
+  'my_review',
 ] as const;
 
 export type ReviewBuiltinModuleKey = (typeof REVIEW_BUILTIN_MODULE_KEYS)[number];
+
+/** 已退役的内置键：保留 ID 便于旧刊字段迁入「我的复盘」，本身改为用户可删自定义维度 */
+export const RETIRED_REVIEW_MODULE_KEYS = ['routine', 'defects', 'ideas'] as const;
+export type RetiredReviewModuleKey = (typeof RETIRED_REVIEW_MODULE_KEYS)[number];
 
 const MODULE_TITLES: Record<ReviewBuiltinModuleKey, string> = {
   health: '健康',
   tasks: '任务',
   finance: '财务',
-  routine: '日常',
-  defects: '缺陷',
-  ideas: '新想法',
+  life_road: '我的道路',
+  my_review: '我的复盘',
 };
 
 const MODULE_COLUMN_TITLES: Record<ReviewTemplateScope, Record<ReviewBuiltinModuleKey, string>> = {
@@ -26,25 +28,22 @@ const MODULE_COLUMN_TITLES: Record<ReviewTemplateScope, Record<ReviewBuiltinModu
     health: '今日健康',
     tasks: '今日任务',
     finance: '今日财务',
-    routine: '今日日常',
-    defects: '今日缺陷',
-    ideas: '今日新想法',
+    life_road: '今日道路',
+    my_review: '今日复盘',
   },
   weekly: {
     health: '本周健康',
     tasks: '本周任务',
     finance: '本周财务',
-    routine: '本周日常',
-    defects: '本周缺陷',
-    ideas: '本周新想法',
+    life_road: '本周道路',
+    my_review: '本周复盘',
   },
   monthly: {
     health: '本月健康',
     tasks: '本月任务',
     finance: '本月财务',
-    routine: '本月日常',
-    defects: '本月缺陷',
-    ideas: '本月新想法',
+    life_road: '本月道路',
+    my_review: '本月复盘',
   },
 };
 
@@ -53,103 +52,71 @@ const MODULE_PLACEHOLDERS: Record<ReviewTemplateScope, Record<ReviewBuiltinModul
     health: '可一键写入今日摄入汇总与体重（不含逐条 AI 记录），也可自己补充。',
     tasks: '可一键写入：任务（青蛙）/ 待办 / 小习惯的完成与未完成，也可自己补充。',
     finance: '可一键写入今日汇总与流水，也可自己补充。',
-    routine: '今天的日常点滴，自己填写。',
-    defects: '今天有哪些做得不够好的地方？写完可用下方快捷入口落到备忘 / 项目 / 习惯 / 待办。',
-    ideas: '今天冒出了什么新想法？写完可用下方快捷入口落到备忘 / 项目 / 习惯 / 待办。',
+    life_road: '今天道路上推进了什么？可对照「我的道路」本周目标自行填写。',
+    my_review: '今天值得写下的收获、卡点或下一步？写完可用下方快捷入口落到备忘 / 项目 / 习惯 / 待办。',
   },
   weekly: {
     health: '空栏默认写入本周摄入汇总（不含逐条 AI 记录），也可自己补充。',
     tasks: '空栏默认写入本周任务/待办/小习惯完成与未完成，也可自己补充。',
     finance: '空栏默认写入本周汇总与流水，也可自己补充。',
-    routine: '默认汇总近六天日复盘「日常」，可自行补充。',
-    defects: '默认汇总近六天「缺陷」：还有哪些共性问题？写完可用快捷入口落到执行。',
-    ideas: '默认汇总近六天「新想法」；写完可用快捷入口落到备忘/项目/习惯/待办。',
+    life_road: '默认汇总近六天日复盘「我的道路」，可自行补充。',
+    my_review: '默认汇总近六天「我的复盘」；写完可用快捷入口落到备忘/项目/习惯/待办。',
   },
   monthly: {
     health: '空栏默认写入本月摄入汇总（不含逐条 AI 记录），也可自己补充。',
     tasks: '空栏默认写入本月任务/待办/小习惯完成与未完成，也可自己补充。',
     finance: '空栏默认写入本月汇总与流水，也可自己补充。',
-    routine: '默认汇总本月各周复盘「日常」，可自行补充。',
-    defects: '默认汇总本月各周「缺陷」：还有哪些共性问题？写完可用快捷入口落到执行。',
-    ideas: '默认汇总本月各周「新想法」；写完可用快捷入口落到备忘/项目/习惯/待办。',
+    life_road: '默认汇总本月各周复盘「我的道路」，可自行补充。',
+    my_review: '默认汇总本月各周「我的复盘」；写完可用快捷入口落到备忘/项目/习惯/待办。',
   },
 };
 
 export function builtinReviewDimensionId(
   scope: ReviewTemplateScope,
-  key: ReviewBuiltinModuleKey,
+  key: ReviewBuiltinModuleKey | RetiredReviewModuleKey,
 ): string {
   return `rd_${scope}_${key}`;
 }
 
 export function builtinReviewColumnId(
   scope: ReviewTemplateScope,
-  key: ReviewBuiltinModuleKey,
+  key: ReviewBuiltinModuleKey | RetiredReviewModuleKey,
 ): string {
   return `rc_${scope}_${key}`;
 }
 
+function buildScopeIdMap(
+  scope: ReviewTemplateScope,
+  idFn: typeof builtinReviewDimensionId,
+): Record<ReviewBuiltinModuleKey, string> {
+  return {
+    health: idFn(scope, 'health'),
+    tasks: idFn(scope, 'tasks'),
+    finance: idFn(scope, 'finance'),
+    life_road: idFn(scope, 'life_road'),
+    my_review: idFn(scope, 'my_review'),
+  };
+}
+
 /** @deprecated 使用 BUILTIN_REVIEW_DIMENSION_IDS.daily */
-export const BUILTIN_DAILY_REVIEW_DIMENSION_IDS = {
-  health: builtinReviewDimensionId('daily', 'health'),
-  tasks: builtinReviewDimensionId('daily', 'tasks'),
-  finance: builtinReviewDimensionId('daily', 'finance'),
-  routine: builtinReviewDimensionId('daily', 'routine'),
-  defects: builtinReviewDimensionId('daily', 'defects'),
-  ideas: builtinReviewDimensionId('daily', 'ideas'),
-} as const;
+export const BUILTIN_DAILY_REVIEW_DIMENSION_IDS = buildScopeIdMap('daily', builtinReviewDimensionId);
 
 /** @deprecated 使用 BUILTIN_REVIEW_COLUMN_IDS.daily */
-export const BUILTIN_DAILY_REVIEW_COLUMN_IDS = {
-  health: builtinReviewColumnId('daily', 'health'),
-  tasks: builtinReviewColumnId('daily', 'tasks'),
-  finance: builtinReviewColumnId('daily', 'finance'),
-  routine: builtinReviewColumnId('daily', 'routine'),
-  defects: builtinReviewColumnId('daily', 'defects'),
-  ideas: builtinReviewColumnId('daily', 'ideas'),
-} as const;
+export const BUILTIN_DAILY_REVIEW_COLUMN_IDS = buildScopeIdMap('daily', builtinReviewColumnId);
 
 export const BUILTIN_REVIEW_DIMENSION_IDS = {
   daily: BUILTIN_DAILY_REVIEW_DIMENSION_IDS,
-  weekly: {
-    health: builtinReviewDimensionId('weekly', 'health'),
-    tasks: builtinReviewDimensionId('weekly', 'tasks'),
-    finance: builtinReviewDimensionId('weekly', 'finance'),
-    routine: builtinReviewDimensionId('weekly', 'routine'),
-    defects: builtinReviewDimensionId('weekly', 'defects'),
-    ideas: builtinReviewDimensionId('weekly', 'ideas'),
-  },
-  monthly: {
-    health: builtinReviewDimensionId('monthly', 'health'),
-    tasks: builtinReviewDimensionId('monthly', 'tasks'),
-    finance: builtinReviewDimensionId('monthly', 'finance'),
-    routine: builtinReviewDimensionId('monthly', 'routine'),
-    defects: builtinReviewDimensionId('monthly', 'defects'),
-    ideas: builtinReviewDimensionId('monthly', 'ideas'),
-  },
+  weekly: buildScopeIdMap('weekly', builtinReviewDimensionId),
+  monthly: buildScopeIdMap('monthly', builtinReviewDimensionId),
 } as const;
 
 export const BUILTIN_REVIEW_COLUMN_IDS = {
   daily: BUILTIN_DAILY_REVIEW_COLUMN_IDS,
-  weekly: {
-    health: builtinReviewColumnId('weekly', 'health'),
-    tasks: builtinReviewColumnId('weekly', 'tasks'),
-    finance: builtinReviewColumnId('weekly', 'finance'),
-    routine: builtinReviewColumnId('weekly', 'routine'),
-    defects: builtinReviewColumnId('weekly', 'defects'),
-    ideas: builtinReviewColumnId('weekly', 'ideas'),
-  },
-  monthly: {
-    health: builtinReviewColumnId('monthly', 'health'),
-    tasks: builtinReviewColumnId('monthly', 'tasks'),
-    finance: builtinReviewColumnId('monthly', 'finance'),
-    routine: builtinReviewColumnId('monthly', 'routine'),
-    defects: builtinReviewColumnId('monthly', 'defects'),
-    ideas: builtinReviewColumnId('monthly', 'ideas'),
-  },
+  weekly: buildScopeIdMap('weekly', builtinReviewColumnId),
+  monthly: buildScopeIdMap('monthly', builtinReviewColumnId),
 } as const;
 
-/** 自定义维度排序下限（内置占 10～60） */
+/** 自定义维度排序下限（内置占 10～50） */
 export const BUILTIN_DAILY_REVIEW_CUSTOM_SORT_START = 100;
 export const BUILTIN_REVIEW_CUSTOM_SORT_START = BUILTIN_DAILY_REVIEW_CUSTOM_SORT_START;
 
@@ -181,7 +148,7 @@ export function isBuiltinDailyReviewColumnId(id: string | null | undefined): boo
   return isBuiltinReviewColumnId(id);
 }
 
-/** 置顶顺序：健康 → 任务 → 财务 → 日常 → 缺陷 → 新想法 */
+/** 置顶顺序：健康 → 任务 → 财务 → 我的道路 → 我的复盘 */
 export const BUILTIN_DAILY_REVIEW_PIN_ORDER = REVIEW_BUILTIN_MODULE_KEYS.map(key =>
   builtinReviewDimensionId('daily', key),
 );
@@ -279,19 +246,29 @@ export const LEGACY_WEEKLY_COLUMN_IDS = {
 
 /** 旧周栏目 → 新内置栏目（仅在新栏为空时迁入） */
 export const LEGACY_WEEKLY_COLUMN_TO_BUILTIN: Record<string, string> = {
-  [LEGACY_WEEKLY_COLUMN_IDS.section_summary]: builtinReviewColumnId('weekly', 'routine'),
+  [LEGACY_WEEKLY_COLUMN_IDS.section_summary]: builtinReviewColumnId('weekly', 'my_review'),
   [LEGACY_WEEKLY_COLUMN_IDS.section_plans]: builtinReviewColumnId('weekly', 'tasks'),
-  [LEGACY_WEEKLY_COLUMN_IDS.section_reflect]: builtinReviewColumnId('weekly', 'defects'),
-  [LEGACY_WEEKLY_COLUMN_IDS.section_learnings]: builtinReviewColumnId('weekly', 'ideas'),
-  [LEGACY_WEEKLY_COLUMN_IDS.section_next_week]: builtinReviewColumnId('weekly', 'routine'),
+  [LEGACY_WEEKLY_COLUMN_IDS.section_reflect]: builtinReviewColumnId('weekly', 'my_review'),
+  [LEGACY_WEEKLY_COLUMN_IDS.section_learnings]: builtinReviewColumnId('weekly', 'my_review'),
+  [LEGACY_WEEKLY_COLUMN_IDS.section_next_week]: builtinReviewColumnId('weekly', 'my_review'),
 };
 
 /** 旧月栏目 → 新内置栏目 */
 export const LEGACY_MONTHLY_COLUMN_TO_BUILTIN: Record<string, string> = {
-  rc_monthly_summary: builtinReviewColumnId('monthly', 'routine'),
-  rc_monthly_reflect: builtinReviewColumnId('monthly', 'defects'),
-  rc_monthly_next: builtinReviewColumnId('monthly', 'ideas'),
+  rc_monthly_summary: builtinReviewColumnId('monthly', 'my_review'),
+  rc_monthly_reflect: builtinReviewColumnId('monthly', 'my_review'),
+  rc_monthly_next: builtinReviewColumnId('monthly', 'my_review'),
 };
+
+/** 退役内置栏目 → 「我的复盘」（旧刊 JSON 字段迁入） */
+export const RETIRED_REVIEW_COLUMN_TO_BUILTIN: Record<string, string> = (
+  ['daily', 'weekly', 'monthly'] as const
+).reduce<Record<string, string>>((acc, scope) => {
+  for (const key of RETIRED_REVIEW_MODULE_KEYS) {
+    acc[builtinReviewColumnId(scope, key)] = builtinReviewColumnId(scope, 'my_review');
+  }
+  return acc;
+}, {});
 
 /** 子 scope 栏目 → 父 scope 同名语义栏目 */
 export function childToParentBuiltinColumnId(

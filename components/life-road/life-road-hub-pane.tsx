@@ -6,6 +6,7 @@ import { LifeRoadHubProjectsPane } from '@/components/life-road/life-road-hub-pr
 import { LifeRoadHubWeekPane } from '@/components/life-road/life-road-hub-week-pane';
 import type { LifeRoadPalette } from '@/constants/life-road-theme';
 import type { LifeRoadHubWeekCard } from '@/hooks/life-road/life-road-road-aggregation';
+import type { MonthProjectProgress } from '@/lib/life-road/month-project-progress';
 import type { RoadProjectRef } from '@/lib/life-road/life-road-tree';
 import type { RoadWeekTaskItem } from '@/lib/life-road/road-week-tasks';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
@@ -21,6 +22,7 @@ export type LifeRoadHubPaneProps = {
   monthTitle: string;
   monthNote: string;
   monthProjects: RoadProjectRef[];
+  monthProjectProgress: MonthProjectProgress;
   hubContextDrawerOpen: boolean;
   onToggleHubContextDrawer: () => void;
   qPreviewTitle: string;
@@ -63,6 +65,7 @@ export function LifeRoadHubPane({
   monthTitle,
   monthNote,
   monthProjects,
+  monthProjectProgress,
   hubContextDrawerOpen,
   onToggleHubContextDrawer,
   qPreviewTitle,
@@ -101,6 +104,7 @@ export function LifeRoadHubPane({
         monthNode={monthNode}
         monthTitle={monthTitle}
         monthNote={monthNote}
+        monthProjectProgress={monthProjectProgress}
         hubContextDrawerOpen={hubContextDrawerOpen}
         qPreviewTitle={qPreviewTitle}
         qPreviewShort={qPreviewShort}

@@ -20,9 +20,11 @@ export type {
   UpdateReviewColumnInput,
 } from './review-template.types';
 
-export type { ReviewBuiltinModuleKey } from './review-template-defaults';
+export type { ReviewBuiltinModuleKey, RetiredReviewModuleKey } from './review-template-defaults';
 export {
   REVIEW_BUILTIN_MODULE_KEYS,
+  RETIRED_REVIEW_MODULE_KEYS,
+  RETIRED_REVIEW_COLUMN_TO_BUILTIN,
   builtinReviewDimensionId,
   builtinReviewColumnId,
   BUILTIN_DAILY_REVIEW_DIMENSION_IDS,

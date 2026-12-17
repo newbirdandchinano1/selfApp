@@ -11,6 +11,7 @@ import {
 import type { RoadProjectTreeItem } from '@/components/life-road/RoadProjectTaskTreeList';
 import { FoldRiseIn } from '@/hooks/fold-motion';
 import type { LifeRoadPalette } from '@/constants/life-road-theme';
+import type { MonthProjectProgress } from '@/lib/life-road/month-project-progress';
 import type { RoadMindMapModel, RoadYearBranch } from '@/lib/life-road/life-road-tree';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import type { ProjectCategoryRow } from '@/lib/repositories/projects/project.types';
@@ -29,6 +30,7 @@ export type LifeRoadPanoramaPaneProps = {
   monthNow: number;
   revealEmptySeason: boolean;
   focusPulseId: string | null;
+  monthProjectProgressById: Record<string, MonthProjectProgress>;
   unplannedProjects: RoadProjectTreeItem[];
   unplannedCategories: ProjectCategoryRow[];
   unplannedTreeMap: Record<string, TaskTreeNode[]>;
@@ -67,6 +69,7 @@ export function LifeRoadPanoramaPane({
   monthNow,
   revealEmptySeason,
   focusPulseId,
+  monthProjectProgressById,
   unplannedProjects,
   unplannedCategories,
   unplannedTreeMap,
@@ -113,6 +116,7 @@ export function LifeRoadPanoramaPane({
               monthNow={monthNow}
               revealEmptySeason={revealEmptySeason}
               focusPulseId={focusPulseId}
+              monthProjectProgressById={monthProjectProgressById}
               onSelectQuarterTab={onSelectQuarterTab}
               onToggleRevealEmptySeason={onToggleRevealEmptySeason}
               onPressYear={onPressYear}

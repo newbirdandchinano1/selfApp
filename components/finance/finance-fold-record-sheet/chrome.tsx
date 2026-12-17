@@ -4,6 +4,8 @@
   useFoldMotionGate,
 } from '@/hooks/fold-motion';
 import {
+  FINANCE_FOLD_DARK,
+  FINANCE_FOLD_LIGHT,
   financeFoldFonts,
   type FinanceFoldPalette,
 } from '@/constants/finance-fold-theme';
@@ -21,6 +23,10 @@ import {
 import { isSoftPaper, softTrack, TAB_LABELS } from './helpers';
 import { styles } from './styles';
 import type { FinanceFoldSheetTab } from './types';
+
+/** 弹层实色底：不用 weather 氛围下的玻璃 paper2/card，避免记一笔等 Modal 透出底层 */
+const SHEET_SURFACE_DARK = FINANCE_FOLD_DARK.paper2;
+const SHEET_SURFACE_LIGHT = FINANCE_FOLD_LIGHT.card;
 
 /** 遮罩淡入 280ms + 弹层弹簧上滑 380ms */
 export function FinanceFoldSheetChrome({
@@ -94,8 +100,7 @@ export function FinanceFoldSheetChrome({
         style={[
           styles.sheet,
           {
-            // 夜间 ff.card 为半透明；弹层需实色底，避免透出底层页面
-            backgroundColor: isDark ? ff.paper2 : ff.card,
+            backgroundColor: isDark ? SHEET_SURFACE_DARK : SHEET_SURFACE_LIGHT,
             borderTopColor: ff.line,
             paddingBottom,
             maxHeight,

@@ -2,11 +2,12 @@ import { AgentHeaderEntry } from '@/components/assistant';
 import { MessagesHeaderEntry } from '@/components/notifications';
 import { FoldDateTitle } from '@/components/review/fold-daily-overview-parts';
 import { FoldDailyDayStrip } from '@/components/review/fold-daily-journal';
-import { FoldIconButton, FoldPillButton, FoldSegment } from '@/components/review/fold-ui';
+import { FoldIconButton, FoldPillButton, FoldSegment, FoldTag, foldFonts } from '@/components/review/fold-ui';
 import { ReviewPeriodInsightsSheet } from '@/components/review/review-ai-p2-sheets';
 import { ReviewJournalScreen } from '@/components/review/review-journal-screen';
+import { PageDateTitle } from '@/components/ui/page-date-title';
 import { useFoldMotionGate } from '@/hooks/fold-motion';
-import type { ReviewHubDailyDateTitle } from '@/hooks/review/review-hub-derived';
+import type { ReviewHubDailyDateTitle, ReviewHubWeeklyTitle } from '@/hooks/review/review-hub-derived';
 import type { ReviewHubScreenModel } from '@/hooks/review/use-review-hub-screen';
 import { useWeatherAwareFoldTheme as useFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
 import { Spacing } from '@/constants/design-tokens';
@@ -99,6 +100,35 @@ function HubDailyHeader({
       subLabel={title.subLabel}
       saveLabel="本地优先"
       trailing={<HubHeaderTools onTemplate={onTemplate} onMore={onMore} />}
+    />
+  );
+}
+
+/** 周 tab：把内容区「第 N 周」块抬到顶栏，替换折页品牌头；右侧保留状态标签 + 模板 / 更多。 */
+function HubWeeklyHeader({
+  title,
+  onTemplate,
+  onMore,
+}: {
+  title: ReviewHubWeeklyTitle;
+  onTemplate: () => void;
+  onMore: () => void;
+}) {
+  const { palette } = useFoldTheme();
+  return (
+    <PageDateTitle
+      dateLabel={title.weekLabel}
+      weekdayLabel=""
+      subLabel={title.subLabel}
+      ink={palette.pine}
+      muted={palette.muted}
+      serifFontFamily={foldFonts.serif}
+      trailing={
+        <View style={styles.weeklyHeadTrailing}>
+          <FoldTag tone={title.tagTone}>{title.tagLabel}</FoldTag>
+          <HubHeaderTools onTemplate={onTemplate} onMore={onMore} />
+        </View>
+      }
     />
   );
 }
@@ -215,7 +245,7 @@ export function ReviewHubScreenView({ model }: { model: ReviewHubScreenModel }) 
   const { animate } = useFoldMotionGate();
   const { width } = useWindowDimensions();
   const contentMaxWidth = reviewContentMaxWidth(width);
-  const moreTop = insets.top + (model.scope === 'daily' ? 72 : 50);
+  const moreTop = insets.top + (model.scope === 'daily' || model.scope === 'weekly' ? 72 : 50);
   const moreRight =
     contentMaxWidth != null
       ? Math.max(Spacing.md, (width - contentMaxWidth) / 2 + Spacing.md)
@@ -230,6 +260,12 @@ export function ReviewHubScreenView({ model }: { model: ReviewHubScreenModel }) 
           {model.scope === 'daily' ? (
             <HubDailyHeader
               title={model.dailyDateTitle}
+              onTemplate={model.openTemplate}
+              onMore={model.openHeaderMore}
+            />
+          ) : model.scope === 'weekly' ? (
+            <HubWeeklyHeader
+              title={model.weeklyTitle}
               onTemplate={model.openTemplate}
               onMore={model.openHeaderMore}
             />

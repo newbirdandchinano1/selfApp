@@ -60,6 +60,12 @@ export const styles = StyleSheet.create({
     gap: 6,
     paddingTop: 2,
   },
+  weeklyHeadTrailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
+  },
   agentEntryBtn: {
     width: 34,
     height: 34,

@@ -1,5 +1,5 @@
 /**
- * 周复盘「素材暂存」规则：非复盘日可草稿写入日常 / 缺陷 / 新想法；
+ * 周复盘「素材暂存」规则：非复盘日可草稿写入我的道路 / 我的复盘；
  * 健康 / 任务 / 财务保持自动摘要，周日正式解锁定稿。
  */
 import {
@@ -8,7 +8,7 @@ import {
 } from '@/lib/repositories/insights/review-template-defaults';
 
 /** 非复盘日允许草稿积累的维度 */
-export const WEEKLY_DRAFT_MODULE_KEYS = ['routine', 'defects', 'ideas'] as const satisfies readonly ReviewBuiltinModuleKey[];
+export const WEEKLY_DRAFT_MODULE_KEYS = ['life_road', 'my_review'] as const satisfies readonly ReviewBuiltinModuleKey[];
 
 const WEEKLY_DRAFT_DIMENSION_IDS = new Set(
   WEEKLY_DRAFT_MODULE_KEYS.map(key => BUILTIN_REVIEW_DIMENSION_IDS.weekly[key]),
