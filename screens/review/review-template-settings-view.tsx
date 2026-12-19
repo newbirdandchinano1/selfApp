@@ -158,7 +158,10 @@ export function ReviewTemplateSettingsView({ model }: { model: ReviewTemplateSet
           ) : (
             <View style={styles.moduleActions}>
               <Pressable
-                onPress={() => model.onOpenEditDimension(dim)}
+                onPress={e => {
+                  e?.stopPropagation?.();
+                  model.onOpenEditDimension(dim);
+                }}
                 hitSlop={8}
                 accessibilityLabel={`编辑维度 ${dim.title}`}
                 style={({ pressed }) => [
@@ -168,12 +171,16 @@ export function ReviewTemplateSettingsView({ model }: { model: ReviewTemplateSet
                 <MaterialIcons name="edit" size={13} color={fold.muted} />
               </Pressable>
               <Pressable
-                onPress={() => model.onDeleteDimension(dim)}
+                onPress={e => {
+                  e?.stopPropagation?.();
+                  model.onDeleteDimension(dim);
+                }}
                 hitSlop={8}
                 accessibilityLabel={`删除维度 ${dim.title}`}
+                disabled={model.saving}
                 style={({ pressed }) => [
                   styles.rowAction,
-                  { backgroundColor: fold.clay2, opacity: pressed ? 0.7 : 1 },
+                  { backgroundColor: fold.clay2, opacity: model.saving ? 0.45 : pressed ? 0.7 : 1 },
                 ]}>
                 <MaterialIcons name="delete-outline" size={13} color={palette.clayInk} />
               </Pressable>

@@ -1,10 +1,18 @@
 import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
 import { FoldCard, foldDimensionGlyph, useFoldTheme } from '@/components/review/fold-ui';
+import { ReviewFinancePeriodHomeCard } from '@/components/review/review-finance-period-home-card';
+import { ReviewHealthPeriodHomeCard } from '@/components/review/review-health-period-home-card';
+import { ReviewLifeRoadPeriodHomeCard } from '@/components/review/review-life-road-period-home-card';
+import { ReviewMyReviewOverview } from '@/components/review/review-my-review-overview';
+import { ReviewTasksPeriodHomeCard } from '@/components/review/review-tasks-period-home-card';
+import { emptyReviewDayHealth } from '@/hooks/bridges/review-day-facts';
+import { resolveReviewBuiltinModuleKey } from '@/hooks/review/review-dimension-card-preview';
 import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import {
   isWeeklyAutoSummaryDimension,
   isWeeklyDraftDimension,
 } from '@/hooks/review/weekly-draft';
+import type { ReviewDayFacts } from '@/lib/review/review-day-facts';
 import type { ReviewFieldValues } from '@/lib/repositories/insights/review-journal-body';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -35,6 +43,8 @@ export type WeeklyReviewLockedViewProps = {
   todayYmd: string;
   dimensions: ReviewDimensionTemplate[];
   fields: ReviewFieldValues;
+  /** 周期合并事实；健康卡吃 dailySeries 折线 */
+  facts?: ReviewDayFacts | null;
   onOpenDimension: (dimensionId: string) => void;
   onOpenDay: (ymd: string) => void;
   onOpenSettings: () => void;
@@ -53,6 +63,7 @@ export function WeeklyReviewLockedView({
   todayYmd,
   dimensions,
   fields,
+  facts = null,
   onOpenDimension,
   onOpenDay,
   onOpenSettings,
@@ -83,6 +94,7 @@ export function WeeklyReviewLockedView({
   const dimensionRows = useMemo(
     () =>
       dimensions.map(dim => {
+        const moduleKey = resolveReviewBuiltinModuleKey('weekly', dim.id, dim.title);
         const preview = dim.columns
           .map(col => reviewContentToPlainDisplay(fields[col.id] ?? '').replace(/\s+/g, ' ').trim())
           .filter(Boolean)
@@ -93,6 +105,7 @@ export function WeeklyReviewLockedView({
         return {
           id: dim.id,
           title: dim.title,
+          moduleKey,
           glyph: foldDimensionGlyph(dim.id),
           preview: preview || (dim.columns[0]?.placeholder ?? '还没有填写'),
           draftable,
@@ -103,12 +116,6 @@ export function WeeklyReviewLockedView({
       }),
     [dimensions, fields],
   );
-
-  const dimensionPairs = useMemo(() => {
-    const pairs: Array<typeof dimensionRows> = [];
-    for (let i = 0; i < dimensionRows.length; i += 2) pairs.push(dimensionRows.slice(i, i + 2));
-    return pairs;
-  }, [dimensionRows]);
 
   return (
     <View style={styles.root}>
@@ -157,46 +164,98 @@ export function WeeklyReviewLockedView({
       </FoldRiseIn>
 
       <View style={styles.dimGrid}>
-        {dimensionPairs.map((pair, rowIndex) => (
-          <View key={`dim-row-${rowIndex}`} style={styles.dimRow}>
-            {pair.map((dim, colIndex) => {
-              const index = rowIndex * 2 + colIndex;
-              const accent = dim.draftable ? fold.amber : fold.muted;
-              return (
-                <FoldRiseIn
-                  key={dim.id}
-                  animate={motionOn}
-                  index={index}
-                  delayMs={200}
-                  staggerMs={55}
-                  duration={420}
-                  style={styles.dimCardWrap}>
-                  <Pressable
-                    onPress={() => onOpenDimension(dim.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${dim.title}，${dim.badge}，点击${dim.draftable ? '写草稿' : '查看'}`}
-                    style={({ pressed }) => [styles.dimPress, { opacity: pressed ? 0.9 : 1 }]}>
-                    <FoldCard style={styles.dimCard} padded={false}>
-                      <View style={styles.dimHead}>
-                        <View style={styles.dimNameRow}>
-                          <Text style={[styles.dimGlyph, { color: accent }]} maxFontSizeMultiplier={1.2}>
-                            {dim.glyph}
-                          </Text>
+        {dimensionRows.map((dim, index) => {
+          const accent = dim.draftable ? fold.amber : fold.muted;
+          const showHealth = dim.moduleKey === 'health';
+          const showTasks = dim.moduleKey === 'tasks';
+          const showFinance = dim.moduleKey === 'finance';
+          const showLifeRoad = dim.moduleKey === 'life_road';
+          const showMyReview = dim.moduleKey === 'my_review';
+          const showFact = showHealth || showTasks || showFinance || showLifeRoad || showMyReview;
+          const health = facts?.health ?? emptyReviewDayHealth();
+          const subtitle = showHealth
+            ? 'BODY & NUTRITION'
+            : showTasks
+              ? 'FOCUS & EXECUTION'
+              : showLifeRoad
+                ? 'DIRECTION & PROGRESS'
+                : showMyReview
+                  ? 'PERSONAL REFLECTION · 总结与反思'
+                  : null;
+          return (
+            <FoldRiseIn
+              key={dim.id}
+              animate={motionOn}
+              index={index}
+              delayMs={200}
+              staggerMs={55}
+              duration={420}>
+              <Pressable
+                onPress={() => onOpenDimension(dim.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`${dim.title}，${dim.badge}，点击${dim.draftable ? '写草稿' : '查看'}`}
+                style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}>
+                <FoldCard
+                  style={[styles.dimCard, showFact ? styles.dimCardHealth : null]}
+                  padded={false}>
+                  <View style={styles.dimHead}>
+                    <View style={styles.dimNameRow}>
+                      <Text style={[styles.dimGlyph, { color: accent }]} maxFontSizeMultiplier={1.2}>
+                        {dim.glyph}
+                      </Text>
+                      <View style={showFact ? styles.dimTitleBlock : undefined}>
+                        <Text
+                          style={[
+                            styles.dimTitle,
+                            showFact ? styles.dimTitleHealth : null,
+                            { color: fold.ink },
+                          ]}
+                          numberOfLines={1}
+                          maxFontSizeMultiplier={1.3}>
+                          {dim.title}
+                        </Text>
+                        {subtitle ? (
                           <Text
-                            style={[styles.dimTitle, { color: fold.ink }]}
+                            style={[styles.dimSubtitle, { color: fold.muted }]}
                             numberOfLines={1}
-                            maxFontSizeMultiplier={1.3}>
-                            {dim.title}
+                            maxFontSizeMultiplier={1.2}>
+                            {subtitle}
                           </Text>
-                        </View>
-                        {dim.draftable ? (
-                          <MaterialIcons name="edit" size={13} color={fold.amber} />
-                        ) : (
-                          <MaterialIcons name="lock-outline" size={12} color={fold.faint} />
-                        )}
+                        ) : null}
                       </View>
+                    </View>
+                    {dim.draftable ? (
+                      <MaterialIcons name="edit" size={13} color={fold.amber} />
+                    ) : (
+                      <MaterialIcons name="lock-outline" size={12} color={fold.faint} />
+                    )}
+                  </View>
+                  {showHealth ? (
+                    <ReviewHealthPeriodHomeCard health={health} scope="weekly" />
+                  ) : showTasks ? (
+                    <ReviewTasksPeriodHomeCard facts={facts} scope="weekly" />
+                  ) : showFinance ? (
+                    <ReviewFinancePeriodHomeCard facts={facts} scope="weekly" />
+                  ) : showLifeRoad ? (
+                    <ReviewLifeRoadPeriodHomeCard facts={facts ?? null} scope="weekly" />
+                  ) : showMyReview ? (
+                    <ReviewMyReviewOverview
+                      preview={
+                        dim.filled
+                          ? dim.preview
+                          : '本周值得保留的是什么？需要调整的是计划是否过满、执行是否被打断。'
+                      }
+                      hasContent={dim.filled}
+                      scope="weekly"
+                      showFoot
+                    />
+                  ) : (
+                    <>
                       <Text
-                        style={[styles.dimBadge, { color: dim.draftable ? palette.amberInk : fold.faint }]}
+                        style={[
+                          styles.dimBadge,
+                          { color: dim.draftable ? palette.amberInk : fold.faint },
+                        ]}
                         numberOfLines={1}
                         maxFontSizeMultiplier={1.2}>
                         {dim.badge}
@@ -207,14 +266,13 @@ export function WeeklyReviewLockedView({
                         maxFontSizeMultiplier={1.3}>
                         {dim.preview}
                       </Text>
-                    </FoldCard>
-                  </Pressable>
-                </FoldRiseIn>
-              );
-            })}
-            {pair.length === 1 ? <View style={styles.dimCardWrap} /> : null}
-          </View>
-        ))}
+                    </>
+                  )}
+                </FoldCard>
+              </Pressable>
+            </FoldRiseIn>
+          );
+        })}
         {dimensionRows.length === 0 ? (
           <FoldCard tone="muted" style={styles.dimEmpty}>
             <Text style={[styles.dimPreview, { color: fold.muted }]} maxFontSizeMultiplier={1.3}>
@@ -289,15 +347,22 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, flexShrink: 0 },
   sectionAction: { fontSize: 9.5, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
-  dimGrid: { gap: 6 },
-  dimRow: { flexDirection: 'row', gap: 6 },
-  dimCardWrap: { flex: 1, minWidth: 0 },
-  dimPress: { flex: 1 },
-  dimCard: { minHeight: 72, gap: 3, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 13 },
+  dimGrid: { gap: 8 },
+  dimCard: { minHeight: 72, gap: 3, paddingHorizontal: 11, paddingVertical: 10, borderRadius: 13 },
+  dimCardHealth: {
+    minHeight: 0,
+    borderRadius: 18,
+    paddingHorizontal: 15,
+    paddingVertical: 14,
+    gap: 0,
+  },
   dimHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
   dimNameRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 },
   dimGlyph: { fontSize: 12 },
+  dimTitleBlock: { flexShrink: 1, minWidth: 0 },
   dimTitle: { fontSize: 11, fontWeight: '800', flexShrink: 1 },
+  dimTitleHealth: { fontSize: 13, fontWeight: '700' },
+  dimSubtitle: { fontSize: 8, letterSpacing: 0.7, marginTop: 1 },
   dimBadge: { fontSize: 9, fontWeight: '700' },
   dimPreview: { fontSize: 10, lineHeight: 14, height: 28 },
   dimEmpty: { width: '100%' },

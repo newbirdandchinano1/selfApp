@@ -288,7 +288,15 @@ export function ReviewHubScreenView({ model }: { model: ReviewHubScreenModel }) 
       </View>
 
       <View style={[styles.body, contentMaxWidth != null ? { maxWidth: contentMaxWidth } : null]}>
-        {model.scope === 'daily' ? (
+        {/* 三栏常驻叠层：切 tab 不卸载，home 后并行预热，避免周/月再进骨架 */}
+        <View
+          style={[
+            styles.scopePane,
+            model.scope === 'daily' ? styles.scopePaneActive : styles.scopePaneHidden,
+          ]}
+          pointerEvents={model.scope === 'daily' ? 'auto' : 'none'}
+          accessibilityElementsHidden={model.scope !== 'daily'}
+          importantForAccessibility={model.scope === 'daily' ? 'auto' : 'no-hide-descendants'}>
           <View style={styles.dailyBody}>
             {model.dailyEntries.length > 0 ? (
               <View style={styles.dayStripWrap}>
@@ -313,26 +321,52 @@ export function ReviewHubScreenView({ model }: { model: ReviewHubScreenModel }) 
                 onRegisterReload={model.registerDailyReload}
                 onSwitchToWeekly={model.switchToWeekly}
                 embedded
+                skipMountReload
+                active={model.scope === 'daily'}
               />
             </View>
           </View>
-        ) : model.scope === 'weekly' ? (
+        </View>
+
+        <View
+          style={[
+            styles.scopePane,
+            model.scope === 'weekly' ? styles.scopePaneActive : styles.scopePaneHidden,
+          ]}
+          pointerEvents={model.scope === 'weekly' ? 'auto' : 'none'}
+          accessibilityElementsHidden={model.scope !== 'weekly'}
+          importantForAccessibility={model.scope === 'weekly' ? 'auto' : 'no-hide-descendants'}>
           <ReviewJournalScreen
             scope="weekly"
             pageApiKey={model.pageApiKey}
             refreshControl={model.refreshControl}
             onRegisterReload={model.registerWeeklyReload}
             onSwitchToMonthly={model.switchToMonthly}
+            embedded
+            skipMountReload
+            active={model.scope === 'weekly'}
           />
-        ) : (
+        </View>
+
+        <View
+          style={[
+            styles.scopePane,
+            model.scope === 'monthly' ? styles.scopePaneActive : styles.scopePaneHidden,
+          ]}
+          pointerEvents={model.scope === 'monthly' ? 'auto' : 'none'}
+          accessibilityElementsHidden={model.scope !== 'monthly'}
+          importantForAccessibility={model.scope === 'monthly' ? 'auto' : 'no-hide-descendants'}>
           <ReviewJournalScreen
             scope="monthly"
             pageApiKey={model.pageApiKey}
             refreshControl={model.refreshControl}
             onRegisterReload={model.registerMonthlyReload}
             onMonthLabelChange={model.setMonthLabel}
+            embedded
+            skipMountReload
+            active={model.scope === 'monthly'}
           />
-        )}
+        </View>
       </View>
 
       <MoreMenu

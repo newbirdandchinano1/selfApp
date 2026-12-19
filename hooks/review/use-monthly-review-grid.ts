@@ -11,6 +11,7 @@ import { usePageDayBoundary } from '@/contexts/day-boundary-context';
 import {
   useReviewGridAutosave,
   useReviewGridLoadLifecycle,
+  type ReviewGridReloadFn,
 } from '@/hooks/review/review-grid-shared';
 import { usePageApiSync } from '@/hooks/use-page-api-sync';
 import type { ReviewPeriodInsightsResult } from '@/lib/ai-api-client';
@@ -25,16 +26,11 @@ import {
 } from '@/lib/review/review-ai-sections';
 import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import { buildReviewPeriodInsightPeriods } from '@/lib/review/review-period-insights';
-import {
-  loadReviewPeriodFacts,
-  type ReviewDayFacts,
-} from '@/lib/review/review-day-facts';
+import { type ReviewDayFacts } from '@/lib/review/review-day-facts';
 import { periodInsightsReview } from '@/lib/zhipu-image-parse';
 import {
   collectColumnIds,
-  hasAnyFilledField,
   migrateMonthlyLegacyFields,
-  parseDailyReviewBody,
   parseDailyReviewJournal,
   serializeReviewBody,
   type ReviewFieldValues,
@@ -42,12 +38,10 @@ import {
 } from '@/lib/repositories/insights/review-journal-body';
 import {
   getMonthlyReviewJournalByMonth,
-  listMonthlyReviewsBetween,
   upsertMonthlyReviewJournal,
 } from '@/lib/repositories/insights/monthly-review-journal';
-import { listDailyReviewsBetween } from '@/lib/repositories/insights/daily-review-journal';
 import { listWeeklyReviewsBetween } from '@/lib/repositories/insights/weekly-review-journal';
-import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
+import { toast, toUserMessage } from '@/lib/app-feedback';
 import {
   ensureBuiltinCascadeReviewModules,
   listReviewTemplate,
@@ -56,45 +50,28 @@ import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review
 import {
   fetchReviewCatalog,
   fetchReviewJournal,
+  fetchReviewPeriodFacts,
+  isReviewHomeCatalogReady,
   shouldFetchReviewFromApi,
 } from '@/lib/review-page-api';
-import {
-  buildMonthlyHeatRows,
-  clockLabel,
-  dailyFillLevel,
-  daysInMonth,
-  parseYmdParts,
-  type MonthlyHeatCell,
-} from '@/hooks/review/monthly-review-grid-helpers';
+import { clockLabel, daysInMonth } from '@/hooks/review/monthly-review-grid-helpers';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-export type MonthlyHeatDaySummary = {
-  ymd: string;
-  day: number;
-  level: number;
-  preview: string;
-};
-
 export type MonthlyReviewGridModel = {
   loading: boolean;
+  /** 仅首屏未就绪时 true；已出过刊文后不再全屏骨架 */
+  showSkeleton: boolean;
   saving: boolean;
   canEdit: boolean;
   canGoNext: boolean;
   isCurrentMonth: boolean;
   monthStartYmd: string;
   monthLabel: string;
-  monthNumber: number;
   totalDays: number;
   fields: ReviewFieldValues;
   monthlyTemplate: ReviewDimensionTemplate[];
   facts: ReviewDayFacts | null;
-  heatCells: MonthlyHeatCell[][];
-  heatDayByYmd: Record<string, MonthlyHeatDaySummary>;
-  reviewedDays: number;
-  completionRate: number;
-  monthStreak: number;
-  badgeText: string;
   weeklyLinkedCount: number;
   emptyDimensionIds: string[];
   importingRollup: boolean;
@@ -111,7 +88,6 @@ export type MonthlyReviewGridModel = {
   goCurrentMonth: () => void;
   goNextMonth: () => void;
   openDimension: (dimensionId: string) => void;
-  openDay: (ymd: string) => void;
   openTemplateSettings: () => void;
   importEmptyFromWeekly: () => Promise<void>;
   runAi: () => Promise<void>;
@@ -125,10 +101,19 @@ export function useMonthlyReviewGrid({
   pageApiKey,
   onRegisterReload,
   onMonthLabelChange,
+  embedded = false,
+  skipMountReload = false,
+  active = true,
 }: {
   pageApiKey: string;
-  onRegisterReload?: (reload: () => Promise<void>) => void;
+  onRegisterReload?: (reload: ReviewGridReloadFn) => void;
   onMonthLabelChange?: (label: string) => void;
+  /** Hub 内嵌：聚焦静默 skipNetwork */
+  embedded?: boolean;
+  /** Hub 内嵌：跳过挂载自动 reload */
+  skipMountReload?: boolean;
+  /** Hub 常驻栏是否当前可见 */
+  active?: boolean;
 }): MonthlyReviewGridModel {
   const router = useRouter();
   const { logicalTodayYmd: todayYmd } = usePageDayBoundary('review');
@@ -141,8 +126,6 @@ export function useMonthlyReviewGrid({
   const [meta, setMeta] = useState<ReviewJournalMeta>({});
   const [monthlyTemplate, setMonthlyTemplate] = useState<ReviewDimensionTemplate[]>([]);
   const [facts, setFacts] = useState<ReviewDayFacts | null>(null);
-  const [dailyEntries, setDailyEntries] = useState<Array<{ ymd: string; fields: ReviewFieldValues }>>([]);
-  const [filledMonthKeys, setFilledMonthKeys] = useState<Set<string>>(new Set());
   const [weeklyLinkedCount, setWeeklyLinkedCount] = useState(0);
   const [importingRollup, setImportingRollup] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
@@ -153,14 +136,14 @@ export function useMonthlyReviewGrid({
   const [insightsData, setInsightsData] = useState<ReviewPeriodInsightsResult | null>(null);
 
   const hydratedRef = useRef(false);
+  const readyOnceRef = useRef(false);
+  const loadGenRef = useRef(0);
   const lastPersistedBodyRef = useRef<string | null>(null);
 
   const canEdit = isMonthlyReviewEditable(monthStartYmd, todayYmd);
   const currentMonthStart = monthStartYmdFromYmd(todayYmd);
   const canGoNext = monthStartYmd < currentMonthStart;
   const monthLabel = formatReviewMonthLabel(monthStartYmd);
-  const monthParts = parseYmdParts(monthStartYmd);
-  const monthNumber = monthParts?.m ?? 1;
   const totalDays = daysInMonth(monthStartYmd);
 
   useEffect(() => {
@@ -168,100 +151,123 @@ export function useMonthlyReviewGrid({
   }, [monthLabel, onMonthLabelChange]);
 
   const reload = useCallback(
-    async (opts?: { silent?: boolean }) => {
-      const silent = opts?.silent === true;
+    async (opts?: { silent?: boolean; skipNetwork?: boolean }) => {
+      const silent = opts?.silent === true || readyOnceRef.current;
+      const skipNetwork = opts?.skipNetwork === true;
+      const gen = ++loadGenRef.current;
       hydratedRef.current = false;
       if (!silent) setLoading(true);
-      try {
-        await wrapLoad(async () => {
-          await ensureBuiltinCascadeReviewModules();
-          const monthEnd = monthEndYmdFromMonthStart(monthStartYmd);
-          const historyStart = shiftMonthStartYmd(monthStartYmd, -11);
-          if (shouldFetchReviewFromApi()) {
-            await Promise.all([
-              fetchReviewCatalog({ scope: 'monthly' }),
-              fetchReviewCatalog({ scope: 'weekly' }),
-              fetchReviewJournal({ scope: 'monthly', start: historyStart, end: monthEnd }),
-              fetchReviewJournal({
-                scope: 'weekly',
-                start: monthStartYmd,
-                end: monthEnd,
-              }),
-              fetchReviewJournal({
-                scope: 'daily',
-                start: monthStartYmd,
-                end: monthEnd,
-              }),
-            ]);
+
+      const runBody = async () => {
+        await ensureBuiltinCascadeReviewModules();
+        const monthEnd = monthEndYmdFromMonthStart(monthStartYmd);
+        // home 已 reconcile catalog → 禁止再打；否则最多一次 all
+        if (!skipNetwork && !isReviewHomeCatalogReady() && shouldFetchReviewFromApi()) {
+          const localTpl = await listReviewTemplate('monthly');
+          if (localTpl.length === 0) {
+            await fetchReviewCatalog({ scope: 'all' });
           }
-          const [tpl, row, dailyTpl, dailyRows, monthlyRows, weeklyRows, periodFacts] = await Promise.all([
-            listReviewTemplate('monthly'),
-            getMonthlyReviewJournalByMonth(monthStartYmd),
-            listReviewTemplate('daily'),
-            listDailyReviewsBetween(monthStartYmd, monthEnd),
-            listMonthlyReviewsBetween(historyStart, monthEnd),
-            listWeeklyReviewsBetween(monthStartYmd, monthEnd),
-            loadReviewPeriodFacts(monthStartYmd, monthEnd).catch(() => null),
+        }
+        // skipNetwork：只读本地（Hub 已 home）；否则缺刊才打 monthly+weekly
+        if (!skipNetwork && shouldFetchReviewFromApi()) {
+          await Promise.all([
+            fetchReviewJournal({ scope: 'monthly', start: monthStartYmd, end: monthEnd }),
+            fetchReviewJournal({
+              scope: 'weekly',
+              start: monthStartYmd,
+              end: monthEnd,
+            }),
           ]);
-          setMonthlyTemplate(tpl);
-          setFacts(periodFacts);
-          const colIds = collectColumnIds(tpl);
-          const journal = parseDailyReviewJournal(row?.body ?? null, colIds);
-          const migrated = migrateMonthlyLegacyFields(journal.fields, row?.body);
-          const fieldsWithRollup = await rollupMonthlyFieldsFromWeeklyJournals(migrated, monthStartYmd);
-          setFields(fieldsWithRollup);
-          setMeta(journal.meta);
-          lastPersistedBodyRef.current = serializeReviewBody(migrated, journal.meta);
+        }
+        if (gen !== loadGenRef.current) return;
 
-          const dailyColIds = collectColumnIds(dailyTpl);
-          setDailyEntries(
-            dailyRows.map(dailyRow => ({
-              ymd: dailyRow.record_date_ymd,
-              fields: parseDailyReviewBody(dailyRow.body ?? '', dailyColIds),
-            })),
-          );
+        const [tpl, row, weeklyRows] = await Promise.all([
+          listReviewTemplate('monthly'),
+          getMonthlyReviewJournalByMonth(monthStartYmd),
+          listWeeklyReviewsBetween(monthStartYmd, monthEnd),
+        ]);
+        if (gen !== loadGenRef.current) return;
 
-          const linkedWeeks = weeklyRows.filter(weeklyRow => {
-            const bodyBits = [
-              weeklyRow.section_summary,
-              weeklyRow.section_plans,
-              weeklyRow.section_reflect,
-              weeklyRow.section_learnings,
-              weeklyRow.section_next_week,
-              weeklyRow.extra_data,
-            ];
-            return bodyBits.some(bit => (bit ?? '').trim().length > 0);
-          }).length;
-          setWeeklyLinkedCount(linkedWeeks);
+        setMonthlyTemplate(tpl);
+        const colIds = collectColumnIds(tpl);
+        const journal = parseDailyReviewJournal(row?.body ?? null, colIds);
+        const migrated = migrateMonthlyLegacyFields(journal.fields, row?.body);
+        // 刊文先出屏：文本 rollup，facts 后台补
+        setFields(await rollupMonthlyFieldsFromWeeklyJournals(migrated, monthStartYmd, { facts: null }));
+        setMeta(journal.meta);
+        lastPersistedBodyRef.current = serializeReviewBody(migrated, journal.meta);
 
-          const filledMonths = new Set<string>();
-          for (const monthlyRow of monthlyRows) {
-            const monthFields = parseDailyReviewBody(monthlyRow.body ?? '', colIds);
-            if (hasAnyFilledField(monthFields)) {
-              filledMonths.add(monthStartYmdFromYmd(monthlyRow.month_start_ymd));
-            }
-          }
-          if (hasAnyFilledField(fieldsWithRollup)) filledMonths.add(monthStartYmd);
-          setFilledMonthKeys(filledMonths);
-        });
+        const linkedWeeks = weeklyRows.filter(weeklyRow => {
+          const bodyBits = [
+            weeklyRow.section_summary,
+            weeklyRow.section_plans,
+            weeklyRow.section_reflect,
+            weeklyRow.section_learnings,
+            weeklyRow.section_next_week,
+            weeklyRow.extra_data,
+          ];
+          return bodyBits.some(bit => (bit ?? '').trim().length > 0);
+        }).length;
+        setWeeklyLinkedCount(linkedWeeks);
+
+        setLoading(false);
+        hydratedRef.current = true;
+        readyOnceRef.current = true;
+
+        // period-facts 后台补，不挡住 Hub notifyAll
+        void fetchReviewPeriodFacts({
+          start: monthStartYmd,
+          end: monthEnd,
+          scope: 'monthly',
+        })
+          .then(async periodFacts => {
+            if (gen !== loadGenRef.current) return;
+            setFacts(periodFacts);
+            setFields(
+              await rollupMonthlyFieldsFromWeeklyJournals(migrated, monthStartYmd, {
+                facts: periodFacts,
+              }),
+            );
+          })
+          .catch(() => {
+            if (gen !== loadGenRef.current) return;
+            setFacts(null);
+          });
+      };
+
+      try {
+        if (skipNetwork) {
+          await runBody();
+        } else {
+          await wrapLoad(runBody);
+        }
       } catch {
+        if (gen !== loadGenRef.current) return;
         setFields({});
         setMeta({});
         setMonthlyTemplate([]);
         setFacts(null);
-        setDailyEntries([]);
-        setFilledMonthKeys(new Set());
         setWeeklyLinkedCount(0);
         lastPersistedBodyRef.current = null;
       } finally {
+        if (gen !== loadGenRef.current) return;
         setLoading(false);
         hydratedRef.current = true;
+        readyOnceRef.current = true;
       }
     },
     [monthStartYmd, wrapLoad],
   );
 
-  useReviewGridLoadLifecycle({ reload, onRegisterReload });
+  const getInitialSilent = useCallback(() => readyOnceRef.current, []);
+  useReviewGridLoadLifecycle({
+    reload,
+    onRegisterReload,
+    getInitialSilent,
+    skipMountReload: skipMountReload || embedded,
+    embedded,
+    active,
+  });
 
   const persist = useCallback(async () => {
     if (!canEdit) return;
@@ -292,13 +298,6 @@ export function useMonthlyReviewGrid({
       router.push(`/monthly-review/${monthStartYmd}/${dimensionId}` as never);
     },
     [monthStartYmd, router],
-  );
-
-  const openDay = useCallback(
-    (ymd: string) => {
-      router.push({ pathname: '/daily-review/[ymd]', params: { ymd } });
-    },
-    [router],
   );
 
   const importEmptyFromWeekly = useCallback(async () => {
@@ -340,12 +339,12 @@ export function useMonthlyReviewGrid({
 
   const runAi = useCallback(async () => {
     if (!canEdit) {
-      Alert.alert('暂不可用', '未来月份仅可查看，不可生成 AI 分析。');
+      toast.info('未来月份仅可查看，不可生成 AI 分析。');
       return;
     }
     const gate = reviewCanRunAiAnalysis({ scope: 'monthly', template: monthlyTemplate, fields });
     if (!gate.ok) {
-      Alert.alert('暂不可用', gate.reason);
+      toast.info(gate.reason);
       return;
     }
     setAiBusy(true);
@@ -423,29 +422,6 @@ export function useMonthlyReviewGrid({
     [router],
   );
 
-  const heatCells = useMemo(
-    () => buildMonthlyHeatRows(dailyEntries, monthStartYmd, todayYmd, totalDays),
-    [dailyEntries, monthStartYmd, todayYmd, totalDays],
-  );
-
-  const heatDayByYmd = useMemo(() => {
-    const map: Record<string, MonthlyHeatDaySummary> = {};
-    for (const entry of dailyEntries) {
-      const level = dailyFillLevel(entry.fields);
-      const lines = Object.values(entry.fields)
-        .map(v => reviewContentToPlainDisplay(v ?? '').replace(/\s+/g, ' ').trim())
-        .filter(Boolean);
-      const day = Number(entry.ymd.slice(8, 10));
-      map[entry.ymd] = {
-        ymd: entry.ymd,
-        day,
-        level,
-        preview: lines.slice(0, 2).join(' · ') || (level > 0 ? '已有记录' : '未记录'),
-      };
-    }
-    return map;
-  }, [dailyEntries]);
-
   const emptyDimensionIds = useMemo(
     () =>
       monthlyTemplate
@@ -459,70 +435,23 @@ export function useMonthlyReviewGrid({
     [fields, monthlyTemplate],
   );
 
-  const reviewedDays = useMemo(
-    () => dailyEntries.reduce((count, entry) => count + (dailyFillLevel(entry.fields) > 0 ? 1 : 0), 0),
-    [dailyEntries],
-  );
-
-  const completionRate = useMemo(() => {
-    const parts = parseYmdParts(todayYmd);
-    const startParts = parseYmdParts(monthStartYmd);
-    if (!parts || !startParts) return 0;
-    const isCurrent = parts.y === startParts.y && parts.m === startParts.m;
-    const isFuture = monthStartYmd > currentMonthStart;
-    if (isFuture) return 0;
-    const denominator = isCurrent ? parts.d : totalDays;
-    if (denominator <= 0) return 0;
-    return Math.min(100, Math.round((reviewedDays / denominator) * 100));
-  }, [todayYmd, monthStartYmd, currentMonthStart, totalDays, reviewedDays]);
-
-  const monthStreak = useMemo(() => {
-    let cursor = filledMonthKeys.has(monthStartYmd)
-      ? monthStartYmd
-      : shiftMonthStartYmd(monthStartYmd, -1);
-    let streak = 0;
-    for (let i = 0; i < 24; i++) {
-      if (!filledMonthKeys.has(cursor)) break;
-      streak += 1;
-      cursor = shiftMonthStartYmd(cursor, -1);
-    }
-    return streak;
-  }, [filledMonthKeys, monthStartYmd]);
-
-  const badgeText =
-    completionRate >= 80
-      ? '稳步生长'
-      : completionRate >= 50
-        ? '渐入佳境'
-        : reviewedDays > 0
-          ? '正在积累'
-          : weeklyLinkedCount > 0
-            ? '可从周刊起步'
-            : '新折页 · 慢慢写';
-
   const aiText = (meta.ai_analysis ?? '').trim();
   const aiPreview = reviewAiPreviewTitle(aiText);
   const aiReadable = aiText ? formatReviewAiPayloadForCopy(parseReviewAiPayload(aiText)) : '';
 
   return {
     loading,
+    showSkeleton: loading && !readyOnceRef.current,
     saving,
     canEdit,
     canGoNext,
     isCurrentMonth: monthStartYmd === currentMonthStart,
     monthStartYmd,
     monthLabel,
-    monthNumber,
     totalDays,
     fields,
     monthlyTemplate,
     facts,
-    heatCells,
-    heatDayByYmd,
-    reviewedDays,
-    completionRate,
-    monthStreak,
-    badgeText,
     weeklyLinkedCount,
     emptyDimensionIds,
     importingRollup,
@@ -539,7 +468,6 @@ export function useMonthlyReviewGrid({
     goCurrentMonth,
     goNextMonth,
     openDimension,
-    openDay,
     openTemplateSettings,
     importEmptyFromWeekly,
     runAi,

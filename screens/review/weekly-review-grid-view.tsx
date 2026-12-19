@@ -33,7 +33,8 @@ export type WeeklyReviewGridViewProps = WeeklyReviewGridModel & {
 };
 
 export function WeeklyReviewGridView({
-  loading,
+  loading: _loading,
+  showSkeleton,
   saving,
   todayYmd,
   canEdit,
@@ -71,7 +72,7 @@ export function WeeklyReviewGridView({
   const { fold } = useFoldTheme();
   const { animate: motionOn } = useFoldMotionGate();
 
-  if (loading) {
+  if (showSkeleton) {
     return <ReviewGridSkeleton />;
   }
 
@@ -100,6 +101,7 @@ export function WeeklyReviewGridView({
               todayYmd={todayYmd}
               dimensions={weeklyTemplate}
               fields={fields}
+              facts={facts}
               onOpenDimension={openDimension}
               onOpenDay={openDay}
               onOpenSettings={openSettings}

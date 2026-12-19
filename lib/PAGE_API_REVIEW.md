@@ -2,7 +2,7 @@
 
 对外入口：
 
-- `@/lib/review-page-api` — 复盘 catalog/home/journal/week-metrics 编排
+- `@/lib/review-page-api` — 复盘 catalog/home/journal/week-metrics/**period-facts** 编排
 - `@/lib/profile-page-api` — 备忘/心愿/菜谱/道路灌库
 
 禁止在 hooks/screens 改深层 import。禁止 UI 文案/组件状态。
@@ -12,15 +12,17 @@
 | 层 | 职责 | 禁止 |
 |---|---|---|
 | `endpoints/review` / `endpoints/profile` | HTTP 路径与 DTO | 灌库、业务规则 |
-| `*-page-api` | REST → upsert → 页 DTO；周指标编排 | import hooks/UI；反向被 repository 依赖 |
+| `*-page-api` | REST → upsert → 页 DTO；周指标 / 区间事实编排 | import hooks/UI；反向被 repository 依赖 |
 | `repositories/insights/*` | 本地 SQLite 读写、纯日期/粗算 | import `*-page-api` |
+| `review-day-facts` | **纯 helper**（类型 / merge / 排版） | 本地 getTasks 全表扫拼事实 |
 | `profile-hub-stats` | **本地聚合**（非 page-api） | 勿当成 REST 编排 |
 
-## 复盘关键修复（3.B.3）
+## 复盘关键修复（3.B.3 / Phase4）
 
 - `fetchWeeklyReviewMetrics` 从 `repositories/insights/weekly-review` **迁入** `review-page-api`
 - insights 仅保留 `computeWeeklyReviewMetricsFromLocal` + 区间纯函数
 - hooks 改接 `@/lib/review-page-api`；repository 不再 import page-api
+- 维度卡事实：`fetchReviewPeriodFacts` / `fetchReviewDayFacts`（`GET /pages/review/period-facts`）；禁止 App 按日 N×全表扫
 
 ## profile 拉数归属
 

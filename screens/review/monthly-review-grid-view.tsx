@@ -1,5 +1,5 @@
 /** 月复盘网格纯展示（1.F.1a）。数据与回调来自 useMonthlyReviewGrid。 */
-import { FoldCountUpText, FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
+import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
 import { FoldCard, FoldDimensionGrid, FoldSectionHeader, useFoldTheme } from '@/components/review/fold-ui';
 import { ReviewPeriodInsightsSheet } from '@/components/review/review-ai-p2-sheets';
 import { ReviewPageContent } from '@/components/review/review-shared-ui';
@@ -7,22 +7,16 @@ import { glassTabBarContentInset } from '@/components/recipe/recipe-glass-tab-ba
 import { ReviewGridSkeleton } from '@/components/skeletons/review';
 import type { MonthlyReviewGridModel } from '@/hooks/review/use-monthly-review-grid';
 import { reportTabBarScroll } from '@/lib/tab-bar-auto-hide';
-import {
-  formatMonthTitle,
-  HEAT_COLS,
-  HEAT_LEGEND_STEPS,
-  heatLevelLabel,
-} from '@/hooks/review/monthly-review-grid-helpers';
+import { formatMonthTitle } from '@/hooks/review/monthly-review-grid-helpers';
 import { styles } from '@/screens/review/monthly-review-grid.styles';
 import { MaterialIcons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   Text,
   View,
-  useWindowDimensions,
   type RefreshControlProps,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,23 +26,17 @@ export type MonthlyReviewGridViewProps = MonthlyReviewGridModel & {
 };
 
 export function MonthlyReviewGridView({
-  loading,
+  loading: _loading,
+  showSkeleton,
   saving,
   canEdit,
   canGoNext,
   isCurrentMonth,
   monthStartYmd,
-  monthNumber,
   totalDays,
   fields,
   monthlyTemplate,
   facts,
-  heatCells,
-  heatDayByYmd,
-  reviewedDays,
-  completionRate,
-  monthStreak,
-  badgeText,
   weeklyLinkedCount,
   emptyDimensionIds,
   importingRollup,
@@ -65,7 +53,6 @@ export function MonthlyReviewGridView({
   goCurrentMonth,
   goNextMonth,
   openDimension,
-  openDay,
   openTemplateSettings,
   importEmptyFromWeekly,
   runAi,
@@ -76,43 +63,13 @@ export function MonthlyReviewGridView({
   refreshControl,
 }: MonthlyReviewGridViewProps) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const { fold, pageBackground, atmosphereActive } = useFoldTheme();
   const { animate: motionOn } = useFoldMotionGate();
   const [aiExpanded, setAiExpanded] = useState(false);
-  const [selectedHeatYmd, setSelectedHeatYmd] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSelectedHeatYmd(null);
-  }, [monthStartYmd]);
-
-  const selectedHeat = useMemo(() => {
-    if (!selectedHeatYmd) return null;
-    const known = heatDayByYmd[selectedHeatYmd];
-    if (known) return known;
-    const day = Number(selectedHeatYmd.slice(8, 10));
-    return {
-      ymd: selectedHeatYmd,
-      day: Number.isFinite(day) ? day : 0,
-      level: 0,
-      preview: '这天还没有日复盘，点此去写',
-    };
-  }, [heatDayByYmd, selectedHeatYmd]);
   /** 氛围开启时透出天气层，分页靠各 FoldCard 米白/玻璃面分割，勿铺整页纸底 */
   const scrollBg = atmosphereActive ? pageBackground : fold.paper;
 
-  /** 设计稿 14 列 + 再缩小一档，避免热力区占满首屏 */
-  const cellGap = 3;
-  const contentMaxWidth = Math.min(width, 460);
-  const fullHeatCell = Math.floor((contentMaxWidth - 32 - 32 - cellGap * (HEAT_COLS - 1)) / HEAT_COLS);
-  const heatCellSize = Math.max(9, Math.min(14, Math.floor(fullHeatCell * 0.92)));
-  const heatLevelColors = [fold.heat0, fold.heat1, fold.heat2, fold.heat3, fold.heat4];
-  const heatLabelDays = useMemo(() => {
-    const marks = [1, 8, 15, 22, totalDays];
-    return [...new Set(marks.filter(d => d >= 1 && d <= totalDays))];
-  }, [totalDays]);
-
-  if (loading) {
+  if (showSkeleton) {
     return <ReviewGridSkeleton />;
   }
 
@@ -189,74 +146,8 @@ export function MonthlyReviewGridView({
           </FoldCard>
         </FoldRiseIn>
 
-        <FoldRiseIn animate={motionOn} index={1} staggerMs={70} duration={420}>
-          <FoldCard style={styles.summaryCard}>
-            <View style={styles.summaryTop}>
-              <Text style={[styles.summaryEyebrow, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
-                MONTH IN REVIEW · {monthNumber} 月的折页
-              </Text>
-              <View
-                style={[
-                  styles.summaryBadge,
-                  { backgroundColor: fold.amber2, borderColor: fold.line },
-                ]}>
-                <MaterialIcons name="auto-awesome" size={11} color={fold.amber} />
-                <Text style={[styles.summaryBadgeText, { color: fold.amber }]} maxFontSizeMultiplier={1.15}>
-                  {badgeText}
-                </Text>
-              </View>
-            </View>
-            {reviewedDays === 0 ? (
-              <Text style={[styles.summaryEmptyHint, { color: fold.muted }]} maxFontSizeMultiplier={1.3}>
-                {weeklyLinkedCount > 0
-                  ? `本月已有 ${weeklyLinkedCount} 篇周复盘可带入 · 热力会随日刊慢慢亮起来`
-                  : '从今天写一笔日刊，或先从周复盘带入素材，不必盯着 0%'}
-              </Text>
-            ) : (
-              <View style={styles.summaryStats}>
-                <View style={styles.summaryStat}>
-                  <FoldCountUpText
-                    value={reviewedDays}
-                    animate={motionOn}
-                    delayMs={160}
-                    textStyle={[styles.summaryValue, { color: fold.pine }]}
-                  />
-                  <Text style={[styles.summaryLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-                    天已复盘
-                  </Text>
-                </View>
-                <View style={[styles.summaryDivider, { backgroundColor: fold.line }]} />
-                <View style={styles.summaryStat}>
-                  <FoldCountUpText
-                    value={monthStreak}
-                    animate={motionOn}
-                    delayMs={240}
-                    textStyle={[styles.summaryValue, { color: fold.pine }]}
-                  />
-                  <Text style={[styles.summaryLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-                    个月连续
-                  </Text>
-                </View>
-                <View style={[styles.summaryDivider, { backgroundColor: fold.line }]} />
-                <View style={styles.summaryStat}>
-                  <FoldCountUpText
-                    value={completionRate}
-                    animate={motionOn}
-                    delayMs={320}
-                    formatter={n => `${Math.round(n)}%`}
-                    textStyle={[styles.summaryValue, { color: fold.pine }]}
-                  />
-                  <Text style={[styles.summaryLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-                    完成率
-                  </Text>
-                </View>
-              </View>
-            )}
-          </FoldCard>
-        </FoldRiseIn>
-
         {!canEdit ? (
-          <FoldRiseIn animate={motionOn} index={2} staggerMs={70} duration={360}>
+          <FoldRiseIn animate={motionOn} index={1} staggerMs={70} duration={360}>
             <FoldCard style={styles.noticeCard}>
               <MaterialIcons name="lock-clock" size={18} color={fold.amber} />
               <Text style={[styles.noticeText, { color: fold.muted }]} maxFontSizeMultiplier={1.3}>
@@ -266,126 +157,7 @@ export function MonthlyReviewGridView({
           </FoldRiseIn>
         ) : null}
 
-        <FoldRiseIn animate={motionOn} index={3} staggerMs={70} duration={420}>
-          <FoldCard style={styles.heatCard}>
-            <View style={styles.heatTop}>
-              <Text style={[styles.cardTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
-                {monthNumber}月记录热力
-              </Text>
-              <Text style={[styles.cardHint, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-                点格子看当日摘要
-              </Text>
-            </View>
-            <View style={styles.heatBody}>
-              <View style={styles.heatGrid}>
-                {heatCells.map((row, rowIndex) => (
-                  <FoldRiseIn
-                    key={`heat-row-${monthStartYmd}-${rowIndex}`}
-                    animate={motionOn}
-                    index={rowIndex}
-                    staggerMs={45}
-                    delayMs={220}
-                    duration={360}
-                    fromY={8}>
-                    <View style={[styles.heatRow, { gap: cellGap }]}>
-                      {row.map(cell => {
-                        const selected = !!cell.ymd && cell.ymd === selectedHeatYmd;
-                        return (
-                          <Pressable
-                            key={cell.key}
-                            disabled={cell.level < 0 || !cell.ymd || cell.future}
-                            onPress={() => {
-                              if (!cell.ymd || cell.future) return;
-                              setSelectedHeatYmd(prev => (prev === cell.ymd ? null : cell.ymd!));
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={
-                              cell.day != null
-                                ? `${monthNumber}月${cell.day}日，${
-                                    cell.future ? '未来日期' : heatLevelLabel(cell.level)
-                                  }`
-                                : undefined
-                            }
-                            style={[
-                              styles.heatCell,
-                              {
-                                width: heatCellSize,
-                                height: heatCellSize,
-                                borderRadius: Math.max(2, Math.round(heatCellSize * 0.22)),
-                                backgroundColor:
-                                  cell.level < 0
-                                    ? 'transparent'
-                                    : cell.future
-                                      ? atmosphereActive
-                                        ? fold.cardSoft
-                                        : fold.paper
-                                      : heatLevelColors[Math.max(0, Math.min(4, cell.level))],
-                                borderWidth: selected || cell.today ? 1.5 : 0,
-                                borderColor: selected ? fold.amber : fold.pine,
-                                opacity: cell.future ? 0.55 : cell.level < 0 ? 0 : 1,
-                              },
-                            ]}
-                          />
-                        );
-                      })}
-                    </View>
-                  </FoldRiseIn>
-                ))}
-              </View>
-              <View
-                style={[
-                  styles.heatLabels,
-                  { width: heatCellSize * HEAT_COLS + cellGap * (HEAT_COLS - 1) },
-                ]}>
-                {heatLabelDays.map((day, index) => (
-                  <Text key={day} style={[styles.heatLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.1}>
-                    {index === 0 ? `${monthNumber}.${String(day).padStart(2, '0')}` : String(day).padStart(2, '0')}
-                  </Text>
-                ))}
-              </View>
-              <View style={styles.heatLegend}>
-                {HEAT_LEGEND_STEPS.map(step => (
-                  <View key={step.label} style={styles.heatLegendItem}>
-                    <View
-                      style={[
-                        styles.heatLegendSwatch,
-                        { backgroundColor: heatLevelColors[step.level] },
-                      ]}
-                    />
-                    <Text style={[styles.heatLegendText, { color: fold.muted }]} maxFontSizeMultiplier={1.1}>
-                      {step.label}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-              {selectedHeat ? (
-                <Pressable
-                  onPress={() => openDay(selectedHeat.ymd)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${monthNumber}月${selectedHeat.day}日摘要，点击打开日复盘`}
-                  style={({ pressed }) => [
-                    styles.heatPreview,
-                    { borderColor: fold.line, backgroundColor: fold.cardSoft, opacity: pressed ? 0.88 : 1 },
-                  ]}>
-                  <View style={styles.heatPreviewTop}>
-                    <Text style={[styles.heatPreviewTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
-                      {monthNumber}月{selectedHeat.day}日 · {heatLevelLabel(selectedHeat.level)}
-                    </Text>
-                    <MaterialIcons name="chevron-right" size={16} color={fold.muted} />
-                  </View>
-                  <Text
-                    style={[styles.heatPreviewBody, { color: fold.muted }]}
-                    numberOfLines={2}
-                    maxFontSizeMultiplier={1.3}>
-                    {selectedHeat.preview}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          </FoldCard>
-        </FoldRiseIn>
-
-        <FoldRiseIn animate={motionOn} index={4} staggerMs={70} duration={420}>
+        <FoldRiseIn animate={motionOn} index={2} staggerMs={70} duration={420}>
           <View style={styles.dimensionSection}>
             <FoldSectionHeader
               title="月度维度"
@@ -422,7 +194,7 @@ export function MonthlyReviewGridView({
           </View>
         </FoldRiseIn>
         {monthlyTemplate.length === 0 ? (
-          <FoldRiseIn animate={motionOn} index={5} staggerMs={70} duration={420}>
+          <FoldRiseIn animate={motionOn} index={3} staggerMs={70} duration={420}>
             <FoldCard style={styles.emptyCard}>
               <MaterialIcons name="dashboard-customize" size={22} color={fold.muted} />
               <Text style={[styles.emptyTitle, { color: fold.ink }]}>尚未配置月复盘维度</Text>
@@ -452,7 +224,7 @@ export function MonthlyReviewGridView({
           />
         )}
 
-        <FoldRiseIn animate={motionOn} index={6} staggerMs={70} duration={420}>
+        <FoldRiseIn animate={motionOn} index={4} staggerMs={70} duration={420}>
           <View style={[styles.aiCard, { backgroundColor: fold.aiBg, borderColor: fold.aiBorder }]}>
             <View style={styles.aiHead}>
               <View style={[styles.aiOrb, { backgroundColor: fold.pineButton }]}>

@@ -171,3 +171,39 @@ export async function apiGetReviewWeekMetrics(params: {
   });
 }
 
+/**
+ * GET /api/app/pages/review/period-facts
+ * 维度卡区间事实（健康/任务/财务/道路）；只读聚合，禁止 App 再按日全表扫。
+ */
+export type ReviewPeriodFactsScope = 'daily' | 'weekly' | 'monthly';
+
+export type ReviewPeriodFactsPayload = {
+  start: string;
+  end: string;
+  scope: ReviewPeriodFactsScope;
+  facts: Record<string, unknown>;
+  meta?: ReviewPageMeta & { serverTime?: string };
+};
+
+export async function apiGetReviewPeriodFacts(params: {
+  start: string;
+  end: string;
+  scope: ReviewPeriodFactsScope;
+  logicalToday?: string;
+  /** 逗号分隔；周复盘日跳过 */
+  skipYmds?: string;
+  signal?: AbortSignal;
+}): Promise<ReviewPeriodFactsPayload> {
+  const qs = buildQuery({
+    start: params.start,
+    end: params.end,
+    scope: params.scope,
+    logicalToday: params.logicalToday,
+    skipYmds: params.skipYmds,
+  });
+  return apiRequest<ReviewPeriodFactsPayload>(`/api/app/pages/review/period-facts${qs}`, {
+    method: 'GET',
+    signal: params.signal,
+  });
+}
+

@@ -16,11 +16,13 @@ import { Alert, toast, toUserMessage } from '@/lib/app-feedback';
 import { buildReviewDraftFactsText } from '@/lib/review/review-ai-context';
 import { generateReviewAiAnalysis, reviewCanRunAiAnalysis } from '@/lib/review/review-ai-analysis';
 import {
-  loadReviewDayFacts,
-  loadReviewPeriodFacts,
   reviewFactsTextForColumn,
   type ReviewDayFacts,
 } from '@/lib/review/review-day-facts';
+import {
+  fetchReviewDayFacts,
+  fetchReviewPeriodFacts,
+} from '@/lib/review-page-api';
 import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import {
   serializeReviewBody,
@@ -134,8 +136,8 @@ export function useReviewDetailAi(opts: {
       if (scope === 'daily') {
         const yesterday = getYesterdayYmd(periodYmd);
         const [today, prev] = await Promise.all([
-          loadReviewDayFacts(periodYmd).catch(() => null),
-          loadReviewDayFacts(yesterday).catch(() => null),
+          fetchReviewDayFacts(periodYmd).catch(() => null),
+          fetchReviewDayFacts(yesterday).catch(() => null),
         ]);
         if (cancelled) return;
         setPeriodFacts(today);
@@ -146,14 +148,21 @@ export function useReviewDetailAi(opts: {
       try {
         if (scope === 'weekly') {
           const endYmd = addDaysToYmd(periodYmd, 6);
-          const facts = await loadReviewPeriodFacts(periodYmd, endYmd, {
+          const facts = await fetchReviewPeriodFacts({
+            start: periodYmd,
+            end: endYmd,
+            scope: 'weekly',
             skipYmds: new Set([endYmd]),
           });
           if (!cancelled) setPeriodFacts(facts);
           return;
         }
         const monthEnd = monthEndYmdFromMonthStart(periodYmd);
-        const facts = await loadReviewPeriodFacts(periodYmd, monthEnd);
+        const facts = await fetchReviewPeriodFacts({
+          start: periodYmd,
+          end: monthEnd,
+          scope: 'monthly',
+        });
         if (!cancelled) setPeriodFacts(facts);
       } catch {
         if (!cancelled) setPeriodFacts(null);

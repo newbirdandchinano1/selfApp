@@ -19,6 +19,7 @@ import {
   useReviewAiSheet,
   useReviewGridAutosave,
   useReviewGridLoadLifecycle,
+  type ReviewGridReloadFn,
 } from '@/hooks/review/review-grid-shared';
 import { usePageApiSync } from '@/hooks/use-page-api-sync';
 import {
@@ -37,11 +38,15 @@ import { outlineReview } from '@/lib/zhipu-image-parse';
 import {
   builtinDailyReviewFieldPatch,
   formatReviewDayFactsInsertText,
-  loadReviewDayFacts,
   type ReviewDayFacts,
 } from '@/lib/review/review-day-facts';
 import { reviewCanRunAiAnalysis } from '@/lib/review/review-ai-analysis';
-import { fetchReviewJournal, shouldFetchReviewFromApi } from '@/lib/review-page-api';
+import {
+  fetchReviewDaily,
+  fetchReviewDayFacts,
+  isYmdInReviewHomeDailyWindow,
+  shouldFetchReviewFromApi,
+} from '@/lib/review-page-api';
 import {
   collectColumnIds,
   emptyFieldValues,
@@ -130,13 +135,22 @@ export function useDailyReviewGrid({
   onRegisterReload,
   onSwitchToWeekly,
   focusEmpty = false,
+  embedded = false,
+  skipMountReload = false,
+  active = true,
 }: {
   ymd: string;
   onYmdChange?: (ymd: string) => void;
   pageApiKey: string;
-  onRegisterReload?: (reload: () => Promise<void>) => void;
+  onRegisterReload?: (reload: ReviewGridReloadFn) => void;
   onSwitchToWeekly?: () => void;
   focusEmpty?: boolean;
+  /** Hub 内嵌：聚焦静默 skipNetwork */
+  embedded?: boolean;
+  /** Hub 内嵌：跳过挂载自动 reload */
+  skipMountReload?: boolean;
+  /** Hub 常驻栏是否当前可见 */
+  active?: boolean;
 }): DailyReviewGridModel {
   const router = useRouter();
   const { logicalTodayYmd: todayYmd } = usePageDayBoundary('review');
@@ -198,65 +212,96 @@ export function useDailyReviewGrid({
   );
 
   const reload = useCallback(
-    async (opts?: { silent?: boolean }) => {
+    async (opts?: { silent?: boolean; skipNetwork?: boolean }) => {
       if (!ymd) return;
       // 已首屏成功过则永远静默，避免快切时 hydratedRef 被置 false 又闪骨架
       const silent = opts?.silent === true || readyOnceRef.current;
+      const skipNetwork = opts?.skipNetwork === true;
       const gen = ++loadGenRef.current;
       hydratedRef.current = false;
       if (!silent) setLoading(true);
+
+      const runBody = async () => {
+        await ensureBuiltinDailyReviewModules();
+        // 网格禁止 fetchReviewHome；窗内只读本地，窗外仅扩窗 daily
+        const inHomeWindow = isYmdInReviewHomeDailyWindow(ymd);
+        if (!skipNetwork && !inHomeWindow && shouldFetchReviewFromApi()) {
+          const expandStart = shiftYmd(ymd, -3);
+          const expandEnd = shiftYmd(ymd, 3);
+          await fetchReviewDaily({ start: expandStart, end: expandEnd });
+        }
+        const streakStart = shiftYmd(todayYmd, -45);
+        // 刊文/模板先出屏；day-facts 不挡骨架
+        const [snapshot, dailyRows, reminderSettings, streakRows, dailyTpl] = await Promise.all([
+          loadReviewPeriodSnapshot(todayYmd, { network: 'none' }),
+          listDailyReviewsBetween(ymd, ymd),
+          getDailyReviewReminderSettings(),
+          listDailyReviewsBetween(streakStart, todayYmd),
+          listReviewTemplate('daily'),
+        ]);
+        if (gen !== loadGenRef.current) return;
+        setDailyReminderEnabled(reminderSettings.enabled);
+        let nextLabel: string | null = null;
+        if (reminderSettings.enabled) {
+          const nextFire = await findNextDailyReviewReminderFireAt(
+            reminderSettings.hour,
+            reminderSettings.minute,
+          ).catch(() => null);
+          nextLabel = nextFire
+            ? formatNextReminderShort(nextFire)
+            : formatDailyReviewReminderClock(reminderSettings.hour, reminderSettings.minute);
+        }
+        setDailyReminderTimeLabel(nextLabel);
+        setDailyTemplate(snapshot.dailyTemplate.length ? snapshot.dailyTemplate : dailyTpl);
+        setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
+        setConfiguredDow(snapshot.configuredDow);
+        setPeriodEntries(snapshot.dailyEntries);
+
+        const colIds = collectColumnIds(snapshot.dailyTemplate.length ? snapshot.dailyTemplate : dailyTpl);
+        const byYmd = new Map(
+          streakRows.map(r => [r.record_date_ymd, parseDailyReviewBody(r.body ?? '', colIds)]),
+        );
+        const streakList: DailyEntry[] = [];
+        for (let i = 0; i <= 45; i++) {
+          const d = shiftYmd(streakStart, i);
+          streakList.push({ ymd: d, label: d, fields: byYmd.get(d) ?? emptyFieldValues(colIds) });
+        }
+        setStreakEntries(streakList);
+
+        const entry = snapshot.dailyEntries.find(e => e.ymd === ymd);
+        const journal = parseDailyReviewJournal(dailyRows[0]?.body ?? null, colIds);
+        setFields(journal.fields);
+        setMeta(journal.meta);
+        setEntryLabel(entry?.label ?? formatReviewHeaderDate(ymd));
+        setSavedAt(formatClockFromDatetime(dailyRows[0]?.updated_at ?? null));
+
+        setLoading(false);
+        hydratedRef.current = true;
+        readyOnceRef.current = true;
+
+        // facts 后台补，不挡住 Hub notifyAll / 骨架结束
+        if (ymd <= todayYmd) {
+          void fetchReviewDayFacts(ymd)
+            .then(dayFacts => {
+              if (gen !== loadGenRef.current) return;
+              setFacts(dayFacts);
+            })
+            .catch(() => {
+              if (gen !== loadGenRef.current) return;
+              setFacts(null);
+            });
+        } else {
+          setFacts(null);
+        }
+      };
+
       try {
-        await wrapLoad(async () => {
-          await ensureBuiltinDailyReviewModules();
-          if (shouldFetchReviewFromApi()) {
-            await fetchReviewJournal({ scope: 'daily', start: ymd, end: ymd });
-          }
-          const streakStart = shiftYmd(todayYmd, -45);
-          const [snapshot, dailyRows, reminderSettings, dayFacts, streakRows, dailyTpl] = await Promise.all([
-            loadReviewPeriodSnapshot(todayYmd),
-            listDailyReviewsBetween(ymd, ymd),
-            getDailyReviewReminderSettings(),
-            ymd <= todayYmd ? loadReviewDayFacts(ymd) : Promise.resolve(null),
-            listDailyReviewsBetween(streakStart, todayYmd),
-            listReviewTemplate('daily'),
-          ]);
-          if (gen !== loadGenRef.current) return;
-          setDailyReminderEnabled(reminderSettings.enabled);
-          let nextLabel: string | null = null;
-          if (reminderSettings.enabled) {
-            const nextFire = await findNextDailyReviewReminderFireAt(
-              reminderSettings.hour,
-              reminderSettings.minute,
-            ).catch(() => null);
-            nextLabel = nextFire
-              ? formatNextReminderShort(nextFire)
-              : formatDailyReviewReminderClock(reminderSettings.hour, reminderSettings.minute);
-          }
-          setDailyReminderTimeLabel(nextLabel);
-          setDailyTemplate(snapshot.dailyTemplate.length ? snapshot.dailyTemplate : dailyTpl);
-          setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
-          setConfiguredDow(snapshot.configuredDow);
-          setPeriodEntries(snapshot.dailyEntries);
-          setFacts(dayFacts);
-
-          const colIds = collectColumnIds(snapshot.dailyTemplate.length ? snapshot.dailyTemplate : dailyTpl);
-          const byYmd = new Map(
-            streakRows.map(r => [r.record_date_ymd, parseDailyReviewBody(r.body ?? '', colIds)]),
-          );
-          const streakList: DailyEntry[] = [];
-          for (let i = 0; i <= 45; i++) {
-            const d = shiftYmd(streakStart, i);
-            streakList.push({ ymd: d, label: d, fields: byYmd.get(d) ?? emptyFieldValues(colIds) });
-          }
-          setStreakEntries(streakList);
-
-          const entry = snapshot.dailyEntries.find(e => e.ymd === ymd);
-          const journal = parseDailyReviewJournal(dailyRows[0]?.body ?? null, colIds);
-          setFields(journal.fields);
-          setMeta(journal.meta);
-          setEntryLabel(entry?.label ?? formatReviewHeaderDate(ymd));
-          setSavedAt(formatClockFromDatetime(dailyRows[0]?.updated_at ?? null));
-        });
+        // skipNetwork：不再开会打 home 的 wrapLoad（Hub 已编排）
+        if (skipNetwork) {
+          await runBody();
+        } else {
+          await wrapLoad(runBody);
+        }
       } catch {
         if (gen !== loadGenRef.current) return;
         setFields({});
@@ -273,7 +318,14 @@ export function useDailyReviewGrid({
   );
 
   const getInitialSilent = useCallback(() => readyOnceRef.current, []);
-  useReviewGridLoadLifecycle({ reload, onRegisterReload, getInitialSilent });
+  useReviewGridLoadLifecycle({
+    reload,
+    onRegisterReload,
+    getInitialSilent,
+    skipMountReload: skipMountReload || embedded,
+    embedded,
+    active,
+  });
 
   useEffect(() => {
     focusEmptyDoneRef.current = false;
@@ -380,7 +432,7 @@ export function useDailyReviewGrid({
     setOutlineBusy(true);
     setOutlineError(null);
     try {
-      const dayFacts = facts ?? (await loadReviewDayFacts(ymd).catch(() => null));
+      const dayFacts = facts ?? (await fetchReviewDayFacts(ymd).catch(() => null));
       const factsText = dayFacts ? formatReviewDayFactsInsertText(dayFacts, 'daily') : '';
       const metricsText = dayFacts ? formatReviewFactsMetricsText(dayFacts, '当日系统事实') : '';
       const defectHint = await loadPreviousOpenDefectHint(ymd);

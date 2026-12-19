@@ -3,8 +3,10 @@ import { ReviewActionFeedStrip, isReviewActionFeedDimension } from '@/components
 import { ReviewAiAnalysisPanel } from '@/components/review/review-ai-analysis-panel';
 import { ReviewRewriteSheet } from '@/components/review/review-ai-p1-sheets';
 import { ReviewVoiceDraftSheet } from '@/components/review/review-ai-p2-sheets';
+import { ReviewBuiltinReflectionAddon } from '@/components/review/review-builtin-reflection-addon';
 import { ReviewFactSummaryPane } from '@/components/review/review-fact-summary-pane';
 import { ReviewFieldEditor } from '@/components/review/review-field-editor';
+import { ReviewMyReviewDetailPane } from '@/components/review/review-my-review-detail-pane';
 import { FoldIconButton, FoldPillButton, foldDimensionGlyph, foldFonts, useFoldTheme } from '@/components/review/fold-ui';
 import { ReviewDimensionSkeleton } from '@/components/skeletons/review';
 import { Spacing } from '@/constants/design-tokens';
@@ -16,6 +18,7 @@ import {
   reviewFactModuleActionLabel,
   reviewFactModuleHref,
 } from '@/hooks/review/review-dimension-card-preview';
+import type { ReviewFactBuiltinKey } from '@/hooks/review/review-builtin-observation';
 import {
   emptyReviewFieldModel,
   reviewContentToPlainDisplay,
@@ -25,7 +28,7 @@ import { styles } from '@/screens/review/review-dimension-detail.styles';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -81,6 +84,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
     applyToolbarAction,
     insertTimeIntoColumn,
     insertFactsIntoColumn,
+    appendPlainIntoColumn,
     runAiDraftForColumn,
     openRewriteSheet,
     runRewrite,
@@ -97,10 +101,11 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
   const fields = useMemo(() => fieldModelsToValues(fieldModels), [fieldModels]);
 
   const moduleKey = useMemo(
-    () => resolveReviewBuiltinModuleKey(scope, dimensionId),
-    [scope, dimensionId],
+    () => resolveReviewBuiltinModuleKey(scope, dimensionId, dimension?.title),
+    [scope, dimensionId, dimension?.title],
   );
   const isFactCard = isReviewFactModuleKey(moduleKey);
+  const isMyReview = moduleKey === 'my_review';
   const businessHref = moduleKey ? reviewFactModuleHref(moduleKey) : null;
   const businessLabel = moduleKey ? reviewFactModuleActionLabel(moduleKey) : null;
 
@@ -119,54 +124,39 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
     return '';
   }, [periodFacts, moduleKey, dimension, factsTextByColumn]);
 
+  const factComposeColumn = isFactCard ? dimension?.columns[0] ?? null : null;
+  const factComposeColumnId = factComposeColumn?.id ?? '';
+
   const activeColumn = dimension?.columns.find(c => c.id === activeColumnId) ?? dimension?.columns[0] ?? null;
   const activeEditorState = activeColumnId ? editorStateByColumn[activeColumnId] ?? DEFAULT_EDITOR_STATE : DEFAULT_EDITOR_STATE;
   const activeFieldModel = activeColumnId ? fieldModels[activeColumnId] ?? emptyReviewFieldModel() : emptyReviewFieldModel();
   const activeTextBlock = activeFieldModel.blocks[activeEditorState.blockIndex];
   const activeTextModel = activeTextBlock?.kind === 'text' ? activeTextBlock.model : null;
 
-  const roadEditor =
-    moduleKey === 'life_road' && dimension
-      ? (
-          <View style={styles.fieldList}>
-            {dimension.columns.map((col, index) => {
-              const colModel = fieldModels[col.id] ?? emptyReviewFieldModel();
-              const editorState = editorStateByColumn[col.id] ?? DEFAULT_EDITOR_STATE;
-              return (
-                <View
-                  key={col.id}
-                  style={[styles.fieldCard, { backgroundColor: fold.card, borderColor: fold.line }]}>
-                  <View style={styles.fieldHead}>
-                    <View style={[styles.fieldIndex, { backgroundColor: fold.paper2 }]}>
-                      <Text style={[styles.fieldIndexText, { color: fold.muted }]}>
-                        {String(index + 1).padStart(2, '0')}
-                      </Text>
-                    </View>
-                    <Text style={[styles.fieldTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
-                      补充一句今日道路
-                    </Text>
-                  </View>
-                  <ReviewFieldEditor
-                    model={colModel}
-                    onChange={nextModel => commitFieldModel(col.id, nextModel)}
-                    editorState={editorState}
-                    onEditorStateChange={state => onEditorStateChange(col.id, state)}
-                    controlledSelection={controlledSelectionByColumn[col.id]}
-                    onClearControlledSelection={() => onClearControlledSelection(col.id)}
-                    placeholder={col.placeholder || '没有自动推进时，写一句道路进展…'}
-                    editable={canEdit}
-                    textColor={fold.ink2}
-                    placeholderColor={fold.faint}
-                    caretColor={fold.pine}
-                    backgroundColor="transparent"
-                    containerStyle={styles.editor}
-                  />
-                </View>
-              );
-            })}
-          </View>
-        )
-      : null;
+  const useObservationAsDraft = useCallback(
+    (observation: string) => {
+      if (!factComposeColumnId || !canEdit) return;
+      setActiveColumnId(factComposeColumnId);
+      const existing = reviewContentToPlainDisplay(fields[factComposeColumnId] ?? '').trim();
+      const chunk = `AI 复盘参考：\n${observation.trim()}`;
+      appendPlainIntoColumn(factComposeColumnId, chunk, existing ? 'append' : 'replace');
+      toast.success(existing ? '已追加为复盘草稿' : '已填入复盘草稿');
+    },
+    [appendPlainIntoColumn, canEdit, factComposeColumnId, fields, setActiveColumnId],
+  );
+
+  const onFactComposeToolbar = useCallback(
+    (kind: 'font' | 'todo' | 'heading') => {
+      if (!factComposeColumnId || !canEdit) return;
+      setActiveColumnId(factComposeColumnId);
+      if (kind === 'heading') {
+        appendPlainIntoColumn(factComposeColumnId, '【小标题】', 'append');
+        return;
+      }
+      void applyToolbarAction(kind);
+    },
+    [appendPlainIntoColumn, applyToolbarAction, canEdit, factComposeColumnId, setActiveColumnId],
+  );
 
   if (invalidParams) {
     return (
@@ -273,9 +263,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 styles.scroll,
                 {
                   paddingBottom:
-                    Spacing['6xl'] +
-                    (isFactCard && moduleKey !== 'life_road' ? 48 : 132) +
-                    Math.max(insets.bottom, Spacing.lg),
+                    Spacing['6xl'] + 48 + Math.max(insets.bottom, Spacing.lg),
                 },
               ]}>
               {!isFactCard ? (
@@ -304,7 +292,6 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                   scope={scope}
                   facts={periodFacts}
                   handwritten={handwrittenRoad}
-                  roadEditor={moduleKey === 'life_road' ? roadEditor : undefined}
                   onCopySummary={
                     summaryClipboardText
                       ? () => {
@@ -317,12 +304,27 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 />
               ) : null}
 
+              {isMyReview ? (
+                <ReviewMyReviewDetailPane
+                  scope={scope}
+                  facts={periodFacts}
+                  fields={fields}
+                  template={template}
+                />
+              ) : null}
+
               {!isFactCard && dimension ? (
                 <View style={styles.fieldList}>
                   {dimension.columns.map((col, index) => {
                     const colModel = fieldModels[col.id] ?? emptyReviewFieldModel();
                     const active = activeColumnId === col.id;
                     const editorState = editorStateByColumn[col.id] ?? DEFAULT_EDITOR_STATE;
+                    const myReviewFieldTitle =
+                      scope === 'weekly'
+                        ? '本周整体结论'
+                        : scope === 'monthly'
+                          ? '月度总结与下月计划'
+                          : '我的今日复盘';
                     return (
                       <View
                         key={col.id}
@@ -337,7 +339,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                             </Text>
                           </View>
                           <Text style={[styles.fieldTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
-                            {col.title}
+                            {isMyReview ? myReviewFieldTitle : col.title}
                           </Text>
                           <View style={styles.fieldTools}>
                             {canEdit && factsTextByColumn[col.id] ? (
@@ -395,7 +397,15 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                           onEditorStateChange={state => onEditorStateChange(col.id, state)}
                           controlledSelection={controlledSelectionByColumn[col.id]}
                           onClearControlledSelection={() => onClearControlledSelection(col.id)}
-                          placeholder={col.placeholder || '写收获、卡点、下一步…'}
+                          placeholder={
+                            isMyReview
+                              ? scope === 'weekly'
+                                ? '本周整体状态……最值得肯定的进展……下周的重点与取舍……'
+                                : scope === 'monthly'
+                                  ? '本月关键词……本月最重要的成果……需要停止或调整的事……下个月的主线……'
+                                  : '今天最重要的事是……我遇到的阻碍是……明天我准备……'
+                              : col.placeholder || '写收获、卡点、下一步…'
+                          }
                           editable={canEdit}
                           textColor={fold.ink2}
                           placeholderColor={fold.faint}
@@ -460,6 +470,27 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 </View>
               ) : null}
 
+              {isFactCard && moduleKey && factComposeColumnId ? (
+                <ReviewBuiltinReflectionAddon
+                  moduleKey={moduleKey as ReviewFactBuiltinKey}
+                  scope={scope}
+                  facts={periodFacts}
+                  canEdit={canEdit}
+                  saving={saving}
+                  savedFlash={savedFlash}
+                  fieldModel={fieldModels[factComposeColumnId] ?? emptyReviewFieldModel()}
+                  editorState={editorStateByColumn[factComposeColumnId] ?? DEFAULT_EDITOR_STATE}
+                  controlledSelection={controlledSelectionByColumn[factComposeColumnId]}
+                  draftBusy={draftBusyColumnId === factComposeColumnId}
+                  onChange={nextModel => commitFieldModel(factComposeColumnId, nextModel)}
+                  onEditorStateChange={state => onEditorStateChange(factComposeColumnId, state)}
+                  onClearControlledSelection={() => onClearControlledSelection(factComposeColumnId)}
+                  onUseAsDraft={useObservationAsDraft}
+                  onSave={() => void persist({ force: true })}
+                  onToolbar={onFactComposeToolbar}
+                />
+              ) : null}
+
               {!isFactCard ? (
                 <View style={styles.hintRow}>
                   <MaterialIcons name="image" size={10} color={fold.faint} />
@@ -482,7 +513,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
               ) : null}
             </ScrollView>
 
-            {!isFactCard || moduleKey === 'life_road' ? (
+            {!isFactCard ? (
               <View style={styles.toolbarArea}>
                 <View
                   style={[

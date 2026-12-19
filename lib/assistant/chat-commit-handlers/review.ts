@@ -425,12 +425,12 @@ export async function commitReviewFillEmpty(
   } = await import('@/lib/repositories/insights/review-journal-body');
   const {
     builtinReviewFactsFieldPatch,
-    loadReviewDayFacts,
     reviewDayFactsIsEmpty,
   } = await import('@/lib/review/review-day-facts');
+  const { fetchReviewDayFacts } = await import('@/lib/review/review-page-api');
 
   if (scope === 'daily') {
-    const facts = await loadReviewDayFacts(period);
+    const facts = await fetchReviewDayFacts(period);
     if (reviewDayFactsIsEmpty(facts)) {
       return ok(period, '今天没有可写入的健康、任务或财务数据');
     }

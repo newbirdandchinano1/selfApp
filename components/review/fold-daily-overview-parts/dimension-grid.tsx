@@ -1,5 +1,10 @@
 import { FoldCard, FoldTag, useFoldTheme } from '@/components/review/fold-ui';
+import { ReviewFinanceOverview } from '@/components/review/review-finance-overview';
 import { ReviewHealthOverview } from '@/components/review/review-health-overview';
+import { ReviewLifeRoadOverview } from '@/components/review/review-life-road-overview';
+import { ReviewMyReviewOverview } from '@/components/review/review-my-review-overview';
+import { ReviewTasksOverview } from '@/components/review/review-tasks-overview';
+import { emptyReviewDayHealth, emptyReviewLifeRoadFacts } from '@/hooks/bridges/review-day-facts';
 import type { ReviewDayFacts } from '@/lib/review/review-day-facts';
 import {
   buildReviewDimensionCardPreview,
@@ -12,6 +17,8 @@ import { Pressable, Text, View } from 'react-native';
 
 import { styles } from './styles';
 import { dimensionGlyph } from './helpers';
+
+const EMPTY_FINANCE: ReviewDayFacts['finance'] = { income: 0, expense: 0, net: 0, txns: [] };
 
 export function FoldDimensionGrid({
   dimensions,
@@ -35,7 +42,7 @@ export function FoldDimensionGrid({
   const rows = useMemo(
     () =>
       dimensions.map(dim => {
-        const moduleKey = resolveReviewBuiltinModuleKey('daily', dim.id);
+        const moduleKey = resolveReviewBuiltinModuleKey('daily', dim.id, dim.title);
         const highlighted = highlightDimensionId != null && dim.id === highlightDimensionId;
         const preview = buildReviewDimensionCardPreview({
           scope: 'daily',
@@ -59,10 +66,37 @@ export function FoldDimensionGrid({
         const tagTone =
           highlighted || preview.tagTone === 'amber'
             ? 'amber'
-            : preview.tagTone === 'green'
-              ? 'green'
-              : 'gray';
-        const showHealthOverview = moduleKey === 'health' && facts != null;
+            : preview.tagTone === 'clay'
+              ? 'clay'
+              : preview.tagTone === 'green'
+                ? 'green'
+                : 'gray';
+        // 健康 / 任务 / 财务维始终走新卡结构（facts 未到也用空态），避免看起来「刷新没效果」
+        const showHealthOverview = moduleKey === 'health';
+        const showTasksOverview = moduleKey === 'tasks';
+        const showFinanceOverview = moduleKey === 'finance';
+        const showLifeRoadOverview = moduleKey === 'life_road';
+        const showMyReviewOverview = moduleKey === 'my_review';
+        const showFactOverview =
+          showHealthOverview ||
+          showTasksOverview ||
+          showFinanceOverview ||
+          showLifeRoadOverview ||
+          showMyReviewOverview;
+        const health = facts?.health ?? emptyReviewDayHealth();
+        const finance = facts?.finance ?? EMPTY_FINANCE;
+        const lifeRoad = facts?.lifeRoad ?? emptyReviewLifeRoadFacts();
+        const subtitle = showHealthOverview
+          ? 'BODY & NUTRITION'
+          : showTasksOverview
+            ? 'FOCUS & EXECUTION'
+            : showFinanceOverview
+              ? 'MONEY FLOW'
+              : showLifeRoadOverview
+                ? 'DIRECTION & PROGRESS'
+                : showMyReviewOverview
+                  ? 'PERSONAL REFLECTION · 总结与反思'
+                  : null;
         return (
           <Pressable
             key={item.dim.id}
@@ -75,27 +109,61 @@ export function FoldDimensionGrid({
             <FoldCard
               style={[
                 styles.dimCard,
-                showHealthOverview ? styles.dimCardHealth : null,
+                showFactOverview ? styles.dimCardHealth : null,
                 highlighted ? { borderColor: palette.pine, borderWidth: 1.5 } : null,
               ]}>
               <View style={styles.dimHead}>
                 <View style={styles.dimNameRow}>
-                  <View style={[styles.dimGlyph, { backgroundColor: palette[tint] as string }]}>
-                    <Text style={[styles.dimGlyphText, { color: palette.inkSoft }]} maxFontSizeMultiplier={1.2}>
+                  <View
+                    style={[
+                      styles.dimGlyph,
+                      showFactOverview ? styles.dimGlyphHealth : null,
+                      { backgroundColor: palette[tint] as string },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.dimGlyphText,
+                        showFactOverview ? styles.dimGlyphTextHealth : null,
+                        { color: palette.inkSoft },
+                      ]}
+                      maxFontSizeMultiplier={1.2}>
                       {glyph}
                     </Text>
                   </View>
-                  <Text
-                    style={[styles.dimTitle, { color: palette.ink }]}
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.35}>
-                    {item.dim.title}
-                  </Text>
+                  <View style={styles.dimTitleBlock}>
+                    <Text
+                      style={[styles.dimTitle, { color: palette.ink }]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.35}>
+                      {item.dim.title}
+                    </Text>
+                    {subtitle ? (
+                      <Text
+                        style={[styles.dimSubtitle, { color: palette.muted }]}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.2}>
+                        {subtitle}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
                 <FoldTag tone={tagTone}>{highlighted && preview.kind === 'reflection' ? '先写' : preview.tag}</FoldTag>
               </View>
               {showHealthOverview ? (
-                <ReviewHealthOverview health={facts.health} scope="daily" compact />
+                <ReviewHealthOverview health={health} scope="daily" compact showFoot />
+              ) : showTasksOverview ? (
+                <ReviewTasksOverview facts={facts} scope="daily" compact showFoot />
+              ) : showFinanceOverview ? (
+                <ReviewFinanceOverview finance={finance} scope="daily" compact showFoot />
+              ) : showLifeRoadOverview ? (
+                <ReviewLifeRoadOverview lifeRoad={lifeRoad} scope="daily" compact showFoot />
+              ) : showMyReviewOverview ? (
+                <ReviewMyReviewOverview
+                  preview={preview.primary}
+                  hasContent={preview.hasContent}
+                  scope="daily"
+                  showFoot
+                />
               ) : (
                 <>
                   <Text
@@ -116,11 +184,11 @@ export function FoldDimensionGrid({
                       {preview.secondary}
                     </Text>
                   ) : null}
+                  <View style={styles.dimCorner}>
+                    <MaterialIcons name="chevron-right" size={14} color={palette.faint} />
+                  </View>
                 </>
               )}
-              <View style={styles.dimCorner}>
-                <MaterialIcons name="chevron-right" size={14} color={palette.faint} />
-              </View>
             </FoldCard>
           </Pressable>
         );

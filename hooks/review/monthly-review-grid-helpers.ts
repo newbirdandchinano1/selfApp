@@ -1,8 +1,5 @@
-/** 月复盘网格纯工具（1.F.1a）：日期拆解、热力色阶、月份标签等，无业务状态。 */
+/** 月复盘网格纯工具（1.F.1a）：日期拆解、月份标签等，无业务状态。 */
 import type { ReviewFieldValues } from '@/lib/repositories/insights/review-journal-body';
-
-/** 设计稿 `.heat-grid`：14 列连续点阵 */
-export const HEAT_COLS = 14;
 
 export function clockLabel(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -26,12 +23,17 @@ export function formatMonthTitle(monthStartYmd: string): string {
   return `${parts.y} 年 ${parts.m} 月`;
 }
 
+/** @deprecated 月复盘热力已下线；保留导出以免 Fast Refresh 半更新旧包调用崩溃。 */
+export const HEAT_COLS = 14;
+
+/** @deprecated 见 HEAT_COLS */
 export function ymdOf(monthStartYmd: string, day: number): string {
   const parts = parseYmdParts(monthStartYmd);
   if (!parts) return monthStartYmd;
   return `${parts.y}-${String(parts.m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+/** @deprecated 月复盘热力已下线 */
 export function dailyFillLevel(fields: ReviewFieldValues): number {
   const values = Object.values(fields)
     .map(v => (v ?? '').trim())
@@ -44,7 +46,7 @@ export function dailyFillLevel(fields: ReviewFieldValues): number {
   return 1;
 }
 
-/** 热力档位文案（与 dailyFillLevel 0～4 对齐，展示时合并为 4 档） */
+/** @deprecated 月复盘热力已下线 */
 export function heatLevelLabel(level: number): string {
   if (level <= 0) return '未记录';
   if (level === 1) return '轻记录';
@@ -52,6 +54,7 @@ export function heatLevelLabel(level: number): string {
   return '完整复盘';
 }
 
+/** @deprecated 月复盘热力已下线 */
 export const HEAT_LEGEND_STEPS = [
   { level: 0, label: '未记录' },
   { level: 1, label: '轻记录' },
@@ -59,6 +62,7 @@ export const HEAT_LEGEND_STEPS = [
   { level: 4, label: '完整' },
 ] as const;
 
+/** @deprecated 月复盘热力已下线 */
 export type MonthlyHeatCell = {
   key: string;
   ymd?: string;
@@ -68,7 +72,7 @@ export type MonthlyHeatCell = {
   today: boolean;
 };
 
-/** 把日复盘填充度铺成 14 列热力点阵（右侧补齐空白尾格）。 */
+/** @deprecated 月复盘热力已下线；保留实现以免旧包 useMemo 调空函数。 */
 export function buildMonthlyHeatRows(
   dailyEntries: Array<{ ymd: string; fields: ReviewFieldValues }>,
   monthStartYmd: string,

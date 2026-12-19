@@ -23,10 +23,10 @@ export const MOTTOS = [
 
 
 export const DIM_GLYPH: Array<{ match: string; glyph: string; tint: keyof FoldSemanticPalette }> = [
-  { match: '健康', glyph: '🌿', tint: 'sageSoft' },
-  { match: '任务', glyph: '◎', tint: 'paperAlt' },
+  { match: '健康', glyph: '✳', tint: 'sageSoft' },
+  { match: '任务', glyph: '✓', tint: 'paperAlt' },
   { match: '财务', glyph: '¥', tint: 'amberSoft' },
   { match: '我的道路', glyph: '⇄', tint: 'sageSoft' },
-  { match: '我的复盘', glyph: '✦', tint: 'claySoft' },
+  { match: '我的复盘', glyph: '◷', tint: 'claySoft' },
 ];
 

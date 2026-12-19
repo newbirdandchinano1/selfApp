@@ -13,14 +13,12 @@ import {
   useReviewAiSheet,
   useReviewGridAutosave,
   useReviewGridLoadLifecycle,
+  type ReviewGridReloadFn,
 } from '@/hooks/review/review-grid-shared';
 import { usePageApiSync } from '@/hooks/use-page-api-sync';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import { countDimensionsWithContent } from '@/hooks/review/daily-review-grid-helpers';
-import {
-  loadReviewPeriodFacts,
-  type ReviewDayFacts,
-} from '@/lib/review/review-day-facts';
+import { type ReviewDayFacts } from '@/lib/review/review-day-facts';
 import {
   collectColumnIds,
   emptyFieldValues,
@@ -37,7 +35,12 @@ import {
   getRollingSevenDayRangeEndingOnNextReviewDay,
   type WeeklyReviewMetrics,
 } from '@/lib/repositories/insights/weekly-review';
-import { fetchWeeklyReviewMetrics } from '@/lib/review-page-api';
+import {
+  fetchReviewPeriodFacts,
+  fetchReviewWeekly,
+  fetchWeeklyReviewMetrics,
+  shouldFetchReviewFromApi,
+} from '@/lib/review-page-api';
 import {
   getWeeklyReviewJournalByWeek,
   upsertWeeklyReviewJournal,
@@ -54,6 +57,8 @@ export type WeeklyReviewStat = {
 
 export type WeeklyReviewGridModel = {
   loading: boolean;
+  /** 仅首屏未就绪时 true；已出过刊文后不再全屏骨架 */
+  showSkeleton: boolean;
   saving: boolean;
   todayYmd: string;
   canEdit: boolean;
@@ -91,9 +96,18 @@ export type WeeklyReviewGridModel = {
 export function useWeeklyReviewGrid({
   pageApiKey,
   onRegisterReload,
+  embedded = false,
+  skipMountReload = false,
+  active = true,
 }: {
   pageApiKey: string;
-  onRegisterReload?: (reload: () => Promise<void>) => void;
+  onRegisterReload?: (reload: ReviewGridReloadFn) => void;
+  /** Hub 内嵌：聚焦静默 skipNetwork */
+  embedded?: boolean;
+  /** Hub 内嵌：跳过挂载自动 reload */
+  skipMountReload?: boolean;
+  /** Hub 常驻栏是否当前可见 */
+  active?: boolean;
 }): WeeklyReviewGridModel {
   const router = useRouter();
   const { logicalTodayYmd: todayYmd } = usePageDayBoundary('review');
@@ -122,6 +136,8 @@ export function useWeeklyReviewGrid({
   });
 
   const hydratedRef = useRef(false);
+  const readyOnceRef = useRef(false);
+  const loadGenRef = useRef(0);
 
   const skippedYmds = useMemo(() => {
     const set = new Set<string>();
@@ -132,78 +148,134 @@ export function useWeeklyReviewGrid({
   }, [configuredDow, dailyEntries, reviewCycleEndYmd]);
 
   const reload = useCallback(
-    async (opts?: { silent?: boolean }) => {
-      const silent = opts?.silent === true;
+    async (opts?: { silent?: boolean; skipNetwork?: boolean }) => {
+      // 已首屏成功过则永远静默，避免快切再闪骨架
+      const silent = opts?.silent === true || readyOnceRef.current;
+      const skipNetwork = opts?.skipNetwork === true;
+      const gen = ++loadGenRef.current;
       hydratedRef.current = false;
       if (!silent) setLoading(true);
-      try {
-        await wrapLoad(async () => {
-          await ensureBuiltinCascadeReviewModules();
-          const [snapshot, weeklyTpl] = await Promise.all([
-            loadReviewPeriodSnapshot(todayYmd),
-            listReviewTemplate('weekly'),
-          ]);
-          setConfiguredDow(snapshot.configuredDow);
-          setCanEdit(snapshot.canEditWeekly);
-          setWeekRangeLabel(snapshot.weekRangeLabel);
-          setDailyEntries(snapshot.dailyEntries);
-          setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
 
-          const rolling =
-            snapshot.configuredDow !== null
-              ? getRollingSevenDayRangeEndingOnNextReviewDay(new Date(), snapshot.configuredDow)
-              : getRollingSevenDayRange(new Date());
-          const startYmd = rolling.startYmd;
-          setPeriodStartYmd(startYmd);
-          setWeeklyTemplate(weeklyTpl);
+      const runBody = async () => {
+        await ensureBuiltinCascadeReviewModules();
+        // 网格禁止 home；本地缺周刊时才打 weekly
+        const [snapshot, weeklyTpl] = await Promise.all([
+          loadReviewPeriodSnapshot(todayYmd, { network: 'none' }),
+          listReviewTemplate('weekly'),
+        ]);
+        if (gen !== loadGenRef.current) return;
 
-          const wColIds = collectColumnIds(weeklyTpl);
-          const skipYmds = new Set<string>();
-          for (const e of snapshot.dailyEntries) {
-            if (isDailySkipped(e.ymd, snapshot.reviewCycleEndYmd, snapshot.configuredDow)) {
-              skipYmds.add(e.ymd);
-            }
+        setConfiguredDow(snapshot.configuredDow);
+        setCanEdit(snapshot.canEditWeekly);
+        setWeekRangeLabel(snapshot.weekRangeLabel);
+        setDailyEntries(snapshot.dailyEntries);
+        setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
+
+        const rolling =
+          snapshot.configuredDow !== null
+            ? getRollingSevenDayRangeEndingOnNextReviewDay(new Date(), snapshot.configuredDow)
+            : getRollingSevenDayRange(new Date());
+        const startYmd = rolling.startYmd;
+        setPeriodStartYmd(startYmd);
+        setWeeklyTemplate(weeklyTpl);
+
+        const wColIds = collectColumnIds(weeklyTpl);
+        const skipYmds = new Set<string>();
+        for (const e of snapshot.dailyEntries) {
+          if (isDailySkipped(e.ymd, snapshot.reviewCycleEndYmd, snapshot.configuredDow)) {
+            skipYmds.add(e.ymd);
           }
-          const [row, weekMetrics, periodFacts] = await Promise.all([
-            getWeeklyReviewJournalByWeek(startYmd),
+        }
+        let row = await getWeeklyReviewJournalByWeek(startYmd);
+        if (!row && !skipNetwork && shouldFetchReviewFromApi()) {
+          await fetchReviewWeekly({ weekStart: startYmd }).catch(() => null);
+          row = await getWeeklyReviewJournalByWeek(startYmd);
+        }
+        if (gen !== loadGenRef.current) return;
+
+        const base = row ? parseWeeklyReviewFields(row, wColIds) : emptyFieldValues(wColIds);
+        // 刊文先出屏：文本 rollup，不挡骨架；facts 后台补
+        setFields(
+          await rollupWeeklyFieldsFromDailyEntries(
+            base,
+            snapshot.dailyEntries,
+            snapshot.reviewCycleEndYmd,
+            snapshot.configuredDow,
+            { facts: null },
+          ),
+        );
+        setAiCoaching(row?.ai_coaching ?? null);
+        setSummarizedAt(new Date());
+        journalMetaRef.current = {
+          execution_score: row?.execution_score ?? 0,
+          adjust_tasks: row?.adjust_tasks === 1,
+          adjust_savings: row?.adjust_savings === 1,
+          adjust_plans: row?.adjust_plans === 1,
+        };
+
+        // 刊文就绪即结束骨架
+        setLoading(false);
+        hydratedRef.current = true;
+        readyOnceRef.current = true;
+
+        // metrics / period-facts 后台补，不挡住 Hub notifyAll
+        void (async () => {
+          const [weekMetrics, periodFacts] = await Promise.all([
             fetchWeeklyReviewMetrics(rolling.end, 'rolling-7').catch(() => null),
-            loadReviewPeriodFacts(startYmd, rolling.endYmd, { skipYmds }).catch(() => null),
+            fetchReviewPeriodFacts({
+              start: startYmd,
+              end: rolling.endYmd,
+              scope: 'weekly',
+              skipYmds,
+            }).catch(() => null),
           ]);
-          const base = row ? parseWeeklyReviewFields(row, wColIds) : emptyFieldValues(wColIds);
+          if (gen !== loadGenRef.current) return;
+          setMetrics(weekMetrics);
+          setFacts(periodFacts);
           setFields(
             await rollupWeeklyFieldsFromDailyEntries(
               base,
               snapshot.dailyEntries,
               snapshot.reviewCycleEndYmd,
               snapshot.configuredDow,
+              { facts: periodFacts },
             ),
           );
-          setFacts(periodFacts);
-          setAiCoaching(row?.ai_coaching ?? null);
-          setMetrics(weekMetrics);
-          setSummarizedAt(new Date());
-          journalMetaRef.current = {
-            execution_score: row?.execution_score ?? 0,
-            adjust_tasks: row?.adjust_tasks === 1,
-            adjust_savings: row?.adjust_savings === 1,
-            adjust_plans: row?.adjust_plans === 1,
-          };
-        });
+        })();
+      };
+
+      try {
+        if (skipNetwork) {
+          await runBody();
+        } else {
+          await wrapLoad(runBody);
+        }
       } catch {
+        if (gen !== loadGenRef.current) return;
         setFields({});
         setWeeklyTemplate([]);
         setFacts(null);
         setAiCoaching(null);
         setMetrics(null);
       } finally {
+        if (gen !== loadGenRef.current) return;
         setLoading(false);
         hydratedRef.current = true;
+        readyOnceRef.current = true;
       }
     },
     [todayYmd, wrapLoad],
   );
 
-  useReviewGridLoadLifecycle({ reload, onRegisterReload });
+  const getInitialSilent = useCallback(() => readyOnceRef.current, []);
+  useReviewGridLoadLifecycle({
+    reload,
+    onRegisterReload,
+    getInitialSilent,
+    skipMountReload: skipMountReload || embedded,
+    embedded,
+    active,
+  });
 
   /** 复盘日全开；非复盘日也允许草稿维度落库（素材暂存） */
   const canDraft = configuredDow !== null;
@@ -324,6 +396,7 @@ export function useWeeklyReviewGrid({
 
   return {
     loading,
+    showSkeleton: loading && !readyOnceRef.current,
     saving,
     todayYmd,
     canEdit,

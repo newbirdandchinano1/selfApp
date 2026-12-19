@@ -19,7 +19,7 @@ export type ReviewDimensionCardPreview = {
   moduleKey: ReviewBuiltinModuleKey | 'custom';
   /** 状态标签文案 */
   tag: string;
-  tagTone: 'green' | 'amber' | 'gray';
+  tagTone: 'green' | 'amber' | 'clay' | 'gray';
   /** 主信息（1 行） */
   primary: string;
   /** 辅信息（可空） */
@@ -34,13 +34,36 @@ export function isReviewFactModuleKey(key: ReviewBuiltinModuleKey | null | undef
   return !!key && FACT_KEYS.has(key);
 }
 
+/** 标题兜底：用户重建过维度时 id 可能不是 rd_*_health，但标题仍是「健康」等 */
+const MODULE_TITLE_FALLBACK: Record<string, ReviewBuiltinModuleKey> = {
+  健康: 'health',
+  本周健康: 'health',
+  本月健康: 'health',
+  今日健康: 'health',
+  任务: 'tasks',
+  本周任务: 'tasks',
+  本月任务: 'tasks',
+  财务: 'finance',
+  本周财务: 'finance',
+  本月财务: 'finance',
+  我的道路: 'life_road',
+  本周道路: 'life_road',
+  本月道路: 'life_road',
+  我的复盘: 'my_review',
+  本周复盘: 'my_review',
+  本月复盘: 'my_review',
+};
+
 export function resolveReviewBuiltinModuleKey(
   scope: ReviewFactsScope,
   dimensionId: string,
+  title?: string | null,
 ): ReviewBuiltinModuleKey | null {
   for (const key of REVIEW_BUILTIN_MODULE_KEYS) {
     if (dimensionId === builtinReviewDimensionId(scope, key)) return key;
   }
+  const t = (title ?? '').trim();
+  if (t && MODULE_TITLE_FALLBACK[t]) return MODULE_TITLE_FALLBACK[t];
   return null;
 }
 
@@ -118,7 +141,12 @@ function hasTaskFacts(facts: ReviewDayFacts): boolean {
 
 function hasFinanceFacts(facts: ReviewDayFacts): boolean {
   const f = facts.finance;
-  return f.txns.length > 0 || f.income > 0 || f.expense > 0;
+  return (
+    f.txns.length > 0 ||
+    f.income > 0 ||
+    f.expense > 0 ||
+    (f.daysWithData ?? 0) > 0
+  );
 }
 
 /** 日：done/总数；周月：优先累加 doneDays/scheduledDays */
@@ -176,7 +204,7 @@ function buildHealthPreview(
   if (!facts || !hasHealthFacts(facts)) return empty;
 
   const h = facts.health;
-  const tag = '有数据';
+  const tag = scope === 'daily' ? '记录中' : '有数据';
   const tagTone = 'green' as const;
 
   if (scope === 'daily') {
@@ -301,7 +329,8 @@ function buildTasksPreview(
     kind: 'fact',
     moduleKey: 'tasks',
     tag: allClear ? '全清' : '进行中',
-    tagTone: allClear ? 'green' : 'amber',
+    // 日卡设计稿「进行中」为陶土 warn pill
+    tagTone: allClear ? 'green' : 'clay',
     primary: `${prefix} ${done} / ${total}`,
     secondary: aux.join(' · ') || undefined,
     hasContent: true,
@@ -348,11 +377,16 @@ function buildFinancePreview(
     secondary = bits.join(' · ');
   }
 
+  const transferOnly = f.income <= 0 && f.expense <= 0 && f.txns.length > 0;
+  // 日卡保持原 tag 样式；周/月对齐设计稿琥珀「有流水」/ 灰「仅转账」
+  const periodTag = transferOnly
+    ? ({ tag: '仅转账', tagTone: 'gray' as const })
+    : ({ tag: '有流水', tagTone: 'amber' as const });
   return {
     kind: 'fact',
     moduleKey: 'finance',
-    tag: '有流水',
-    tagTone: 'green',
+    tag: scope === 'daily' ? '有流水' : periodTag.tag,
+    tagTone: scope === 'daily' ? 'green' : periodTag.tagTone,
     primary,
     secondary,
     hasContent: true,
@@ -363,9 +397,49 @@ function buildLifeRoadPreview(
   scope: ReviewFactsScope,
   fields: ReviewFieldValues,
   columnIds: string[],
+  facts: ReviewDayFacts | null,
 ): ReviewDimensionCardPreview {
-  const text = plainFieldPreview(fields, columnIds);
-  if (!text) {
+  const road = facts?.lifeRoad;
+  const handwritten = plainFieldPreview(fields, columnIds);
+  const hasStructure = Boolean(
+    road &&
+      (road.monthTitle ||
+        road.weekTotal > 0 ||
+        road.monthProjectCount > 0 ||
+        road.monthTotal > 0),
+  );
+
+  if (hasStructure && road) {
+    const useMonth = scope === 'monthly';
+    const done = useMonth ? road.monthDone : road.weekDone;
+    const total = useMonth ? road.monthTotal : road.weekTotal;
+    const pct = total > 0 ? Math.round((done / total) * 100) : null;
+    const tag =
+      road.monthStatusLabel ||
+      (road.monthTitle ? '在路上' : total > 0 ? '推进中' : '有目标');
+    const primary = road.monthTitle
+      ? truncateMiddle(road.monthTitle, 16)
+      : `${periodWord(scope)}推进 ${done}/${total}`;
+    const secondary =
+      total > 0
+        ? `${useMonth ? '本月' : '本周'} ${done}/${total}${pct != null ? ` · ${pct}%` : ''}`
+        : road.monthProjectCount > 0
+          ? `本月项目 ${road.monthProjectCount} 个`
+          : handwritten
+            ? truncateMiddle(handwritten.split(/[。！？\n]/)[0]?.trim() || handwritten, 16)
+            : undefined;
+    return {
+      kind: 'fact',
+      moduleKey: 'life_road',
+      tag,
+      tagTone: road.monthStatus === 'paused' ? 'amber' : 'green',
+      primary,
+      secondary,
+      hasContent: true,
+    };
+  }
+
+  if (!handwritten) {
     return {
       kind: 'fact',
       moduleKey: 'life_road',
@@ -376,18 +450,95 @@ function buildLifeRoadPreview(
       hasContent: false,
     };
   }
-  // 第一期：无自动推进列表，手写降级
-  const firstSentence = text.split(/[。！？\n]/)[0]?.trim() || text;
+  // 仅手写：辅轴，不抢「自动推进」语义
+  const firstSentence = handwritten.split(/[。！？\n]/)[0]?.trim() || handwritten;
   const periodPrefix = scope === 'daily' ? '' : scope === 'weekly' ? '本周' : '本月';
   return {
     kind: 'fact',
     moduleKey: 'life_road',
     tag: '已记',
     tagTone: 'green',
-    primary: scope === 'daily'
-      ? `推进了「${truncateMiddle(firstSentence, 12)}」`
-      : `${periodPrefix}有手写道路记录`,
+    primary:
+      scope === 'daily'
+        ? `推进了「${truncateMiddle(firstSentence, 12)}」`
+        : `${periodPrefix}有手写道路记录`,
     secondary: scope === 'daily' ? undefined : truncateMiddle(firstSentence, 16),
+    hasContent: true,
+  };
+}
+
+const FACT_PREVIEW_ORDER: ReviewBuiltinModuleKey[] = ['health', 'tasks', 'finance', 'life_road'];
+const FACT_PREVIEW_LABEL: Record<ReviewBuiltinModuleKey, string> = {
+  health: '健康',
+  tasks: '任务',
+  finance: '财务',
+  life_road: '我的道路',
+  my_review: '我的复盘',
+};
+
+/** 把各内置事实维度的复盘栏拼成「我的复盘」卡面预览（与详情源笔记同源）。 */
+function aggregateFactDimensionNotes(
+  scope: ReviewFactsScope,
+  fields: ReviewFieldValues,
+): { count: number; snippets: string } {
+  const notes: { name: string; text: string }[] = [];
+  for (const key of FACT_PREVIEW_ORDER) {
+    const colId = builtinReviewColumnId(scope, key);
+    const plain = reviewContentToPlainDisplay(fields[colId] ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!plain) continue;
+    notes.push({ name: FACT_PREVIEW_LABEL[key], text: plain });
+  }
+  const snippets = notes
+    .slice(0, 2)
+    .map(n => `${n.name}：${n.text.slice(0, 42)}`)
+    .join('；');
+  return { count: notes.length, snippets };
+}
+
+function buildMyReviewPreview(
+  scope: ReviewFactsScope,
+  fields: ReviewFieldValues,
+  columnIds: string[],
+  opts?: { highlight?: boolean },
+): ReviewDimensionCardPreview {
+  const text = plainFieldPreview(fields, columnIds);
+  const period =
+    scope === 'weekly' ? '本周' : scope === 'monthly' ? '本月' : '今日';
+  const periodWordShort = scope === 'weekly' ? '本周' : scope === 'monthly' ? '本月' : '今天';
+  const aggregated = aggregateFactDimensionNotes(scope, fields);
+
+  if (!text && aggregated.count === 0) {
+    return {
+      kind: 'reflection',
+      moduleKey: 'my_review',
+      // 设计稿 warn pill「待完善」
+      tag: opts?.highlight ? '先写' : '待完善',
+      tagTone: 'clay',
+      primary:
+        '各维度的复盘内容会在这里自动汇总，并由 AI 提炼共同趋势、问题和下一步重点。',
+      hasContent: false,
+    };
+  }
+
+  if (!text && aggregated.count > 0) {
+    return {
+      kind: 'reflection',
+      moduleKey: 'my_review',
+      tag: '待完善',
+      tagTone: 'amber',
+      primary: `AI 综合解读 · ${periodWordShort}已收集 ${aggregated.count} 个维度的复盘。${aggregated.snippets}。`,
+      hasContent: true,
+    };
+  }
+
+  return {
+    kind: 'reflection',
+    moduleKey: 'my_review',
+    tag: `${period}已记录`,
+    tagTone: 'green',
+    primary: text,
     hasContent: true,
   };
 }
@@ -396,8 +547,13 @@ function buildReflectionPreview(
   moduleKey: ReviewBuiltinModuleKey | 'custom',
   fields: ReviewFieldValues,
   columnIds: string[],
-  opts?: { highlight?: boolean; placeholder?: string },
+  opts?: { highlight?: boolean; placeholder?: string; scope?: ReviewFactsScope },
 ): ReviewDimensionCardPreview {
+  if (moduleKey === 'my_review') {
+    return buildMyReviewPreview(opts?.scope ?? 'daily', fields, columnIds, {
+      highlight: opts?.highlight,
+    });
+  }
   const text = plainFieldPreview(fields, columnIds);
   if (!text) {
     return {
@@ -432,8 +588,12 @@ export function buildReviewDimensionCardPreview(opts: {
   if (moduleKey === 'health') return buildHealthPreview(scope, facts);
   if (moduleKey === 'tasks') return buildTasksPreview(scope, facts);
   if (moduleKey === 'finance') return buildFinancePreview(scope, facts);
-  if (moduleKey === 'life_road') return buildLifeRoadPreview(scope, fields, columnIds);
-  return buildReflectionPreview(moduleKey ?? 'custom', fields, columnIds, { highlight, placeholder });
+  if (moduleKey === 'life_road') return buildLifeRoadPreview(scope, fields, columnIds, facts);
+  return buildReflectionPreview(moduleKey ?? 'custom', fields, columnIds, {
+    highlight,
+    placeholder,
+    scope,
+  });
 }
 
 /** 业务页跳转路径（详情「去 xx 页」） */

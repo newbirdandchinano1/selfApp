@@ -5,6 +5,7 @@ import {
   type FoldPalette,
 } from '@/constants/review-fold-theme';
 import { useWeatherAwareFoldTheme as useFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
+import { emptyReviewDayHealth } from '@/hooks/bridges/review-day-facts';
 import type { ReviewDayFacts } from '@/lib/review/review-day-facts';
 import {
   buildReviewDimensionCardPreview,
@@ -14,6 +15,11 @@ import type { ReviewBuiltinModuleKey } from '@/hooks/bridges/repositories/insigh
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import type { ReviewFieldValues } from '@/lib/repositories/insights/review-journal-body';
 import { FoldRiseIn } from '@/hooks/fold-motion';
+import { ReviewFinancePeriodHomeCard } from '@/components/review/review-finance-period-home-card';
+import { ReviewHealthPeriodHomeCard } from '@/components/review/review-health-period-home-card';
+import { ReviewLifeRoadPeriodHomeCard } from '@/components/review/review-life-road-period-home-card';
+import { ReviewMyReviewOverview } from '@/components/review/review-my-review-overview';
+import { ReviewTasksPeriodHomeCard } from '@/components/review/review-tasks-period-home-card';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -353,7 +359,8 @@ function dimensionMeta(
     case 'health':
       return { icon: 'spa', iconColor: '#3D5E50', iconBg: fold.sage2 };
     case 'tasks':
-      return { icon: 'checklist', iconColor: fold.ink2, iconBg: fold.paper2 };
+      // 周/月设计稿：浅蓝底 + 勾选图标
+      return { icon: 'check-box', iconColor: '#2F6BFF', iconBg: 'rgba(47,107,255,0.12)' };
     case 'finance':
       return { icon: 'account-balance-wallet', iconColor: '#9B6520', iconBg: fold.amber2 };
     case 'life_road':
@@ -368,7 +375,7 @@ function dimensionMeta(
 /** 内置维度图标（设计稿使用 🌿 ◎ ¥ ⇄ ✦ 字符） */
 export function foldDimensionGlyph(dimensionId: string): string {
   if (dimensionId.endsWith('_life_road')) return '⇄';
-  if (dimensionId.endsWith('_my_review')) return '✦';
+  if (dimensionId.endsWith('_my_review')) return '◷';
   const key = dimensionId.split('_').pop() ?? '';
   switch (key) {
     case 'health':
@@ -408,66 +415,137 @@ export function FoldDimensionGrid({
   const cards = useMemo(
     () =>
       dimensions.map(dim => {
-        const key = resolveReviewBuiltinModuleKey(scope, dim.id);
-        const meta = key
-          ? dimensionMeta(key, fold)
+        const moduleKey = resolveReviewBuiltinModuleKey(scope, dim.id, dim.title);
+        const meta = moduleKey
+          ? dimensionMeta(moduleKey, fold)
           : { icon: 'dashboard-customize' as const, iconColor: fold.muted, iconBg: fold.paper2 };
         const preview = buildReviewDimensionCardPreview({
           scope,
-          moduleKey: key,
+          moduleKey,
           fields,
           columnIds: dim.columns.map(c => c.id),
           facts,
           placeholder: dim.columns[0]?.placeholder ?? '写两句观察…',
         });
-        return { dim, meta, preview };
+        return { dim, meta, preview, moduleKey };
       }),
     [dimensions, fields, facts, fold, scope],
   );
 
-  /** 设计稿 `.dim-grid { grid-template-columns: 1fr 1fr; gap: 6px }` —— 成对分行，避免 % 宽 + wrap 折行 */
-  const rows: Array<typeof cards> = [];
-  for (let i = 0; i < cards.length; i += 2) rows.push(cards.slice(i, i + 2));
-
+  /** 与日 tab 一致：一行一张维度卡；健康维嵌周/月营养完成度折线 */
   return (
     <View style={styles.dimGrid}>
-      {rows.map((row, rowIndex) => (
-        <View key={`dim-row-${rowIndex}`} style={styles.dimRow}>
-          {row.map(({ dim, meta, preview }, colIndex) => {
-            const index = rowIndex * 2 + colIndex;
-            const tagTone =
-              preview.tagTone === 'amber' ? 'amber' : preview.tagTone === 'green' ? 'green' : 'gray';
-            return (
-              <FoldRiseIn
-                key={dim.id}
-                animate={animate}
-                index={index}
-                delayMs={staggerDelayMs}
-                staggerMs={55}
-                duration={420}
-                style={styles.dimCardWrap}>
-                <Pressable
-                  onPress={() => onOpenDimension(dim.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${dim.title}，${preview.tag}，${
-                    preview.kind === 'fact' ? '点击查看汇总' : canEdit ? '点击编辑' : '点击查看'
-                  }`}
-                  style={({ pressed }) => [styles.dimPress, { opacity: pressed ? 0.9 : 1 }]}>
-                  <View style={[styles.dimCard, { backgroundColor: fold.card, borderColor: fold.line }]}>
-                    <View style={styles.dimHead}>
-                      <View style={styles.dimName}>
-                        <View style={[styles.dimIcon, { backgroundColor: meta.iconBg }]}>
-                          <MaterialIcons name={meta.icon} size={12} color={meta.iconColor} />
-                        </View>
-                        <Text
-                          style={[styles.dimTitle, { color: fold.ink2 }]}
-                          numberOfLines={1}
-                          maxFontSizeMultiplier={1.25}>
-                          {dim.title}
-                        </Text>
-                      </View>
-                      <FoldTag tone={tagTone}>{preview.tag}</FoldTag>
+      {cards.map(({ dim, meta, preview, moduleKey }, index) => {
+        const tagTone =
+          preview.tagTone === 'amber'
+            ? 'amber'
+            : preview.tagTone === 'clay'
+              ? 'clay'
+              : preview.tagTone === 'green'
+                ? 'green'
+                : 'gray';
+        const showHealthPeriod = moduleKey === 'health';
+        const showTasksPeriod = moduleKey === 'tasks';
+        const showFinancePeriod = moduleKey === 'finance';
+        const showLifeRoadPeriod = moduleKey === 'life_road';
+        const showMyReviewPeriod = moduleKey === 'my_review';
+        const showFactPeriod =
+          showHealthPeriod ||
+          showTasksPeriod ||
+          showFinancePeriod ||
+          showLifeRoadPeriod ||
+          showMyReviewPeriod;
+        const health = facts?.health ?? emptyReviewDayHealth();
+        // 财务卡对齐设计稿：标题旁不挂英文副标；健康/任务/道路/我的复盘仍保留
+        const subtitle = showHealthPeriod
+          ? 'BODY & NUTRITION'
+          : showTasksPeriod
+            ? 'FOCUS & EXECUTION'
+            : showLifeRoadPeriod
+              ? 'DIRECTION & PROGRESS'
+              : showMyReviewPeriod
+                ? 'PERSONAL REFLECTION · 总结与反思'
+                : null;
+        return (
+          <FoldRiseIn
+            key={dim.id}
+            animate={animate}
+            index={index}
+            delayMs={staggerDelayMs}
+            staggerMs={55}
+            duration={420}>
+            <Pressable
+              onPress={() => onOpenDimension(dim.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`${dim.title}，${preview.tag}，${
+                preview.kind === 'fact' ? '点击查看汇总' : canEdit ? '点击编辑' : '点击查看'
+              }`}
+              style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}>
+              <View
+                style={[
+                  styles.dimCard,
+                  showFactPeriod ? styles.dimCardHealth : null,
+                  { backgroundColor: fold.card, borderColor: fold.line },
+                ]}>
+                <View style={styles.dimHead}>
+                  <View style={styles.dimName}>
+                    <View
+                      style={[
+                        styles.dimIcon,
+                        showFactPeriod ? styles.dimIconHealth : null,
+                        { backgroundColor: meta.iconBg },
+                      ]}>
+                      <MaterialIcons
+                        name={meta.icon}
+                        size={showFactPeriod ? 14 : 12}
+                        color={meta.iconColor}
+                      />
                     </View>
+                    <View style={showFactPeriod ? styles.dimTitleBlock : undefined}>
+                      <Text
+                        style={[
+                          styles.dimTitle,
+                          showFactPeriod ? styles.dimTitleHealth : null,
+                          { color: fold.ink2 },
+                        ]}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.25}>
+                        {dim.title}
+                      </Text>
+                      {subtitle ? (
+                        <Text
+                          style={[styles.dimSubtitle, { color: fold.muted }]}
+                          numberOfLines={1}
+                          maxFontSizeMultiplier={1.2}>
+                          {subtitle}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                  <View style={styles.dimTagRow}>
+                    <FoldTag tone={tagTone}>{preview.tag}</FoldTag>
+                    {showFinancePeriod ? (
+                      <MaterialIcons name="chevron-right" size={16} color={fold.faint} />
+                    ) : null}
+                  </View>
+                </View>
+                {showHealthPeriod ? (
+                  <ReviewHealthPeriodHomeCard health={health} scope={scope} />
+                ) : showTasksPeriod ? (
+                  <ReviewTasksPeriodHomeCard facts={facts} scope={scope} />
+                ) : showFinancePeriod ? (
+                  <ReviewFinancePeriodHomeCard facts={facts} scope={scope} />
+                ) : showLifeRoadPeriod ? (
+                  <ReviewLifeRoadPeriodHomeCard facts={facts} scope={scope} />
+                ) : showMyReviewPeriod ? (
+                  <ReviewMyReviewOverview
+                    preview={preview.primary}
+                    hasContent={preview.hasContent}
+                    scope={scope}
+                    showFoot
+                  />
+                ) : (
+                  <>
                     <Text
                       style={[
                         styles.dimPreview,
@@ -485,14 +563,13 @@ export function FoldDimensionGrid({
                         {preview.secondary}
                       </Text>
                     ) : null}
-                  </View>
-                </Pressable>
-              </FoldRiseIn>
-            );
-          })}
-          {row.length === 1 ? <View style={styles.dimCardWrap} /> : null}
-        </View>
-      ))}
+                  </>
+                )}
+              </View>
+            </Pressable>
+          </FoldRiseIn>
+        );
+      })}
     </View>
   );
 }
@@ -624,31 +701,32 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   dimGrid: {
-    gap: 6,
-  },
-  dimRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  dimCardWrap: {
-    flex: 1,
-    minWidth: 0,
-  },
-  dimPress: {
-    flex: 1,
+    gap: 8,
   },
   dimCard: {
     minHeight: 64,
     borderRadius: 13,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 9,
-    paddingVertical: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+  },
+  dimCardHealth: {
+    minHeight: 0,
+    borderRadius: 18,
+    paddingHorizontal: 15,
+    paddingVertical: 14,
   },
   dimHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 4,
+  },
+  dimTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
   },
   dimName: {
     flexDirection: 'row',
@@ -664,10 +742,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  dimIconHealth: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+  },
+  dimTitleBlock: { flexShrink: 1, minWidth: 0 },
   dimTitle: {
     fontSize: 11,
     fontWeight: '800',
     flexShrink: 1,
+  },
+  dimTitleHealth: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  dimSubtitle: {
+    fontSize: 8,
+    letterSpacing: 0.7,
+    marginTop: 1,
   },
   dimPreview: {
     marginTop: 4,

@@ -21,10 +21,8 @@ import { listReviewTemplate } from '@/lib/repositories/insights/review-template'
 import { getRollingSevenDayRangeEndingOnNextReviewDay } from '@/lib/repositories/insights/weekly-review';
 import { getWeeklyReviewConfiguredWeekday } from '@/lib/review/weekly-review-settings';
 import { formatYmd } from '@/lib/date';
-import {
-  formatReviewReminderOpenTasksHint,
-  loadReviewDayFacts,
-} from '@/lib/review/review-day-facts';
+import { formatReviewReminderOpenTasksHint } from '@/lib/review/review-day-facts';
+import { fetchReviewDayFacts } from '@/lib/review/review-page-api';
 import { getLogicalLocalYmd, resolveDayBoundaryForPage } from '@/lib/tasks/tasks-logical-day';
 
 const ANDROID_CHANNEL = {
@@ -129,7 +127,7 @@ async function buildDailyReviewReminderBody(fireAt: Date): Promise<string> {
   try {
     const boundary = await resolveDayBoundaryForPage('review');
     const logicalYmd = getLogicalLocalYmd(fireAt, boundary);
-    const facts = await loadReviewDayFacts(logicalYmd);
+    const facts = await fetchReviewDayFacts(logicalYmd);
     const openHint = formatReviewReminderOpenTasksHint(facts);
     if (openHint) return `${progressHint.replace(/。$/, '')}。还有 ${openHint}。`;
   } catch {

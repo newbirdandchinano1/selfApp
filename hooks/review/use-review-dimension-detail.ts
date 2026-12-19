@@ -11,6 +11,7 @@ import {
   monthEndYmdFromMonthStart,
   rollupMonthlyFieldsFromWeeklyJournals,
   rollupWeeklyFieldsFromDailyEntries,
+  shiftYmd,
 } from '@/hooks/review/review-utils';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
 import { useReviewDetailAi } from '@/hooks/review/use-review-detail-ai';
@@ -39,8 +40,18 @@ import {
 import type { ReviewJournalScope } from '@/lib/repositories/insights/review-journal-store';
 import { listReviewTemplate } from '@/lib/repositories/insights/review-template';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
-import { getWeeklyReviewJournalByWeek } from '@/lib/repositories/insights/weekly-review-journal';
-import { fetchReviewCatalog, fetchReviewJournal, shouldFetchReviewFromApi } from '@/lib/review-page-api';
+import {
+  getWeeklyReviewJournalByWeek,
+  listWeeklyReviewsBetween,
+} from '@/lib/repositories/insights/weekly-review-journal';
+import {
+  fetchReviewCatalog,
+  fetchReviewDaily,
+  fetchReviewJournal,
+  isReviewHomeCatalogReady,
+  isYmdInReviewHomeDailyWindow,
+  shouldFetchReviewFromApi,
+} from '@/lib/review-page-api';
 import { canEditWeeklyDimension } from '@/hooks/review/weekly-draft';
 import {
   SCOPE_FALLBACK_TITLE,
@@ -109,6 +120,7 @@ export type ReviewDimensionDetailModel = {
   applyToolbarAction: (kind: 'font' | 'todo' | 'image' | 'time' | 'undo' | 'redo') => void;
   insertTimeIntoColumn: (columnId: string) => void;
   insertFactsIntoColumn: (columnId: string) => void;
+  appendPlainIntoColumn: (columnId: string, text: string, mode?: 'append' | 'replace') => void;
   runAiDraftForColumn: (columnId: string) => void;
   openRewriteSheet: () => void;
   runRewrite: () => void;
@@ -210,38 +222,45 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
       if (!silent) setLoading(true);
       try {
         await wrapLoad(async () => {
-          if (shouldFetchReviewFromApi()) {
-            if (scope === 'daily') {
-              await fetchReviewJournal({ scope: 'daily', start: periodYmd, end: periodYmd });
-            } else {
-              await Promise.all([
-                fetchReviewCatalog({ scope }),
-                fetchReviewJournal({
-                  scope,
-                  weekStart: scope === 'weekly' ? periodYmd : undefined,
-                  monthStart: scope === 'monthly' ? periodYmd : undefined,
-                }),
-              ]);
-            }
+          // 已有本地模板且含目标维度 → 不打 catalog；缺才 catalog(scope)
+          let scopeTpl = await listReviewTemplate(scope);
+          const hasDim = scopeTpl.some(d => d.id === activeDimId);
+          if (
+            shouldFetchReviewFromApi() &&
+            (!hasDim || scopeTpl.length === 0) &&
+            !isReviewHomeCatalogReady()
+          ) {
+            await fetchReviewCatalog({ scope });
+            scopeTpl = await listReviewTemplate(scope);
           }
 
           if (scope === 'daily') {
+            if (
+              shouldFetchReviewFromApi() &&
+              !isYmdInReviewHomeDailyWindow(periodYmd)
+            ) {
+              const localRows = await listDailyReviewsBetween(periodYmd, periodYmd);
+              if (localRows.length === 0) {
+                await fetchReviewDaily({
+                  start: shiftYmd(periodYmd, -3),
+                  end: shiftYmd(periodYmd, 3),
+                });
+              }
+            }
             const [snapshot, dailyRows] = await Promise.all([
-              loadReviewPeriodSnapshot(todayYmd),
+              loadReviewPeriodSnapshot(todayYmd, { network: 'none' }),
               listDailyReviewsBetween(periodYmd, periodYmd),
             ]);
-            const colIds = collectColumnIds(snapshot.dailyTemplate);
+            const tpl = snapshot.dailyTemplate.length ? snapshot.dailyTemplate : scopeTpl;
+            const colIds = collectColumnIds(tpl);
             const journal = parseDailyReviewJournal(dailyRows[0]?.body ?? null, colIds);
             const models = fieldValuesToModels(journal.fields);
             const entry = snapshot.dailyEntries.find(e => e.ymd === periodYmd);
             applyLoadedState({
-              tpl: snapshot.dailyTemplate,
+              tpl,
               models,
               payload: serializeReviewBody(fieldModelsToValues(models), journal.meta),
-              title:
-                snapshot.dailyTemplate.find(d => d.id === activeDimId)?.title ??
-                entry?.label ??
-                fallbackTitle,
+              title: tpl.find(d => d.id === activeDimId)?.title ?? entry?.label ?? fallbackTitle,
               label: formatReviewHeaderDate(periodYmd),
               editable: periodYmd <= todayYmd,
               journalMeta: journal.meta,
@@ -250,12 +269,17 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
           }
 
           if (scope === 'weekly') {
-            const [snapshot, weeklyTpl, row] = await Promise.all([
-              loadReviewPeriodSnapshot(todayYmd),
-              listReviewTemplate('weekly'),
-              getWeeklyReviewJournalByWeek(periodYmd),
+            let row = await getWeeklyReviewJournalByWeek(periodYmd);
+            if (!row && shouldFetchReviewFromApi()) {
+              await fetchReviewJournal({ scope: 'weekly', weekStart: periodYmd });
+              row = await getWeeklyReviewJournalByWeek(periodYmd);
+            }
+            const [snapshot, weeklyTpl] = await Promise.all([
+              loadReviewPeriodSnapshot(todayYmd, { network: 'none' }),
+              scopeTpl.length ? Promise.resolve(scopeTpl) : listReviewTemplate('weekly'),
             ]);
-            const colIds = collectColumnIds(weeklyTpl);
+            const tpl = weeklyTpl;
+            const colIds = collectColumnIds(tpl);
             const parsed = await rollupWeeklyFieldsFromDailyEntries(
               parseWeeklyReviewFields(row, colIds),
               snapshot.dailyEntries,
@@ -272,10 +296,10 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
             };
             weeklyFullEditRef.current = snapshot.canEditWeekly;
             applyLoadedState({
-              tpl: weeklyTpl,
+              tpl,
               models,
               payload: serializeWeeklyPersistPayload(fieldModelsToValues(models), weeklyMeta),
-              title: weeklyTpl.find(d => d.id === activeDimId)?.title ?? fallbackTitle,
+              title: tpl.find(d => d.id === activeDimId)?.title ?? fallbackTitle,
               label: snapshot.weekRangeLabel,
               editable: canEditWeeklyDimension({
                 canEditWeekly: snapshot.canEditWeekly,
@@ -287,13 +311,21 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
           }
 
           const monthEnd = monthEndYmdFromMonthStart(periodYmd);
+          let row = await getMonthlyReviewJournalByMonth(periodYmd);
           if (shouldFetchReviewFromApi()) {
-            await fetchReviewJournal({ scope: 'weekly', start: periodYmd, end: monthEnd });
+            if (!row) {
+              await fetchReviewJournal({
+                scope: 'monthly',
+                monthStart: periodYmd,
+              });
+              row = await getMonthlyReviewJournalByMonth(periodYmd);
+            }
+            const weeklyLocal = await listWeeklyReviewsBetween(periodYmd, monthEnd);
+            if (weeklyLocal.length === 0) {
+              await fetchReviewJournal({ scope: 'weekly', start: periodYmd, end: monthEnd });
+            }
           }
-          const [tpl, row] = await Promise.all([
-            listReviewTemplate('monthly'),
-            getMonthlyReviewJournalByMonth(periodYmd),
-          ]);
+          const tpl = scopeTpl.length ? scopeTpl : await listReviewTemplate('monthly');
           const colIds = collectColumnIds(tpl);
           const journal = parseDailyReviewJournal(row?.body ?? null, colIds);
           const migrated = migrateMonthlyLegacyFields(journal.fields, row?.body);
@@ -437,6 +469,7 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
     applyToolbarAction,
     insertTimeIntoColumn,
     insertFactsIntoColumn: ai.insertFactsIntoColumn,
+    appendPlainIntoColumn,
     runAiDraftForColumn: ai.runAiDraftForColumn,
     openRewriteSheet: ai.openRewriteSheet,
     runRewrite: ai.runRewrite,

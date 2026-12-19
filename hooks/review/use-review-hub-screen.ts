@@ -4,7 +4,9 @@
  * 日刊一级页直接嵌入日复盘网格（与周/月一致），不再经「今日日刊」卡片跳转。
  */
 import { loadReviewPeriodSnapshot, type DailyEntry } from '@/hooks/review/review-utils';
+import type { ReviewGridReloadFn } from '@/hooks/review/review-grid-shared';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
+import { isReviewHomeCatalogReady } from '@/hooks/bridges/review-page-api';
 import {
   buildReviewHubDailyDateTitle,
   buildReviewHubHeaderDateLabel,
@@ -48,6 +50,16 @@ export type ReviewHubScopeOption = {
   badge: boolean;
 };
 
+export type ReviewHubBootstrap = {
+  dailyEntries: DailyEntry[];
+  reviewCycleEndYmd: string;
+  configuredDow: number | null;
+  weekRangeLabel: string;
+  periodStartYmd: string;
+  /** home 已灌库；网格据此跳过 catalog */
+  catalogReady: boolean;
+};
+
 export type ReviewHubScreenModel = {
   pageApiKey: string;
   scope: ReviewHubScope;
@@ -59,6 +71,8 @@ export type ReviewHubScreenModel = {
   dailyEntries: DailyEntry[];
   reviewCycleEndYmd: string;
   configuredDow: number | null;
+  /** Hub 灌库快照，供网格判断是否还要打网 */
+  bootstrap: ReviewHubBootstrap;
   headerDateLabel: string;
   weeklyHint: string | null;
   /** 日 tab 顶栏日期标题（替换折页品牌头） */
@@ -83,9 +97,9 @@ export type ReviewHubScreenModel = {
   closeInsights: () => void;
   runPeriodInsights: () => void;
   onAddInsightSuggestion: (suggestion: ReviewAiSuggestion, action: ReviewAiSuggestionAction) => void;
-  registerDailyReload: (fn: () => Promise<void>) => void;
-  registerWeeklyReload: (fn: () => Promise<void>) => void;
-  registerMonthlyReload: (fn: () => Promise<void>) => void;
+  registerDailyReload: (fn: ReviewGridReloadFn) => void;
+  registerWeeklyReload: (fn: ReviewGridReloadFn) => void;
+  registerMonthlyReload: (fn: ReviewGridReloadFn) => void;
   setMonthLabel: (label: string) => void;
   switchToWeekly: () => void;
   switchToMonthly: () => void;
@@ -153,14 +167,14 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
   const [insightsError, setInsightsError] = useState<string | null>(null);
   const [insightsData, setInsightsData] = useState<ReviewPeriodInsightsResult | null>(null);
 
+  /** 渲染期同步，避免子网格 register effect 早于父 effect 读到旧 scope */
   const scopeRef = useRef(scope);
-  const dailyReloadRef = useRef<(() => Promise<void>) | null>(null);
-  const weeklyReloadRef = useRef<(() => Promise<void>) | null>(null);
-  const monthlyReloadRef = useRef<(() => Promise<void>) | null>(null);
-
-  useEffect(() => {
-    scopeRef.current = scope;
-  }, [scope]);
+  scopeRef.current = scope;
+  const dailyReloadRef = useRef<ReviewGridReloadFn | null>(null);
+  const weeklyReloadRef = useRef<ReviewGridReloadFn | null>(null);
+  const monthlyReloadRef = useRef<ReviewGridReloadFn | null>(null);
+  /** Hub 已完成至少一次 snapshot；子网格晚注册时立刻 silent 补灌 */
+  const snapshotReadyRef = useRef(false);
 
   useEffect(() => {
     resetTabBarAutoHide();
@@ -170,12 +184,25 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     setDailyYmd(todayYmd);
   }, [todayYmd]);
 
+  /** 常驻三栏：home 后并行预热日/周/月，切 tab 不再从 loading 骨架重来 */
+  const notifyAllEmbeddedGridsSilent = useCallback(async () => {
+    const opts = { silent: true, skipNetwork: true } as const;
+    await Promise.all([
+      dailyReloadRef.current?.(opts) ?? Promise.resolve(),
+      weeklyReloadRef.current?.(opts) ?? Promise.resolve(),
+      monthlyReloadRef.current?.(opts) ?? Promise.resolve(),
+    ]);
+  }, []);
+
   const reloadSnapshot = useCallback(
     async (forceRefresh = false) => {
       markTabHomeUiLoadStart(REVIEW_HUB_PAGE_API_KEY, { forceRefresh });
       try {
         await wrapLoad(async () => {
-          const snapshot = await loadReviewPeriodSnapshot(todayYmd);
+          const snapshot = await loadReviewPeriodSnapshot(todayYmd, {
+            network: 'home',
+            forceRefresh,
+          });
           setWeekRangeLabel(snapshot.weekRangeLabel);
           setConfiguredDow(snapshot.configuredDow);
           setCanEditWeekly(snapshot.canEditWeekly);
@@ -183,6 +210,7 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
           setDailyEntries(snapshot.dailyEntries);
           setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
         }, forceRefresh);
+        snapshotReadyRef.current = true;
       } finally {
         markTabHomeUiLoadEnd(REVIEW_HUB_PAGE_API_KEY);
       }
@@ -192,26 +220,31 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
 
   const reload = useCallback(
     async (forceRefresh = false) => {
+      // 只编排一轮 home；三网格 silent + skipNetwork，禁止再开会打 home 的 wrapLoad
       await reloadSnapshot(forceRefresh);
-      if (scopeRef.current === 'daily') {
-        await dailyReloadRef.current?.();
-      } else if (scopeRef.current === 'weekly') {
-        await weeklyReloadRef.current?.();
-      } else if (scopeRef.current === 'monthly') {
-        await monthlyReloadRef.current?.();
-      }
+      await notifyAllEmbeddedGridsSilent();
     },
-    [reloadSnapshot],
+    [notifyAllEmbeddedGridsSilent, reloadSnapshot],
   );
 
-  const registerDailyReload = useCallback((fn: () => Promise<void>) => {
+  const registerDailyReload = useCallback((fn: ReviewGridReloadFn) => {
     dailyReloadRef.current = fn;
+    // 不卡 scope：常驻栏 / 晚注册都要立刻补灌（去掉旧 scopeRef 竞态）
+    if (snapshotReadyRef.current) {
+      void fn({ silent: true, skipNetwork: true });
+    }
   }, []);
-  const registerWeeklyReload = useCallback((fn: () => Promise<void>) => {
+  const registerWeeklyReload = useCallback((fn: ReviewGridReloadFn) => {
     weeklyReloadRef.current = fn;
+    if (snapshotReadyRef.current) {
+      void fn({ silent: true, skipNetwork: true });
+    }
   }, []);
-  const registerMonthlyReload = useCallback((fn: () => Promise<void>) => {
+  const registerMonthlyReload = useCallback((fn: ReviewGridReloadFn) => {
     monthlyReloadRef.current = fn;
+    if (snapshotReadyRef.current) {
+      void fn({ silent: true, skipNetwork: true });
+    }
   }, []);
 
   const { refreshControl } = usePagePullRefresh(REVIEW_HUB_PAGE_API_KEY, reload);
@@ -333,10 +366,23 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
 
   const onChangeScope = useCallback(
     (next: ReviewHubScope) => {
+      scopeRef.current = next;
       setScope(next);
       acknowledgeReviewScope(next);
     },
     [acknowledgeReviewScope],
+  );
+
+  const bootstrap = useMemo<ReviewHubBootstrap>(
+    () => ({
+      dailyEntries,
+      reviewCycleEndYmd,
+      configuredDow,
+      weekRangeLabel,
+      periodStartYmd,
+      catalogReady: isReviewHomeCatalogReady(),
+    }),
+    [configuredDow, dailyEntries, periodStartYmd, reviewCycleEndYmd, weekRangeLabel],
   );
 
   return {
@@ -349,6 +395,7 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     dailyEntries,
     reviewCycleEndYmd,
     configuredDow,
+    bootstrap,
     headerDateLabel,
     weeklyHint,
     dailyDateTitle,
@@ -377,7 +424,7 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     registerWeeklyReload,
     registerMonthlyReload,
     setMonthLabel,
-    switchToWeekly: () => setScope('weekly'),
-    switchToMonthly: () => setScope('monthly'),
+    switchToWeekly: () => onChangeScope('weekly'),
+    switchToMonthly: () => onChangeScope('monthly'),
   };
 }

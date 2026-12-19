@@ -17,7 +17,10 @@ import {
   rollupWeeklyFieldsFromDailyEntries,
   type DailyEntry,
 } from '@/lib/review/review-journal-rollup';
-import { fetchReviewHome, shouldFetchReviewFromApi } from '@/hooks/bridges/review-page-api';
+import {
+  fetchReviewHome,
+  shouldFetchReviewHome,
+} from '@/hooks/bridges/review-page-api';
 import { addDaysToYmd, formatYmd, parseYmd } from '@/lib/date';
 import { formatStoredDatetimeHm } from '@/lib/api-mysql-datetime';
 import {
@@ -140,20 +143,31 @@ export type ReviewPeriodSnapshot = {
   periodStartYmd: string;
 };
 
-export async function loadReviewPeriodSnapshot(todayYmd: string): Promise<ReviewPeriodSnapshot> {
+export async function loadReviewPeriodSnapshot(
+  todayYmd: string,
+  opts?: { network?: 'home' | 'none'; forceRefresh?: boolean },
+): Promise<ReviewPeriodSnapshot> {
   const dow = await getWeeklyReviewConfiguredWeekday();
   const today = new Date();
   const rolling =
     dow !== null ? getRollingSevenDayRangeEndingOnNextReviewDay(today, dow) : getRollingSevenDayRange(today);
   const monthStart = monthStartYmdFromYmd(todayYmd);
 
-  if (shouldFetchReviewFromApi()) {
+  // Hub 冷启动 / 下拉：network:'home'；网格一律 'none'，禁止再打 home
+  const homeParams = {
+    logicalToday: todayYmd,
+    dailyStart: rolling.startYmd,
+    dailyEnd: rolling.endYmd,
+    weekStart: rolling.startYmd,
+    monthStart,
+  };
+  if (
+    (opts?.network ?? 'home') !== 'none' &&
+    shouldFetchReviewHome(homeParams, { forceRefresh: opts?.forceRefresh === true })
+  ) {
     await fetchReviewHome({
-      logicalToday: todayYmd,
-      dailyStart: rolling.startYmd,
-      dailyEnd: rolling.endYmd,
-      weekStart: rolling.startYmd,
-      monthStart,
+      ...homeParams,
+      forceRefresh: opts?.forceRefresh === true,
     });
   }
 

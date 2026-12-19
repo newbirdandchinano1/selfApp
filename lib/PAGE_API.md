@@ -41,7 +41,8 @@ endpoints / page-api-fetch / repositories / SQLite
 | `habit-detail-api.ts` | 习惯详情打卡窗 |
 | `schedule-api.ts` | 日程 REST 窄口（非页编排门面） |
 
-非 page-api（勿当 REST 编排）：`profile-hub-stats`、`review-day-facts`、`tasks-calendar-data`（纯 helper）。
+非 page-api（勿当 REST 编排）：`profile-hub-stats`、`tasks-calendar-data`（纯 helper）。  
+`review-day-facts` 现为类型/合并/排版 helper；维度卡事实加载走 `review-page-api` 的 `fetchReviewPeriodFacts`（`GET /pages/review/period-facts`）。
 
 ## 会话 / 辅助（非域编排）
 

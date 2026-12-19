@@ -22,7 +22,8 @@
 | `frog-candidates-api.ts` | **page-api** | 青蛙候选 / 指派 |
 | `habit-detail-api.ts` | **page-api** | 习惯详情打卡窗同步 |
 | `profile-hub-stats.ts` | **本地聚合** | 我的 hub DTO；SQL 已下沉 points/tasks/habits/projects；memos/recipes COUNT 待 3.C |
-| `review-day-facts.ts` | **本地聚合** | 复盘日事实；灌库在 `review-page-api` |
+| `review-day-facts.ts` | **纯 helper** | 复盘事实类型 / merge / 排版；加载走 `fetchReviewPeriodFacts` |
+| `review-page-api.ts` · `period-facts` | **page-api** | `GET /pages/review/period-facts`；内存短缓存，不 reconcile 业务表 |
 | `schedule-api.ts` | **page-api 窄口** | 日程 REST 客户端（非页编排门面） |
 | `schedule-service.ts` | **本地聚合 / service** | 周/日日程装载；表读写走 schedule repositories（3.C） |
 

@@ -48,7 +48,7 @@ import {
 
 } from './brief-context';
 
-import { loadReviewDayFacts } from '@/lib/review/review-day-facts';
+import { fetchReviewDayFacts } from '@/lib/review/review-page-api';
 
 import { listDailyReviewsBetween } from '@/lib/repositories/insights/daily-review-journal';
 
@@ -228,7 +228,7 @@ export async function loadAssistantBriefContext(opts?: {
 
   const [facts, tasks, habitGaps, todayTxns, budgetRemaining, scheduled] = await Promise.all([
 
-    loadReviewDayFacts(todayYmd).catch(() => null),
+    fetchReviewDayFacts(todayYmd).catch(() => null),
 
     getTasks().catch(() => []),
 

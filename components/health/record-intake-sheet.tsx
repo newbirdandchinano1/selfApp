@@ -2,7 +2,6 @@ import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import {
   Animated,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -10,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SparkBurstOverlay,
   SuccessRing,
@@ -20,11 +20,15 @@ import {
   RecordIntakeFormBody,
   RecordIntakeFormProvider,
 } from '@/components/health/record-intake-sheet/form-body';
-import { TABS } from '@/components/health/record-intake-sheet/constants';
+import { TABS, screenHeight } from '@/components/health/record-intake-sheet/constants';
 import {
   useRecordIntakeSheet,
   type RecordIntakeSheetProps,
 } from '@/hooks/health/use-record-intake-sheet';
+
+/** 键盘弹起时留给顶栏的空隙，避免「吃了什么」输入框被顶出可视区 */
+const SHEET_TOP_GAP = 28;
+const SHEET_CHROME_H = 200;
 
 export type {
   ManualIntakeType,
@@ -40,6 +44,7 @@ export type { RecordIntakeSheetProps };
 
 export function RecordIntakeSheet(props: RecordIntakeSheetProps) {
   const m = useRecordIntakeSheet(props);
+  const insets = useSafeAreaInsets();
   if (!m.shouldRender) return null;
 
   const {
@@ -51,7 +56,7 @@ export function RecordIntakeSheet(props: RecordIntakeSheetProps) {
     photoLabelGrams, setPhotoLabelGrams, photoUri, photoShakeX, photoErrCodeOpacity,
     scanAnim, aiBusy, aiError, aiFieldTexts, setAiFieldTexts, aiEvalStream,
     aiParseSeconds, aiRevealKey, wandSparks, setWandSparks, wandSparkOrigin,
-    saveBurst, setSaveBurst, confirmSaving, translateY, backdropOpacity,
+    saveBurst, setSaveBurst, confirmSaving, keyboardInset, translateY, backdropOpacity,
     confirmScale, amountBumpScale, caretOpacity, convertSweep, manualTypeIndicatorX,
     sheetOverlayRef, wandBtnRef, confirmBtnRef, manualType, selectManualType,
     amountText, manualEnterKey, manualTypeRowWidth, setManualTypeRowWidth,
@@ -66,6 +71,17 @@ export function RecordIntakeSheet(props: RecordIntakeSheetProps) {
     scanTranslateY, scanLineOpacity, wandSpinRotate, resultDimOpacity,
     aiEvalStreaming, aiEvalShownText, wandLabel, photoCaptionTitle, photoCaptionSub,
   } = m;
+
+  // iOS Modal 不 resize：用 marginBottom 抬起；Android resize 已缩窗，只收紧 maxHeight 防顶飞
+  const iosKeyboardLift =
+    Platform.OS === 'ios' && keyboardInset > 0
+      ? Math.max(0, keyboardInset - insets.bottom)
+      : 0;
+  const sheetMaxHeight = Math.min(
+    880,
+    screenHeight - SHEET_TOP_GAP - (keyboardInset > 0 ? keyboardInset : 0),
+  );
+  const contentScrollMaxHeight = Math.max(160, sheetMaxHeight - SHEET_CHROME_H);
 
   return (
     <Modal transparent visible onRequestClose={onClose} statusBarTranslucent>
@@ -94,10 +110,17 @@ export function RecordIntakeSheet(props: RecordIntakeSheetProps) {
           </>
         ) : null}
 
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <Animated.View
-            style={[styles.sheet, { backgroundColor: hh.paper, transform: [{ translateY }] }]}
-          >
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: hh.paper,
+              maxHeight: sheetMaxHeight,
+              marginBottom: iosKeyboardLift,
+              transform: [{ translateY }],
+            },
+          ]}
+        >
             <View style={styles.handleWrap}>
               <View style={[styles.handle, { backgroundColor: isDark ? 'rgba(230,221,206,0.22)' : 'rgba(30,57,50,0.16)' }]} />
             </View>
@@ -119,10 +142,11 @@ export function RecordIntakeSheet(props: RecordIntakeSheetProps) {
             </View>
 
             <ScrollView
-              style={styles.contentScroll}
+              style={[styles.contentScroll, { maxHeight: contentScrollMaxHeight }]}
               contentContainerStyle={styles.content}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
             >
               <View style={[styles.tabBar, { backgroundColor: hh.cardMuted, borderColor: hh.line }]}>
                 {TABS.map((item) => {
@@ -263,8 +287,7 @@ export function RecordIntakeSheet(props: RecordIntakeSheetProps) {
                 void handleConfirm();
               }}
             />
-          </Animated.View>
-        </KeyboardAvoidingView>
+        </Animated.View>
       </View>
     </Modal>
   );

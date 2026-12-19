@@ -3,19 +3,41 @@
  * 不改业务数据；道路手写区由外层可选传入。
  */
 import { FoldPillButton, useFoldTheme } from '@/components/review/fold-ui';
-import { ReviewHealthOverview } from '@/components/review/review-health-overview';
+import { ReviewFinanceFlowChartPanel } from '@/components/review/review-finance-flow-chart';
+import {
+  ReviewHealthOverview,
+  compositeNutritionPct,
+} from '@/components/review/review-health-overview';
+import { ReviewHealthNutritionChartPanel } from '@/components/review/review-health-nutrition-chart';
+import { ReviewLifeRoadProgressChartPanel } from '@/components/review/review-life-road-progress-chart';
+import { ReviewTasksSummary } from '@/components/review/review-tasks-summary';
 import { Typography } from '@/constants/design-tokens';
 import {
-  countFactItemProgress,
   reviewFactModuleActionLabel,
   reviewFactModuleHref,
 } from '@/hooks/review/review-dimension-card-preview';
-import type { ReviewDayFacts, ReviewDayFactItem, ReviewFactsScope } from '@/lib/review/review-day-facts';
+import { emptyReviewDayHealth } from '@/hooks/bridges/review-day-facts';
+import type {
+  ReviewDayFacts,
+  ReviewDayHealthRecord,
+  ReviewFactsScope,
+} from '@/lib/review/review-day-facts';
 import type { ReviewBuiltinModuleKey } from '@/lib/repositories/insights/review-template-defaults';
-import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+function emptyTasksFacts(): ReviewDayFacts {
+  return {
+    frogs: [],
+    todos: [],
+    habits: [],
+    tasks: [],
+    health: emptyReviewDayHealth(),
+    finance: { income: 0, expense: 0, net: 0, txns: [] },
+    tasksDailySeries: [],
+  };
+}
 
 function formatMoney(n: number): string {
   const abs = Math.abs(n);
@@ -39,41 +61,6 @@ function SectionTitle({ title }: { title: string }) {
   );
 }
 
-function FactItemRow({ item, scope }: { item: ReviewDayFactItem; scope: ReviewFactsScope }) {
-  const { fold } = useFoldTheme();
-  const status =
-    scope === 'daily'
-      ? item.done
-        ? item.kind === 'habit'
-          ? item.count && item.count > 1
-            ? `已打卡 ×${item.count}`
-            : '已打卡'
-          : '已完成'
-        : item.kind === 'habit'
-          ? '未打卡'
-          : '未完成'
-      : item.scheduledDays != null && item.doneDays != null
-        ? `${item.doneDays}/${item.scheduledDays} 天`
-        : item.done
-          ? '有完成'
-          : '未完成';
-  return (
-    <View style={[styles.itemRow, { borderBottomColor: fold.line }]}>
-      <MaterialIcons
-        name={item.done ? 'check-circle' : 'radio-button-unchecked'}
-        size={16}
-        color={item.done ? fold.sage : fold.faint}
-      />
-      <Text style={[styles.itemTitle, { color: fold.ink2 }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
-        {item.title}
-      </Text>
-      <Text style={[styles.itemStatus, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
-        {status}
-      </Text>
-    </View>
-  );
-}
-
 function EmptyBlock({
   title,
   actionLabel,
@@ -94,75 +81,222 @@ function EmptyBlock({
   );
 }
 
+function PanelHead({ title, right }: { title: string; right?: string }) {
+  const { fold } = useFoldTheme();
+  return (
+    <View style={styles.panelHead}>
+      <Text style={[styles.panelHeadTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.3}>
+        {title}
+      </Text>
+      {right ? (
+        <Text style={[styles.panelHeadRight, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+          {right}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function HealthKpiGrid({ health }: { health: ReviewDayFacts['health'] }) {
+  const { fold } = useFoldTheme();
+  const pct = compositeNutritionPct(health);
+  const weight = health.weightKg;
+  return (
+    <View style={styles.kpiGrid}>
+      <View style={[styles.kpi, { backgroundColor: fold.card, borderColor: fold.line }]}>
+        <Text style={[styles.kpiLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+          营养目标完成度
+        </Text>
+        <Text style={[styles.kpiValue, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
+          {pct != null ? pct : '—'}
+          {pct != null ? (
+            <Text style={[styles.kpiUnit, { color: fold.muted }]}>%</Text>
+          ) : null}
+        </Text>
+      </View>
+      <View style={[styles.kpi, { backgroundColor: fold.card, borderColor: fold.line }]}>
+        <Text style={[styles.kpiLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+          今日体重
+        </Text>
+        <Text style={[styles.kpiValue, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
+          {weight != null ? weight : '—'}
+          {weight != null ? (
+            <Text style={[styles.kpiUnit, { color: fold.muted }]}> kg</Text>
+          ) : null}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** 周/月详情 KPI：有记天数 */
+function HealthPeriodKpiGrid({
+  health,
+  scope,
+}: {
+  health: ReviewDayFacts['health'];
+  scope: 'weekly' | 'monthly';
+}) {
+  const { fold } = useFoldTheme();
+  const periodLabel = scope === 'weekly' ? '本周' : '本月';
+  const days = health.daysWithData ?? 0;
+  const periodDays = health.periodDays;
+
+  return (
+    <View style={styles.kpiGrid}>
+      <View style={[styles.kpi, { backgroundColor: fold.card, borderColor: fold.line }]}>
+        <Text style={[styles.kpiLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+          {periodLabel}有记录
+        </Text>
+        <Text style={[styles.kpiValue, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
+          {days}
+          <Text style={[styles.kpiUnit, { color: fold.muted }]}>
+            {periodDays != null && periodDays > 0 ? ` / ${periodDays} 天` : ' 天'}
+          </Text>
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function HealthIntakeRow({ record, last }: { record: ReviewDayHealthRecord; last?: boolean }) {
+  const { fold } = useFoldTheme();
+  const comment = (record.comment ?? '').trim();
+  const isWater = /水|饮|hydration/i.test(record.title) && record.calories <= 0;
+  return (
+    <View
+      style={[
+        styles.listRow,
+        last ? styles.listRowLast : { borderBottomColor: fold.line },
+      ]}>
+      <View style={[styles.listIcon, { backgroundColor: fold.paper2 }]}>
+        <Text style={styles.listIconText} maxFontSizeMultiplier={1.1}>
+          {isWater ? '◒' : '◉'}
+        </Text>
+      </View>
+      <View style={styles.listMain}>
+        <Text style={[styles.listTitle, { color: fold.ink2 }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          {record.title || '摄入'}
+        </Text>
+        {comment ? (
+          <Text style={[styles.listSub, { color: fold.muted }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            {comment}
+          </Text>
+        ) : null}
+      </View>
+      <Text style={[styles.listValue, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
+        {record.calories > 0 ? `约 ${Math.round(record.calories)} kcal` : '—'}
+      </Text>
+    </View>
+  );
+}
+
 function HealthSummary({ facts, scope }: { facts: ReviewDayFacts; scope: ReviewFactsScope }) {
   const { fold } = useFoldTheme();
   const h = facts.health;
-  // 日复盘：总览已搬到首页健康卡片；周/月详情仍展示总览
-  return (
-    <View style={styles.blockGap}>
-      {scope !== 'daily' ? (
-        <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
-          <ReviewHealthOverview health={h} scope={scope} showTitle />
+
+  if (scope === 'daily') {
+    return (
+      <View style={styles.blockGap}>
+        <HealthKpiGrid health={h} />
+        <View style={[styles.panel, { backgroundColor: fold.card, borderColor: fold.line }]}>
+          <PanelHead title="四项营养进度" right="实际 / 目标" />
+          <Text style={[styles.panelHint, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
+            热量采用预算余量语义，不与其他指标共用「越高越好」的判断。
+          </Text>
+          <ReviewHealthOverview health={h} scope="daily" showPrimary={false} />
         </View>
-      ) : null}
-      <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
-        <SectionTitle title="摄入明细" />
-        {h.records.length === 0 ? (
-          <Text style={[styles.muted, { color: fold.muted }]}>今天没有逐条摄入记录</Text>
-        ) : (
-          h.records.map(r => (
-            <View key={r.id} style={[styles.itemRow, { borderBottomColor: fold.line }]}>
-              <Text style={[styles.itemTitle, { color: fold.ink2 }]} numberOfLines={1}>
-                {r.title || '摄入'}
+        <View style={[styles.panel, { backgroundColor: fold.card, borderColor: fold.line }]}>
+          <PanelHead title="今日摄入流水" right={`${h.records.length} 笔记录`} />
+          {h.records.length === 0 ? (
+            <View style={[styles.noData, { backgroundColor: fold.paper2 }]}>
+              <Text style={[styles.muted, { color: fold.muted, textAlign: 'center' }]}>
+                今天没有逐条摄入记录
               </Text>
-              <Text style={[styles.itemStatus, { color: fold.muted }]}>{Math.round(r.calories)} kcal</Text>
             </View>
-          ))
-        )}
+          ) : (
+            h.records.map((r, i) => (
+              <HealthIntakeRow key={r.id} record={r} last={i === h.records.length - 1} />
+            ))
+          )}
+        </View>
       </View>
-    </View>
-  );
-}
+    );
+  }
 
-function TasksSummary({ facts, scope }: { facts: ReviewDayFacts; scope: ReviewFactsScope }) {
-  const { fold } = useFoldTheme();
-  const frogs = countFactItemProgress(facts.frogs, scope);
-  const todos = countFactItemProgress(facts.todos, scope);
-  const habits = countFactItemProgress(facts.habits, scope);
-  const done = frogs.done + todos.done + habits.done;
-  const total = frogs.total + todos.total + habits.total;
-
-  const renderSection = (title: string, items: ReviewDayFactItem[], emptyText: string) => (
-    <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
-      <SectionTitle title={title} />
-      {items.length === 0 ? (
-        <Text style={[styles.muted, { color: fold.muted }]}>{emptyText}</Text>
-      ) : (
-        items.map(item => <FactItemRow key={item.id} item={item} scope={scope} />)
-      )}
-    </View>
-  );
+  const periodScope = scope === 'monthly' ? 'monthly' : 'weekly';
+  const series = h.dailySeries ?? [];
 
   return (
     <View style={styles.blockGap}>
-      <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
-        <Text style={[styles.bigStat, { color: fold.ink }]}>
-          {done} / {total} 已完成
-        </Text>
-        <Text style={[styles.muted, { color: fold.muted }]}>
-          青蛙 {frogs.done}/{frogs.total} · 待办 {todos.done}/{todos.total} · 习惯 {habits.done}/{habits.total}
-        </Text>
-      </View>
-      {renderSection('青蛙', facts.frogs, scope === 'daily' ? '今日没有青蛙任务' : '本周期没有青蛙任务')}
-      {renderSection('待办', facts.todos, '没有待办')}
-      {renderSection('小习惯', facts.habits, '没有习惯安排')}
+      <HealthPeriodKpiGrid health={h} scope={periodScope} />
+      <ReviewHealthNutritionChartPanel series={series} scope={periodScope} />
     </View>
   );
 }
 
-function FinanceSummary({ facts }: { facts: ReviewDayFacts }) {
+function FinanceMiniStats({
+  income,
+  expense,
+  net,
+  title,
+  right,
+}: {
+  income: number;
+  expense: number;
+  net: number;
+  title: string;
+  right: string;
+}) {
+  const { fold } = useFoldTheme();
+  return (
+    <View style={[styles.panel, { backgroundColor: fold.card, borderColor: fold.line }]}>
+      <PanelHead title={title} right={right} />
+      <View style={[styles.financeCols, { marginTop: 8 }]}>
+        <View style={[styles.financeMini, { backgroundColor: fold.paper2 }]}>
+          <Text style={[styles.financeMiniValue, { color: fold.ink }]}>{formatMoney(income)}</Text>
+          <Text style={[styles.muted, { color: fold.muted }]}>收入</Text>
+        </View>
+        <View style={[styles.financeMini, { backgroundColor: fold.paper2 }]}>
+          <Text style={[styles.financeMiniValue, { color: fold.ink }]}>{formatMoney(expense)}</Text>
+          <Text style={[styles.muted, { color: fold.muted }]}>支出</Text>
+        </View>
+        <View style={[styles.financeMini, { backgroundColor: fold.paper2 }]}>
+          <Text
+            style={[
+              styles.financeMiniValue,
+              { color: net !== 0 ? '#5F8A6E' : fold.ink },
+            ]}>
+            {formatMoneySigned(net)}
+          </Text>
+          <Text style={[styles.muted, { color: fold.muted }]}>净额</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function FinanceSummary({ facts, scope }: { facts: ReviewDayFacts; scope: ReviewFactsScope }) {
   const { fold } = useFoldTheme();
   const f = facts.finance;
+  const series = facts.financeDailySeries ?? [];
+
+  if (scope === 'weekly' || scope === 'monthly') {
+    const isWeek = scope === 'weekly';
+    return (
+      <View style={styles.blockGap}>
+        <ReviewFinanceFlowChartPanel series={series} scope={scope} />
+        <FinanceMiniStats
+          income={f.income}
+          expense={f.expense}
+          net={f.net}
+          title={isWeek ? '区间汇总' : '本月汇总'}
+          right={isWeek ? '本周' : '累计'}
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.blockGap}>
       <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
@@ -177,7 +311,13 @@ function FinanceSummary({ facts }: { facts: ReviewDayFacts }) {
           </View>
           <View style={styles.financeCol}>
             <Text style={[styles.muted, { color: fold.muted }]}>净额</Text>
-            <Text style={[styles.financeNum, { color: fold.ink2 }]}>{formatMoneySigned(f.net)}</Text>
+            <Text
+              style={[
+                styles.financeNum,
+                { color: f.net > 0 ? '#10B981' : f.net < 0 ? '#F43F5E' : fold.ink2 },
+              ]}>
+              {formatMoneySigned(f.net)}
+            </Text>
           </View>
         </View>
       </View>
@@ -208,13 +348,54 @@ function FinanceSummary({ facts }: { facts: ReviewDayFacts }) {
   );
 }
 
-function LifeRoadSummary({ handwritten }: { handwritten: string }) {
+function LifeRoadSummary({
+  handwritten,
+  facts,
+  scope,
+}: {
+  handwritten: string;
+  facts: ReviewDayFacts | null;
+  scope: ReviewFactsScope;
+}) {
   const { fold } = useFoldTheme();
+  const road = facts?.lifeRoad;
+  const useMonth = scope === 'monthly';
+  const done = useMonth ? road?.monthDone ?? 0 : road?.weekDone ?? 0;
+  const total = useMonth ? road?.monthTotal ?? 0 : road?.weekTotal ?? 0;
+  const hasStructure = Boolean(
+    road &&
+      (road.monthTitle || road.weekTotal > 0 || road.monthProjectCount > 0 || road.monthTotal > 0),
+  );
+  const isPeriod = scope === 'weekly' || scope === 'monthly';
+  const series = road?.progressSeries ?? [];
+  const grain = road?.progressGrain ?? (useMonth ? 'week' : 'day');
+
   return (
     <View style={styles.blockGap}>
+      {isPeriod ? (
+        <ReviewLifeRoadProgressChartPanel series={series} grain={grain} scope={scope} />
+      ) : null}
       <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
-        <SectionTitle title={handwritten.trim() ? '今日有手写记录' : '道路'} />
-        {handwritten.trim() ? (
+        <SectionTitle title={hasStructure ? '道路推进' : handwritten.trim() ? '手写记录' : '道路'} />
+        {hasStructure && road ? (
+          <View style={{ gap: 8 }}>
+            {road.monthTitle ? (
+              <Text style={[Typography.bodyStrong, { color: fold.ink2, lineHeight: 22 }]}>
+                {road.monthTitle}
+                {road.monthStatusLabel ? ` · ${road.monthStatusLabel}` : ''}
+              </Text>
+            ) : null}
+            <Text style={[styles.muted, { color: fold.muted }]}>
+              {useMonth ? '本月' : '本周'}推进 {done}/{total}
+              {road.monthProjectCount > 0 ? ` · 本月项目 ${road.monthProjectCount} 个` : ''}
+            </Text>
+            {handwritten.trim() ? (
+              <Text style={[Typography.body, { color: fold.ink2, lineHeight: 22, marginTop: 4 }]}>
+                {handwritten.trim()}
+              </Text>
+            ) : null}
+          </View>
+        ) : handwritten.trim() ? (
           <Text style={[Typography.body, { color: fold.ink2, lineHeight: 22 }]}>{handwritten.trim()}</Text>
         ) : (
           <Text style={[styles.muted, { color: fold.muted }]}>
@@ -252,7 +433,17 @@ export function ReviewFactSummaryPane({
   };
 
   const isEmpty = useMemo(() => {
-    if (moduleKey === 'life_road') return !handwritten.trim();
+    if (moduleKey === 'life_road') {
+      const road = facts?.lifeRoad;
+      const hasStructure = Boolean(
+        road &&
+          (road.monthTitle ||
+            road.weekTotal > 0 ||
+            road.monthProjectCount > 0 ||
+            road.monthTotal > 0),
+      );
+      return !hasStructure && !handwritten.trim();
+    }
     if (!facts) return true;
     if (moduleKey === 'health') {
       const h = facts.health;
@@ -284,22 +475,62 @@ export function ReviewFactSummaryPane({
           ? '今天没有记账'
           : '今天道路上还没有推进痕迹';
 
+  const isHealth = moduleKey === 'health';
+  const isDailyHealth = isHealth && scope === 'daily';
+  const isTasks = moduleKey === 'tasks';
+  // 健康 / 任务详情始终走设计稿结构（含 0 值空态）；其它事实卡仍可整页空态
+  const showEmptyBlock = isEmpty && moduleKey !== 'life_road' && !isHealth && !isTasks;
+
+  const periodSub =
+    scope === 'daily' ? '当日记录 · 只读事实' : scope === 'weekly' ? '周趋势 · 只读事实' : '月趋势 · 只读事实';
+
   return (
     <View style={styles.root}>
-      <Text style={[styles.hint, { color: fold.faint }]} maxFontSizeMultiplier={1.25}>
-        只读 · 数据来自业务页
-      </Text>
+      {isHealth ? (
+        <View style={styles.detailHero}>
+          <Text style={[styles.detailEyebrow, { color: fold.sage }]} maxFontSizeMultiplier={1.2}>
+            BODY & NUTRITION
+          </Text>
+          <Text style={[styles.detailTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.3}>
+            健康
+          </Text>
+          <Text style={[styles.detailSub, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
+            {periodSub}
+          </Text>
+        </View>
+      ) : isTasks ? (
+        <View style={styles.detailHero}>
+          <Text style={[styles.detailEyebrow, { color: fold.sage }]} maxFontSizeMultiplier={1.2}>
+            FOCUS & EXECUTION
+          </Text>
+          <Text style={[styles.detailTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.3}>
+            任务
+          </Text>
+          <Text style={[styles.detailSub, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
+            {periodSub}
+          </Text>
+        </View>
+      ) : (
+        <Text style={[styles.hint, { color: fold.faint }]} maxFontSizeMultiplier={1.25}>
+          只读 · 数据来自业务页
+        </Text>
+      )}
 
-      {isEmpty && moduleKey !== 'life_road' ? (
+      {showEmptyBlock ? (
         <EmptyBlock title={emptyTitle} actionLabel={actionLabel ?? undefined} onAction={href ? goBusiness : undefined} />
-      ) : moduleKey === 'health' && facts ? (
+      ) : isHealth && facts ? (
         <HealthSummary facts={facts} scope={scope} />
-      ) : moduleKey === 'tasks' && facts ? (
-        <TasksSummary facts={facts} scope={scope} />
+      ) : isHealth && !facts ? (
+        <HealthSummary
+          facts={emptyTasksFacts()}
+          scope={scope === 'monthly' ? 'monthly' : scope === 'weekly' ? 'weekly' : 'daily'}
+        />
+      ) : isTasks ? (
+        <ReviewTasksSummary facts={facts ?? emptyTasksFacts()} scope={scope} />
       ) : moduleKey === 'finance' && facts ? (
-        <FinanceSummary facts={facts} />
+        <FinanceSummary facts={facts} scope={scope} />
       ) : moduleKey === 'life_road' ? (
-        <LifeRoadSummary handwritten={handwritten} />
+        <LifeRoadSummary handwritten={handwritten} facts={facts} scope={scope} />
       ) : null}
 
       {moduleKey === 'life_road' && roadEditor ? <View style={{ marginTop: 4 }}>{roadEditor}</View> : null}
@@ -318,16 +549,87 @@ export function ReviewFactSummaryPane({
 const styles = StyleSheet.create({
   root: { gap: 12 },
   hint: { fontSize: 11, marginBottom: 2 },
-  blockGap: { gap: 10 },
+  detailHero: { gap: 4, marginBottom: 4 },
+  detailEyebrow: {
+    fontSize: 9,
+    letterSpacing: 1.7,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  detailTitle: {
+    fontSize: 25,
+    fontWeight: '700',
+    letterSpacing: -0.7,
+  },
+  detailSub: { fontSize: 10 },
+  blockGap: { gap: 11 },
   card: {
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
     gap: 8,
   },
+  panel: {
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 15,
+    gap: 0,
+  },
+  panelHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 5,
+  },
+  panelHeadTitle: { fontSize: 12, fontWeight: '700' },
+  panelHeadRight: { fontSize: 9 },
+  panelHint: { fontSize: 9, lineHeight: 14, marginBottom: 11 },
+  kpiGrid: { flexDirection: 'row', gap: 9 },
+  kpi: {
+    flex: 1,
+    borderRadius: 15,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 13,
+  },
+  kpiLabel: { fontSize: 9 },
+  kpiValue: {
+    fontSize: 23,
+    fontWeight: '700',
+    letterSpacing: -0.6,
+    marginTop: 5,
+  },
+  kpiUnit: { fontSize: 10, fontWeight: '500' },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  listRowLast: {
+    borderBottomWidth: 0,
+    paddingBottom: 0,
+  },
+  listIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listIconText: { fontSize: 13 },
+  listMain: { flex: 1, minWidth: 0 },
+  listTitle: { fontSize: 10, fontWeight: '700', marginBottom: 4 },
+  listSub: { fontSize: 9 },
+  listValue: { fontSize: 10, fontWeight: '600', flexShrink: 0 },
+  noData: {
+    paddingVertical: 20,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    marginTop: 4,
+  },
   sectionTitle: { fontSize: 14, fontWeight: '700', marginBottom: 2 },
   muted: { fontSize: 12, lineHeight: 18 },
-  bigStat: { fontSize: 22, fontWeight: '700' },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -340,6 +642,14 @@ const styles = StyleSheet.create({
   financeCols: { flexDirection: 'row', gap: 8 },
   financeCol: { flex: 1, gap: 4 },
   financeNum: { fontSize: 15, fontWeight: '700' },
+  financeMini: {
+    flex: 1,
+    borderRadius: 11,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    gap: 3,
+  },
+  financeMiniValue: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   emptyBox: {
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,

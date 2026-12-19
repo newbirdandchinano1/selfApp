@@ -41,7 +41,7 @@ export function countDimensionsWithContent(
   facts: ReviewDayFacts | null,
 ): number {
   return template.filter(dim => {
-    const moduleKey = resolveReviewBuiltinModuleKey(scope, dim.id);
+    const moduleKey = resolveReviewBuiltinModuleKey(scope, dim.id, dim.title);
     return buildReviewDimensionCardPreview({
       scope,
       moduleKey,
@@ -59,7 +59,7 @@ export function areReflectionDimensionsFilled(
   fields: ReviewFieldValues,
 ): boolean {
   const dims = template.filter(dim => {
-    const key = resolveReviewBuiltinModuleKey(scope, dim.id);
+    const key = resolveReviewBuiltinModuleKey(scope, dim.id, dim.title);
     return !isReviewFactModuleKey(key);
   });
   if (dims.length === 0) return true;
@@ -73,7 +73,7 @@ export function findFirstEmptyReflectionDimensionId(
   fields: ReviewFieldValues,
 ): string | null {
   for (const dim of template) {
-    const key = resolveReviewBuiltinModuleKey(scope, dim.id);
+    const key = resolveReviewBuiltinModuleKey(scope, dim.id, dim.title);
     if (isReviewFactModuleKey(key)) continue;
     const filled = dim.columns.some(col => (fields[col.id] ?? '').trim().length > 0);
     if (!filled) return dim.id;

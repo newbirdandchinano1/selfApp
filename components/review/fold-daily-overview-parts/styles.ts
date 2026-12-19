@@ -174,8 +174,10 @@ export const styles = StyleSheet.create({
   },
   dimCardHealth: {
     minHeight: 0,
-    paddingBottom: 12,
-    paddingRight: 22,
+    gap: 10,
+    paddingHorizontal: 15,
+    paddingTop: 15,
+    paddingBottom: 13,
   },
   dimHead: {
     flexDirection: 'row',
@@ -186,7 +188,7 @@ export const styles = StyleSheet.create({
   dimNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 9,
     flexShrink: 1,
   },
   dimGlyph: {
@@ -196,8 +198,20 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  dimGlyphHealth: {
+    width: 33,
+    height: 33,
+    borderRadius: 11,
+  },
   dimGlyphText: { fontSize: 12, fontWeight: '700' },
+  dimGlyphTextHealth: { fontSize: 15 },
+  dimTitleBlock: { flexShrink: 1, minWidth: 0 },
   dimTitle: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  dimSubtitle: {
+    fontSize: 8,
+    letterSpacing: 0.7,
+    marginTop: 1,
+  },
   dimPreview: { fontSize: 11, lineHeight: 16, paddingRight: 8 },
   dimPrimary: { fontWeight: '600' },
   dimCorner: { position: 'absolute', right: 8, bottom: 8 },

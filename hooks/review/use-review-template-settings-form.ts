@@ -39,13 +39,16 @@ export type UseReviewTemplateSettingsFormResult = {
   builtinDims: DraftDimension[];
   customDims: DraftDimension[];
   applyLoadedDrafts: (next: Drafts) => void;
+  /** 仅替换草稿（不改 baseline），供删除后立刻落库前更新 UI */
+  replaceDrafts: (next: Drafts, opts?: { collapseKey?: string }) => void;
   onToggleExpand: (key: string) => void;
   onOpenAddDimension: () => void;
   onOpenEditDimension: (dim: DraftDimension) => void;
   onOpenAddColumn: (dimKey: string) => void;
   onOpenEditColumn: (dimKey: string, col: DraftColumn) => void;
-  onDeleteDimension: (dim: DraftDimension) => void;
-  onDeleteColumn: (dimKey: string, col: DraftColumn) => void;
+  /** 纯草稿标记删除；落库由主 Hook 负责 */
+  markDimensionRemoved: (dim: DraftDimension) => Drafts | null;
+  markColumnRemoved: (dimKey: string, col: DraftColumn) => Drafts | null;
   onChangeEditorTitle: (title: string) => void;
   onChangeEditorPlaceholder: (placeholder: string) => void;
   onCloseEditor: () => void;
@@ -79,6 +82,13 @@ export function useReviewTemplateSettingsForm(
     setBaseline(cloneDrafts(next));
     const canonKeys = new Set(next[REVIEW_TEMPLATE_CANONICAL_SCOPE].map(d => d.key));
     setExpandedKey(prev => (prev && canonKeys.has(prev) ? prev : null));
+  }, []);
+
+  const replaceDrafts = useCallback((next: Drafts, opts?: { collapseKey?: string }) => {
+    setDrafts(next);
+    if (opts?.collapseKey) {
+      setExpandedKey(prev => (prev === opts.collapseKey ? null : prev));
+    }
   }, []);
 
   const dirtyScopes = useMemo(() => dirtyScopesOf(drafts, baseline), [baseline, drafts]);
@@ -126,40 +136,21 @@ export function useReviewTemplateSettingsForm(
 
   const onCloseEditor = useCallback(() => setEditor(null), []);
 
-  const onDeleteDimension = useCallback((dim: DraftDimension) => {
-    if (dim.builtin) {
-      Alert.alert('无法删除', '内置维度不可删除或改名。');
-      return;
-    }
-    Alert.alert('删除维度', `确定删除「${dim.title}」及其下全部栏目？将同步到日 / 周 / 月。`, [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '删除',
-        style: 'destructive',
-        onPress: () => {
-          setDrafts(prev => markDimensionRemovedAcrossScopes(prev, dim.key));
-          setExpandedKey(prev => (prev === dim.key ? null : prev));
-        },
-      },
-    ]);
-  }, []);
+  const markDimensionRemoved = useCallback(
+    (dim: DraftDimension): Drafts | null => {
+      if (dim.builtin) return null;
+      return markDimensionRemovedAcrossScopes(drafts, dim.key);
+    },
+    [drafts],
+  );
 
-  const onDeleteColumn = useCallback((dimKey: string, col: DraftColumn) => {
-    if (col.builtin) {
-      Alert.alert('无法删除', '内置栏目不可删除。');
-      return;
-    }
-    Alert.alert('删除栏目', `确定删除「${col.title}」？将同步到日 / 周 / 月。`, [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '删除',
-        style: 'destructive',
-        onPress: () => {
-          setDrafts(prev => markColumnRemovedAcrossScopes(prev, dimKey, col.key));
-        },
-      },
-    ]);
-  }, []);
+  const markColumnRemoved = useCallback(
+    (dimKey: string, col: DraftColumn): Drafts | null => {
+      if (col.builtin) return null;
+      return markColumnRemovedAcrossScopes(drafts, dimKey, col.key);
+    },
+    [drafts],
+  );
 
   const onCommitEditor = useCallback(() => {
     if (!editor) return;
@@ -236,13 +227,14 @@ export function useReviewTemplateSettingsForm(
     builtinDims,
     customDims,
     applyLoadedDrafts,
+    replaceDrafts,
     onToggleExpand,
     onOpenAddDimension,
     onOpenEditDimension,
     onOpenAddColumn,
     onOpenEditColumn,
-    onDeleteDimension,
-    onDeleteColumn,
+    markDimensionRemoved,
+    markColumnRemoved,
     onChangeEditorTitle,
     onChangeEditorPlaceholder,
     onCloseEditor,

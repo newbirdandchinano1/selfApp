@@ -1,34 +1,25 @@
 /**
- * 复盘日事实 · 本地聚合（3.B.5）：非 page-api。
- * 从 repositories 组装一键写入/周月汇总事实；打网灌库走 review-page-api。
- * 残留 getDatabase 查询留给 3.C insights 收口。
+ * 复盘日事实 · 类型 / 合并 / 排版（纯 helper）。
+ * 加载权威：`fetchReviewPeriodFacts` / `fetchReviewDayFacts`（review-page-api）。
+ * 禁止在此复活 getTasks()/全表扫拼卡。
  */
-import { ymdFromAuditDatetime } from '@/lib/api-mysql-datetime';
-import { getDatabase } from '@/lib/database.native';
-import { isFrogAssignedOn } from '@/lib/tasks/frog-assignment';
-import { isHabitScheduledOnLogicalYmd } from '@/lib/tasks/habit-schedule';
-import { getFinanceTransactionCategoryLabel } from '@/lib/repositories/finance/finance-transaction-extra';
-import { getFinanceFlowCategories, getFinanceTransactionsByYmd } from '@/lib/repositories/finance/finance';
 import { getResolvedGlobalIntakeTargets } from '@/lib/home/global-intake-targets';
-import { getHealthRecordsForUserOnDate } from '@/lib/repositories/health/health';
-import { listWeightLogsBetween } from '@/lib/repositories/health/weight-log';
-import { getHabits } from '@/lib/repositories/habits/habit';
-import {
-  isHabitDayDisplayCompleted,
-  parseHabitDailyGoal,
-} from '@/lib/repositories/habits/habit-goal';
-import { parseHabitKind } from '@/lib/repositories/habits/habit-kind';
-import { addDaysToYmd } from '@/lib/date';
 import {
   BUILTIN_REVIEW_COLUMN_IDS,
 } from '@/lib/repositories/insights/review-template-defaults';
 import type { ReviewTemplateScope } from '@/lib/repositories/insights/review-template.types';
-import { getTasks } from '@/lib/repositories/tasks/task';
-import { isStandaloneTodoTask } from '@/lib/tasks/standalone-todo-task';
-import { standaloneTodoPassesStandaloneListFilter } from '@/lib/tasks/standalone-todo-visibility';
-import { resolveDayBoundaryForPage } from '@/lib/tasks/tasks-logical-day';
-import { getDefaultUser } from '@/lib/repositories/users/user';
 import type { ReviewFieldValues } from '@/lib/repositories/insights/review-journal-body';
+import {
+  emptyReviewLifeRoadFacts,
+  type ReviewLifeRoadFacts,
+} from '@/lib/review/review-life-road-facts';
+
+export type {
+  ReviewLifeRoadFacts,
+  ReviewLifeRoadProgressGrain,
+  ReviewLifeRoadProgressPoint,
+} from '@/lib/review/review-life-road-facts';
+export { emptyReviewLifeRoadFacts, reviewLifeRoadHasStructure } from '@/lib/review/review-life-road-facts';
 
 /** 复盘一键写入 / 周月汇总排版规范（文本框纯文本，日·周·月共用）
  *
@@ -70,6 +61,38 @@ export type ReviewDayFinanceTxn = {
   amount: number;
   category: string;
   note: string;
+  /** 所属逻辑日（周/月合并后用于「最大支出（周几）」） */
+  ymd?: string;
+};
+
+/** 周/月营养完成度折线：按日封顶百分比（0–100） */
+export type ReviewHealthDayPoint = {
+  ymd: string;
+  hydrationPct: number;
+  proteinPct: number;
+  carbohydratePct: number;
+  caloriesPct: number;
+  weightKg: number | null;
+  hasIntake: boolean;
+};
+
+/** 周/月任务执行密度柱：按日完成 / 安排 */
+export type ReviewTasksDayPoint = {
+  ymd: string;
+  done: number;
+  total: number;
+  /** 完成率 0–100；当日无安排为 0 */
+  pct: number;
+};
+
+/** 周/月财务净额柱：按日收入 / 支出 / 净额 */
+export type ReviewFinanceDayPoint = {
+  ymd: string;
+  income: number;
+  expense: number;
+  net: number;
+  /** 当日有收入/支出/转账任一条 */
+  hasFlow: boolean;
 };
 
 export type ReviewDayFacts = {
@@ -84,6 +107,10 @@ export type ReviewDayFacts = {
    * @deprecated 请用 frogs / todos
    */
   tasks: ReviewDayFactItem[];
+  /** 周/月：按日任务完成率序列（柱状图） */
+  tasksDailySeries?: ReviewTasksDayPoint[];
+  /** 周/月：按日财务收入/支出/净额序列（分组柱 + 净额折线） */
+  financeDailySeries?: ReviewFinanceDayPoint[];
   health: {
     hydration: number;
     protein: number;
@@ -103,13 +130,21 @@ export type ReviewDayFacts = {
     /** 周/月合并：首条 / 末条体重 */
     weightFirstKg?: number | null;
     weightLastKg?: number | null;
+    /** 周/月：按日完成度序列（折线图） */
+    dailySeries?: ReviewHealthDayPoint[];
   };
   finance: {
     income: number;
     expense: number;
     net: number;
     txns: ReviewDayFinanceTxn[];
+    /** 周/月合并：有流水的天数（含仅转账） */
+    daysWithData?: number;
+    /** 周/月合并：区间总天数 */
+    periodDays?: number;
   };
+  /** 我的道路：本月目标 / 本周推进 / 本月项目（非按日累加） */
+  lifeRoad?: ReviewLifeRoadFacts;
 };
 
 const PREVIEW_MAX = 8;
@@ -130,15 +165,161 @@ function emptyHealth(): ReviewDayFacts['health'] {
   };
 }
 
+/** 健康卡/详情空态；目标回落全局默认 */
+export function emptyReviewDayHealth(): ReviewDayFacts['health'] {
+  return emptyHealth();
+}
+
 function emptyFacts(): ReviewDayFacts {
   return {
     frogs: [],
     todos: [],
     habits: [],
     tasks: [],
+    lifeRoad: emptyReviewLifeRoadFacts(),
     health: emptyHealth(),
     finance: { income: 0, expense: 0, net: 0, txns: [] },
   };
+}
+
+/** 空事实 DTO（维度卡 / coerce 默认） */
+export function emptyReviewDayFacts(): ReviewDayFacts {
+  return emptyFacts();
+}
+
+function asFactItems(raw: unknown): ReviewDayFactItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ReviewDayFactItem[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    const o = row as Record<string, unknown>;
+    const kind = o.kind;
+    if (kind !== 'frog' && kind !== 'todo' && kind !== 'habit') continue;
+    const id = String(o.id ?? '').trim();
+    if (!id) continue;
+    out.push({
+      kind,
+      id,
+      title: String(o.title ?? ''),
+      done: Boolean(o.done),
+      count: typeof o.count === 'number' ? o.count : undefined,
+      scheduledDays: typeof o.scheduledDays === 'number' ? o.scheduledDays : undefined,
+      doneDays: typeof o.doneDays === 'number' ? o.doneDays : undefined,
+    });
+  }
+  return out;
+}
+
+function asFinanceTxns(raw: unknown): ReviewDayFinanceTxn[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ReviewDayFinanceTxn[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    const o = row as Record<string, unknown>;
+    const id = String(o.id ?? '').trim();
+    if (!id) continue;
+    out.push({
+      id,
+      name: String(o.name ?? ''),
+      typeLabel: String(o.typeLabel ?? ''),
+      amount: Number(o.amount ?? 0) || 0,
+      category: String(o.category ?? ''),
+      note: String(o.note ?? ''),
+      ymd: typeof o.ymd === 'string' ? o.ymd : undefined,
+    });
+  }
+  return out;
+}
+
+/**
+ * 把 period-facts / day-facts 出站 JSON 收成 App `ReviewDayFacts`。
+ * 缺字段回落 empty；不在此拼本地仓库。
+ */
+export function coerceReviewDayFacts(raw: unknown): ReviewDayFacts {
+  const out = emptyFacts();
+  if (!raw || typeof raw !== 'object') return out;
+  const o = raw as Record<string, unknown>;
+
+  out.frogs = asFactItems(o.frogs);
+  out.todos = asFactItems(o.todos);
+  out.habits = asFactItems(o.habits);
+  const tasks = asFactItems(o.tasks);
+  out.tasks =
+    tasks.length > 0
+      ? tasks
+      : [
+          ...out.frogs.map(f => ({
+            ...f,
+            title: f.done ? f.title : `[未完成] ${f.title}`,
+          })),
+          ...out.todos.map(t => ({
+            ...t,
+            title: t.done ? t.title : `[未完成] ${t.title}`,
+          })),
+        ];
+
+  if (Array.isArray(o.tasksDailySeries)) {
+    out.tasksDailySeries = o.tasksDailySeries as ReviewTasksDayPoint[];
+  }
+  if (Array.isArray(o.financeDailySeries)) {
+    out.financeDailySeries = o.financeDailySeries as ReviewFinanceDayPoint[];
+  }
+
+  const h = o.health;
+  if (h && typeof h === 'object') {
+    const hh = h as Record<string, unknown>;
+    out.health = {
+      ...out.health,
+      hydration: Number(hh.hydration ?? 0) || 0,
+      protein: Number(hh.protein ?? 0) || 0,
+      carbohydrate: Number(hh.carbohydrate ?? 0) || 0,
+      calories: Number(hh.calories ?? 0) || 0,
+      targetHydration:
+        Number(hh.targetHydration ?? out.health.targetHydration) || out.health.targetHydration,
+      targetProtein:
+        Number(hh.targetProtein ?? out.health.targetProtein) || out.health.targetProtein,
+      targetCarbohydrate:
+        Number(hh.targetCarbohydrate ?? out.health.targetCarbohydrate) ||
+        out.health.targetCarbohydrate,
+      targetCalories:
+        Number(hh.targetCalories ?? out.health.targetCalories) || out.health.targetCalories,
+      weightKg:
+        typeof hh.weightKg === 'number' && Number.isFinite(hh.weightKg) && hh.weightKg > 0
+          ? hh.weightKg
+          : null,
+      records: [],
+      daysWithData: typeof hh.daysWithData === 'number' ? hh.daysWithData : undefined,
+      periodDays: typeof hh.periodDays === 'number' ? hh.periodDays : undefined,
+      weightFirstKg:
+        typeof hh.weightFirstKg === 'number' ? hh.weightFirstKg : (hh.weightFirstKg as null),
+      weightLastKg:
+        typeof hh.weightLastKg === 'number' ? hh.weightLastKg : (hh.weightLastKg as null),
+      dailySeries: Array.isArray(hh.dailySeries)
+        ? (hh.dailySeries as ReviewHealthDayPoint[])
+        : undefined,
+    };
+  }
+
+  const f = o.finance;
+  if (f && typeof f === 'object') {
+    const ff = f as Record<string, unknown>;
+    const income = Number(ff.income ?? 0) || 0;
+    const expense = Number(ff.expense ?? 0) || 0;
+    out.finance = {
+      income,
+      expense,
+      net: Number(ff.net ?? income - expense) || income - expense,
+      txns: asFinanceTxns(ff.txns),
+      daysWithData: typeof ff.daysWithData === 'number' ? ff.daysWithData : undefined,
+      periodDays: typeof ff.periodDays === 'number' ? ff.periodDays : undefined,
+    };
+  }
+
+  if (o.lifeRoad && typeof o.lifeRoad === 'object') {
+    out.lifeRoad = { ...emptyReviewLifeRoadFacts(), ...(o.lifeRoad as ReviewLifeRoadFacts) };
+  }
+
+  return out;
 }
 
 function formatMoney(n: number): string {
@@ -148,31 +329,8 @@ function formatMoney(n: number): string {
   return `¥${body}`;
 }
 
-function txnTypeLabel(type: string): string {
-  if (type === 'income') return '收入';
-  if (type === 'expense') return '支出';
-  if (type === 'transfer') return '转账';
-  return type || '流水';
-}
-
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
-}
-
-function isTaskDone(status: string): boolean {
-  return status === 'done';
-}
-
-function pushUnique(
-  list: ReviewDayFactItem[],
-  seen: Set<string>,
-  item: ReviewDayFactItem,
-): void {
-  if (seen.has(item.id)) return;
-  const t = item.title.trim();
-  if (!t) return;
-  seen.add(item.id);
-  list.push({ ...item, title: t });
 }
 
 function itemDisplayTitle(item: ReviewDayFactItem, scope: ReviewFactsScope): string {
@@ -226,22 +384,6 @@ function scopeEmptyIntake(scope: ReviewFactsScope): string {
   return '今日暂无摄入数据';
 }
 
-function listYmdsInclusive(startYmd: string, endYmd: string): string[] {
-  const start = startYmd.trim();
-  const end = endYmd.trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || start > end) {
-    return [];
-  }
-  const out: string[] = [];
-  let cur = start;
-  for (let i = 0; i < 62; i++) {
-    out.push(cur);
-    if (cur >= end) break;
-    cur = addDaysToYmd(cur, 1);
-  }
-  return out;
-}
-
 function dayHasHealthData(part: ReviewDayFacts): boolean {
   const h = part.health;
   return (
@@ -254,18 +396,77 @@ function dayHasHealthData(part: ReviewDayFacts): boolean {
   );
 }
 
+function metricPctCapped(value: number, target: number): number {
+  if (!(target > 0)) return 0;
+  return Math.min(100, Math.round((value / target) * 100));
+}
+
+function healthDayPointFromPart(part: ReviewDayFacts, ymd: string): ReviewHealthDayPoint {
+  const h = part.health;
+  const hasIntake =
+    h.hydration > 0 || h.protein > 0 || h.carbohydrate > 0 || h.calories > 0 || h.records.length > 0;
+  return {
+    ymd,
+    hydrationPct: metricPctCapped(h.hydration, h.targetHydration),
+    proteinPct: metricPctCapped(h.protein, h.targetProtein),
+    carbohydratePct: metricPctCapped(h.carbohydrate, h.targetCarbohydrate),
+    caloriesPct: metricPctCapped(h.calories, h.targetCalories),
+    weightKg: h.weightKg,
+    hasIntake,
+  };
+}
+
+function tasksDayPointFromPart(part: ReviewDayFacts, ymd: string): ReviewTasksDayPoint {
+  const done =
+    part.frogs.filter(i => i.done).length +
+    part.todos.filter(i => i.done).length +
+    part.habits.filter(i => i.done).length;
+  const total = part.frogs.length + part.todos.length + part.habits.length;
+  return {
+    ymd,
+    done,
+    total,
+    pct: total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0,
+  };
+}
+
+function dayHasFinanceFlow(part: ReviewDayFacts): boolean {
+  const f = part.finance;
+  return f.txns.length > 0 || f.income > 0 || f.expense > 0;
+}
+
+function financeDayPointFromPart(part: ReviewDayFacts, ymd: string): ReviewFinanceDayPoint {
+  const f = part.finance;
+  return {
+    ymd,
+    income: f.income,
+    expense: f.expense,
+    net: f.net,
+    hasFlow: dayHasFinanceFlow(part),
+  };
+}
+
 /** 合并多日事实（周/月结构化排版用） */
-export function mergeReviewDayFacts(parts: ReviewDayFacts[]): ReviewDayFacts {
+export function mergeReviewDayFacts(
+  parts: ReviewDayFacts[],
+  opts?: { ymds?: string[] },
+): ReviewDayFacts {
   const out = emptyFacts();
   const frogMap = new Map<string, ReviewDayFactItem>();
   const todoMap = new Map<string, ReviewDayFactItem>();
   const habitMap = new Map<string, ReviewDayFactItem>();
   const txnSeen = new Set<string>();
   let daysWithData = 0;
+  let financeDaysWithData = 0;
   let weightFirst: number | null = null;
   let weightLast: number | null = null;
+  const dailySeries: ReviewHealthDayPoint[] = [];
+  const tasksDailySeries: ReviewTasksDayPoint[] = [];
+  const financeDailySeries: ReviewFinanceDayPoint[] = [];
 
-  for (const part of parts) {
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]!;
+    const ymd = opts?.ymds?.[i] ?? '';
     out.health.hydration += part.health.hydration;
     out.health.protein += part.health.protein;
     out.health.carbohydrate += part.health.carbohydrate;
@@ -280,6 +481,12 @@ export function mergeReviewDayFacts(parts: ReviewDayFacts[]): ReviewDayFacts {
       weightLast = part.health.weightKg;
     }
     if (dayHasHealthData(part)) daysWithData += 1;
+    if (dayHasFinanceFlow(part)) financeDaysWithData += 1;
+    if (ymd) {
+      dailySeries.push(healthDayPointFromPart(part, ymd));
+      tasksDailySeries.push(tasksDayPointFromPart(part, ymd));
+      financeDailySeries.push(financeDayPointFromPart(part, ymd));
+    }
     // records 不并入输出；仅保留聚合热量
 
     for (const f of part.frogs) {
@@ -332,11 +539,13 @@ export function mergeReviewDayFacts(parts: ReviewDayFacts[]): ReviewDayFacts {
     for (const txn of part.finance.txns) {
       if (txnSeen.has(txn.id)) continue;
       txnSeen.add(txn.id);
-      out.finance.txns.push(txn);
+      out.finance.txns.push(ymd && !txn.ymd ? { ...txn, ymd } : txn);
     }
   }
 
   out.finance.net = out.finance.income - out.finance.expense;
+  out.finance.daysWithData = financeDaysWithData;
+  out.finance.periodDays = parts.length;
   out.frogs = [...frogMap.values()];
   out.todos = [...todoMap.values()];
   out.habits = [...habitMap.values()];
@@ -345,188 +554,55 @@ export function mergeReviewDayFacts(parts: ReviewDayFacts[]): ReviewDayFacts {
   out.health.periodDays = parts.length;
   out.health.weightFirstKg = weightFirst;
   out.health.weightLastKg = weightLast;
+  if (dailySeries.length > 0) out.health.dailySeries = dailySeries;
+  if (tasksDailySeries.length > 0) out.tasksDailySeries = tasksDailySeries;
+  if (financeDailySeries.length > 0) out.financeDailySeries = financeDailySeries;
+  // 道路事实按锚定日加载，不从多日累加；由 period-facts 出站 lifeRoad 覆盖
+  out.lifeRoad = parts[parts.length - 1]?.lifeRoad ?? emptyReviewLifeRoadFacts();
   return out;
 }
 
-/** 加载闭区间内多日事实并合并（跳过 skipYmds，如周复盘日） */
+/**
+ * @deprecated 请用 `fetchReviewPeriodFacts`（`@/lib/review/review-page-api`）。
+ * 兼容旧调用：转调 period-facts，禁止本地全表扫。
+ */
 export async function loadReviewPeriodFacts(
   startYmd: string,
   endYmd: string,
-  opts?: { skipYmds?: ReadonlySet<string> },
+  opts?: { skipYmds?: ReadonlySet<string>; scope?: ReviewFactsScope },
 ): Promise<ReviewDayFacts> {
-  const skip = opts?.skipYmds;
-  const days = listYmdsInclusive(startYmd, endYmd).filter(d => !skip?.has(d));
-  if (days.length === 0) return emptyFacts();
-  if (days.length === 1) return loadReviewDayFacts(days[0]!);
-  const parts = await Promise.all(days.map(d => loadReviewDayFacts(d)));
-  return mergeReviewDayFacts(parts);
-}
-
-/** 汇总某日健康 / 任务 / 财务，供复盘「今日事实」与一键写入 */
-export async function loadReviewDayFacts(ymd: string): Promise<ReviewDayFacts> {
-  const day = ymd.trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+  const start = startYmd.trim();
+  const end = endYmd.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) {
     return emptyFacts();
   }
-
-  const user = await getDefaultUser().catch(() => null);
-  const userId = user?.id?.trim() || 'default';
-  const boundary = await resolveDayBoundaryForPage('tasks');
-
-  const [tasks, habits, checkIns, healthRecords, weightRows, txns, categories] = await Promise.all([
-    getTasks().catch(() => []),
-    getHabits().catch(() => []),
-    (async () => {
-      const db = await getDatabase();
-      if (!db) return [] as { habit_id: string; count: number }[];
-      return (
-        (await db.getAllAsync<{ habit_id: string; count: number }>(
-          `SELECT habit_id, count FROM habit_check_ins
-           WHERE record_date = ? AND sync_status != 'pending_delete'`,
-          [day],
-        )) ?? []
-      );
-    })(),
-    getHealthRecordsForUserOnDate(userId, day).catch(() => []),
-    listWeightLogsBetween(day, day).catch(() => []),
-    getFinanceTransactionsByYmd(day, { cacheOnly: true }).catch(() => []),
-    getFinanceFlowCategories({ cacheOnly: true }).catch(() => []),
-  ]);
-
-  const health = emptyHealth();
-  for (const r of healthRecords) {
-    health.hydration += Number(r.hydration ?? 0);
-    health.protein += Number(r.protein ?? 0);
-    health.carbohydrate += Number(r.carbohydrate ?? 0);
-    health.calories += Number(r.calories ?? 0);
-    if (Number(r.target_hydration) > 0) health.targetHydration = Number(r.target_hydration);
-    if (Number(r.target_protein) > 0) health.targetProtein = Number(r.target_protein);
-    if (Number(r.target_carbohydrate) > 0) health.targetCarbohydrate = Number(r.target_carbohydrate);
-    if (Number(r.target_calories) > 0) health.targetCalories = Number(r.target_calories);
-    const title = (r.intake_display_title ?? r.quick_add_key ?? '').trim() || '摄入记录';
-    health.records.push({
-      id: String(r.id),
-      title,
-      calories: Number(r.calories ?? 0),
-      comment: (r.intake_ai_comment ?? '').trim(),
+  const inferred: ReviewFactsScope =
+    opts?.scope ?? (start === end ? 'daily' : start.endsWith('-01') && end.slice(0, 7) === start.slice(0, 7) ? 'monthly' : 'weekly');
+  const { fetchReviewPeriodFacts } = await import('@/lib/review/review-page-api');
+  try {
+    return await fetchReviewPeriodFacts({
+      start,
+      end,
+      scope: inferred,
+      skipYmds: opts?.skipYmds,
     });
+  } catch {
+    return emptyFacts();
   }
-  const weight = weightRows[0]?.weight_kg;
-  health.weightKg = typeof weight === 'number' && Number.isFinite(weight) && weight > 0 ? weight : null;
+}
 
-  const frogs: ReviewDayFactItem[] = [];
-  const todos: ReviewDayFactItem[] = [];
-  const seenFrog = new Set<string>();
-  const seenTodo = new Set<string>();
-
-  for (const t of tasks) {
-    if (!isFrogAssignedOn(t.extra_data, day)) continue;
-    pushUnique(frogs, seenFrog, {
-      kind: 'frog',
-      id: String(t.id),
-      title: t.title ?? '',
-      done: isTaskDone(t.status),
-    });
-  }
-
-  for (const t of tasks) {
-    if (!isStandaloneTodoTask(t)) continue;
-    if (!standaloneTodoPassesStandaloneListFilter(t, boundary, day)) continue;
-    pushUnique(todos, seenTodo, {
-      kind: 'todo',
-      id: String(t.id),
-      title: t.title ?? '',
-      done: isTaskDone(t.status),
-    });
-  }
-
-  // 当日完成、但未进青蛙/待办列表的项目子任务，归入任务已完成
-  for (const t of tasks) {
-    if (t.status !== 'done' || !t.completed_at) continue;
-    const doneDay = ymdFromAuditDatetime(t.completed_at);
-    if (doneDay !== day) continue;
-    if (seenFrog.has(String(t.id)) || seenTodo.has(String(t.id))) continue;
-    if (isStandaloneTodoTask(t)) continue;
-    pushUnique(frogs, seenFrog, {
-      kind: 'frog',
-      id: String(t.id),
-      title: t.title ?? '',
-      done: true,
-    });
-  }
-
-  const checkInByHabit = new Map<string, number>();
-  for (const row of checkIns) {
-    checkInByHabit.set(row.habit_id, Math.max(0, Math.floor(Number(row.count ?? 0))));
-  }
-
-  const habitItems: ReviewDayFactItem[] = [];
-  for (const h of habits) {
-    if (!isHabitScheduledOnLogicalYmd(h.extra_data, day)) continue;
-    const kind = parseHabitKind(h.extra_data);
-    const hasDayRecord = checkInByHabit.has(h.id);
-    const todayCount = checkInByHabit.get(h.id) ?? 0;
-    const dailyGoal = parseHabitDailyGoal(h.extra_data, kind);
-    const done = isHabitDayDisplayCompleted({
-      kind,
-      todayCount,
-      dailyGoal,
-      hasDayRecord,
-      ymd: day,
-      logicalTodayYmd: day,
-    });
-    habitItems.push({
-      kind: 'habit',
-      id: h.id,
-      title: (h.name ?? '').trim() || '未命名习惯',
-      done,
-      count: todayCount > 0 ? todayCount : undefined,
-    });
-  }
-
-  const catMap = new Map(categories.map(c => [c.id, (c.name ?? '').trim()]));
-  let income = 0;
-  let expense = 0;
-  const financeTxns: ReviewDayFinanceTxn[] = [];
-  for (const t of txns) {
-    const type = (t.transaction_type ?? '').trim();
-    const amount = Number(t.amount ?? 0);
-    if (type === 'income') income += Math.abs(amount);
-    else if (type === 'expense') expense += Math.abs(amount);
-    financeTxns.push({
-      id: String(t.id),
-      name: (t.name ?? '').trim() || '未命名',
-      typeLabel: txnTypeLabel(type),
-      amount,
-      category: getFinanceTransactionCategoryLabel(t, catMap) ?? '',
-      note: (t.note ?? '').trim(),
-    });
-  }
-
-  const compatTasks: ReviewDayFactItem[] = [
-    ...frogs.map(f => ({
-      ...f,
-      title: f.done ? f.title : `[未完成] ${f.title}`,
-    })),
-    ...todos.map(t => ({
-      ...t,
-      title: t.done ? t.title : `[未完成] ${t.title}`,
-    })),
-  ];
-
-  return {
-    frogs,
-    todos,
-    habits: habitItems,
-    tasks: compatTasks,
-    health,
-    finance: {
-      income,
-      expense,
-      net: income - expense,
-      txns: financeTxns,
-    },
-  };
+/**
+ * @deprecated 请用 `fetchReviewDayFacts` / `fetchReviewPeriodFacts`。
+ * 兼容旧调用：转调 period-facts 单日分支。
+ */
+export async function loadReviewDayFacts(
+  ymd: string,
+  _opts?: { includeLifeRoad?: boolean },
+): Promise<ReviewDayFacts> {
+  const day = ymd.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return emptyFacts();
+  const { fetchReviewDayFacts } = await import('@/lib/review/review-page-api');
+  return fetchReviewDayFacts(day);
 }
 
 /** 健康栏：仅摄入汇总 + 体重，不含逐条记录 / AI 点评（日/周/月同构） */

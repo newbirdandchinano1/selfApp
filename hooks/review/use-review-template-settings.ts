@@ -83,6 +83,9 @@ export function useReviewTemplateSettings(
   const form = useReviewTemplateSettingsForm(scopeParam);
   const {
     applyLoadedDrafts,
+    replaceDrafts,
+    markDimensionRemoved,
+    markColumnRemoved,
     dirty,
     drafts,
     baseline,
@@ -156,21 +159,88 @@ export function useReviewTemplateSettings(
     }, [loadDrafts]),
   );
 
+  const persistDraftsNow = useCallback(
+    async (next: Drafts, successMsg: string): Promise<boolean> => {
+      setSaving(true);
+      try {
+        await persistReviewTemplateDrafts(next, baseline);
+        skipFocusReloadRef.current = true;
+        await loadDrafts(false, true);
+        toast.success(successMsg);
+        return true;
+      } catch (e) {
+        toast.error(toUserMessage(e, '保存失败，请稍后重试'));
+        // 落库失败：重载磁盘真相，避免 UI 卡在「已删未提交」
+        skipFocusReloadRef.current = true;
+        await loadDrafts(false, true).catch(() => undefined);
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [baseline, loadDrafts],
+  );
+
   const saveDrafts = useCallback(async (): Promise<boolean> => {
-    setSaving(true);
-    try {
-      await persistReviewTemplateDrafts(drafts, baseline);
-      skipFocusReloadRef.current = true;
-      await loadDrafts(false, true);
-      toast.success('模板已保存');
-      return true;
-    } catch (e) {
-      toast.error(toUserMessage(e, '保存失败，请稍后重试'));
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }, [baseline, drafts, loadDrafts]);
+    return persistDraftsNow(drafts, '模板已保存');
+  }, [drafts, persistDraftsNow]);
+
+  const savingRef = useRef(false);
+  savingRef.current = saving;
+
+  const onDeleteDimension = useCallback(
+    (dim: DraftDimension) => {
+      if (savingRef.current) return;
+      if (dim.builtin) {
+        Alert.alert('无法删除', '内置维度不可删除或改名。');
+        return;
+      }
+      Alert.alert(
+        '删除维度',
+        `确定删除「${dim.title}」及其下全部栏目？将立即同步到日 / 周 / 月。`,
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '删除',
+            style: 'destructive',
+            onPress: () => {
+              if (savingRef.current) return;
+              const next = markDimensionRemoved(dim);
+              if (!next) return;
+              replaceDrafts(next, { collapseKey: dim.key });
+              void persistDraftsNow(next, '维度已删除');
+            },
+          },
+        ],
+      );
+    },
+    [markDimensionRemoved, persistDraftsNow, replaceDrafts],
+  );
+
+  const onDeleteColumn = useCallback(
+    (dimKey: string, col: DraftColumn) => {
+      if (savingRef.current) return;
+      if (col.builtin) {
+        Alert.alert('无法删除', '内置栏目不可删除。');
+        return;
+      }
+      Alert.alert('删除栏目', `确定删除「${col.title}」？将立即同步到日 / 周 / 月。`, [
+        { text: '取消', style: 'cancel' },
+        {
+          text: '删除',
+          style: 'destructive',
+          onPress: () => {
+            if (savingRef.current) return;
+            const next = markColumnRemoved(dimKey, col);
+            if (!next) return;
+            replaceDrafts(next);
+            void persistDraftsNow(next, '栏目已删除');
+          },
+        },
+      ]);
+    },
+    [markColumnRemoved, persistDraftsNow, replaceDrafts],
+  );
 
   const onBack = useCallback(() => {
     if (!dirty) {
@@ -247,8 +317,8 @@ export function useReviewTemplateSettings(
     onOpenEditDimension: form.onOpenEditDimension,
     onOpenAddColumn: form.onOpenAddColumn,
     onOpenEditColumn: form.onOpenEditColumn,
-    onDeleteDimension: form.onDeleteDimension,
-    onDeleteColumn: form.onDeleteColumn,
+    onDeleteDimension,
+    onDeleteColumn,
     onChangeEditorTitle: form.onChangeEditorTitle,
     onChangeEditorPlaceholder: form.onChangeEditorPlaceholder,
     onCloseEditor: form.onCloseEditor,

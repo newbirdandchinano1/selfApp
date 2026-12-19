@@ -78,6 +78,23 @@ export const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     alignSelf: 'center',
+    position: 'relative',
+  },
+  /** Hub 常驻三栏叠层：隐藏栏不卸挂载，便于 home 后并行预热 */
+  scopePane: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  scopePaneHidden: {
+    opacity: 0,
+    zIndex: 0,
+  },
+  scopePaneActive: {
+    opacity: 1,
+    zIndex: 1,
   },
   dailyBody: {
     flex: 1,

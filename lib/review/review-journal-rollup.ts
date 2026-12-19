@@ -5,9 +5,10 @@
 import { addDaysToYmd, parseYmd } from '@/lib/date';
 import {
   builtinReviewFactsFieldPatch,
-  loadReviewPeriodFacts,
   reviewDayFactsIsEmpty,
+  type ReviewDayFacts,
 } from '@/lib/review/review-day-facts';
+import { fetchReviewPeriodFacts } from '@/lib/review/review-page-api';
 import {
   aggregateBuiltinFieldsFromChildren,
   collectColumnIds,
@@ -25,6 +26,14 @@ export type DailyEntry = {
   fields: ReviewFieldValues;
   /** 最近一次落笔时间（数据库时间戳原样），用于列表右侧「4 维 · 18:40」 */
   updatedAt?: string | null;
+};
+
+export type ReviewRollupFactsOpts = {
+  /**
+   * 已预取的 period-facts。传入（含 null）则不再打网；
+   * 省略则自行 fetch（助手 import / 旧调用兼容）。
+   */
+  facts?: ReviewDayFacts | null;
 };
 
 /** 取自然月月初 YYYY-MM-01 */
@@ -72,12 +81,21 @@ function mergeStructuredFactsIntoEmpty(
   return out;
 }
 
+function factsPatchFromPeriod(
+  scope: 'weekly' | 'monthly',
+  facts: ReviewDayFacts | null | undefined,
+): ReviewFieldValues {
+  if (!facts || reviewDayFactsIsEmpty(facts)) return {};
+  return builtinReviewFactsFieldPatch(scope, facts);
+}
+
 /** 从近六天（跳过周复盘日）汇总到周复盘空栏；健康/任务/财务用统一排版 */
 export async function rollupWeeklyFieldsFromDailyEntries(
   fields: ReviewFieldValues,
   dailyEntries: DailyEntry[],
   reviewCycleEndYmd: string,
   configuredDow: number | null,
+  opts?: ReviewRollupFactsOpts,
 ): Promise<ReviewFieldValues> {
   const activeEntries = dailyEntries.filter(
     e => !isDailyReviewSkippedOnWeeklyReviewDay(e.ymd, reviewCycleEndYmd, configuredDow),
@@ -90,7 +108,9 @@ export async function rollupWeeklyFieldsFromDailyEntries(
   });
 
   let factsPatch: ReviewFieldValues = {};
-  if (activeEntries.length > 0) {
+  if (opts && 'facts' in opts) {
+    factsPatch = factsPatchFromPeriod('weekly', opts.facts);
+  } else if (activeEntries.length > 0) {
     const startYmd = activeEntries[0]!.ymd;
     const endYmd = activeEntries[activeEntries.length - 1]!.ymd;
     const skip = new Set(
@@ -99,10 +119,13 @@ export async function rollupWeeklyFieldsFromDailyEntries(
         .map(e => e.ymd),
     );
     try {
-      const facts = await loadReviewPeriodFacts(startYmd, endYmd, { skipYmds: skip });
-      if (!reviewDayFactsIsEmpty(facts)) {
-        factsPatch = builtinReviewFactsFieldPatch('weekly', facts);
-      }
+      const facts = await fetchReviewPeriodFacts({
+        start: startYmd,
+        end: endYmd,
+        scope: 'weekly',
+        skipYmds: skip,
+      });
+      factsPatch = factsPatchFromPeriod('weekly', facts);
     } catch (e) {
       if (__DEV__) console.warn('[rollup-weekly-facts]', e);
     }
@@ -115,6 +138,7 @@ export async function rollupWeeklyFieldsFromDailyEntries(
 export async function rollupMonthlyFieldsFromWeeklyJournals(
   fields: ReviewFieldValues,
   monthStartYmd: string,
+  opts?: ReviewRollupFactsOpts,
 ): Promise<ReviewFieldValues> {
   const monthEnd = monthEndYmdFromMonthStart(monthStartYmd);
   const weeklyTpl = await listReviewTemplate('weekly');
@@ -140,13 +164,19 @@ export async function rollupMonthlyFieldsFromWeeklyJournals(
   });
 
   let factsPatch: ReviewFieldValues = {};
-  try {
-    const facts = await loadReviewPeriodFacts(monthStartYmdFromYmd(monthStartYmd), monthEnd);
-    if (!reviewDayFactsIsEmpty(facts)) {
-      factsPatch = builtinReviewFactsFieldPatch('monthly', facts);
+  if (opts && 'facts' in opts) {
+    factsPatch = factsPatchFromPeriod('monthly', opts.facts);
+  } else {
+    try {
+      const facts = await fetchReviewPeriodFacts({
+        start: monthStartYmdFromYmd(monthStartYmd),
+        end: monthEnd,
+        scope: 'monthly',
+      });
+      factsPatch = factsPatchFromPeriod('monthly', facts);
+    } catch (e) {
+      if (__DEV__) console.warn('[rollup-monthly-facts]', e);
     }
-  } catch (e) {
-    if (__DEV__) console.warn('[rollup-monthly-facts]', e);
   }
 
   return mergeStructuredFactsIntoEmpty(fields, textRollup, factsPatch, 'monthly');

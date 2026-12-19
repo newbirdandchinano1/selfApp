@@ -15,7 +15,7 @@ import {
 import { toast } from '@/lib/app-feedback';
 import * as ImagePicker from 'expo-image-picker';
 import React from 'react';
-import { Animated, Easing, type View } from 'react-native';
+import { Animated, Easing, Keyboard, Platform, type View } from 'react-native';
 import { useHealthHomeTheme } from '@/hooks/use-health-home-theme';
 import {
   AI_EVAL_STREAM_MS,
@@ -141,6 +141,8 @@ export function useRecordIntakeSheet({
     origin: { x: number; y: number };
   } | null>(null);
   const [confirmSaving, setConfirmSaving] = React.useState(false);
+  /** Modal 底栏：键盘高度；用于收紧 maxHeight，避免整页被顶飞 */
+  const [keyboardInset, setKeyboardInset] = React.useState(0);
 
   const translateY = React.useRef(new Animated.Value(screenHeight)).current;
   const backdropOpacity = React.useRef(new Animated.Value(0)).current;
@@ -245,6 +247,26 @@ export function useRecordIntakeSheet({
     if (!shouldRender) return;
     close(() => setShouldRender(false));
   }, [close, open, shouldRender, visible]);
+
+  // Modal 内 KeyboardAvoidingView 易与 Android resize 叠加重抬；改用键盘高度收紧 Sheet
+  React.useEffect(() => {
+    if (!visible) {
+      setKeyboardInset(0);
+      return;
+    }
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = (e: { endCoordinates?: { height?: number } }) => {
+      setKeyboardInset(Math.max(0, Math.round(e.endCoordinates?.height ?? 0)));
+    };
+    const onHide = () => setKeyboardInset(0);
+    const subShow = Keyboard.addListener(showEvent, onShow);
+    const subHide = Keyboard.addListener(hideEvent, onHide);
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
+  }, [visible]);
 
   React.useEffect(() => {
     if (!visible) return;
@@ -1217,6 +1239,7 @@ export function useRecordIntakeSheet({
     saveBurst,
     setSaveBurst,
     confirmSaving,
+    keyboardInset,
     translateY,
     backdropOpacity,
     scanAnim,

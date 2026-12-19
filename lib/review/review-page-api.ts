@@ -9,8 +9,11 @@ import {
   apiGetReviewDaily,
   apiGetReviewHome,
   apiGetReviewMonthly,
+  apiGetReviewPeriodFacts,
   apiGetReviewWeekMetrics,
   apiGetReviewWeekly,
+  type ReviewPeriodFactsPayload,
+  type ReviewPeriodFactsScope,
   type ReviewWeekMetricsPayload,
 } from '@/lib/api/endpoints/review';
 import {
@@ -32,21 +35,126 @@ import {
   type WeeklyReviewMetrics,
 } from '@/lib/repositories/insights/weekly-review';
 import type { WeeklyReviewJournalRow } from '@/lib/repositories/insights/weekly-review-journal.types';
+import {
+  coerceReviewDayFacts,
+  emptyReviewDayFacts,
+  type ReviewDayFacts,
+} from '@/lib/review/review-day-facts';
 
-/** @deprecated 请用 shouldFetchPageFromApi */
+/** @deprecated 请用 shouldFetchPageFromApi；复盘 home 请用 shouldFetchReviewHome */
 export function shouldFetchReviewFromApi(): boolean {
   return shouldFetchPageFromApi();
 }
 
-async function syncCatalogParts(payload: {
-  dimensions?: unknown;
-  columns?: unknown;
-}): Promise<{ dimensions: ReviewDimensionRow[]; columns: ReviewColumnRow[] }> {
+export type ReviewHomeData = {
+  dimensions: ReviewDimensionRow[];
+  columns: ReviewColumnRow[];
+  dailyJournals: DailyReviewJournalRow[];
+  weeklyJournal: WeeklyReviewJournalRow | null;
+  monthlyJournal: MonthlyReviewJournalRow | null;
+  fromApi: boolean;
+};
+
+/** 进程内：同 key 的 home 共用一个 Promise，避免 Hub/网格叠打 */
+const reviewHomeInflight = new Map<string, Promise<ReviewHomeData>>();
+
+type ReviewHomeSession = {
+  key: string;
+  dailyStart: string;
+  dailyEnd: string;
+  catalogReady: boolean;
+};
+
+let reviewHomeSession: ReviewHomeSession | null = null;
+
+function reviewHomeCacheKey(opts: {
+  logicalToday: string;
+  dailyStart: string;
+  dailyEnd: string;
+  weekStart?: string;
+  monthStart?: string;
+}): string {
+  return [
+    opts.logicalToday,
+    opts.dailyStart,
+    opts.dailyEnd,
+    opts.weekStart ?? '',
+    opts.monthStart ?? '',
+  ].join('|');
+}
+
+/** 本会话 home 已成功灌库（含 catalog reconcile） */
+export function isReviewHomeCatalogReady(): boolean {
+  return reviewHomeSession?.catalogReady === true;
+}
+
+/** ymd 是否落在最近一次成功 home 的日刊窗内 */
+export function isYmdInReviewHomeDailyWindow(ymd: string): boolean {
+  const s = reviewHomeSession;
+  if (!s?.catalogReady) return false;
+  return ymd >= s.dailyStart && ymd <= s.dailyEnd;
+}
+
+/**
+ * 是否再打 /pages/review/home。
+ * 同 key 已成功且未 forceRefresh → 跳过；不改全局 shouldFetchPageFromApi。
+ */
+export function shouldFetchReviewHome(
+  opts: {
+    logicalToday: string;
+    dailyStart: string;
+    dailyEnd: string;
+    weekStart?: string;
+    monthStart?: string;
+  },
+  flags?: { forceRefresh?: boolean },
+): boolean {
+  if (!shouldFetchPageFromApi()) return false;
+  if (flags?.forceRefresh) return true;
+  const key = reviewHomeCacheKey(opts);
+  if (reviewHomeSession?.catalogReady && reviewHomeSession.key === key) return false;
+  return true;
+}
+
+export function clearReviewHomeSession(): void {
+  reviewHomeSession = null;
+}
+
+function markReviewHomeSession(
+  opts: {
+    logicalToday: string;
+    dailyStart: string;
+    dailyEnd: string;
+    weekStart?: string;
+    monthStart?: string;
+  },
+): void {
+  reviewHomeSession = {
+    key: reviewHomeCacheKey(opts),
+    dailyStart: opts.dailyStart,
+    dailyEnd: opts.dailyEnd,
+    catalogReady: true,
+  };
+}
+
+async function syncCatalogParts(
+  payload: {
+    dimensions?: unknown;
+    columns?: unknown;
+  },
+  opts?: { reconcileSnapshot?: boolean },
+): Promise<{ dimensions: ReviewDimensionRow[]; columns: ReviewColumnRow[] }> {
   const dimensions = asRecordArray(payload.dimensions) as ReviewDimensionRow[];
   const columns = asRecordArray(payload.columns) as ReviewColumnRow[];
+  // 完整目录才 reconcile：避免按 scope 局部拉取时误删其它 scope 的本地维度/栏目
+  const reconcile = opts?.reconcileSnapshot === true;
   await Promise.all([
-    upsertPageRows('review_dimensions', dimensions as Record<string, unknown>[]),
-    upsertPageRows('review_columns', columns as Record<string, unknown>[]),
+    upsertPageRows('review_dimensions', dimensions as Record<string, unknown>[], {
+      reconcileSnapshot: reconcile,
+    }),
+    upsertPageRows('review_columns', columns as Record<string, unknown>[], {
+      reconcileSnapshot: reconcile,
+    }),
   ]);
   return { dimensions, columns };
 }
@@ -69,20 +177,12 @@ export async function fetchReviewCatalog(opts?: {
     opts,
     fetch: (signal) => apiGetReviewCatalog({ scope: opts?.scope, signal }),
     apply: async (payload) => {
-      const { dimensions, columns } = await syncCatalogParts(payload);
+      const reconcileSnapshot = !opts?.scope || opts.scope === 'all';
+      const { dimensions, columns } = await syncCatalogParts(payload, { reconcileSnapshot });
       return { dimensions, columns, fromApi: true };
     },
   });
 }
-
-export type ReviewHomeData = {
-  dimensions: ReviewDimensionRow[];
-  columns: ReviewColumnRow[];
-  dailyJournals: DailyReviewJournalRow[];
-  weeklyJournal: WeeklyReviewJournalRow | null;
-  monthlyJournal: MonthlyReviewJournalRow | null;
-  fromApi: boolean;
-};
 
 export async function fetchReviewHome(opts: {
   logicalToday: string;
@@ -93,60 +193,78 @@ export async function fetchReviewHome(opts: {
   /** 失败时是否允许调用方自行回退；本函数仍打网，失败抛错 */
   serverFallback?: boolean;
   signal?: AbortSignal;
+  /** 下拉刷新：忽略会话去重，仍与同 key inflight 共用 */
+  forceRefresh?: boolean;
 }): Promise<ReviewHomeData> {
-  return fetchPage<
-    {
-      dimensions?: unknown;
-      columns?: unknown;
-      dailyJournals?: unknown;
-      weeklyJournal?: unknown;
-      monthlyJournal?: unknown;
-    },
-    ReviewHomeData
-  >({
-    domain: 'review',
-    op: 'home',
-    opts,
-    fetch: (signal) =>
-      apiGetReviewHome({
-        logicalToday: opts.logicalToday,
-        dailyStart: opts.dailyStart,
-        dailyEnd: opts.dailyEnd,
-        weekStart: opts.weekStart,
-        monthStart: opts.monthStart,
-        signal,
-      }),
-    apply: async (payload) => {
-      const { dimensions, columns } = await syncCatalogParts(payload);
-      const dailyJournals = asRecordArray(payload.dailyJournals) as DailyReviewJournalRow[];
-      await upsertPageRows('daily_review_journal', dailyJournals as Record<string, unknown>[]);
+  const key = reviewHomeCacheKey(opts);
+  const existing = reviewHomeInflight.get(key);
+  if (existing) return existing;
 
-      const weeklyRaw =
-        payload.weeklyJournal && typeof payload.weeklyJournal === 'object'
-          ? (payload.weeklyJournal as WeeklyReviewJournalRow)
-          : null;
-      if (weeklyRaw) {
-        await upsertPageRows('weekly_review_journal', [weeklyRaw as Record<string, unknown>]);
-      }
+  const pending = (async (): Promise<ReviewHomeData> => {
+    try {
+      const result = await fetchPage<
+        {
+          dimensions?: unknown;
+          columns?: unknown;
+          dailyJournals?: unknown;
+          weeklyJournal?: unknown;
+          monthlyJournal?: unknown;
+        },
+        ReviewHomeData
+      >({
+        domain: 'review',
+        op: 'home',
+        opts,
+        fetch: (signal) =>
+          apiGetReviewHome({
+            logicalToday: opts.logicalToday,
+            dailyStart: opts.dailyStart,
+            dailyEnd: opts.dailyEnd,
+            weekStart: opts.weekStart,
+            monthStart: opts.monthStart,
+            signal,
+          }),
+        apply: async (payload) => {
+          // home 返回全量维度/栏目，可用 reconcile 清掉服务端已删、本地残留的行
+          const { dimensions, columns } = await syncCatalogParts(payload, { reconcileSnapshot: true });
+          const dailyJournals = asRecordArray(payload.dailyJournals) as DailyReviewJournalRow[];
+          await upsertPageRows('daily_review_journal', dailyJournals as Record<string, unknown>[]);
 
-      const monthlyRaw =
-        payload.monthlyJournal && typeof payload.monthlyJournal === 'object'
-          ? (payload.monthlyJournal as MonthlyReviewJournalRow)
-          : null;
-      if (monthlyRaw) {
-        await upsertPageRows('monthly_review_journal', [monthlyRaw as Record<string, unknown>]);
-      }
+          const weeklyRaw =
+            payload.weeklyJournal && typeof payload.weeklyJournal === 'object'
+              ? (payload.weeklyJournal as WeeklyReviewJournalRow)
+              : null;
+          if (weeklyRaw) {
+            await upsertPageRows('weekly_review_journal', [weeklyRaw as Record<string, unknown>]);
+          }
 
-      return {
-        dimensions,
-        columns,
-        dailyJournals,
-        weeklyJournal: weeklyRaw,
-        monthlyJournal: monthlyRaw,
-        fromApi: true,
-      };
-    },
-  });
+          const monthlyRaw =
+            payload.monthlyJournal && typeof payload.monthlyJournal === 'object'
+              ? (payload.monthlyJournal as MonthlyReviewJournalRow)
+              : null;
+          if (monthlyRaw) {
+            await upsertPageRows('monthly_review_journal', [monthlyRaw as Record<string, unknown>]);
+          }
+
+          return {
+            dimensions,
+            columns,
+            dailyJournals,
+            weeklyJournal: weeklyRaw,
+            monthlyJournal: monthlyRaw,
+            fromApi: true,
+          };
+        },
+      });
+      markReviewHomeSession(opts);
+      return result;
+    } finally {
+      reviewHomeInflight.delete(key);
+    }
+  })();
+
+  reviewHomeInflight.set(key, pending);
+  return pending;
 }
 
 export type ReviewJournalRow = DailyReviewJournalRow | WeeklyReviewJournalRow | MonthlyReviewJournalRow;
@@ -336,3 +454,189 @@ export async function fetchWeeklyReviewMetrics(
 }
 
 export type { WeeklyReviewMetrics };
+
+// ---------------------------------------------------------------------------
+// period-facts：维度卡事实（内存缓存；不 reconcile 进业务表）
+// ---------------------------------------------------------------------------
+
+export type ReviewPeriodFactsData = {
+  start: string;
+  end: string;
+  scope: ReviewPeriodFactsScope;
+  facts: ReviewDayFacts;
+  meta: { serverTime: string };
+  fromApi: boolean;
+};
+
+type PeriodFactsCacheEntry = {
+  data: ReviewPeriodFactsData;
+  at: number;
+};
+
+const PERIOD_FACTS_CACHE_TTL_MS = 60_000;
+const periodFactsCache = new Map<string, PeriodFactsCacheEntry>();
+const periodFactsInflight = new Map<string, Promise<ReviewPeriodFactsData>>();
+
+function periodFactsCacheKey(opts: {
+  start: string;
+  end: string;
+  scope: ReviewPeriodFactsScope;
+  skipYmds?: string;
+  logicalToday?: string;
+}): string {
+  return [
+    opts.scope,
+    opts.start,
+    opts.end,
+    opts.skipYmds ?? '',
+    opts.logicalToday ?? '',
+  ].join('|');
+}
+
+function serializeSkipYmds(
+  skip?: ReadonlySet<string> | readonly string[] | string,
+): string | undefined {
+  if (skip == null) return undefined;
+  if (typeof skip === 'string') {
+    const s = skip.trim();
+    return s || undefined;
+  }
+  const arr = Array.isArray(skip) ? [...skip] : [...skip];
+  const cleaned = arr.map(s => String(s).trim()).filter(Boolean).sort();
+  return cleaned.length ? cleaned.join(',') : undefined;
+}
+
+function readPeriodFactsCache(key: string): ReviewPeriodFactsData | null {
+  const hit = periodFactsCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > PERIOD_FACTS_CACHE_TTL_MS) {
+    periodFactsCache.delete(key);
+    return null;
+  }
+  return hit.data;
+}
+
+function writePeriodFactsCache(key: string, data: ReviewPeriodFactsData): void {
+  periodFactsCache.set(key, { data, at: Date.now() });
+}
+
+/** 测试 / 登出：清 period-facts 内存缓存 */
+export function clearReviewPeriodFactsCache(): void {
+  periodFactsCache.clear();
+  periodFactsInflight.clear();
+}
+
+/**
+ * GET /pages/review/period-facts → 维度卡事实。
+ * 同 key 共用 inflight；短 TTL 内存缓存；失败时回落上次缓存（禁止本地 getTasks 全表扫）。
+ */
+export async function fetchReviewPeriodFacts(opts: {
+  start: string;
+  end: string;
+  scope: ReviewPeriodFactsScope;
+  logicalToday?: string;
+  skipYmds?: ReadonlySet<string> | readonly string[] | string;
+  forceRefresh?: boolean;
+  signal?: AbortSignal;
+}): Promise<ReviewDayFacts> {
+  const start = opts.start.trim();
+  const end = opts.end.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) {
+    return emptyReviewDayFacts();
+  }
+  if (!shouldFetchPageFromApi()) {
+    const skip = serializeSkipYmds(opts.skipYmds);
+    const key = periodFactsCacheKey({
+      start,
+      end,
+      scope: opts.scope,
+      skipYmds: skip,
+      logicalToday: opts.logicalToday,
+    });
+    return readPeriodFactsCache(key)?.facts ?? emptyReviewDayFacts();
+  }
+
+  const skipYmds = serializeSkipYmds(opts.skipYmds);
+  const key = periodFactsCacheKey({
+    start,
+    end,
+    scope: opts.scope,
+    skipYmds,
+    logicalToday: opts.logicalToday,
+  });
+
+  if (!opts.forceRefresh) {
+    const cached = readPeriodFactsCache(key);
+    if (cached) return cached.facts;
+    const inflight = periodFactsInflight.get(key);
+    if (inflight) return (await inflight).facts;
+  }
+
+  const pending = (async (): Promise<ReviewPeriodFactsData> => {
+    try {
+      const result = await fetchPage<ReviewPeriodFactsPayload, ReviewPeriodFactsData>({
+        domain: 'review',
+        op: 'period-facts',
+        opts,
+        fetch: signal =>
+          apiGetReviewPeriodFacts({
+            start,
+            end,
+            scope: opts.scope,
+            logicalToday: opts.logicalToday,
+            skipYmds,
+            signal,
+          }),
+        apply: (payload): ReviewPeriodFactsData => ({
+          start: String(payload.start ?? start),
+          end: String(payload.end ?? end),
+          scope: (payload.scope as ReviewPeriodFactsScope) || opts.scope,
+          facts: coerceReviewDayFacts(payload.facts),
+          meta: {
+            serverTime: String(payload.meta?.serverTime ?? new Date().toISOString()),
+          },
+          fromApi: true,
+        }),
+      });
+      writePeriodFactsCache(key, result);
+      return result;
+    } catch (e) {
+      const stale = periodFactsCache.get(key)?.data;
+      if (stale) {
+        if (__DEV__) {
+          console.warn('[review-page-api] period-facts 失败，回落内存缓存', e);
+        }
+        return stale;
+      }
+      throw e;
+    } finally {
+      periodFactsInflight.delete(key);
+    }
+  })();
+
+  periodFactsInflight.set(key, pending);
+  return (await pending).facts;
+}
+
+/**
+ * 单日事实便捷口（period-facts scope=daily）。
+ * 失败返回 empty，不抛；提醒/brief 等可静默降级。
+ */
+export async function fetchReviewDayFacts(
+  ymd: string,
+  opts?: { forceRefresh?: boolean; signal?: AbortSignal; logicalToday?: string },
+): Promise<ReviewDayFacts> {
+  const day = ymd.trim();
+  try {
+    return await fetchReviewPeriodFacts({
+      start: day,
+      end: day,
+      scope: 'daily',
+      logicalToday: opts?.logicalToday,
+      forceRefresh: opts?.forceRefresh,
+      signal: opts?.signal,
+    });
+  } catch {
+    return emptyReviewDayFacts();
+  }
+}

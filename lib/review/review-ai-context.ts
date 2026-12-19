@@ -6,8 +6,6 @@ import { addDaysToYmd } from '@/lib/date';
 import { formatYmd, parseYmd } from '@/lib/date';
 import {
   formatReviewDayFactsInsertText,
-  loadReviewDayFacts,
-  loadReviewPeriodFacts,
   reviewDayFactsIsEmpty,
   reviewFactsTextForColumn,
   type ReviewDayFacts,
@@ -24,7 +22,11 @@ import { listReviewTemplate } from '@/lib/repositories/insights/review-template'
 import { BUILTIN_REVIEW_COLUMN_IDS } from '@/lib/repositories/insights/review-template-defaults';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import { listWeeklyReviewsBetween } from '@/lib/repositories/insights/weekly-review-journal';
-import { fetchReviewWeekMetrics } from '@/lib/review-page-api';
+import {
+  fetchReviewDayFacts,
+  fetchReviewPeriodFacts,
+  fetchReviewWeekMetrics,
+} from '@/lib/review-page-api';
 import { buildWishBoardPeriodDigest } from '@/lib/wish-board/wish-board-period-digest';
 
 export type ReviewAiScope = 'daily' | 'weekly' | 'monthly';
@@ -174,7 +176,7 @@ export async function buildReviewCoachingExtras(input: {
 
   try {
     if (input.scope === 'daily') {
-      const facts = await loadReviewDayFacts(periodYmd);
+      const facts = await fetchReviewDayFacts(periodYmd);
       const metricsText = formatReviewFactsMetricsText(facts, '当日系统事实') || undefined;
       const yesterday = addDaysToYmd(periodYmd, -1);
       const relatedParts: string[] = [];
@@ -203,7 +205,11 @@ export async function buildReviewCoachingExtras(input: {
           `记账收入: ¥${Math.round(m.financeIncome).toLocaleString('zh-CN')}，支出: ¥${Math.round(m.financeExpense).toLocaleString('zh-CN')}`,
         ].join('\n');
       } catch {
-        const facts = await loadReviewPeriodFacts(periodYmd, endYmd);
+        const facts = await fetchReviewPeriodFacts({
+          start: periodYmd,
+          end: endYmd,
+          scope: 'weekly',
+        });
         metricsText = formatReviewFactsMetricsText(facts, '本周系统事实') || undefined;
       }
       const dailyDigest = await digestFromDailyRange(periodYmd, endYmd, input.template);
@@ -224,7 +230,11 @@ export async function buildReviewCoachingExtras(input: {
 
     // monthly
     const monthEnd = monthEndYmdFromMonthStart(periodYmd);
-    const facts = await loadReviewPeriodFacts(periodYmd, monthEnd);
+    const facts = await fetchReviewPeriodFacts({
+      start: periodYmd,
+      end: monthEnd,
+      scope: 'monthly',
+    });
     const metricsText = formatReviewFactsMetricsText(facts, '本月系统事实') || undefined;
     const weeklyDigest = await digestFromWeeklyRange(periodYmd, monthEnd);
     const dailyDigest = await digestFromDailyRange(periodYmd, monthEnd);
@@ -258,7 +268,7 @@ export async function buildReviewDraftFactsText(opts: {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(periodYmd)) return '';
 
   if (opts.scope === 'daily') {
-    const facts = await loadReviewDayFacts(periodYmd);
+    const facts = await fetchReviewDayFacts(periodYmd);
     if (opts.columnId) {
       const col = reviewFactsTextForColumn(facts, 'daily', opts.columnId);
       if (col?.trim()) return col.trim();
@@ -268,8 +278,12 @@ export async function buildReviewDraftFactsText(opts: {
 
   const end =
     opts.scope === 'weekly' ? addDaysToYmd(periodYmd, 6) : monthEndYmdFromMonthStart(periodYmd);
-  const facts = await loadReviewPeriodFacts(periodYmd, end);
   const scopeFacts = opts.scope === 'weekly' ? 'weekly' : 'monthly';
+  const facts = await fetchReviewPeriodFacts({
+    start: periodYmd,
+    end,
+    scope: scopeFacts,
+  });
   if (opts.columnId) {
     const col = reviewFactsTextForColumn(facts, scopeFacts, opts.columnId);
     if (col?.trim()) return col.trim();
