@@ -19,9 +19,11 @@ import {
   setProgressCounterCurrent,
   undoLastProgressCounterChange,
 } from '@/hooks/bridges/repositories/progress/progress-counters';
+import { EntityListIcon } from '@/components/tasks/entity-list-icon';
+import { NoteImageLightbox } from '@/components/tasks/note-image-attach';
 import { formatPoints } from '@/lib/reward-points';
 import { formatYmdCN } from '@/lib/date';
-import { resolveProjectDisplayIcon } from '@/lib/constants/entity-icon-choices';
+import { parseNoteImageUris } from '@/lib/memo/note-image-extra';
 import { getProjectScheduleYmdBounds } from '@/hooks/bridges/repositories/projects/project-schedule-status';
 import type { AppPalette } from '@/constants/design-tokens';
 import type { getTaskUiColors } from '@/constants/design-tokens';
@@ -119,6 +121,10 @@ export function ProjectRowBody(props: ProjectRowBodyProps) {
     onProjectCompleteToggle, onOpenQuickAddTask, onOpenQuickPriority, onToggleProjectExpand,
     onApplyProjectCounterMutation, onProjectTaskLocked, children,
   } = props;
+
+  const [notePreviewOpen, setNotePreviewOpen] = React.useState(false);
+  const projectNoteImageUris = parseNoteImageUris(project.extra_data);
+  const projectNoteImageUri = projectNoteImageUris[0] ?? null;
 
   return (
                     <View
@@ -243,28 +249,51 @@ export function ProjectRowBody(props: ProjectRowBodyProps) {
                           e.stopPropagation?.();
                           onOpenQuickPriority(project);
                         }}
+                        onLongPress={
+                          projectNoteImageUris.length > 0
+                            ? () => setNotePreviewOpen(true)
+                            : undefined
+                        }
+                        delayLongPress={350}
                         hitSlop={6}
                         accessibilityRole="button"
                         accessibilityLabel={`设置优先级 ${project.name}`}
+                        accessibilityHint={
+                          projectNoteImageUris.length > 0
+                            ? '长按可放大查看备注图片'
+                            : undefined
+                        }
                         style={({ pressed }) => [
                           rowStyles.projectAvatar,
                           {
-                            backgroundColor: isScheduleExpired
-                              ? tf.rose2
-                              : isCancelledProject
+                            backgroundColor: projectNoteImageUri
+                              ? 'transparent'
+                              : isScheduleExpired
                                 ? tf.rose2
-                                : isCompleted
-                                  ? tf.lily2
-                                  : (project.priority ?? 0) >= 3
-                                    ? tf.sun2
-                                    : tf.lily2,
+                                : isCancelledProject
+                                  ? tf.rose2
+                                  : isCompleted
+                                    ? tf.lily2
+                                    : (project.priority ?? 0) >= 3
+                                      ? tf.sun2
+                                      : tf.lily2,
                             opacity: pressed ? 0.82 : 1,
                           },
                         ]}>
-                        <Text style={rowStyles.projectAvatarEmoji}>
-                          {projectAvatarEmoji(project.name, project.extra_data)}
-                        </Text>
+                        <EntityListIcon
+                          emoji={projectAvatarEmoji(project.name, project.extra_data)}
+                          noteImageUris={projectNoteImageUris}
+                          emojiStyle={rowStyles.projectAvatarEmoji}
+                        />
                       </Pressable>
+                      {projectNoteImageUris.length > 0 ? (
+                        <NoteImageLightbox
+                          uris={projectNoteImageUris}
+                          initialIndex={0}
+                          visible={notePreviewOpen}
+                          onClose={() => setNotePreviewOpen(false)}
+                        />
+                      ) : null}
                       <View style={rowStyles.projectHeadMainColumn}>
                         <View style={rowStyles.projectTitleRow}>
                           <Text

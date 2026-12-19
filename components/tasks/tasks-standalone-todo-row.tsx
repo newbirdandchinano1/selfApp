@@ -21,9 +21,12 @@ import { TaskFoldMotion, type TaskFoldPalette } from '@/constants/task-fold-them
 import { getDeadlineEffectivePriority, resolveTaskDueYmdForPriority } from '@/hooks/bridges/due-soon-priority-bump';
 import { getActiveFrogAssignedDates } from '@/lib/tasks/frog-assignment';
 import { isFrogAbandonedOn } from '@/hooks/bridges/long-term-task';
+import { EntityListIcon } from '@/components/tasks/entity-list-icon';
+import { NoteImageLightbox } from '@/components/tasks/note-image-attach';
 import { resolveTaskDisplayIcon } from '@/lib/constants/entity-icon-choices';
 import type { TaskRow } from '@/hooks/bridges/repositories/tasks/task.types';
 import { isTaskShelvedStatus, isTaskTerminalStatus } from '@/hooks/bridges/repositories/tasks/task.types';
+import { parseNoteImageUris } from '@/lib/memo/note-image-extra';
 import { formatPoints, parseRewardPointsFromExtraData } from '@/lib/reward-points';
 import { isTaskInScheduleGridOnDay } from '@/hooks/bridges/schedule/task-virtual-placement';
 import {
@@ -96,7 +99,6 @@ export type TasksStandaloneTodoRowProps = {
   error: string;
   todoListSurface: string;
   logicalTodayYmd: string;
-  drawerOpen: boolean;
   highlighted: boolean;
   upgrading: boolean;
   activating: boolean;
@@ -109,7 +111,6 @@ export type TasksStandaloneTodoRowProps = {
   formatFrogAssignDayLabel: (ymd: string, todayYmd: string) => string;
   formatFrogAssignedBadgeText: (extraData: string | null, todayYmd: string) => string;
   getFrogAssignedHint: (extraData: string | null, todayYmd: string, hint?: string) => string;
-  onToggleDrawer: () => void;
   onToggleDone: () => void;
   onOpenTask: () => void;
   onOpenQuickPriority: () => void;
@@ -123,7 +124,7 @@ export type TasksStandaloneTodoRowProps = {
   onUpgrade: () => void;
 };
 
-/** 独立待办行：勾选/侧滑/行下抽屉（纯展示；动作经回调）。 */
+/** 独立待办行：勾选/侧滑（纯展示；动作经回调）。 */
 export function TasksStandaloneTodoRow({
   task: t,
   tf,
@@ -136,7 +137,6 @@ export function TasksStandaloneTodoRow({
   error,
   todoListSurface,
   logicalTodayYmd,
-  drawerOpen,
   highlighted,
   upgrading: isUpgrading,
   activating: isActivating,
@@ -149,7 +149,6 @@ export function TasksStandaloneTodoRow({
   formatFrogAssignDayLabel,
   formatFrogAssignedBadgeText,
   getFrogAssignedHint,
-  onToggleDrawer,
   onToggleDone,
   onOpenTask,
   onOpenQuickPriority,
@@ -162,6 +161,7 @@ export function TasksStandaloneTodoRow({
   onConfirmDelete,
   onUpgrade,
 }: TasksStandaloneTodoRowProps) {
+  const [notePreviewOpen, setNotePreviewOpen] = React.useState(false);
   const isDone = isTaskTerminalStatus(t.status);
   const isShelved = isTaskShelvedStatus(t.status);
   const frogAssignedDates = getActiveFrogAssignedDates(t.extra_data, logicalTodayYmd);
@@ -265,8 +265,11 @@ export function TasksStandaloneTodoRow({
           ? { label: '已入格', bg: tf.sage2, fg: isDark ? tf.pond : '#36594D' }
           : { label: '未入格', bg: tf.amber2, fg: tf.amberInk };
   const todoIcon = resolveTaskDisplayIcon(t.extra_data);
-  const todoIconBg =
-    isShelved || isDeferredPreview
+  const todoNoteImageUris = parseNoteImageUris(t.extra_data);
+  const todoNoteImageUri = todoNoteImageUris[0] ?? null;
+  const todoIconBg = todoNoteImageUri
+    ? 'transparent'
+    : isShelved || isDeferredPreview
       ? isDark
         ? tf.paper3
         : '#EAE6DC'
@@ -432,63 +435,37 @@ export function TasksStandaloneTodoRow({
                 minHeight: 39,
               },
             ]}>
-            {isShelved ? (
-              <Pressable
-                onPress={onConfirmActivate}
-                disabled={swipeBusy}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={`激活 ${t.title}`}
-                style={({ pressed }) => [
-                  styles.habitTick,
-                  {
-                    backgroundColor: tf.pond,
-                    borderColor: tf.pond,
-                    opacity: isActivating ? 0.55 : pressed ? 0.88 : 1,
-                  },
-                ]}>
-                {isActivating ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <MaterialIcons name="play-arrow" size={14} color="#fff" />
-                )}
-              </Pressable>
-            ) : (
-              <Pressable
-                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                onPress={onToggleDone}
-                disabled={isShelved}
-                accessibilityRole="button"
-                accessibilityLabel={isDone ? '标记为未完成' : '标记为已完成'}>
-                <FoldStampPop active={isDone} durationMs={TaskFoldMotion.stampPop}>
-                  <View
-                    style={[
-                      styles.habitTick,
-                      isDone
-                        ? { backgroundColor: checkColor, borderColor: checkColor }
-                        : { borderColor: isDark ? tf.line : '#C9D2C2' },
-                    ]}>
-                    <MaterialIcons
-                      name="check"
-                      size={12}
-                      color={isDone ? '#fff' : isDark ? tf.muted : '#C9D2C2'}
-                    />
-                  </View>
-                </FoldStampPop>
-              </Pressable>
-            )}
             <Pressable
               onPress={onOpenQuickPriority}
+              onLongPress={
+                todoNoteImageUris.length > 0 ? () => setNotePreviewOpen(true) : undefined
+              }
+              delayLongPress={350}
               hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={`设置优先级 ${t.title}`}
+              accessibilityHint={
+                todoNoteImageUris.length > 0 ? '长按可放大查看备注图片' : undefined
+              }
               style={({ pressed }) => [
                 styles.habitCardIconWrap,
                 { backgroundColor: todoIconBg, opacity: pressed ? 0.82 : 1 },
               ]}>
-              <Text style={styles.habitCardIcon}>{todoIcon}</Text>
+              <EntityListIcon
+                emoji={todoIcon}
+                noteImageUris={todoNoteImageUris}
+                emojiStyle={styles.habitCardIcon}
+              />
               <InboxSourceDot visible={sourceBadges.hasEntity('task', t.id)} size={7} />
             </Pressable>
+            {todoNoteImageUris.length > 0 ? (
+              <NoteImageLightbox
+                uris={todoNoteImageUris}
+                initialIndex={0}
+                visible={notePreviewOpen}
+                onClose={() => setNotePreviewOpen(false)}
+              />
+            ) : null}
             <Pressable
               style={[styles.habitCardBody, { flex: 1 }]}
               onPress={onOpenTask}
@@ -555,97 +532,52 @@ export function TasksStandaloneTodoRow({
                 {statusTag.label}
               </Text>
             </View>
-            <Pressable
-              hitSlop={8}
-              onPress={onToggleDrawer}
-              accessibilityRole="button"
-              accessibilityLabel={`更多操作 ${t.title}`}
-              style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1, padding: 2 }]}>
-              <MaterialIcons name="more-horiz" size={18} color={tf.muted} />
-            </Pressable>
-          </View>
-          {drawerOpen ? (
-            <View style={styles.todoActionDrawer}>
-              {!isDone && !isShelved ? (
-                <Pressable
-                  onPress={() => {
-                    onToggleDrawer();
-                    onUpgrade();
-                  }}
-                  disabled={swipeBusy}
-                  style={({ pressed }) => [
-                    styles.todoActionChip,
-                    {
-                      backgroundColor: isDark ? tf.paper3 : '#F4EFE2',
-                      opacity: isUpgrading ? 0.55 : pressed ? 0.85 : 1,
-                    },
-                  ]}>
-                  <MaterialIcons name="north-east" size={12} color={tf.muted} />
-                  <Text style={[styles.todoActionChipText, { color: '#7E8B81' }]}>升级为项目</Text>
-                </Pressable>
-              ) : null}
-              {isShelved ? (
-                <Pressable
-                  onPress={() => {
-                    onToggleDrawer();
-                    onConfirmActivate();
-                  }}
-                  disabled={swipeBusy}
-                  style={({ pressed }) => [
-                    styles.todoActionChip,
-                    {
-                      backgroundColor: isDark ? tf.paper3 : '#F4EFE2',
-                      opacity: isActivating ? 0.55 : pressed ? 0.85 : 1,
-                    },
-                  ]}>
-                  <MaterialIcons name="play-arrow" size={12} color={tf.muted} />
-                  <Text style={[styles.todoActionChipText, { color: '#7E8B81' }]}>激活</Text>
-                </Pressable>
-              ) : !isDone ? (
-                <Pressable
-                  onPress={() => {
-                    onToggleDrawer();
-                    onConfirmShelve();
-                  }}
-                  disabled={swipeBusy}
-                  style={({ pressed }) => [
-                    styles.todoActionChip,
-                    {
-                      backgroundColor: isDark ? tf.paper3 : '#F4EFE2',
-                      opacity: isShelving ? 0.55 : pressed ? 0.85 : 1,
-                    },
-                  ]}>
-                  <MaterialIcons name="schedule" size={12} color={tf.muted} />
-                  <Text style={[styles.todoActionChipText, { color: '#7E8B81' }]}>搁置</Text>
-                </Pressable>
-              ) : null}
+            {isShelved ? (
               <Pressable
-                onPress={() => {
-                  onToggleDrawer();
-                  onConfirmDelete();
-                }}
+                onPress={onConfirmActivate}
                 disabled={swipeBusy}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`激活 ${t.title}`}
                 style={({ pressed }) => [
-                  styles.todoActionChip,
+                  styles.habitTick,
                   {
-                    backgroundColor: tf.clay2,
-                    opacity: pressed ? 0.85 : 1,
+                    backgroundColor: tf.pond,
+                    borderColor: tf.pond,
+                    opacity: isActivating ? 0.55 : pressed ? 0.88 : 1,
                   },
                 ]}>
-                <MaterialIcons name="delete-outline" size={12} color={tf.clay} />
-                <Text style={[styles.todoActionChipText, { color: '#A56547' }]}>删除</Text>
+                {isActivating ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <MaterialIcons name="play-arrow" size={18} color="#fff" />
+                )}
               </Pressable>
-              <Text
-                style={{
-                  marginLeft: 'auto',
-                  fontSize: 9,
-                  color: tf.faint,
-                  alignSelf: 'center',
-                }}>
-                长按行可入格
-              </Text>
-            </View>
-          ) : null}
+            ) : (
+              <Pressable
+                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                onPress={onToggleDone}
+                disabled={isShelved}
+                accessibilityRole="button"
+                accessibilityLabel={isDone ? '标记为未完成' : '标记为已完成'}>
+                <FoldStampPop active={isDone} durationMs={TaskFoldMotion.stampPop}>
+                  <View
+                    style={[
+                      styles.habitTick,
+                      isDone
+                        ? { backgroundColor: checkColor, borderColor: checkColor }
+                        : { borderColor: isDark ? tf.line : '#C9D2C2' },
+                    ]}>
+                    <MaterialIcons
+                      name="check"
+                      size={16}
+                      color={isDone ? '#fff' : isDark ? tf.muted : '#C9D2C2'}
+                    />
+                  </View>
+                </FoldStampPop>
+              </Pressable>
+            )}
+          </View>
         </View>
       </Swipeable>
     </View>
@@ -682,10 +614,10 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   habitTick: {
-    width: 21,
-    height: 21,
-    borderRadius: 11,
-    borderWidth: 1.2,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.4,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -725,27 +657,6 @@ const styles = StyleSheet.create({
   todoStatTagText: {
     fontSize: 10,
     fontWeight: '700',
-  },
-  todoActionDrawer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
-    paddingLeft: 28,
-    paddingRight: 4,
-    paddingTop: 4,
-    paddingBottom: 6,
-  },
-  todoActionChip: {
-    height: 24,
-    paddingHorizontal: 8,
-    borderRadius: 7,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  todoActionChipText: {
-    fontSize: 10,
-    fontWeight: '600',
   },
   standaloneSwipeActions: {
     flexDirection: 'row',

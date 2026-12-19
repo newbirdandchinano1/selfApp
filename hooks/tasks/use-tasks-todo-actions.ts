@@ -96,7 +96,6 @@ export function useTasksTodoActions(params: UseTasksTodoActionsParams) {
 
   const [quickTodoDraft, setQuickTodoDraft] = React.useState('');
   const [quickTodoSaving, setQuickTodoSaving] = React.useState(false);
-  const [todoDrawerId, setTodoDrawerId] = React.useState<string | null>(null);
   const [highlightTodoId, setHighlightTodoId] = React.useState<string | null>(null);
   const [prioritySheetTarget, setPrioritySheetTarget] = React.useState<QuickPriorityTarget | null>(
     null,
@@ -375,7 +374,6 @@ export function useTasksTodoActions(params: UseTasksTodoActionsParams) {
         );
         setQuickTodoDraft('');
         setHighlightTodoId(built.id);
-        setTodoDrawerId(null);
         setTimeout(() => setHighlightTodoId((cur) => (cur === built.id ? null : cur)), 1600);
         await writeQuickStandaloneTodoCreate(built.createInput);
         schedulePostMutationSync({ tasks: true });
@@ -507,10 +505,8 @@ export function useTasksTodoActions(params: UseTasksTodoActionsParams) {
     quickTodoSaving,
     setPrioritySheetTarget,
     setQuickTodoDraft,
-    setTodoDrawerId,
     shelvingTodoId,
     submitQuickStandaloneTodo,
-    todoDrawerId,
     upgradingStandaloneTodoId,
   };
 }

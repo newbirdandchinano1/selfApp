@@ -211,7 +211,6 @@ export function TasksScreenView({
     setProjectTab,
     setQuickTodoDraft,
     setSubHabitModal,
-    setTodoDrawerId,
     setTodoListFilter,
     shelvingTodoId,
     showHabitsSectionSkeleton,
@@ -238,7 +237,6 @@ export function TasksScreenView({
     tasksSkeletonOpacity,
     tertiary,
     tf,
-    todoDrawerId,
     todoListFilter,
     todoListSurface,
     toggleHabitSection,
@@ -508,10 +506,6 @@ export function TasksScreenView({
               standaloneTodosShown={standaloneTodosShown}
               todoListFilter={todoListFilter}
               onChangeTodoListFilter={setTodoListFilter}
-              todoDrawerId={todoDrawerId}
-              onToggleTodoDrawer={(taskId) =>
-                setTodoDrawerId((cur) => (cur === taskId ? null : taskId))
-              }
               highlightTodoId={highlightTodoId}
               upgradingStandaloneTodoId={upgradingStandaloneTodoId}
               activatingShelvedTodoId={activatingShelvedTodoId}

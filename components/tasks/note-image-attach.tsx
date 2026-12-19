@@ -48,7 +48,7 @@ function useResolvedDisplayUri(uri: string) {
 }
 
 /** 全屏贴图预览：支持左右滑动切换，点击空白或关闭按钮退出。 */
-function NoteImageLightbox({
+export function NoteImageLightbox({
   uris,
   initialIndex,
   visible,

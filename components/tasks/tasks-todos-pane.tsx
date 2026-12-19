@@ -63,8 +63,6 @@ export type TasksTodosPaneProps = {
   standaloneTodosShown: TaskRow[];
   todoListFilter: TaskListFilterState;
   onChangeTodoListFilter: (next: TaskListFilterState) => void;
-  todoDrawerId: string | null;
-  onToggleTodoDrawer: (taskId: string) => void;
   highlightTodoId: string | null;
   upgradingStandaloneTodoId: string | null;
   activatingShelvedTodoId: string | null;
@@ -120,8 +118,6 @@ export function TasksTodosPane({
   standaloneTodosShown,
   todoListFilter,
   onChangeTodoListFilter,
-  todoDrawerId,
-  onToggleTodoDrawer,
   highlightTodoId,
   upgradingStandaloneTodoId,
   activatingShelvedTodoId,
@@ -290,7 +286,6 @@ export function TasksTodosPane({
               error={error}
               todoListSurface={todoListSurface}
               logicalTodayYmd={logicalTodayYmd}
-              drawerOpen={todoDrawerId === t.id}
               highlighted={highlightTodoId === t.id}
               upgrading={upgradingStandaloneTodoId === t.id}
               activating={activatingShelvedTodoId === t.id}
@@ -305,7 +300,6 @@ export function TasksTodosPane({
               formatFrogAssignDayLabel={formatFrogAssignDayLabel}
               formatFrogAssignedBadgeText={formatFrogAssignedBadgeText}
               getFrogAssignedHint={getFrogAssignedHint}
-              onToggleDrawer={() => onToggleTodoDrawer(t.id)}
               onToggleDone={() => onToggleDone(t.id)}
               onOpenTask={() => onOpenTask(t.id)}
               onOpenQuickPriority={() => onOpenQuickPriority(t)}

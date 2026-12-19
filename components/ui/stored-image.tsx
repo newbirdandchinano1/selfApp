@@ -35,7 +35,7 @@ export function StoredImage({ uri, style, contentFit = 'cover', onError }: Props
   }, [uri]);
 
   if (!resolved || failed) {
-    return <View style={[style, { backgroundColor: 'rgba(127,127,127,0.14)', minHeight: 120 }]} />;
+    return <View style={[style, { backgroundColor: 'rgba(127,127,127,0.14)' }]} />;
   }
   return (
     <Image
