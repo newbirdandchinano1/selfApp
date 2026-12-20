@@ -4,12 +4,22 @@ import {
 } from '@/lib/notifications/notification-center-settings';
 import { trySoftPresentLocalNotification } from '@/lib/notifications/notification-foreground-delivery';
 import { isExpoSandboxNotificationDisabled } from '@/lib/notifications/notification-policy';
+import {
+  ensureAndroidNotificationChannel,
+  loadExpoNotifications,
+} from '@/lib/notifications/notification-scheduler';
 import { upsertInboxFromNotification } from '@/lib/repositories/notifications/notification-inbox';
 import {
   enqueueReminderJobsUpsert,
   flushReminderJobsQueue,
 } from '@/lib/notifications/reminder-jobs-client';
 import { Platform } from 'react-native';
+
+const AUTO_LEDGER_CHANNEL = {
+  id: 'auto-ledger',
+  name: '截图记账',
+  importance: 'high' as const,
+};
 
 async function recordAutoLedgerInbox(params: {
   identifier: string;
@@ -31,8 +41,8 @@ async function recordAutoLedgerInbox(params: {
   }
 }
 
-/** 后台：写本地 Inbox + 上报立刻派发的服务端 job（推送）。 */
-async function presentViaServerJob(params: {
+/** 后台：本机即时通知 + 本地 Inbox + 上报服务端 inbox job（不走远程推送）。 */
+async function presentLocalSystemNotification(params: {
   identifier: string;
   title: string;
   body: string;
@@ -50,7 +60,26 @@ async function presentViaServerJob(params: {
       strong: false,
     },
   ]);
-  await flushReminderJobsQueue();
+  void flushReminderJobsQueue();
+
+  const Notifications = await loadExpoNotifications();
+  if (!Notifications) return;
+  try {
+    await ensureAndroidNotificationChannel(AUTO_LEDGER_CHANNEL, Notifications);
+    await Notifications.scheduleNotificationAsync({
+      identifier: params.identifier,
+      content: {
+        title: params.title,
+        body: params.body,
+        data: { ...params.data, channelId: AUTO_LEDGER_CHANNEL.id },
+        sound: true,
+        ...(Platform.OS === 'android' ? { channelId: AUTO_LEDGER_CHANNEL.id } : {}),
+      },
+      trigger: null,
+    });
+  } catch (e) {
+    console.warn('[auto-ledger] 本机即时通知失败', e);
+  }
 }
 
 /** 截图记账提示（非失败类，如非账单截图） */
@@ -81,7 +110,7 @@ export async function notifyAutoLedgerHint(message: string): Promise<void> {
       await recordAutoLedgerInbox({ identifier: softId, title, body, data });
       return;
     }
-    await presentViaServerJob({ identifier: softId, title, body, data });
+    await presentLocalSystemNotification({ identifier: softId, title, body, data });
   } catch (e) {
     console.warn('notifyAutoLedgerHint failed:', e);
   }
@@ -115,7 +144,7 @@ export async function notifyAutoLedgerFailure(message: string): Promise<void> {
       await recordAutoLedgerInbox({ identifier: softId, title, body, data });
       return;
     }
-    await presentViaServerJob({ identifier: softId, title, body, data });
+    await presentLocalSystemNotification({ identifier: softId, title, body, data });
   } catch (e) {
     console.warn('notifyAutoLedgerFailure failed:', e);
   }

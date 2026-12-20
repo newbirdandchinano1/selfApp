@@ -224,14 +224,14 @@ function RootLayoutInner() {
             if (isExpoSandboxNotificationDisabled()) {
               await clearExpoSandboxNotifications();
             } else {
-              // 先清旧版本地 DATE 预约，再重登记到服务端（避免本地+推送双弹）
+              // 本机 DATE 送达 + 服务端 jobs/inbox；先清再重挂，避免残留双约。
               await import('@/hooks/bridges/notification-scheduler')
-                .then(m => m.clearAllLegacyLocalScheduledNotifications())
+                .then(async m => {
+                  await m.ensureAndroidReminderChannelsBootstrap();
+                  await m.clearAllLegacyLocalScheduledNotifications();
+                })
                 .catch(() => undefined);
               void resyncAppNotificationsAfterPreferenceChange();
-              void import('@/hooks/bridges/reminder-push-token').then(m =>
-                m.registerReminderPushToken(),
-              );
               void import('@/hooks/bridges/api/reminder-inbox-sync').then(m =>
                 m.syncReminderInboxFromServer(),
               );
@@ -388,7 +388,6 @@ function RootLayoutInner() {
       // 通知与桌面组件解耦：Expo Go 沙盒可跳过通知，但仍应刷新小组件（真机 development 包）
       if (!isExpoSandboxNotificationDisabled()) {
         void resyncAppNotificationsAfterPreferenceChange();
-        void import('@/hooks/bridges/reminder-push-token').then(m => m.registerReminderPushToken());
         void import('@/hooks/bridges/api/reminder-inbox-sync').then(m =>
           m.syncReminderInboxFromServer(),
         );

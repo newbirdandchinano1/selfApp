@@ -1,6 +1,6 @@
 /**
- * 提醒统一排期层：门禁 + 送达策略 + 上报服务端 reminder_jobs。
- * 不再登记本地 DATE 通知（避免杀进程后 Inbox 漏写 / 与推送双弹）。
+ * 提醒统一排期层：门禁 + 送达策略 + 本机 DATE 打系统栏 + 上报服务端 reminder_jobs（收件箱）。
+ * 不走 Expo/APNs 远程推送；App 被杀掉时由系统按本机预约弹出。
  * 业务侧只声明「何时 / 给谁 / 哪一类」。
  */
 
@@ -21,8 +21,10 @@ import {
 } from '@/lib/notifications/notification-delivery-policy';
 import { isExpoSandboxNotificationDisabled } from '@/lib/notifications/notification-policy';
 import {
+  escalationIdentifier,
   isStrongEligibleCategory,
   maxStrongEscalationWave,
+  STRONG_ESCALATION_OFFSET_MINUTES,
   stripReminderAccessorySuffix,
 } from '@/lib/notifications/notification-strong-reminder';
 import {
@@ -39,6 +41,23 @@ export type AndroidChannelConfig = {
   vibrationPattern?: number[];
 };
 
+/** 启动时预创建，避免本机通知因缺 channel 被系统丢掉。 */
+const BOOTSTRAP_ANDROID_CHANNELS: readonly AndroidChannelConfig[] = [
+  { id: 'health-intake-reminders', name: '健康摄入提醒', importance: 'high' },
+  { id: 'schedule-slot-reminders', name: '日程提醒', importance: 'high' },
+  { id: 'task-deadline-reminders', name: '待办截止提醒', importance: 'high' },
+  { id: 'project-progress-reminders', name: '项目推进提醒', importance: 'default' },
+  { id: 'habit-reminders', name: '习惯提醒', importance: 'high' },
+  { id: 'daily-review-reminders', name: '日复盘提醒', importance: 'high' },
+  { id: 'weekly-review-reminders', name: '周复盘提醒', importance: 'high' },
+  { id: 'finance-scheduled-expense-reminders', name: '定时支出提醒', importance: 'high' },
+  { id: 'finance-budget-threshold-reminders', name: '预算提醒', importance: 'high' },
+  { id: 'finance-savings-nudge-reminders', name: '储蓄提醒', importance: 'default' },
+  { id: 'finance-ledger-wrap-reminders', name: '记账收尾提醒', importance: 'default' },
+  { id: 'strong-reminders', name: '强提醒', importance: 'high' },
+  { id: 'auto-ledger', name: '截图记账', importance: 'high' },
+];
+
 export type ScheduleDateReminderParams = {
   category: NotificationCategoryId;
   identifier: string;
@@ -51,13 +70,11 @@ export type ScheduleDateReminderParams = {
   contextBlock: string;
   sound?: boolean;
   /**
-   * 强提醒：服务端高优先级推送 + 派发时挂升级 follow-up job。
+   * 强提醒：本机挂升级 DATE + 服务端派发时写 inbox follow-up。
    * P0：默认 false；仅业务显式传 true（如习惯 intensity=strong）。
    */
   strong?: boolean;
-  /**
-   * 非强提醒时可选挂自定义 Action 类别（推送端可能忽略）。
-   */
+  /** 非强提醒时可选挂自定义 Action 类别。 */
   categoryIdentifier?: string;
 };
 
@@ -166,8 +183,10 @@ export async function ensureNotificationPermission(
 export async function ensureAndroidNotificationChannel(
   channel: AndroidChannelConfig,
   Notifications?: typeof import('expo-notifications'),
+  ensuredIds?: Set<string>,
 ): Promise<void> {
   if (Platform.OS !== 'android') return;
+  if (ensuredIds?.has(channel.id)) return;
   const mod = Notifications ?? (await loadExpoNotifications());
   if (!mod) return;
   const importance =
@@ -180,6 +199,22 @@ export async function ensureAndroidNotificationChannel(
     vibrationPattern: channel.vibrationPattern ?? [0, 200, 120, 200],
     lockscreenVisibility: mod.AndroidNotificationVisibility.PUBLIC,
   });
+  ensuredIds?.add(channel.id);
+}
+
+/** 启动 / 重同步前预创建全部提醒渠道（Android）。 */
+export async function ensureAndroidReminderChannelsBootstrap(): Promise<void> {
+  if (Platform.OS !== 'android' || isLocalNotificationSchedulingUnavailable()) return;
+  const Notifications = await loadExpoNotifications();
+  if (!Notifications) return;
+  const ensured = new Set<string>();
+  for (const channel of BOOTSTRAP_ANDROID_CHANNELS) {
+    try {
+      await ensureAndroidNotificationChannel(channel, Notifications, ensured);
+    } catch (e) {
+      console.warn('[notification] 创建 Android channel 失败', channel.id, e);
+    }
+  }
 }
 
 export async function createNotificationScheduleSession(): Promise<NotificationScheduleSession | null> {
@@ -195,10 +230,7 @@ export async function createNotificationScheduleSession(): Promise<NotificationS
   };
 }
 
-/**
- * 启动时一次性清掉本机全部 DATE 预约（旧版本地 schedule 残留），避免与 Expo Push 双弹。
- * 新路径只上报服务端 jobs，不再登记本地。
- */
+/** 清空本机全部 DATE 预约（重同步前或总开关关闭时）。 */
 export async function clearAllLegacyLocalScheduledNotifications(): Promise<void> {
   if (isLocalNotificationSchedulingUnavailable()) return;
   try {
@@ -208,6 +240,43 @@ export async function clearAllLegacyLocalScheduledNotifications(): Promise<void>
   } catch (e) {
     console.warn('清理遗留本地预约通知失败', e);
   }
+}
+
+async function scheduleLocalDateNotification(params: {
+  Notifications: NonNullable<Awaited<ReturnType<typeof loadExpoNotifications>>>;
+  identifier: string;
+  fireAt: Date;
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  channel: AndroidChannelConfig;
+  sound?: boolean;
+  categoryIdentifier?: string;
+  ensuredChannelIds?: Set<string>;
+}): Promise<void> {
+  if (params.fireAt.getTime() <= Date.now() + PAST_SLACK_MS) return;
+  await ensureAndroidNotificationChannel(
+    params.channel,
+    params.Notifications,
+    params.ensuredChannelIds,
+  );
+  await params.Notifications.scheduleNotificationAsync({
+    identifier: params.identifier,
+    content: {
+      title: params.title,
+      body: params.body,
+      data: params.data,
+      sound: params.sound !== false,
+      ...(Platform.OS === 'android' ? { channelId: params.channel.id } : {}),
+      ...(params.categoryIdentifier
+        ? { categoryIdentifier: params.categoryIdentifier }
+        : {}),
+    },
+    trigger: {
+      type: params.Notifications.SchedulableTriggerInputTypes.DATE,
+      date: params.fireAt,
+    },
+  });
 }
 
 /** 清掉本机残留的旧 DATE 预约，避免与推送双弹。 */
@@ -330,8 +399,8 @@ export async function mapWithConcurrency<T, R>(
 }
 
 /**
- * 登记一条提醒：门禁 → 送达策略 → 文案 → 上报服务端 jobs。
- * 强提醒升级波由服务端派发主波时插入 follow-up。
+ * 登记一条提醒：门禁 → 送达策略 → 文案 → 本机 DATE + 上报服务端 jobs（收件箱）。
+ * 强提醒升级波：本机挂 DATE；服务端派发主波时另插 follow-up 写 inbox。
  */
 export async function scheduleDateReminder(
   params: ScheduleDateReminderParams,
@@ -410,6 +479,63 @@ export async function scheduleDateReminder(
       strong: useStrong,
     },
   ]);
+
+  if (isLocalNotificationSchedulingUnavailable()) {
+    return { scheduled: true, permissionDenied: false };
+  }
+
+  const session = options?.session ?? null;
+  const Notifications = session?.Notifications ?? (await loadExpoNotifications());
+  if (!Notifications) {
+    return { scheduled: true, permissionDenied: false };
+  }
+  const permissionGranted =
+    session?.permissionGranted ?? (await ensureNotificationPermission(Notifications));
+  if (!permissionGranted) {
+    return { scheduled: true, permissionDenied: true };
+  }
+
+  const ensured = session?.ensuredChannelIds ?? new Set<string>();
+  try {
+    await scheduleLocalDateNotification({
+      Notifications,
+      identifier: baseId,
+      fireAt,
+      title: copy.title,
+      body: copy.body,
+      data: baseData,
+      channel: params.channel,
+      sound: params.sound,
+      categoryIdentifier: useStrong ? undefined : params.categoryIdentifier,
+      ensuredChannelIds: ensured,
+    });
+    if (useStrong) {
+      for (let i = 0; i < STRONG_ESCALATION_OFFSET_MINUTES.length; i++) {
+        const offsetMin = STRONG_ESCALATION_OFFSET_MINUTES[i]!;
+        const wave = i + 1;
+        const escAt = new Date(fireAt.getTime() + offsetMin * 60_000);
+        const escBody = `还没处理：${copy.body}`;
+        await scheduleLocalDateNotification({
+          Notifications,
+          identifier: escalationIdentifier(baseId, wave),
+          fireAt: escAt,
+          title: copy.title,
+          body: escBody,
+          data: {
+            ...baseData,
+            escalationWave: wave,
+            disposeBody: escBody,
+            strong: true,
+          },
+          channel: params.channel,
+          sound: true,
+          ensuredChannelIds: ensured,
+        });
+      }
+    }
+  } catch (e) {
+    console.warn('[notification] 本机 DATE 登记失败', baseId, e);
+  }
 
   return { scheduled: true, permissionDenied: false };
 }
