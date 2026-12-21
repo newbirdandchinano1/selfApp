@@ -22,6 +22,7 @@ export function HabitManageScreenView(model: HabitManageScreenModel) {
     cardBg,
     confirmDelete,
     confirmRestart,
+    confirmToggleShelve,
     contextTabs,
     foldAnimate,
     fonts,
@@ -126,7 +127,7 @@ export function HabitManageScreenView(model: HabitManageScreenModel) {
                 {selectedContext ? `「${selectedContext}」情境下还没有习惯` : '点右上角新建第一个习惯'}
               </Text>
             </View>
-          </FoldRiseIn> : visibleItems.map((item: HabitManageItem, index: number) => <HabitManageRow key={item.id} item={item} index={index} foldAnimate={foldAnimate} onDetail={() => goDetail(item)} onEdit={() => goEdit(item)} onDelete={() => confirmDelete(item)} onRestart={() => confirmRestart(item)} restarting={restartingId === item.id} />)}
+          </FoldRiseIn> : visibleItems.map((item: HabitManageItem, index: number) => <HabitManageRow key={item.id} item={item} index={index} foldAnimate={foldAnimate} onDetail={() => goDetail(item)} onEdit={() => goEdit(item)} onDelete={() => confirmDelete(item)} onShelve={() => confirmToggleShelve(item)} onRestart={() => confirmRestart(item)} restarting={restartingId === item.id} />)}
 
         <FoldRiseIn animate={foldAnimate} index={Math.min(visibleItems.length + 2, 12)} duration={460} staggerMs={36} fromY={8} holdHidden={foldAnimate}>
           <View style={[hmStyles.overview, {

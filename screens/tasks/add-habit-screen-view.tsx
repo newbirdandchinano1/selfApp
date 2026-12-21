@@ -77,6 +77,8 @@ export function AddHabitScreenView(m: AddHabitScreenViewProps) {
     isEditMode,
     saving,
     deleting,
+    shelving,
+    habitShelved,
     habitName,
     setHabitName,
     habitIcon,
@@ -189,6 +191,7 @@ export function AddHabitScreenView(m: AddHabitScreenViewProps) {
     setAiHabitOpen,
     handleSave,
     handleDelete,
+    handleToggleShelve,
     router,
     dayBoundary,
     taskRepeatPeriod,
@@ -214,7 +217,9 @@ export function AddHabitScreenView(m: AddHabitScreenViewProps) {
             {isEditMode ? '编辑习惯' : '新建习惯'}
           </Text>
           <Text style={[styles.appbarSub, { color: tf.muted }]} numberOfLines={1}>
-            类型决定积分与打卡逻辑
+            {isEditMode && habitShelved
+              ? '已搁置 · 主页列表不显示'
+              : '类型决定积分与打卡逻辑'}
           </Text>
         </View>
         <Pressable
@@ -1004,15 +1009,34 @@ export function AddHabitScreenView(m: AddHabitScreenViewProps) {
           },
         ]}>
         {isEditMode ? (
-          <AppButton
-            variant="danger"
-            size="lg"
-            fullWidth
-            label="删除习惯"
-            loading={deleting}
-            disabled={deleting}
-            onPress={handleDelete}
-          />
+          <View style={{ gap: 8 }}>
+            <AppButton
+              variant={habitShelved ? 'primary' : 'secondary'}
+              size="lg"
+              fullWidth
+              label={
+                shelving
+                  ? habitShelved
+                    ? '恢复中…'
+                    : '搁置中…'
+                  : habitShelved
+                    ? '恢复习惯'
+                    : '搁置习惯'
+              }
+              loading={shelving}
+              disabled={deleting || shelving || saving}
+              onPress={handleToggleShelve}
+            />
+            <AppButton
+              variant="danger"
+              size="lg"
+              fullWidth
+              label="删除习惯"
+              loading={deleting}
+              disabled={deleting || shelving || saving}
+              onPress={handleDelete}
+            />
+          </View>
         ) : (
           <AppButton
             variant="primary"

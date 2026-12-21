@@ -33,6 +33,7 @@ import {
   buildHabitPrimaryCopy,
 } from '@/lib/notifications/notification-copy-templates';
 import { parseHabitReminder } from '@/lib/repositories/habits/habit-reminder-meta';
+import { isHabitShelved } from '@/lib/repositories/habits/habit-shelve';
 import { getLogicalLocalYmd, loadTasksDayBoundary } from '@/lib/tasks/tasks-logical-day';
 
 export { buildHabitEveningWrapFireAt, habitReminderNeedsEveningWrap };
@@ -314,6 +315,10 @@ export async function resyncAllHabitReminders(): Promise<void> {
   const [habits, checkInsMaps] = await Promise.all([getHabits(), getAllHabitCheckInsMaps()]);
   await Promise.all(
     habits.map(async habit => {
+      if (isHabitShelved(habit.extra_data)) {
+        await cancelScheduledHabitReminder(habit.id);
+        return;
+      }
       const reminder = parseHabitReminder(habit.extra_data);
       if (!reminder.enabled) {
         await cancelScheduledHabitReminder(habit.id);
@@ -350,6 +355,10 @@ export async function resyncHabitReminderForHabitId(habitId: string): Promise<vo
     await cancelScheduledHabitReminder(habitId);
     return;
   }
+  if (isHabitShelved(habit.extra_data)) {
+    await cancelScheduledHabitReminder(habitId);
+    return;
+  }
   const reminder = parseHabitReminder(habit.extra_data);
   if (!reminder.enabled) {
     await cancelScheduledHabitReminder(habitId);
@@ -381,6 +390,7 @@ export async function shouldSuppressHabitReminderNotification(habitId: string): 
   try {
     const habit = await getHabitById(habitId);
     if (!habit) return true;
+    if (isHabitShelved(habit.extra_data)) return true;
     const reminder = parseHabitReminder(habit.extra_data);
     if (!reminder.enabled) return true;
 

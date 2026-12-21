@@ -25,6 +25,7 @@ import { getHabits, parseHabitKind, … } from '@/lib/repositories/habits';
 | `habit-build-success.ts` | 养成完成态同步 |
 | `habit-break-success.ts` | 戒除连续目标 / 重启 |
 | `habit-skip.ts` | 跳过日 |
+| `habit-shelve.ts` | 搁置（主页隐藏、不删） |
 | `habit-execution-time.ts` | 执行时段 |
 | `habit-reminder-meta.ts` | 提醒 meta |
 | `habit-reward-points.ts` | 积分字段解析（转 `@/lib/reward-points`） |
@@ -33,7 +34,7 @@ import { getHabits, parseHabitKind, … } from '@/lib/repositories/habits';
 ## 依赖方向（域内）
 
 ```
-habit.types / habit-kind / habit-reward-points / habit-skip
+habit.types / habit-kind / habit-reward-points / habit-skip / habit-shelve
         ↑
 habit-goal / habit-execution-time / habit-reminder-meta / habit-build-n-days
         ↑

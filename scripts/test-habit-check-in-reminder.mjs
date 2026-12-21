@@ -33,6 +33,10 @@ import {
   removeHabitSkippedOn,
 } from '../lib/repositories/habits/habit-skip.ts';
 import {
+  isHabitShelved,
+  mergeHabitShelved,
+} from '../lib/repositories/habits/habit-shelve.ts';
+import {
   buildHabitEveningWrapFireAt,
   habitReminderNeedsEveningWrap,
 } from '../lib/tasks/habit-reminder-logic.ts';
@@ -150,6 +154,18 @@ check('跳过日 merge / remove', () => {
   assert.equal(JSON.parse(cleared).title, 'x');
 });
 
+check('搁置 merge / 解析', () => {
+  assert.equal(isHabitShelved(null), false);
+  assert.equal(isHabitShelved('{"habitShelved":false}'), false);
+  const shelved = mergeHabitShelved('{"title":"x","habitKind":"build"}', true);
+  assert.equal(isHabitShelved(shelved), true);
+  assert.equal(JSON.parse(shelved).title, 'x');
+  assert.equal(JSON.parse(shelved).habitKind, 'build');
+  const restored = mergeHabitShelved(shelved, false);
+  assert.equal(isHabitShelved(restored), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(JSON.parse(restored), 'habitShelved'), false);
+});
+
 check('提醒 meta 解析 / 写回 / 钟面', () => {
   assert.deepEqual(parseHabitReminder(null), { enabled: false });
   assert.deepEqual(parseHabitReminder('{bad'), { enabled: false });
@@ -251,6 +267,10 @@ check('源码：打卡 id / 提醒仍挂在写路径与通知', () => {
   const notif = read('lib/tasks/habit-reminder-notifications.ts');
   assert.match(notif, /parseHabitReminder/);
   assert.match(notif, /habitReminderNeedsEveningWrap/);
+  assert.match(notif, /isHabitShelved/);
+
+  const grid = read('lib/tasks/tasks-habits-grid-api.ts');
+  assert.match(grid, /isHabitShelved/);
   assert.match(notif, /buildHabitEveningWrapFireAt/);
   assert.match(notif, /isHabitDayGoalMet/);
 

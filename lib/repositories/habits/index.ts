@@ -168,6 +168,8 @@ export {
   removeHabitSkippedOn,
 } from './habit-skip';
 
+export { isHabitShelved, mergeHabitShelved } from './habit-shelve';
+
 export type { HabitExecutionTime, HabitExecutionTimeWrite } from './habit-execution-time';
 export {
   wallHmToHabitLogicalMinutes,

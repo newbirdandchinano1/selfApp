@@ -6,6 +6,7 @@
  */
 import { isHabitScheduledOnLogicalYmd, type HabitCycleTab } from '@/lib/tasks/habit-schedule';
 import { isBuildHabitSucceeded } from '@/lib/repositories/habits/habit-build-success';
+import { isHabitShelved } from '@/lib/repositories/habits/habit-shelve';
 import { isBuildNDaysPeriodHiddenOnViewDay } from '@/lib/repositories/habits/habit-build-n-days-period';
 import {
   habitHasTimedExecution,
@@ -248,6 +249,7 @@ export function shouldShowVirtualHabitOnDay(params: {
   const { habit, viewYmd, logicalTodayYmd, dayBoundary, checkIns = {} } = params;
   if (viewYmd < logicalTodayYmd) return false;
 
+  if (isHabitShelved(habit.extra_data)) return false;
   const kind = parseHabitKind(habit.extra_data);
   if (kind !== 'build' && kind !== 'task' && kind !== 'break') return false;
   if (kind === 'build' && isBuildHabitSucceeded(habit.extra_data)) return false;

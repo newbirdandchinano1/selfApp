@@ -20,6 +20,7 @@ import {
   isBreakHabitSucceeded,
   isBuildHabitSucceeded,
   isHabitDayGoalMet,
+  isHabitShelved,
   loadHabitCheckInPage,
   loadHabitContextsList,
   loadHabits,
@@ -34,6 +35,7 @@ import {
   parseTaskHabitExpectedGoal,
   parseTaskRepeatPeriod,
   restartBreakHabitEntity,
+  setHabitShelvedEntity,
   syncHabitSuccessFlags,
   type HabitRow,
 } from '@/hooks/tasks/habit-manage-entity-writes';
@@ -98,6 +100,7 @@ const reload = React.useCallback(async (forceRefresh = false) => {
       let pendingToday = 0;
       for (const r of rows as HabitRow[]) {
         const kind = parseHabitKind(r.extra_data);
+        const shelved = isHabitShelved(r.extra_data);
         const dailyGoal = parseHabitDailyGoal(r.extra_data, kind);
         const checkIns = pageData.checkInsMaps.get(r.id) ?? {};
         const st = pageData.checkStats.get(r.id);
@@ -155,8 +158,8 @@ const reload = React.useCallback(async (forceRefresh = false) => {
             weekCheckIns += c;
           }
         }
-        if (streak >= 3) streakOk += 1;
-        if (!todayDone && !breakSucceeded && !buildSucceeded) {
+        if (!shelved && streak >= 3) streakOk += 1;
+        if (!shelved && !todayDone && !breakSucceeded && !buildSucceeded) {
           if (kind === 'task' && taskProgress && taskProgress.current >= taskProgress.target) {
             /* period done */
           } else {
@@ -164,7 +167,9 @@ const reload = React.useCallback(async (forceRefresh = false) => {
           }
         }
         let statusLine = todayDone ? '今日已打卡' : '今天未打卡';
-        if (breakSucceeded) {
+        if (shelved) {
+          statusLine = '已搁置 · 不在主页显示';
+        } else if (breakSucceeded) {
           statusLine = '连续目标已达成 · 可继续累计';
         } else if (buildSucceeded) {
           statusLine = `已达成预期目标${buildCycle.completedAt ? ` · ${buildCycle.completedAt}` : ''}`;
@@ -180,6 +185,7 @@ const reload = React.useCallback(async (forceRefresh = false) => {
           tag: r.tag ?? null,
           icon: r.icon,
           kind,
+          shelved,
           streak,
           todayCount,
           weekDone,
@@ -346,6 +352,34 @@ const confirmDelete = (item: HabitManageItem) => {
     }
   }]);
 };
+const confirmToggleShelve = (item: HabitManageItem) => {
+  const nextShelved = !item.shelved;
+  Alert.alert(
+    nextShelved ? '搁置习惯' : '恢复习惯',
+    nextShelved
+      ? `搁置「${item.name}」后，主页打卡列表不再显示，记录仍保留，可随时恢复。`
+      : `恢复「${item.name}」后，将重新出现在主页打卡列表。`,
+    [
+      { text: '取消', style: 'cancel' },
+      {
+        text: nextShelved ? '搁置' : '恢复',
+        onPress: () => {
+          void (async () => {
+            try {
+              await setHabitShelvedEntity(item.id, nextShelved);
+              notifyAncestorsDataChanged();
+              await reload();
+              toast.success(nextShelved ? '已搁置' : '已恢复');
+            } catch (err) {
+              console.warn(nextShelved ? '搁置习惯失败' : '恢复习惯失败', err);
+              toast.error(toUserMessage(err, nextShelved ? '搁置失败，请稍后重试' : '恢复失败，请稍后重试'));
+            }
+          })();
+        },
+      },
+    ],
+  );
+};
 const footPad = Math.max(insets.bottom, 12);
 const cardBg = isDark ? 'rgba(255,252,245,0.06)' : 'rgba(255,252,245,0.86)';
 
@@ -353,6 +387,7 @@ const cardBg = isDark ? 'rgba(255,252,245,0.06)' : 'rgba(255,252,245,0.86)';
     cardBg,
     confirmDelete,
     confirmRestart,
+    confirmToggleShelve,
     contextTabs,
     foldAnimate,
     fonts,

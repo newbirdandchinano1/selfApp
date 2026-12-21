@@ -28,6 +28,7 @@ import {
   normalizeHabitRewardPoints,
   parseHabitRewardPoints,
 } from '@/lib/repositories/habits/habit-reward-points';
+import { isHabitShelved } from '@/lib/repositories/habits/habit-shelve';
 import {
   mergeSubHabitsIntoExtraData,
   parseHabitSubHabitsMeta,
@@ -204,13 +205,17 @@ export function parseHabitRowToFormSnapshot(
 ): Partial<AddHabitFormSnapshot> & {
   contextToEnsure?: string;
 } {
-  const out: Partial<AddHabitFormSnapshot> & { contextToEnsure?: string } = {
+  const out: Partial<AddHabitFormSnapshot> & {
+    contextToEnsure?: string;
+    habitShelved?: boolean;
+  } = {
     habitName: row.name ?? '',
     habitIcon: row.icon ?? '🥛',
     selectedContext: row.context?.trim() ?? '',
     habitNote: row.note?.trim() ? row.note.trim().slice(0, HABIT_NOTE_MAX_LEN) : '',
     habitKind: parseHabitKind(row.extra_data),
     rewardPointsText: String(parseHabitRewardPoints(row.extra_data)),
+    habitShelved: isHabitShelved(row.extra_data),
   };
   const rawCtx = row.context?.trim() ?? '';
   if (rawCtx) out.contextToEnsure = rawCtx;

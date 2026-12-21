@@ -50,6 +50,7 @@ import {
   loadAddHabitContexts,
   loadAddHabitForEdit,
   saveAddHabit,
+  shelveAddHabit,
 } from '@/hooks/tasks/add-habit-persist';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -118,7 +119,9 @@ export function useAddHabitScreen(): AddHabitScreenModel {
   const [cleanRewardText, setCleanRewardText] = React.useState('0');
   const [goalRewardText, setGoalRewardText] = React.useState('0');
   const [habitKind, setHabitKind] = React.useState<HabitKind>('build');
+  const [habitShelved, setHabitShelved] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const [shelving, setShelving] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [reminderOpen, setReminderOpen] = React.useState(false);
   // reminderOpen / expectedGoalOpen / subHabitsOpen / cycleOpen：磁贴展开时同步
@@ -266,6 +269,7 @@ export function useAddHabitScreen(): AddHabitScreenModel {
         if (snap.executionEndTime) setExecutionEndTime(snap.executionEndTime);
         if (snap.subHabitsEnabled != null) setSubHabitsEnabled(snap.subHabitsEnabled);
         if (snap.subHabits) setSubHabits(snap.subHabits);
+        if (snap.habitShelved != null) setHabitShelved(snap.habitShelved);
       } catch (err) {
         console.warn('加载习惯失败', err);
       }
@@ -443,7 +447,7 @@ export function useAddHabitScreen(): AddHabitScreenModel {
   }, [notifyAncestorsDataChanged, openedFromDetail, router]);
 
   const handleDelete = React.useCallback(() => {
-    if (!isEditMode || !habitId || deleting) return;
+    if (!isEditMode || !habitId || deleting || shelving) return;
     const name = habitName.trim() || '该习惯';
     Alert.alert('删除习惯', `确认删除「${name}」吗？删除后打卡记录一并清除，且无法找回。`, [
       { text: '取消', style: 'cancel' },
@@ -469,7 +473,56 @@ export function useAddHabitScreen(): AddHabitScreenModel {
         },
       },
     ]);
-  }, [deleting, habitId, habitName, isEditMode, leaveAfterDelete]);
+  }, [deleting, habitId, habitName, isEditMode, leaveAfterDelete, shelving]);
+
+  const handleToggleShelve = React.useCallback(() => {
+    if (!isEditMode || !habitId || deleting || shelving) return;
+    const name = habitName.trim() || '该习惯';
+    const nextShelved = !habitShelved;
+    Alert.alert(
+      nextShelved ? '搁置习惯' : '恢复习惯',
+      nextShelved
+        ? `搁置「${name}」后，主页打卡列表不再显示，记录仍保留，可随时恢复。`
+        : `恢复「${name}」后，将重新出现在主页打卡列表。`,
+      [
+        { text: '取消', style: 'cancel' },
+        {
+          text: nextShelved ? '搁置' : '恢复',
+          onPress: () => {
+            void (async () => {
+              setShelving(true);
+              try {
+                const result = await shelveAddHabit(habitId, nextShelved);
+                if (!result.ok) {
+                  console.warn(nextShelved ? '搁置习惯失败' : '恢复习惯失败', result.error);
+                  toast.error(
+                    formatWriteError(
+                      result.error,
+                      nextShelved ? '搁置失败，请稍后重试。' : '恢复失败，请稍后重试。',
+                    ),
+                  );
+                  return;
+                }
+                setHabitShelved(nextShelved);
+                notifyAncestorsDataChanged();
+                toast.success(nextShelved ? '已搁置' : '已恢复');
+              } finally {
+                setShelving(false);
+              }
+            })();
+          },
+        },
+      ],
+    );
+  }, [
+    deleting,
+    habitId,
+    habitName,
+    habitShelved,
+    isEditMode,
+    notifyAncestorsDataChanged,
+    shelving,
+  ]);
 
   const runAccLayout = React.useCallback(() => {
     if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -582,6 +635,8 @@ export function useAddHabitScreen(): AddHabitScreenModel {
     isEditMode,
     saving,
     deleting,
+    shelving,
+    habitShelved,
     habitName,
     setHabitName,
     habitIcon,
@@ -694,6 +749,7 @@ export function useAddHabitScreen(): AddHabitScreenModel {
     setAiHabitOpen,
     handleSave,
     handleDelete,
+    handleToggleShelve,
     router,
     dayBoundary,
     taskRepeatPeriod,

@@ -14,6 +14,7 @@ import {
   loadHabitById,
   loadHabitContexts,
   saveHabit,
+  setHabitShelvedEntity,
   syncHabitReminder,
   syncScheduleRemindersForHabit,
   updateHabitEntity,
@@ -27,6 +28,7 @@ import {
   type AddHabitFormSnapshot,
   type BuildHabitExtraDataInput,
 } from '@/hooks/tasks/add-habit-form';
+import { isHabitShelved } from '@/lib/repositories/habits/habit-shelve';
 
 export async function loadAddHabitContexts() {
   return loadHabitContexts();
@@ -170,4 +172,16 @@ export async function deleteAddHabit(
   }
 }
 
-export { formatWriteError, toast };
+export async function shelveAddHabit(
+  habitId: string,
+  shelved: boolean,
+): Promise<{ ok: true } | { ok: false; error: unknown }> {
+  try {
+    await setHabitShelvedEntity(habitId, shelved);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+export { formatWriteError, toast, isHabitShelved };

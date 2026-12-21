@@ -2,8 +2,16 @@
  * habit-manage 页实体读/写门面。
  * Screen 经此调用，不再直连 repository / habit-reminder-notifications。
  */
-import { getHabits, deleteHabit as deleteHabitById } from '@/lib/repositories/habits/habit';
-import { cancelHabitReminder } from '@/lib/services/habit-reminder';
+import {
+  getHabitById,
+  getHabits,
+  deleteHabit as deleteHabitById,
+  updateHabit,
+} from '@/lib/repositories/habits/habit';
+import {
+  cancelHabitReminder,
+  resyncHabitReminder,
+} from '@/lib/services/habit-reminder';
 import {
   isBreakHabitSucceeded,
   parseBreakHabitCycle,
@@ -29,6 +37,7 @@ import {
   formatHabitReminderClock,
   parseHabitReminder,
 } from '@/lib/repositories/habits/habit-reminder-meta';
+import { isHabitShelved, mergeHabitShelved } from '@/lib/repositories/habits/habit-shelve';
 import { parseHabitSubHabitsMeta } from '@/lib/repositories/habits/habit-sub';
 import {
   computeTaskPeriodGoalProgress,
@@ -47,6 +56,7 @@ export {
   isBreakHabitSucceeded,
   isBuildHabitSucceeded,
   isHabitDayGoalMet,
+  isHabitShelved,
   parseBreakHabitCycle,
   parseBuildHabitCycle,
   parseBuildHabitExpectedGoal,
@@ -82,6 +92,22 @@ export async function deleteHabitEntity(habitId: string) {
 
 export async function restartBreakHabitEntity(habitId: string) {
   return restartBreakHabit(habitId);
+}
+
+/** 搁置 / 恢复习惯；搁置时取消本地提醒，恢复时按配置重登记 */
+export async function setHabitShelvedEntity(habitId: string, shelved: boolean): Promise<void> {
+  const habit = await getHabitById(habitId);
+  if (!habit) {
+    throw new Error('习惯不存在或已删除');
+  }
+  if (isHabitShelved(habit.extra_data) === shelved) return;
+  const extra = mergeHabitShelved(habit.extra_data, shelved);
+  await updateHabit(habitId, { extra_data: extra });
+  if (shelved) {
+    void cancelHabitReminder(habitId);
+  } else {
+    void resyncHabitReminder(habitId);
+  }
 }
 
 export { cancelHabitReminder };

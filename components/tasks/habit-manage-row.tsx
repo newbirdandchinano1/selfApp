@@ -28,6 +28,8 @@ export type HabitManageItem = {
   tag: string | null;
   icon: string;
   kind: HabitKind;
+  /** 已搁置：主页不显示，管理页仍可见并可恢复 */
+  shelved: boolean;
   streak: number;
   todayCount: number;
   weekDone: number;
@@ -97,6 +99,7 @@ export function HabitManageRow({
   onDetail,
   onEdit,
   onDelete,
+  onShelve,
   onRestart,
   restarting,
 }: {
@@ -106,6 +109,7 @@ export function HabitManageRow({
   onDetail: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onShelve: () => void;
   onRestart: () => void;
   restarting: boolean;
 }) {
@@ -171,12 +175,22 @@ export function HabitManageRow({
           </View>
           <View style={styles.hmname}>
             <View style={styles.hmnameTitle}>
-              <Text style={[styles.hmnameText, { color: tf.ink2 }]} numberOfLines={1}>
+              <Text
+                style={[
+                  styles.hmnameText,
+                  { color: tf.ink2, opacity: item.shelved ? 0.72 : 1 },
+                ]}
+                numberOfLines={1}>
                 {item.name}
               </Text>
               <View style={[styles.kind, { backgroundColor: kindBg }]}>
                 <Text style={[styles.kindText, { color: kindFg }]}>{habitKindLabel(item.kind)}</Text>
               </View>
+              {item.shelved ? (
+                <View style={[styles.kind, { backgroundColor: isDark ? tf.paper2 : '#EDE7DB' }]}>
+                  <Text style={[styles.kindText, { color: tf.muted }]}>搁置</Text>
+                </View>
+              ) : null}
             </View>
             <Text style={[styles.hmmeta, { color: tf.faint }]} numberOfLines={1}>
               {metaParts.join(' · ')}
@@ -240,6 +254,23 @@ export function HabitManageRow({
             <MaterialIcons name="edit" size={12} color={tf.muted} />
             <Text style={[styles.hmactionText, { color: tf.muted }]}>编辑</Text>
           </Pressable>
+          <Pressable
+            onPress={onShelve}
+            style={({ pressed }) => [styles.hmactionBtn, pressed && { opacity: 0.75 }]}
+            hitSlop={4}>
+            <MaterialIcons
+              name={item.shelved ? 'unarchive' : 'inventory-2'}
+              size={12}
+              color={item.shelved ? '#4F7450' : tf.muted}
+            />
+            <Text
+              style={[
+                styles.hmactionText,
+                { color: item.shelved ? '#4F7450' : tf.muted },
+              ]}>
+              {item.shelved ? '恢复' : '搁置'}
+            </Text>
+          </Pressable>
           {item.breakSucceeded || isQuit ? (
             <Pressable
               onPress={onRestart}
@@ -266,11 +297,13 @@ export function HabitManageRow({
                 <Text style={[styles.hmactionText, { color: tf.muted }]}>删除</Text>
               </Pressable>
               <Text style={[styles.hmactionTrail, { color: tf.faint, marginLeft: 'auto' }]}>
-                {item.subCount > 0
-                  ? `子习惯 ${item.subCount}`
-                  : item.todayDone
-                    ? '今日已打卡'
-                    : '今天未打卡'}
+                {item.shelved
+                  ? '主页已隐藏'
+                  : item.subCount > 0
+                    ? `子习惯 ${item.subCount}`
+                    : item.todayDone
+                      ? '今日已打卡'
+                      : '今天未打卡'}
               </Text>
             </>
           )}

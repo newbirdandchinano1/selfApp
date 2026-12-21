@@ -6,6 +6,7 @@
 import { isHabitScheduledOnLogicalYmd } from '@/lib/tasks/habit-schedule';
 import { isBreakHabitSucceeded } from '@/lib/repositories/habits/habit-break-success';
 import { isBuildHabitSucceeded } from '@/lib/repositories/habits/habit-build-success';
+import { isHabitShelved } from '@/lib/repositories/habits/habit-shelve';
 import { isHabitDayGoalMet, parseHabitDailyGoal } from '@/lib/repositories/habits/habit-goal';
 import { parseHabitKind, type HabitKind } from '@/lib/repositories/habits/habit-kind';
 import { getTaskHabitTasksViewState } from '@/lib/repositories/habits/habit-task-period';
@@ -505,6 +506,7 @@ export function buildTasksCalendarSummaries(params: {
 
   const preparedHabits = habits
     .map((habit) => {
+      if (isHabitShelved(habit.extra_data)) return null;
       const kind = parseHabitKind(habit.extra_data);
       if (kind === 'break' && isBreakHabitSucceeded(habit.extra_data)) return null;
       if (kind === 'build' && isBuildHabitSucceeded(habit.extra_data)) return null;

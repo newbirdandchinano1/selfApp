@@ -18,6 +18,7 @@ import {
   parseHabitIncrementCap,
 } from '@/lib/repositories/habits/habit-goal';
 import { parseHabitKind, type HabitKind } from '@/lib/repositories/habits/habit-kind';
+import { isHabitShelved } from '@/lib/repositories/habits/habit-shelve';
 import { parseBreakHabitReward } from '@/lib/services/points-grant';
 import { parseHabitRewardPoints } from '@/lib/repositories/habits/habit-reward-points';
 import {
@@ -201,10 +202,11 @@ async function mergeHabitGridExtraFields(
   const localRows = await getHabits();
   const localById = new Map(localRows.map((r) => [r.id, r]));
 
-  return sections.map((section) => ({
+  const merged = sections.map((section) => ({
     id: section.id,
     title: section.title,
-    items: (Array.isArray(section.items) ? section.items : []).map((item) => {
+    items: (Array.isArray(section.items) ? section.items : [])
+      .map((item) => {
       const local = localById.get(item.id);
       const gridExtra = readGridItemExtraData(item);
       // 与 upsert 相同规则合并，避免只用服务端残缺 quantify 导致日目标丢失（一次打卡即「完成」）
@@ -213,6 +215,9 @@ async function mergeHabitGridExtraFields(
         gridExtra ??
         local?.extra_data ??
         null;
+      if (isHabitShelved(extraData) || isHabitShelved(local?.extra_data)) {
+        return null;
+      }
       const kind = (item.kind ?? (local ? parseHabitKind(local.extra_data) : 'build')) as HabitKind;
       const resolvedKind: HabitKind = ['build', 'break', 'task'].includes(String(kind))
         ? (kind as HabitKind)
@@ -288,8 +293,10 @@ async function mergeHabitGridExtraFields(
         subHabits: subActive ? subMeta.items : [],
         subHabitCompletedCount: subCompleted,
       };
-    }),
+    })
+      .filter((item): item is TasksHabitGridItem => item != null),
   }));
+  return merged.filter((section) => section.items.length > 0);
 }
 
 async function pullHabitsGridFromApi(opts: {
@@ -351,6 +358,7 @@ async function readHabitsGridFromLocal(logicalToday: string): Promise<TasksHabit
   const bucketMeta = new Map<string, { id: string; title: string }>();
 
   for (const habit of habits) {
+    if (isHabitShelved(habit.extra_data)) continue;
     const kind = parseHabitKind(habit.extra_data);
     if (kind === 'build' && isBuildHabitSucceeded(habit.extra_data)) continue;
 
