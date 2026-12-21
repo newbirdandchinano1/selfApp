@@ -4,6 +4,7 @@
 import { AcceptanceAssignFromParentSheet } from '@/components/life-road/AcceptanceAssignFromParentSheet';
 import { LifeRoadHubPane } from '@/components/life-road/life-road-hub-pane';
 import { LifeRoadPanoramaPane } from '@/components/life-road/life-road-panorama-pane';
+import { WeekGoalImportSheet } from '@/components/life-road/WeekGoalImportSheet';
 import { AppIcon } from '@/components/ui/app-icon';
 import { Spacing } from '@/constants/design-tokens';
 import { lifeRoadType } from '@/constants/life-road-theme';
@@ -74,10 +75,14 @@ export function LifeRoadScreenView({
   openCreateCurrentMonth,
   openCreateProject,
   openAssignWeekFromMonth,
+  openEditWeekGoal,
   closeAssignWeekFromMonth,
   confirmAssignWeekFromMonth,
   openCreateProjectForWeekGoal,
-  assignWeekKey,
+  openImportProjectForWeekGoal,
+  weekGoalImport,
+  assignWeekTarget,
+  assignReGoal,
   monthAcceptance,
   monthAssignLineageLayers,
   assignTakenParentIds,
@@ -241,7 +246,9 @@ export function LifeRoadScreenView({
               if (pid) openProject(pid);
             }}
             onAssignWeekFromMonth={openAssignWeekFromMonth}
+            onEditWeekGoal={openEditWeekGoal}
             onCreateProjectForWeekGoal={openCreateProjectForWeekGoal}
+            onImportProjectForWeekGoal={openImportProjectForWeekGoal}
             onCreateProject={openCreateProject}
             onPressWeekSchedule={() => {
               if (monthNode) openNode({ mode: 'edit', node: monthNode });
@@ -306,7 +313,7 @@ export function LifeRoadScreenView({
       </ScrollView>
 
       <AcceptanceAssignFromParentSheet
-        visible={assignWeekKey != null}
+        visible={assignWeekTarget != null}
         onClose={closeAssignWeekFromMonth}
         onConfirm={confirmAssignWeekFromMonth}
         parentLinkMode="month"
@@ -315,8 +322,16 @@ export function LifeRoadScreenView({
         resultLabel="周目标"
         textMax={LIFE_ROAD_WEEK_GOAL_TEXT_MAX}
         namePlaceholder="本周目标名称"
-        confirmLabel={assignBusy ? '写入中…' : '写入本周目标'}
+        confirmLabel={
+          assignBusy
+            ? '写入中…'
+            : assignWeekTarget?.goalId
+              ? '更新本周目标'
+              : '写入本周目标'
+        }
         takenParentIds={assignTakenParentIds}
+        initialParentId={assignReGoal?.link_item_id ?? null}
+        initialName={assignReGoal?.text ?? null}
         lineageLayers={monthAssignLineageLayers}
         ink={lr.ink}
         ink3={lr.ink3}
@@ -330,6 +345,27 @@ export function LifeRoadScreenView({
         chipIdle={lr.chipSoft}
         chipOn={lr.sage2}
         inputBg={lr.softPanel}
+      />
+
+      <WeekGoalImportSheet
+        lr={lr}
+        importTarget={weekGoalImport.importTarget}
+        importCategories={weekGoalImport.importCategories}
+        importTreeMap={weekGoalImport.importTreeMap}
+        importTreeItems={weekGoalImport.importTreeItems}
+        importLoading={weekGoalImport.importLoading}
+        importBusyId={weekGoalImport.importBusyId}
+        onClose={weekGoalImport.closeImport}
+        onImportAction={weekGoalImport.onImportAction}
+        onImportTaskAction={weekGoalImport.onImportTaskAction}
+        isProjectImportDisabled={weekGoalImport.isProjectImportDisabled}
+        isProjectImportSelected={weekGoalImport.isProjectImportSelected}
+        resolveProjectImportLabel={weekGoalImport.resolveProjectImportLabel}
+        isTaskImportDisabled={weekGoalImport.isTaskImportDisabled}
+        isTaskImportSelected={weekGoalImport.isTaskImportSelected}
+        resolveTaskImportLabel={weekGoalImport.resolveTaskImportLabel}
+        onPressProject={weekGoalImport.openProject}
+        onPressTask={weekGoalImport.openTask}
       />
     </SafeAreaView>
   );

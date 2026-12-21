@@ -34,6 +34,7 @@ export {
   formatProjectStatusLabel,
 } from './project.types';
 
+export type { ProjectNameDuplicateScope } from './project';
 export {
   createProject,
   getProjectById,

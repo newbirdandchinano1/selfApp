@@ -20,7 +20,7 @@ export type AppTextProps = TextProps & {
 };
 
 /**
- * 系统字号缩放友好的 Text；字族与全局衣橱同款字体包一致。
+ * 系统字号缩放友好的 Text；字族与全局系统字体一致。
  * 保留 allowFontScaling，用角色基准尺寸 + 倍率上限对齐 Accessibility 设置。
  */
 export function AppText({

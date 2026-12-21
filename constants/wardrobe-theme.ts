@@ -2,7 +2,7 @@
  * ATELIER 衣橱视觉令牌：对齐 `衣橱-UI重构.html` 的 :root。
  * 仅衣橱页消费，不改动全局主题。夜间随 `useAppTheme`（同财务 / 复盘折页）。
  *
- * 字族复用全局 `appFonts`（Noto Serif/Sans SC + Roboto Mono 字体包）。
+ * 字族复用全局 `appFonts`（系统字体）。
  * Native 必须用「字重内嵌于 fontFamily」的面名，不可再叠 fontWeight。
  *
  * 色板约定：`pine` 作标题 / 描边强调（夜间变浅）；实心底（FAB / Dock / 主按钮）用 `pineSolid`。

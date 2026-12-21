@@ -43,7 +43,12 @@ export async function createProjectFromMemoInInbox(
     ? clampProjectName(override.name)
     : buildProjectNameFromMemo(row);
 
-  if (await isProjectNameDuplicate(name)) {
+  if (
+    await isProjectNameDuplicate(name, {
+      status: 'todo',
+      category_id: INBOX_PROJECT_CATEGORY_ID,
+    })
+  ) {
     throw new Error('duplicate_name');
   }
 

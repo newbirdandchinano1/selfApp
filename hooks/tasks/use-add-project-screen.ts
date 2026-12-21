@@ -311,9 +311,12 @@ const createProjectRecord = React.useCallback(async () => {
     return;
   }
   const trimmedTitle = titleCheck.title;
-  const hasDuplicateName = await addProjectNameDuplicate(trimmedTitle);
+  const hasDuplicateName = await addProjectNameDuplicate(trimmedTitle, {
+    status: 'todo',
+    category_id: selectedCategoryId,
+  });
   if (hasDuplicateName) {
-    toast.warn('项目名称不能重复，请更换后重试');
+    toast.warn('同状态或同分类下项目名称不能重复，请更换后重试');
     playTitleShake();
     return;
   }

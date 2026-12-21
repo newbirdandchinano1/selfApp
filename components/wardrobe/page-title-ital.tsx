@@ -5,7 +5,7 @@ import { useWardrobeTheme } from '@/hooks/use-wardrobe-theme';
 
 /**
  * 设计稿 `.page-title .ital`：「自己」「衣橱」斜体 + 琥珀底划。
- * Noto Serif SC 无真正斜体面，各端统一 skewX 模拟斜体，Web 另加 fontStyle。
+ * 系统衬线未必有斜体面，各端统一 skewX 模拟斜体，Web 另加 fontStyle。
  */
 export const PageTitleItal = memo(function PageTitleItal({ children }: { children: string }) {
   const { w } = useWardrobeTheme();

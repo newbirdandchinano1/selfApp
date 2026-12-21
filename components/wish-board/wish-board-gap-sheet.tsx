@@ -129,13 +129,13 @@ export function WishBoardGapSheet({
         }
       } else if (check.kind === 'available_from') {
         rowTitle = `自 ${formatAvailableFromLabel(check.title)} 起开放兑换`;
-        subtitle = check.missing ? '开放时间无效' : '到点后自动解锁';
+        subtitle = check.missing ? '开放时间无效，已忽略' : '到点后自动解锁';
       } else if (check.kind === 'habit') {
         rowTitle = check.title;
         subtitle = formatWishHabitConditionMeta(check);
       } else {
         rowTitle = `完成${kindLabel(check.kind)}「${check.title}」`;
-        subtitle = check.missing ? '关联项已不存在' : progressSubtitle(check);
+        subtitle = check.missing ? '关联已失效，不再作为门槛' : progressSubtitle(check);
       }
       return {
         key: `${check.kind}:${check.id}`,

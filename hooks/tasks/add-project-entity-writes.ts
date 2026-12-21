@@ -35,8 +35,11 @@ export async function loadHabitContexts() {
   return getHabitContexts();
 }
 
-export async function addProjectNameDuplicate(name: string) {
-  return isProjectNameDuplicate(name);
+export async function addProjectNameDuplicate(
+  name: string,
+  scope?: Parameters<typeof isProjectNameDuplicate>[1],
+) {
+  return isProjectNameDuplicate(name, scope);
 }
 
 export async function addProjectEntity(input: Parameters<typeof createProject>[0]) {

@@ -49,7 +49,7 @@ export const Colors = {
 
 export { getPalette, PaletteDark, PaletteLight };
 
-/** 全局字族：Native 走字体包注册名；Web 走设计稿 CSS 栈 */
+/** 全局字族：Native 系统字；Web 走 CSS 栈 */
 export const Fonts = Platform.select({
   web: {
     sans: APP_SANS_STACK,

@@ -64,32 +64,54 @@ export function normalizeTagDomain(domain: string | null | undefined): TagDomain
 /**
  * 按关联实体修复 domain：仅挂在备忘录上的标签归为 memo；
  * 已挂项目/习惯/待办的保持 task。幂等，可在同步灌库后调用。
+ * 启动超时未迁完 domain 列时会先补列；补列失败则静默跳过，不阻断备忘列表打开。
  */
 export async function repairTagDomainsFromLinks(): Promise<number> {
   const db = await getDatabase();
-  await db.runAsync(
-    `UPDATE tags SET domain = 'task'
-     WHERE domain IS NULL OR trim(domain) = '' OR domain NOT IN ('task', 'memo')`,
-  );
+  try {
+    const { ensureColumn } = await import('@/lib/database/migrate-util');
+    await ensureColumn(db, 'tags', 'domain', `TEXT NOT NULL DEFAULT 'task'`);
+  } catch (e) {
+    if (__DEV__) console.warn('[tags] ensure domain column failed', e);
+    return 0;
+  }
+
+  try {
+    await db.runAsync(
+      `UPDATE tags SET domain = 'task'
+       WHERE domain IS NULL OR trim(domain) = '' OR domain NOT IN ('task', 'memo')`,
+    );
+  } catch (e) {
+    if (__DEV__) console.warn('[tags] normalize domain failed', e);
+    return 0;
+  }
+
   // P3.5：需要改 domain 的走 updateTag（A），禁止本地翻 pending_update
-  const rows =
-    (await db.getAllAsync<{ id: string }>(
-      `SELECT id FROM tags
-       WHERE sync_status != 'pending_delete'
-         AND (domain IS NULL OR domain != 'memo')
-         AND id IN (
-           SELECT DISTINCT tl.tag_id
-           FROM tag_links tl
-           WHERE tl.sync_status != 'pending_delete'
-             AND tl.entity_type = 'memo'
-             AND tl.tag_id NOT IN (
-               SELECT DISTINCT tl2.tag_id
-               FROM tag_links tl2
-               WHERE tl2.sync_status != 'pending_delete'
-                 AND tl2.entity_type IN ('project', 'habit', 'task')
-             )
-         )`,
-    )) ?? [];
+  let rows: { id: string }[] = [];
+  try {
+    rows =
+      (await db.getAllAsync<{ id: string }>(
+        `SELECT id FROM tags
+         WHERE sync_status != 'pending_delete'
+           AND (domain IS NULL OR domain != 'memo')
+           AND id IN (
+             SELECT DISTINCT tl.tag_id
+             FROM tag_links tl
+             WHERE tl.sync_status != 'pending_delete'
+               AND tl.entity_type = 'memo'
+               AND tl.tag_id NOT IN (
+                 SELECT DISTINCT tl2.tag_id
+                 FROM tag_links tl2
+                 WHERE tl2.sync_status != 'pending_delete'
+                   AND tl2.entity_type IN ('project', 'habit', 'task')
+               )
+           )`,
+      )) ?? [];
+  } catch (e) {
+    if (__DEV__) console.warn('[tags] select domain repair candidates failed', e);
+    return 0;
+  }
+
   let changed = 0;
   for (const row of rows) {
     try {

@@ -1,5 +1,5 @@
 /**
- * 全局 Text / TextInput：自动套用衣橱同款 Noto / Roboto Mono 字体包。
+ * 全局 Text / TextInput：补默认系统字族（iOS 苹方 / Android sans-serif）。
  * 由 babel-plugin-rn-app-fonts 替换 `react-native` 的同名导出。
  */
 import React from 'react';

@@ -15,8 +15,13 @@ import {
   getPointsEarnedThisMonth,
   listWishBoardItems,
   listWishRedeemRecords,
+  pruneWishBoardRedeemConditionsByExistingIds,
   type WishBoardRedeemConditions,
 } from '@/hooks/wish-board/wish-board-entity-writes';
+import {
+  flattenAcceptanceItems,
+  parseAcceptanceCriteria,
+} from '@/lib/life-road/life-road-acceptance';
 import type { WishBoardDraftFromTextJson } from '@/lib/assistant/ai-types';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import {
@@ -332,13 +337,30 @@ export function useWishBoardItemForm({
       toast.warn('请填写心愿名称');
       return;
     }
+    // 目录已加载时剪掉已不存在的绑定，避免幽灵条件写回
+    let nextConditions = redeemConditions;
+    if (!conditionsLoading) {
+      const acceptanceIds = new Set<string>();
+      for (const node of lifeRoadNodes) {
+        for (const item of flattenAcceptanceItems(parseAcceptanceCriteria(node.extra_data))) {
+          acceptanceIds.add(item.id);
+        }
+      }
+      nextConditions = pruneWishBoardRedeemConditionsByExistingIds(redeemConditions, {
+        projectIds: new Set(projects.map(p => p.id)),
+        taskIds: new Set(tasks.map(t => t.id)),
+        habitIds: new Set(habits.map(h => h.id)),
+        lifeRoadNodeIds: new Set(lifeRoadNodes.map(n => n.id)),
+        lifeRoadAcceptanceIds: acceptanceIds,
+      });
+    }
     onSubmit({
       title: trimmedTitle,
       description: description.trim() || null,
       icon_key: iconKey,
       wish_type: wishType,
       cost_points: nextCost,
-      redeem_conditions: redeemConditions,
+      redeem_conditions: nextConditions,
     });
   };
 

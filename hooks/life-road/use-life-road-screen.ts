@@ -18,6 +18,7 @@ import {
 import { loadEditNodeAcceptanceLineage } from '@/hooks/life-road/edit-life-road-node-persist';
 import { writeLifeRoadNodeUpdate } from '@/hooks/life-road/life-road-entity-writes';
 import { useLifeRoadScreenLoad } from '@/hooks/life-road/use-life-road-screen-load';
+import { useWeekGoalImport } from '@/hooks/life-road/use-week-goal-import';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import {
   parseAcceptanceCriteria,
@@ -51,6 +52,7 @@ import type {
 import {
   appendWeekGoal,
   parseWeekGoals,
+  patchWeekGoal,
   weekGoalsOf,
   writeWeekGoals,
 } from '@/lib/life-road/life-road-weeks';
@@ -130,15 +132,30 @@ export type LifeRoadScreenModel = {
   openCreateCurrentMonth: () => void;
   openCreateProject: () => void;
   openAssignWeekFromMonth: (card: LifeRoadHubWeekCard) => void;
+  /** 已有周目标：改名 / 重新指派月达标 */
+  openEditWeekGoal: (input: {
+    weekKey: string;
+    weekGoalId: string;
+  }) => void;
   /** 已有周目标：跳转新建项目页，预填名=周目标名并自动挂载归属 */
   openCreateProjectForWeekGoal: (input: {
     weekKey: string;
     weekGoalId: string;
     weekGoalName: string;
   }) => void;
+  /** 已有周目标：打开引入项目/任务弹层 */
+  openImportProjectForWeekGoal: (input: {
+    weekKey: string;
+    weekGoalId: string;
+    weekGoalName: string;
+    weekLabel: string;
+  }) => void;
+  weekGoalImport: ReturnType<typeof useWeekGoalImport>;
   closeAssignWeekFromMonth: () => void;
   confirmAssignWeekFromMonth: (input: { linkItemId: string; text: string }) => void;
-  assignWeekKey: string | null;
+  /** null=新增指派；有 goalId=改名/重新指派 */
+  assignWeekTarget: { weekKey: string; goalId: string | null } | null;
+  assignReGoal: { link_item_id?: string | null; text: string } | null;
   monthAcceptance: LifeRoadAcceptanceItem[];
   monthAssignLineageLayers: LifeRoadAcceptanceItem[][];
   assignTakenParentIds: string[];
@@ -278,7 +295,10 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     });
   }, [currentMonthSlot?.node?.id, router]);
 
-  const [assignWeekKey, setAssignWeekKey] = useState<string | null>(null);
+  const [assignWeekTarget, setAssignWeekTarget] = useState<{
+    weekKey: string;
+    goalId: string | null;
+  } | null>(null);
   const [monthAssignLineageLayers, setMonthAssignLineageLayers] = useState<
     LifeRoadAcceptanceItem[][]
   >([]);
@@ -289,23 +309,47 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     [hub.monthNode?.extra_data],
   );
 
-  /** 仅当前指派周已占用；跨周可重复指派同一月达标 */
+  const assignReGoal = useMemo(() => {
+    const goalId = assignWeekTarget?.goalId?.trim();
+    const weekKey = assignWeekTarget?.weekKey?.trim();
+    if (!goalId || !weekKey) return null;
+    const goals = parseWeekGoals(hub.monthNode?.extra_data);
+    return weekGoalsOf(goals, weekKey).find((g) => g.id === goalId) ?? null;
+  }, [assignWeekTarget, hub.monthNode?.extra_data]);
+
+  /** 仅当前指派周已占用；重新指派时排除当前条目自身；跨周可重复指派同一月达标 */
   const assignTakenParentIds = useMemo(() => {
     const ids: string[] = [];
-    const weekKey = assignWeekKey?.trim();
+    const weekKey = assignWeekTarget?.weekKey?.trim();
     if (!weekKey) return ids;
+    const skipGoalId = assignWeekTarget?.goalId?.trim() || null;
     const goals = parseWeekGoals(hub.monthNode?.extra_data);
     for (const g of weekGoalsOf(goals, weekKey)) {
+      if (skipGoalId && g.id === skipGoalId) continue;
       const lid = g.link_item_id?.trim();
       if (lid) ids.push(lid);
     }
     return ids;
-  }, [assignWeekKey, hub.monthNode?.extra_data]);
+  }, [assignWeekTarget, hub.monthNode?.extra_data]);
 
   const closeAssignWeekFromMonth = useCallback(() => {
     if (assignBusy) return;
-    setAssignWeekKey(null);
+    setAssignWeekTarget(null);
   }, [assignBusy]);
+
+  const prepareAssignLineage = useCallback(() => {
+    void loadEditNodeAcceptanceLineage({
+      kind: 'month',
+      calendarYear: yearNow,
+      quarter: quarterNow,
+      month: monthNow,
+    }).then((next) => {
+      const layers: LifeRoadAcceptanceItem[][] = [];
+      if (next.parentAcceptance.length) layers.push(next.parentAcceptance);
+      if (next.grandparentAcceptance.length) layers.push(next.grandparentAcceptance);
+      setMonthAssignLineageLayers(layers);
+    });
+  }, [monthNow, quarterNow, yearNow]);
 
   /** Hub「本周推进」：指派自月达标 → 写入周目标 → 跳转新建本周项目 */
   const openAssignWeekFromMonth = useCallback(
@@ -325,26 +369,39 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
         toast.warn('请先在本月目标中添加达标清单');
         return;
       }
-      setAssignWeekKey(weekKey);
-      void loadEditNodeAcceptanceLineage({
-        kind: 'month',
-        calendarYear: yearNow,
-        quarter: quarterNow,
-        month: monthNow,
-      }).then((next) => {
-        const layers: LifeRoadAcceptanceItem[][] = [];
-        if (next.parentAcceptance.length) layers.push(next.parentAcceptance);
-        if (next.grandparentAcceptance.length) layers.push(next.grandparentAcceptance);
-        setMonthAssignLineageLayers(layers);
-      });
+      setAssignWeekTarget({ weekKey, goalId: null });
+      prepareAssignLineage();
     },
-    [currentMonthSlot?.node, monthNow, quarterNow, yearNow],
+    [currentMonthSlot?.node, prepareAssignLineage],
+  );
+
+  /** Hub：点周目标标题 → 改名 / 重新指派 */
+  const openEditWeekGoal = useCallback(
+    (input: { weekKey: string; weekGoalId: string }) => {
+      const monthNode = currentMonthSlot?.node;
+      if (!monthNode?.id) {
+        toast.warn('请先创建本月目标');
+        return;
+      }
+      const weekKey = input.weekKey.trim();
+      const goalId = input.weekGoalId.trim();
+      if (!weekKey || !goalId) return;
+      const acceptance = parseAcceptanceCriteria(monthNode.extra_data);
+      if (acceptance.length === 0) {
+        toast.warn('请先在本月目标中添加达标清单');
+        return;
+      }
+      setAssignWeekTarget({ weekKey, goalId });
+      prepareAssignLineage();
+    },
+    [currentMonthSlot?.node, prepareAssignLineage],
   );
 
   const confirmAssignWeekFromMonth = useCallback(
     (input: { linkItemId: string; text: string }) => {
       const monthNode = currentMonthSlot?.node;
-      const weekKey = assignWeekKey?.trim() || '';
+      const weekKey = assignWeekTarget?.weekKey?.trim() || '';
+      const editGoalId = assignWeekTarget?.goalId?.trim() || '';
       if (!monthNode?.id || !weekKey || assignBusy) return;
 
       void (async () => {
@@ -352,6 +409,19 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
         try {
           const weekGoalName = input.text.trim();
           const prevGoals = parseWeekGoals(monthNode.extra_data);
+          if (editGoalId) {
+            const nextGoals = patchWeekGoal(prevGoals, weekKey, editGoalId, {
+              text: weekGoalName,
+              link_item_id: input.linkItemId,
+            });
+            const extra_data = writeWeekGoals(monthNode.extra_data, nextGoals);
+            await writeLifeRoadNodeUpdate(monthNode.id, { extra_data });
+            setAssignWeekTarget(null);
+            toast.success('已更新周目标');
+            void load.reload();
+            return;
+          }
+
           const nextGoals = appendWeekGoal(prevGoals, weekKey, {
             text: weekGoalName,
             linkItemId: input.linkItemId,
@@ -363,9 +433,9 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
 
           const extra_data = writeWeekGoals(monthNode.extra_data, nextGoals);
           await writeLifeRoadNodeUpdate(monthNode.id, { extra_data });
-          setAssignWeekKey(null);
+          setAssignWeekTarget(null);
 
-          // 跳转新建页：项目名默认=周目标名；归属参数自动挂载
+          // 新建指派后跳转新建页：项目名默认=周目标名；归属参数自动挂载
           const defaultName = weekGoalName.slice(0, 80);
           router.push({
             pathname: '/add-project',
@@ -378,13 +448,13 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
           });
           void load.reload();
         } catch (e) {
-          toast.error(toUserMessage(e, '指派周目标失败'));
+          toast.error(toUserMessage(e, editGoalId ? '更新周目标失败' : '指派周目标失败'));
         } finally {
           setAssignBusy(false);
         }
       })();
     },
-    [assignBusy, assignWeekKey, currentMonthSlot?.node, load, router],
+    [assignBusy, assignWeekTarget, currentMonthSlot?.node, load, router],
   );
 
   /** 已有周目标：跳转新建项目页，预填名=周目标名并带上挂载归属 */
@@ -414,6 +484,34 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
       });
     },
     [currentMonthSlot?.node?.id, router],
+  );
+
+  const reloadAfterImport = load.reload;
+  const onWeekGoalImported = useCallback(() => {
+    void reloadAfterImport();
+  }, [reloadAfterImport]);
+
+  const weekGoalImport = useWeekGoalImport({
+    monthNodeId: currentMonthSlot?.node?.id?.trim() || null,
+    onImported: onWeekGoalImported,
+  });
+
+  const openImportForWeekGoal = weekGoalImport.openImport;
+  const openImportProjectForWeekGoal = useCallback(
+    (input: {
+      weekKey: string;
+      weekGoalId: string;
+      weekGoalName: string;
+      weekLabel: string;
+    }) => {
+      void openImportForWeekGoal({
+        weekKey: input.weekKey,
+        weekLabel: input.weekLabel,
+        weekGoalId: input.weekGoalId,
+        weekGoalText: input.weekGoalName.trim() || '本周目标',
+      });
+    },
+    [openImportForWeekGoal],
   );
 
   const openTaskOrProject = useCallback(
@@ -497,10 +595,14 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     openCreateCurrentMonth,
     openCreateProject,
     openAssignWeekFromMonth,
+    openEditWeekGoal,
     closeAssignWeekFromMonth,
     confirmAssignWeekFromMonth,
     openCreateProjectForWeekGoal,
-    assignWeekKey,
+    openImportProjectForWeekGoal,
+    weekGoalImport,
+    assignWeekTarget,
+    assignReGoal,
     monthAcceptance,
     monthAssignLineageLayers,
     assignTakenParentIds,

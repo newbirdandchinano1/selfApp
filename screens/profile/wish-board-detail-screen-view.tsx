@@ -89,8 +89,42 @@ function ConditionRow({
   const netGap = isNet && minNetWorth != null ? Math.max(0, minNetWorth - currentNetWorth) : 0;
   const timeLabel = isTime ? formatAvailableFromLabel(check.title) : '';
   const title = isNet ? minNetWorth != null ? `净资产 ≥ ${formatMoneyShort(minNetWorth)}` : '净资产达到门槛' : isTime ? `自 ${timeLabel} 起开放兑换` : isHabit ? check.title : `完成${kindLabel(check.kind)}「${check.title}」`;
-  const stateText = check.done ? '✓ 已达成' : isNet ? minNetWorth != null && netGap > 0 ? `! 还差 ${formatMoneyShort(netGap)}` : '! 未达成' : isTime ? '! 尚未开放' : isHabit ? check.ineligible ? '! 未设目标' : check.missing ? '! 习惯已删除' : '! 未达成' : check.missing ? '! 关联项已删除' : '! 未完成';
-  const meta = isNet ? currentNetWorth != null && minNetWorth != null ? check.done ? `当前净资产 ${formatMoneyShort(currentNetWorth)} · 超出 ${formatMoneyShort(netExcess)}` : `当前净资产 ${formatMoneyShort(currentNetWorth)}` : '净资产同步后判定' : isTime ? check.done ? '已到开放时间，可兑换' : check.missing ? '开放时间无效，请在编辑中重新设置' : '到点后自动解锁' : isHabit ? formatWishHabitConditionMeta(check) : check.progress ? `${check.progress.done} / ${check.progress.total} 项 · ${check.progress.done >= check.progress.total ? check.kind === 'project' ? '绑定待办全部完成' : '已完成' : `还差 ${Math.max(0, check.progress.total - check.progress.done)} 项子任务`}` : check.missing ? '关联项已删除，请在编辑中重新绑定' : '尚未完成';
+  const voidedMissing = Boolean(check.missing && !isNet);
+  const stateText = check.done
+    ? '✓ 已达成'
+    : voidedMissing
+      ? '○ 已失效'
+      : isNet
+        ? minNetWorth != null && netGap > 0
+          ? `! 还差 ${formatMoneyShort(netGap)}`
+          : '! 未达成'
+        : isTime
+          ? '! 尚未开放'
+          : isHabit
+            ? check.ineligible
+              ? '! 未设目标'
+              : '! 未达成'
+            : '! 未完成';
+  const meta = isNet
+    ? currentNetWorth != null && minNetWorth != null
+      ? check.done
+        ? `当前净资产 ${formatMoneyShort(currentNetWorth)} · 超出 ${formatMoneyShort(netExcess)}`
+        : `当前净资产 ${formatMoneyShort(currentNetWorth)}`
+      : '净资产同步后判定'
+    : isTime
+      ? check.done
+        ? '已到开放时间，可兑换'
+        : check.missing
+          ? '开放时间无效，已忽略该门槛'
+          : '到点后自动解锁'
+      : isHabit
+        ? formatWishHabitConditionMeta(check)
+        : check.progress
+          ? `${check.progress.done} / ${check.progress.total} 项 · ${check.progress.done >= check.progress.total ? (check.kind === 'project' ? '绑定待办全部完成' : '已完成') : `还差 ${Math.max(0, check.progress.total - check.progress.done)} 项子任务`}`
+          : check.missing
+            ? '关联已失效，不再作为门槛'
+            : '尚未完成';
+  const stateOk = check.done || voidedMissing;
   const ratio = check.progress ? Math.max(0, Math.min(1, check.progress.done / check.progress.total)) : 0;
   return <View style={styles.cond}>
       <View style={[styles.cicon, {
@@ -103,7 +137,7 @@ function ConditionRow({
           <Text style={styles.condTitle} numberOfLines={2}>
             {title}
           </Text>
-          <Text style={[styles.stateText, check.done ? styles.stateOk : styles.stateNo]}>
+          <Text style={[styles.stateText, stateOk ? styles.stateOk : styles.stateNo]}>
             {stateText}
           </Text>
         </View>

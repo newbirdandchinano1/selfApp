@@ -13,7 +13,11 @@ import {
   formatAvailableFromLabel,
   formatWishHabitConditionMeta,
   getWishBoardItemById,
+  isVoidedMissingWishBind,
+  pruneVoidedMissingWishBinds,
   redeemWishBoardItem,
+  updateWishBoardItem,
+  wishBoardRedeemConditionsEqual,
   type WishBoardRedeemConditionCheck,
 } from '@/hooks/wish-board/wish-board-entity-writes';
 import type { WishBoardItemRow, WishRedeemRecord } from '@/lib/repositories/wish-board/wish-board.types';
@@ -521,6 +525,36 @@ const eligibility = React.useMemo(() => {
     allTasks: tasks
   });
 }, [item, balance, entityLookups, currentNetWorth, tasks]);
+/** 打开详情时静默剪掉已删除绑定，避免幽灵条件长期留在 extra_data */
+const danglingBindKey = React.useMemo(() => {
+  if (!eligibility) return '';
+  return eligibility.checks
+    .filter(isVoidedMissingWishBind)
+    .map(c => `${c.kind}:${c.id}`)
+    .sort()
+    .join('|');
+}, [eligibility]);
+const pruneAttemptedKeyRef = React.useRef('');
+React.useEffect(() => {
+  if (!item || item.status === 'redeemed' || !eligibility || !danglingBindKey) return;
+  if (pruneAttemptedKeyRef.current === `${item.id}|${danglingBindKey}`) return;
+  const pruned = pruneVoidedMissingWishBinds(eligibility.conditions, eligibility.checks);
+  if (wishBoardRedeemConditionsEqual(pruned, eligibility.conditions)) return;
+  pruneAttemptedKeyRef.current = `${item.id}|${danglingBindKey}`;
+  let cancelled = false;
+  (async () => {
+    try {
+      await updateWishBoardItem(item.id, { redeem_conditions: pruned });
+      if (!cancelled) void reload();
+    } catch {
+      // 剪枝失败不挡兑换；评估侧已把 missing 当作成废
+      pruneAttemptedKeyRef.current = '';
+    }
+  })();
+  return () => {
+    cancelled = true;
+  };
+}, [item, eligibility, danglingBindKey, reload]);
 const records = React.useMemo(() => redeemRecords.filter(r => r.wish_id === id), [redeemRecords, id]);
 const icon = resolveWishBoardIconOption(item?.icon_key);
 const isRepeat = item?.wish_type === 'repeat';

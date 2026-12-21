@@ -12,13 +12,14 @@ import {
 import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks/tasks-logical-day';
 import { formatTaskAuditDatetimeLocal } from '@/lib/api-mysql-datetime';
 import { getDatabase } from '../../database.native';
-import { INBOX_PROJECT_CATEGORY_ID } from './constants';
+import { INBOX_PROJECT_CATEGORY_ID, isProjectInInboxCategory } from './constants';
 import type {
   CreateProjectCategoryInput,
   CreateProjectInput,
   ProjectCategoryRow,
   ProjectPriority,
   ProjectRow,
+  ProjectStatus,
   UpdateProjectCategoryInput,
   UpdateProjectInput,
 } from './project.types';
@@ -229,18 +230,50 @@ export async function getProjects() {
   return sortByUpdatedDesc(rows);
 }
 
-export async function isProjectNameDuplicate(name: string, excludeId?: string) {
+/** 分类键：无分类与内置收集箱视为同一桶 */
+function projectCategoryKey(categoryId: string | null | undefined): string {
+  if (isProjectInInboxCategory(categoryId)) return INBOX_PROJECT_CATEGORY_ID;
+  return String(categoryId ?? '').trim();
+}
+
+export type ProjectNameDuplicateScope = {
+  /** 正在创建/改名的目标状态；缺省按 todo */
+  status?: ProjectStatus | string | null;
+  /** 正在创建/改名的目标分类；null/空 = 收集箱 */
+  category_id?: string | null;
+  excludeId?: string;
+};
+
+/**
+ * 软重名：仅当存在同名且（同状态 或 同分类）的项目时视为冲突。
+ * 状态不同且分类不同（如收集箱已完成 vs 其他分类新建）不拦。
+ */
+export async function isProjectNameDuplicate(
+  name: string,
+  scope?: ProjectNameDuplicateScope | string,
+) {
   const normalizedName = name.trim().toLowerCase();
   if (!normalizedName) return false;
 
+  const opts: ProjectNameDuplicateScope =
+    typeof scope === 'string' ? { excludeId: scope } : scope ?? {};
+  const targetStatus = normalizeProjectStatus(opts.status ?? 'todo');
+  const targetCategoryKey = projectCategoryKey(opts.category_id);
+
   const rows = await readLocalProjectsVisible();
-  return rows.some(
-    p =>
-      p.id !== excludeId &&
+  return rows.some(p => {
+    if (opts.excludeId && p.id === opts.excludeId) return false;
+    if (
       String(p.name ?? '')
         .trim()
-        .toLowerCase() === normalizedName,
-  );
+        .toLowerCase() !== normalizedName
+    ) {
+      return false;
+    }
+    const sameStatus = normalizeProjectStatus(p.status) === targetStatus;
+    const sameCategory = projectCategoryKey(p.category_id) === targetCategoryKey;
+    return sameStatus || sameCategory;
+  });
 }
 
 export async function updateProject(

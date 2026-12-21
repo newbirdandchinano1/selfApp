@@ -70,7 +70,7 @@ export const darkColors: ThemeColors = {
   shadow: '#000000',
 };
 
-/** 对齐 SelfApp 已加载的 Noto Serif SC */
+/** 对齐 SelfApp 全局系统衬线字族 */
 export const fonts = {
   serif: appFonts.serifBold,
   sans: appFonts.sans,

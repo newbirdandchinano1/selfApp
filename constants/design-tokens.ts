@@ -99,7 +99,7 @@ export const TextScalePolicy = {
 /**
  * 字重与字号。页面标题用 Semibold/Bold，正文 Regular，大数字才加重并收紧字距。
  * 含 lineHeight，系统缩放时行距同步。
- * 字族走全局 `appFonts`（衣橱同款 Noto / Roboto Mono）；Native 由 rn-font-text 再解析字重面。
+ * 字族走全局 `appFonts`（系统字体）；字重用 fontWeight。
  */
 export const Typography = {
   display: {

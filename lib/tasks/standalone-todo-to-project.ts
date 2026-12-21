@@ -48,11 +48,16 @@ export async function upgradeStandaloneTodoToProject(taskId: string): Promise<Up
     return { ok: false, code: 'empty_title', message: '待办标题为空，无法创建项目。' };
   }
 
-  if (await isProjectNameDuplicate(projectName)) {
+  if (
+    await isProjectNameDuplicate(projectName, {
+      status: 'todo',
+      category_id: null,
+    })
+  ) {
     return {
       ok: false,
       code: 'duplicate_name',
-      message: '已有同名项目，请修改待办标题后再升级。',
+      message: '同状态或同分类下已有同名项目，请修改待办标题后再升级。',
     };
   }
 

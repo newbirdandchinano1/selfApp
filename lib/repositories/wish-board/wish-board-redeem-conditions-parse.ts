@@ -74,6 +74,107 @@ export type WishBoardRedeemConditionCheck = {
   owner_title?: string | null;
 };
 
+/** 可绑定实体类条件（不含净资产 / 开放时间） */
+export function isWishBoardEntityBindKind(
+  kind: WishBoardRedeemConditionKind,
+): boolean {
+  return (
+    kind === 'project' ||
+    kind === 'task' ||
+    kind === 'todo' ||
+    kind === 'habit' ||
+    kind === 'life_road_node' ||
+    kind === 'life_road_acceptance'
+  );
+}
+
+/**
+ * 绑定目标已删除（或开放时间串无效）→ 条件作废，不拦截兑换。
+ * 净资产「missing」表示当前值未取到，仍应拦截，不算作废。
+ */
+export function isVoidedMissingWishBind(
+  check: Pick<WishBoardRedeemConditionCheck, 'kind' | 'missing'>,
+): boolean {
+  if (!check.missing) return false;
+  if (check.kind === 'net_worth') return false;
+  if (check.kind === 'available_from') return true;
+  return isWishBoardEntityBindKind(check.kind);
+}
+
+/** 从条件中剪掉已作废的绑定 ID / 无效开放时间 */
+export function pruneVoidedMissingWishBinds(
+  conditions: WishBoardRedeemConditions,
+  checks: ReadonlyArray<Pick<WishBoardRedeemConditionCheck, 'kind' | 'id' | 'missing'>>,
+): WishBoardRedeemConditions {
+  const drop = (kind: WishBoardRedeemConditionKind, id: string): boolean =>
+    checks.some(
+      c => c.kind === kind && c.id === id && isVoidedMissingWishBind(c),
+    );
+  const clearAvailable = checks.some(
+    c => c.kind === 'available_from' && isVoidedMissingWishBind(c),
+  );
+  return {
+    project_ids: conditions.project_ids.filter(id => !drop('project', id)),
+    task_ids: conditions.task_ids.filter(id => !drop('task', id)),
+    todo_ids: conditions.todo_ids.filter(id => !drop('todo', id)),
+    habit_ids: conditions.habit_ids.filter(id => !drop('habit', id)),
+    life_road_node_ids: conditions.life_road_node_ids.filter(
+      id => !drop('life_road_node', id),
+    ),
+    life_road_acceptance_ids: conditions.life_road_acceptance_ids.filter(
+      id => !drop('life_road_acceptance', id),
+    ),
+    min_net_worth: conditions.min_net_worth,
+    available_from: clearAvailable ? null : conditions.available_from,
+  };
+}
+
+/** 按仍存在的实体 ID 集合剪枝（表单保存用） */
+export function pruneWishBoardRedeemConditionsByExistingIds(
+  conditions: WishBoardRedeemConditions,
+  existing: {
+    projectIds?: ReadonlySet<string>;
+    taskIds?: ReadonlySet<string>;
+    habitIds?: ReadonlySet<string>;
+    lifeRoadNodeIds?: ReadonlySet<string>;
+    lifeRoadAcceptanceIds?: ReadonlySet<string>;
+  },
+): WishBoardRedeemConditions {
+  const keep = (ids: string[], set?: ReadonlySet<string>) =>
+    set ? ids.filter(id => set.has(id)) : ids;
+  return {
+    project_ids: keep(conditions.project_ids, existing.projectIds),
+    task_ids: keep(conditions.task_ids, existing.taskIds),
+    todo_ids: keep(conditions.todo_ids, existing.taskIds),
+    habit_ids: keep(conditions.habit_ids, existing.habitIds),
+    life_road_node_ids: keep(conditions.life_road_node_ids, existing.lifeRoadNodeIds),
+    life_road_acceptance_ids: keep(
+      conditions.life_road_acceptance_ids,
+      existing.lifeRoadAcceptanceIds,
+    ),
+    min_net_worth: conditions.min_net_worth,
+    available_from: conditions.available_from,
+  };
+}
+
+export function wishBoardRedeemConditionsEqual(
+  a: WishBoardRedeemConditions,
+  b: WishBoardRedeemConditions,
+): boolean {
+  const sameIds = (x: string[], y: string[]) =>
+    x.length === y.length && x.every((id, i) => id === y[i]);
+  return (
+    sameIds(a.project_ids, b.project_ids) &&
+    sameIds(a.task_ids, b.task_ids) &&
+    sameIds(a.todo_ids, b.todo_ids) &&
+    sameIds(a.habit_ids, b.habit_ids) &&
+    sameIds(a.life_road_node_ids, b.life_road_node_ids) &&
+    sameIds(a.life_road_acceptance_ids, b.life_road_acceptance_ids) &&
+    a.min_net_worth === b.min_net_worth &&
+    a.available_from === b.available_from
+  );
+}
+
 function parseExtraObject(extraData: string | null | undefined): Record<string, unknown> {
   if (!extraData?.trim()) return {};
   try {
@@ -314,7 +415,7 @@ export function wishHabitKindForRedeem(
 /** 详情 / 缺口 / 列表副文案：按 kind 写清口径，禁止「完成小习惯」统称 */
 export function formatWishHabitConditionMeta(check: WishBoardRedeemConditionCheck): string {
   if (check.kind !== 'habit') return '';
-  if (check.missing) return '习惯已删除，请在编辑中重新绑定';
+  if (check.missing) return '关联已失效，不再作为门槛';
   if (check.ineligible) return '未设周期目标，无法作为兑换门槛';
   if (check.habit_kind === 'break') {
     return check.done ? '连续挑战已完成' : '连续挑战尚未完成';

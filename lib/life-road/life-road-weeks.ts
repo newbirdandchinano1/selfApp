@@ -379,6 +379,25 @@ export function weekSlotToScheduleSeed(slot: Pick<LifeRoadWeekSlot, 'startYmd' |
   };
 }
 
+/**
+ * 把项目日程对齐到 weekKey 对应周栏（全天区间 / 单日）。
+ * 用于「引入项目到周目标」：覆盖 extra_data.schedule，due_date=该周结束日。
+ * weekKey 非法时返回 null（调用方保持原日程）。
+ */
+export function alignProjectExtraScheduleToWeekKey(
+  extraData: string | null | undefined,
+  weekKey: string,
+): { extra_data: string; due_date: string | null } | null {
+  const slot = resolveWeekSlotByKey(weekKey);
+  if (!slot) return null;
+  const schedule = weekSlotToScheduleSeed(slot);
+  const next = { ...parseExtraObject(extraData), schedule };
+  return {
+    extra_data: JSON.stringify(next),
+    due_date: slot.endYmd || slot.startYmd || null,
+  };
+}
+
 function shiftCalendarMonth(
   year: number,
   month: number,

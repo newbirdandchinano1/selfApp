@@ -5,9 +5,7 @@
 import { AcceptanceAssignFromParentSheet } from '@/components/life-road/AcceptanceAssignFromParentSheet';
 import { MonthWeekGoalEntryBlock } from '@/components/life-road/MonthWeekGoalEntryBlock';
 import { MonthWeekMountedList } from '@/components/life-road/MonthWeekMountedItems';
-import {
-  RoadProjectTaskTreeList,
-} from '@/components/life-road/RoadProjectTaskTreeList';
+import { WeekGoalImportSheet } from '@/components/life-road/WeekGoalImportSheet';
 import {
   lifeRoadType,
   type LifeRoadPalette,
@@ -24,15 +22,7 @@ import {
   type MonthWeekProjectRef,
 } from '@/hooks/life-road/use-month-week-projects-editor';
 import React, { useMemo } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 export type { MonthWeekProjectRef };
 
@@ -57,7 +47,6 @@ export function MonthWeekProjectsEditor(props: Props) {
   const monthAcceptanceLineageLayers = props.monthAcceptanceLineageLayers ?? [];
   const {
     lr,
-    insets,
     weeks,
     monthAcceptance,
     currentWeekKey,
@@ -305,77 +294,26 @@ export function MonthWeekProjectsEditor(props: Props) {
         </View>
       ) : null}
 
-      <Modal
-        visible={importTarget != null}
-        animationType="slide"
-        transparent
-        onRequestClose={closeImport}>
-        <View style={styles.modalRoot}>
-          <Pressable style={styles.backdrop} onPress={closeImport} />
-          <View
-            style={[
-              styles.sheet,
-              {
-                backgroundColor: lr.card,
-                paddingBottom: Math.max(insets.bottom, 14),
-              },
-            ]}>
-            <View style={[styles.handle, { backgroundColor: lr.line2 }]} />
-            <View style={styles.sheetHead}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[lifeRoadType.kickerTiny, { color: lr.clay }]}>
-                  IMPORT · 引入
-                </Text>
-                <Text style={{ fontSize: 16, fontWeight: '700', color: lr.ink, marginTop: 4 }}>
-                  {importTarget?.weekGoalText ?? '本周目标'}
-                </Text>
-                <Text style={{ fontSize: 12, color: lr.muted, marginTop: 4 }}>
-                  {importTarget?.week.label ?? '本周'} · 点空圈引入；√ 表示已挂本周
-                </Text>
-              </View>
-              <Pressable onPress={closeImport} hitSlop={10}>
-                <Text style={{ fontSize: 13, color: lr.muted }}>关闭</Text>
-              </Pressable>
-            </View>
-            <ScrollView
-              style={{ maxHeight: 420 }}
-              contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 12 }}>
-              {importLoading ? (
-                <ActivityIndicator color={lr.pine} style={{ marginVertical: 24 }} />
-              ) : (
-                <RoadProjectTaskTreeList
-                  projects={importTreeItems}
-                  categories={importCategories}
-                  treeMap={importTreeMap}
-                  lr={lr}
-                  emptyText="没有可引入的项目"
-                  actionVisual="pick"
-                  actionLabel={(project) => resolveProjectImportLabel(project)}
-                  actionBusyId={importBusyId}
-                  isProjectActionDisabled={isProjectImportDisabled}
-                  isProjectActionSelected={isProjectImportSelected}
-                  onAction={(item) => onImportAction(item.id)}
-                  onPressProject={(item) => openProject(item.id)}
-                  taskActionLabel="引入"
-                  taskActionBusyId={importBusyId}
-                  isTaskActionDisabled={(task, project) =>
-                    isTaskImportDisabled(task, project.id)
-                  }
-                  isTaskActionSelected={(task, project) =>
-                    isTaskImportSelected(task, project.id)
-                  }
-                  resolveTaskActionLabel={(task, project) =>
-                    resolveTaskImportLabel(task, project.id)
-                  }
-                  onActionTask={onImportTaskAction}
-                  onPressTask={(task) => openTask(task.id)}
-                  defaultExpandProjects
-                />
-              )}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      <WeekGoalImportSheet
+        lr={lr}
+        importTarget={importTarget}
+        importCategories={importCategories}
+        importTreeMap={importTreeMap}
+        importTreeItems={importTreeItems}
+        importLoading={importLoading}
+        importBusyId={importBusyId}
+        onClose={closeImport}
+        onImportAction={onImportAction}
+        onImportTaskAction={onImportTaskAction}
+        isProjectImportDisabled={isProjectImportDisabled}
+        isProjectImportSelected={isProjectImportSelected}
+        resolveProjectImportLabel={resolveProjectImportLabel}
+        isTaskImportDisabled={isTaskImportDisabled}
+        isTaskImportSelected={isTaskImportSelected}
+        resolveTaskImportLabel={resolveTaskImportLabel}
+        onPressProject={openProject}
+        onPressTask={openTask}
+      />
 
       <AcceptanceAssignFromParentSheet
         visible={assignTarget != null}
@@ -445,32 +383,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 12,
     alignItems: 'flex-start',
-  },
-  modalRoot: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(20,32,26,0.32)',
-  },
-  sheet: {
-    maxHeight: '78%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-  },
-  handle: {
-    width: 34,
-    height: 4,
-    borderRadius: 999,
-    alignSelf: 'center',
-    marginTop: 8,
-    opacity: 0.65,
-  },
-  sheetHead: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 10,
   },
 });
 

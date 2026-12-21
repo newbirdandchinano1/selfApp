@@ -39,8 +39,8 @@ function emptyWeekCopy(reason: RoadWeekTasksEmptyReason, isThisWeek: boolean): s
       : '该月还没有项目 · 可先指派自月达标';
   }
   return isThisWeek
-    ? '本周暂无挂载 · 可指派自月达标，或到月编辑页引入'
-    : '该周暂无挂载 · 可指派自月达标，或到月编辑页引入';
+    ? '本周暂无挂载 · 可指派自月达标，或点周目标旁「引入」'
+    : '该周暂无挂载 · 可指派自月达标，或点周目标旁「引入」';
 }
 
 function weekTitle(card: LifeRoadHubWeekCard): string {
@@ -147,7 +147,9 @@ function WeekCardBody({
   onPressTask,
   onPressMountedProject,
   onAssignFromMonth,
+  onEditWeekGoal,
   onCreateProjectForWeekGoal,
+  onImportProjectForWeekGoal,
 }: {
   lr: LifeRoadPalette;
   card: LifeRoadHubWeekCard;
@@ -157,10 +159,17 @@ function WeekCardBody({
   /** 无任务的整挂项目：只读对齐任务页项目状态，点击进项目页，不在道路页勾选改状态 */
   onPressMountedProject: (projectId: string) => void;
   onAssignFromMonth: () => void;
+  onEditWeekGoal: (input: { weekKey: string; weekGoalId: string }) => void;
   onCreateProjectForWeekGoal: (input: {
     weekKey: string;
     weekGoalId: string;
     weekGoalName: string;
+  }) => void;
+  onImportProjectForWeekGoal: (input: {
+    weekKey: string;
+    weekGoalId: string;
+    weekGoalName: string;
+    weekLabel: string;
   }) => void;
 }) {
   const weekTasks = card.weekTasks;
@@ -244,27 +253,67 @@ function WeekCardBody({
                         alignItems: 'center',
                         gap: 8,
                       }}>
-                      <Text
-                        style={{ flex: 1, fontSize: 12, fontWeight: '600', color: lr.pine }}
-                        numberOfLines={2}>
-                        {goal.weekGoalName ? `周目标 · ${goal.weekGoalName}` : '未挂到周目标'}
-                      </Text>
                       {goal.weekGoalId?.trim() && card.weekKey?.trim() ? (
                         <Pressable
                           onPress={() =>
-                            onCreateProjectForWeekGoal({
+                            onEditWeekGoal({
                               weekKey: card.weekKey!,
                               weekGoalId: goal.weekGoalId!,
-                              weekGoalName: goal.weekGoalName?.trim() || '',
                             })
                           }
-                          hitSlop={8}
+                          style={{ flex: 1, minWidth: 0 }}
                           accessibilityRole="button"
-                          accessibilityLabel="新建项目">
-                          <Text style={{ fontSize: 11, fontWeight: '600', color: lr.sage }}>
-                            新建
+                          accessibilityLabel="编辑周目标"
+                          accessibilityHint="改名或重新指派月达标">
+                          <Text
+                            style={{ fontSize: 12, fontWeight: '600', color: lr.pine }}
+                            numberOfLines={2}>
+                            {goal.weekGoalName
+                              ? `周目标 · ${goal.weekGoalName}`
+                              : '未命名周目标'}
                           </Text>
                         </Pressable>
+                      ) : (
+                        <Text
+                          style={{ flex: 1, fontSize: 12, fontWeight: '600', color: lr.pine }}
+                          numberOfLines={2}>
+                          {goal.weekGoalName ? `周目标 · ${goal.weekGoalName}` : '未挂到周目标'}
+                        </Text>
+                      )}
+                      {goal.weekGoalId?.trim() && card.weekKey?.trim() ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          <Pressable
+                            onPress={() =>
+                              onCreateProjectForWeekGoal({
+                                weekKey: card.weekKey!,
+                                weekGoalId: goal.weekGoalId!,
+                                weekGoalName: goal.weekGoalName?.trim() || '',
+                              })
+                            }
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel="新建项目">
+                            <Text style={{ fontSize: 11, fontWeight: '600', color: lr.sage }}>
+                              新建
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() =>
+                              onImportProjectForWeekGoal({
+                                weekKey: card.weekKey!,
+                                weekGoalId: goal.weekGoalId!,
+                                weekGoalName: goal.weekGoalName?.trim() || '',
+                                weekLabel: card.weekRangeLabel || '本周',
+                              })
+                            }
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel="引入项目">
+                            <Text style={{ fontSize: 11, fontWeight: '600', color: lr.sage }}>
+                              引入
+                            </Text>
+                          </Pressable>
+                        </View>
                       ) : null}
                     </View>
                     {goal.projects.length === 0 ? (
@@ -375,10 +424,17 @@ export type LifeRoadHubWeekPaneProps = {
   onPressTask: (item: RoadWeekTaskItem) => void;
   onPressMountedProject: (projectId: string) => void;
   onAssignFromMonth: (card: LifeRoadHubWeekCard) => void;
+  onEditWeekGoal: (input: { weekKey: string; weekGoalId: string }) => void;
   onCreateProjectForWeekGoal: (input: {
     weekKey: string;
     weekGoalId: string;
     weekGoalName: string;
+  }) => void;
+  onImportProjectForWeekGoal: (input: {
+    weekKey: string;
+    weekGoalId: string;
+    weekGoalName: string;
+    weekLabel: string;
   }) => void;
 };
 
@@ -393,7 +449,9 @@ export function LifeRoadHubWeekPane({
   onPressTask,
   onPressMountedProject,
   onAssignFromMonth,
+  onEditWeekGoal,
   onCreateProjectForWeekGoal,
+  onImportProjectForWeekGoal,
 }: LifeRoadHubWeekPaneProps) {
   const pages =
     weekPagerPages.length >= 3
@@ -509,7 +567,9 @@ export function LifeRoadHubWeekPane({
                     onPressTask={onPressTask}
                     onPressMountedProject={onPressMountedProject}
                     onAssignFromMonth={() => onAssignFromMonth(card)}
+                    onEditWeekGoal={onEditWeekGoal}
                     onCreateProjectForWeekGoal={onCreateProjectForWeekGoal}
+                    onImportProjectForWeekGoal={onImportProjectForWeekGoal}
                   />
                 </View>
               ))}
@@ -523,7 +583,9 @@ export function LifeRoadHubWeekPane({
               onPressTask={onPressTask}
               onPressMountedProject={onPressMountedProject}
               onAssignFromMonth={() => onAssignFromMonth(centerCard)}
+              onEditWeekGoal={onEditWeekGoal}
               onCreateProjectForWeekGoal={onCreateProjectForWeekGoal}
+              onImportProjectForWeekGoal={onImportProjectForWeekGoal}
             />
           )}
         </View>

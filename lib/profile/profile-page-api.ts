@@ -22,7 +22,10 @@ export function shouldFetchProfileFromApi(): boolean {
   return shouldFetchPageFromApi();
 }
 
-/** 备忘录列表子页（含 tags / tag_links 全量拼盘） */
+/**
+ * 备忘录列表子页（memos + memo 域 tags + tag_links）。
+ * tags / tag_links 拼盘是子集（仅 memo），禁止 reconcileSnapshot，否则会误删任务侧标签。
+ */
 export async function fetchProfileMemoList(opts?: {
   signal?: AbortSignal;
   forceRefresh?: boolean;
@@ -36,12 +39,17 @@ export async function fetchProfileMemoList(opts?: {
     apply: async (payload) => {
       await Promise.all([
         upsertPageRows('memos', asRecordArray(payload.memos), { reconcileSnapshot: true }),
-        upsertPageRows('tags', asRecordArray(payload.tags), { reconcileSnapshot: true }),
-        upsertPageRows('tag_links', asRecordArray(payload.tagLinks), { reconcileSnapshot: true }),
+        upsertPageRows('tags', asRecordArray(payload.tags)),
+        upsertPageRows('tag_links', asRecordArray(payload.tagLinks)),
       ]);
       // 服务端历史缺 domain / 被默认成 task 时，按关联把仅备忘录标签纠正为 memo
-      const { repairTagDomainsFromLinks } = await import('@/lib/repositories/tags/tag');
-      await repairTagDomainsFromLinks();
+      // 缺列 / 启动迁移未完成时不得阻断列表打开
+      try {
+        const { repairTagDomainsFromLinks } = await import('@/lib/repositories/tags/tag');
+        await repairTagDomainsFromLinks();
+      } catch (e) {
+        if (__DEV__) console.warn('[profile-page-api] repairTagDomainsFromLinks skipped', e);
+      }
       return { fromApi: true };
     },
   });

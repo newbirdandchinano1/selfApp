@@ -31,6 +31,7 @@ import {
   isLifeRoadNodeRedeemConditionMet,
   isProjectRedeemConditionMet,
   isTaskRedeemConditionMet,
+  isVoidedMissingWishBind,
   parseAvailableFromDate,
   parseWishBoardRedeemConditions,
   wishHabitKindForRedeem,
@@ -101,7 +102,6 @@ function singlePendingMessage(pending: WishBoardRedeemConditionCheck[]): string 
     return `尚未到开放兑换时间（自 ${formatAvailableFromLabel(only.title)} 起）`;
   }
   if (only.kind === 'habit') {
-    if (only.missing) return `绑定的小习惯「${only.title}」已删除`;
     if (only.ineligible) return `小习惯「${only.title}」未设周期目标`;
     if (only.habit_kind === 'break') return `戒除习惯「${only.title}」连续挑战尚未完成`;
     return `养成习惯「${only.title}」周期目标尚未达成`;
@@ -268,7 +268,8 @@ export function evaluateWishBoardRedeemEligibilitySync(
     });
   }
 
-  const pending = checks.filter(c => !c.done);
+  // 绑定目标已删除 / 无效开放时间 → 作废，不进入 pending
+  const pending = checks.filter(c => !c.done && !isVoidedMissingWishBind(c));
   const conditionsOk = pending.length === 0;
   const ok = pointsOk && conditionsOk;
   return {
