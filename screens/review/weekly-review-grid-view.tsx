@@ -65,12 +65,20 @@ export function WeeklyReviewGridView({
   onCloseAi,
   persistAiText,
   entryHasContent,
+  goPrevWeek,
+  goNextWeek,
+  goCurrentWeek,
+  canGoNextWeek,
+  isCurrentWeek,
   refreshControl,
   onSwitchToMonthly,
 }: WeeklyReviewGridViewProps) {
   const insets = useSafeAreaInsets();
   const { fold } = useFoldTheme();
   const { animate: motionOn } = useFoldMotionGate();
+  const weekTitle =
+    weekYear > 0 && weekNo > 0 ? `${weekYear} 年 第 ${weekNo} 周` : weekRangeLabel || '本周';
+  const weekSub = '7 天';
 
   if (showSkeleton) {
     return <ReviewGridSkeleton />;
@@ -89,7 +97,66 @@ export function WeeklyReviewGridView({
         onScroll={e => reportTabBarScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}>
         <View style={styles.page}>
-          {/* 周标题已抬到 Hub 顶栏（替换「折页」），此处不再重复渲染 */}
+          <FoldRiseIn animate={motionOn} index={0} duration={420}>
+            <FoldCard style={styles.weekNavCard} padded={false}>
+              <View style={styles.weekTitleRow}>
+                <View style={styles.weekTitleCopy}>
+                  <Text style={[styles.weekTitle, { color: fold.pine }]} maxFontSizeMultiplier={1.25}>
+                    {weekTitle}
+                  </Text>
+                  <Text style={[styles.weekDays, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+                    {weekSub}
+                  </Text>
+                </View>
+                <View style={styles.weekNav}>
+                  <Pressable
+                    onPress={goPrevWeek}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="上一周"
+                    style={({ pressed }) => [
+                      styles.navIconBtn,
+                      { borderColor: fold.line, backgroundColor: fold.cardSoft, opacity: pressed ? 0.7 : 1 },
+                    ]}>
+                    <MaterialIcons name="chevron-left" size={20} color={fold.muted} />
+                  </Pressable>
+                  <Pressable
+                    onPress={goCurrentWeek}
+                    disabled={isCurrentWeek}
+                    accessibilityRole="button"
+                    accessibilityLabel="回到本周"
+                    accessibilityState={{ disabled: isCurrentWeek }}
+                    style={({ pressed }) => [
+                      styles.navWeekPill,
+                      {
+                        borderColor: fold.line,
+                        backgroundColor: fold.cardSoft,
+                        opacity: isCurrentWeek ? 0.55 : pressed ? 0.8 : 1,
+                      },
+                    ]}>
+                    <Text style={[styles.navWeekText, { color: fold.ink2 }]}>本周</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={goNextWeek}
+                    disabled={!canGoNextWeek}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="下一周"
+                    accessibilityState={{ disabled: !canGoNextWeek }}
+                    style={({ pressed }) => [
+                      styles.navIconBtn,
+                      {
+                        borderColor: fold.line,
+                        backgroundColor: fold.cardSoft,
+                        opacity: !canGoNextWeek ? 0.3 : pressed ? 0.7 : 1,
+                      },
+                    ]}>
+                    <MaterialIcons name="chevron-right" size={20} color={fold.muted} />
+                  </Pressable>
+                </View>
+              </View>
+            </FoldCard>
+          </FoldRiseIn>
 
           {!canEdit ? (
             <WeeklyReviewLockedView

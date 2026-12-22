@@ -73,7 +73,7 @@ export type WishBoardRedeemConditionsInput = {
   life_road_acceptance_ids?: string[];
   /** 当前净资产须 ≥ 该值（与资产页公式一致）；null/省略表示不限制 */
   min_net_worth?: number | null;
-  /** 到达该本地时间后才可兑换；null/省略表示不限制 */
+  /** 到达该本地时间后才可兑换；`deferred`=暂不开放；null/省略表示不限制 */
   available_from?: string | null;
 };
 

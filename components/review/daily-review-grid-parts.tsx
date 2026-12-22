@@ -139,14 +139,20 @@ export function DailyReviewMetaBar({
             },
           ]}
           accessibilityRole="button"
-          accessibilityLabel={reminderEnabled ? '每日复盘提醒设置' : '设置每日复盘提醒'}>
+          accessibilityLabel={
+            reminderTimeLabel
+              ? `日复盘开放时间 ${reminderTimeLabel}`
+              : '设置日复盘开放时间与提醒'
+          }>
           <MaterialIcons
-            name={reminderEnabled ? 'notifications-active' : 'notifications-none'}
+            name={reminderEnabled ? 'notifications-active' : 'schedule'}
             size={18}
             color={colors.primary}
           />
           <Text style={[Typography.caption, { color: colors.primary }]} numberOfLines={1} maxFontSizeMultiplier={1.35}>
-            {reminderEnabled && reminderTimeLabel ? `每日 ${reminderTimeLabel} 提醒` : '设置每日提醒'}
+            {reminderTimeLabel
+              ? `每日 ${reminderTimeLabel} 开放${reminderEnabled ? ' · 提醒' : ''}`
+              : '设置开放时间'}
           </Text>
         </Pressable>
       ) : null}

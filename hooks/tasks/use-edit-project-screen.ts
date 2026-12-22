@@ -734,13 +734,11 @@ export function useEditProjectScreen(): EditProjectScreenModel {
     if (prerequisiteProjectIds.length > 0) bits.push(`依赖 ${prerequisiteProjectIds.length}`);
     const progressN = progressHabitBindings.length + progressCounters.length;
     if (progressN > 0) bits.push(`推进 ${progressN}`);
-    if (rewardN > 0) bits.push(`+${rewardN}`);
-    return bits.length > 0 ? bits.join(' · ') : '依赖 / 推进 / 积分';
+    return bits.length > 0 ? bits.join(' · ') : '依赖 / 推进';
   }, [
     prerequisiteProjectIds.length,
     progressCounters.length,
     progressHabitBindings.length,
-    rewardN,
   ]);
 
   const overviewSummary = React.useMemo(() => {

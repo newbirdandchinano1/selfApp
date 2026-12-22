@@ -5,6 +5,7 @@ import {
   getPointsBalance,
   getPointsEarnedThisMonth,
   hasWishBoardRedeemConditions,
+  isWishBoardItemRedeemDeferred,
   listWishBoardItems,
   listWishRedeemRecords,
   loadProfileWishBoard,
@@ -13,6 +14,7 @@ import {
   loadWishBoardProjects,
   loadWishBoardTasks,
   parseWishBoardRedeemConditions,
+  WISH_REDEEM_DEFERRED_LABEL,
 } from '@/hooks/wish-board/wish-board-entity-writes';
 import { subscribePointsBalanceChanged } from '@/lib/points-balance-events';
 import type { HabitRow } from '@/lib/repositories/habits/habit.types';
@@ -164,26 +166,31 @@ export function useWishBoardData(pageKey: string = PAGE_KEY) {
       const condSummary = hasWishBoardRedeemConditions(conditions)
         ? formatWishBoardRedeemConditionsSummary(conditions, entityLookups)
         : null;
+      const deferred = isWishBoardItemRedeemDeferred(item.extra_data);
       const netWorthPendingOnly =
         Boolean(eligibility && !eligibility.conditionsOk) &&
         eligibility!.pending.length > 0 &&
         eligibility!.pending.every(p => p.kind === 'net_worth');
-      const blockedLabel = !eligibility?.pointsOk
-        ? '积分不足'
-        : netWorthPendingOnly
-          ? '净资产不足'
-          : eligibility && !eligibility.conditionsOk
-            ? '条件未满'
-            : '不可兑换';
-      const condPendingHint =
-        eligibility && !eligibility.conditionsOk
+      const blockedLabel = deferred
+        ? WISH_REDEEM_DEFERRED_LABEL
+        : !eligibility?.pointsOk
+          ? '积分不足'
+          : netWorthPendingOnly
+            ? '净资产不足'
+            : eligibility && !eligibility.conditionsOk
+              ? '条件未满'
+              : '不可兑换';
+      const condPendingHint = deferred
+        ? '暂不开放兑换'
+        : eligibility && !eligibility.conditionsOk
           ? netWorthPendingOnly
             ? '净资产未达标'
             : `未完成 ${eligibility.pending.length} 项`
           : null;
-      const hintLine =
-        eligibility?.message ??
-        (condPendingHint ? `${blockedLabel} · ${condPendingHint}` : blockedLabel);
+      const hintLine = deferred
+        ? '暂不开放兑换 · 编辑可改回'
+        : eligibility?.message ??
+          (condPendingHint ? `${blockedLabel} · ${condPendingHint}` : blockedLabel);
       return { eligibility, condSummary, blockedLabel, hintLine };
     },
     [eligibilityById, entityLookups],

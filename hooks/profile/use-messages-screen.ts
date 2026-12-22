@@ -1,6 +1,6 @@
 /**
  * useMessagesScreen（7.C.3）：无 JSX。
- * 「我的 · 消息」壳页状态：分段 Tab、未读汇总、全部已读、切换动效。
+ * 「我的 · 消息」壳页状态：分段 Tab、未读汇总、通知一键清除 / 资讯全部已读、切换动效。
  */
 import type { FoldPalette } from '@/constants/review-fold-theme';
 import { FOLD_MOTION_EASE, useFoldMotionGate } from '@/hooks/fold-motion';
@@ -25,7 +25,7 @@ export const MESSAGES_TABS: MessagesTab[] = [
 type HeaderMeta = {
   title: string;
   sub: string;
-  action: 'readall' | 'status';
+  action: 'readall' | 'clear' | 'status';
   actionDisabled: boolean;
 };
 
@@ -40,6 +40,7 @@ export type MessagesScreenModel = {
   tabs: MessagesTab[];
   headerMeta: HeaderMeta;
   onMarkAllRead: () => void;
+  onClearAll: () => void;
   setTab: (next: MessagesTabId) => void;
   segWidth: number;
   setSegWidth: (width: number) => void;
@@ -149,8 +150,11 @@ export function useMessagesScreen(): MessagesScreenModel {
   );
 
   const onMarkAllRead = useCallback(() => {
-    if (tab === 'inbox') inboxRef.current?.markAllRead();
-    else if (tab === 'feed') feedRef.current?.markAllRead();
+    if (tab === 'feed') feedRef.current?.markAllRead();
+  }, [tab]);
+
+  const onClearAll = useCallback(() => {
+    if (tab === 'inbox') inboxRef.current?.clearAll();
   }, [tab]);
 
   const headerMeta = useMemo<HeaderMeta>(() => {
@@ -173,10 +177,10 @@ export function useMessagesScreen(): MessagesScreenModel {
     return {
       title: '消息',
       sub: inboxTotal > 0 ? `收件箱 · 本机通知 ${inboxTotal} 条` : '收件箱 · 本机通知',
-      action: 'readall' as const,
-      actionDisabled: inboxUnread === 0,
+      action: 'clear' as const,
+      actionDisabled: inboxTotal === 0,
     };
-  }, [feedUnread, inboxTotal, inboxUnread, tab]);
+  }, [feedUnread, inboxTotal, tab]);
 
   const indW = segWidth > 0 ? (segWidth - 6) / 3 : 0;
   const indX = segAnim.interpolate({
@@ -208,6 +212,7 @@ export function useMessagesScreen(): MessagesScreenModel {
     tabs: MESSAGES_TABS,
     headerMeta,
     onMarkAllRead,
+    onClearAll,
     setTab,
     segWidth,
     setSegWidth,

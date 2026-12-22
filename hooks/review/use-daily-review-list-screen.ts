@@ -8,6 +8,8 @@ import { usePageDayBoundary } from '@/contexts/day-boundary-context';
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
 import { resetPageApiSession, shouldSkipPageFocusApiRefresh } from '@/lib/page-api-session';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
+import { useDailyReviewOpenClock } from '@/hooks/review/use-daily-review-open-clock';
+import type { DailyReviewOpenClock } from '@/lib/review/daily-review-reminder-settings';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -24,6 +26,8 @@ export type DailyReviewListScreenModel = {
   configuredDow: number | null;
   todayYmd: string;
   yesterdayYmd: string;
+  openClock: DailyReviewOpenClock;
+  openTick: number;
   refreshControl: React.ReactElement<RefreshControlProps>;
   openDay: (ymd: string) => void;
   goBack: () => void;
@@ -32,6 +36,7 @@ export type DailyReviewListScreenModel = {
 export function useDailyReviewListScreen(): DailyReviewListScreenModel {
   const router = useRouter();
   const { logicalTodayYmd: todayYmd } = usePageDayBoundary('review');
+  const { openClock, openTick } = useDailyReviewOpenClock(todayYmd, todayYmd);
   const params = useLocalSearchParams<{ focusYmd?: string | string[] }>();
   const focusYmdParam = Array.isArray(params.focusYmd) ? params.focusYmd[0] : params.focusYmd;
   const { wrapLoad } = usePageApiSync(PAGE_API_KEY);
@@ -109,6 +114,8 @@ export function useDailyReviewListScreen(): DailyReviewListScreenModel {
     configuredDow,
     todayYmd,
     yesterdayYmd,
+    openClock,
+    openTick,
     refreshControl,
     openDay,
     goBack,

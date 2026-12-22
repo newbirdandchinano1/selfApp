@@ -14,7 +14,11 @@ export type { MessagesInboxItem, MessagesInboxPanelHandle } from '@/hooks/profil
 export const MessagesInboxPanel = forwardRef<MessagesInboxPanelHandle, MessagesInboxPanelProps>(
   function MessagesInboxPanel(props, ref) {
     const model = useMessagesInboxPanel(props);
-    useImperativeHandle(ref, () => ({ markAllRead: model.markAllRead }), [model.markAllRead]);
+    useImperativeHandle(
+      ref,
+      () => ({ markAllRead: model.markAllRead, clearAll: model.clearAll }),
+      [model.clearAll, model.markAllRead],
+    );
     return <MessagesInboxPanelView {...model} />;
   },
 );

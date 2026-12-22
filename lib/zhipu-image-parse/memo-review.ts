@@ -880,6 +880,53 @@ export async function suggestReviewTemplateCopy(
   }
 }
 
+export type ModuleObservationReviewOptions = {
+  moduleKey: aiApi.ReviewModuleKey;
+  scope?: 'daily' | 'weekly' | 'monthly';
+  periodLabel?: string;
+  factsText: string;
+};
+
+export type ModuleObservationReviewResult =
+  | { ok: true; data: aiApi.ReviewModuleObservationResult; attempts: number }
+  | { ok: false; error: string; attempts: number; httpStatus?: number; details?: unknown };
+
+export async function moduleObservationReview(
+  options: ModuleObservationReviewOptions,
+): Promise<ModuleObservationReviewResult> {
+  const facts = (options.factsText ?? '').trim();
+  if (!facts) {
+    return { ok: false, error: '观察素材为空', attempts: 0 };
+  }
+  try {
+    const data = await aiApi.aiReviewModuleObservation({
+      module_key: options.moduleKey,
+      scope: options.scope ?? 'daily',
+      period_label: options.periodLabel ?? '',
+      facts_text: facts,
+    });
+    const observation = (data.observation ?? '').trim();
+    if (!observation) {
+      return { ok: false, error: 'AI 未返回观察文案', attempts: 1 };
+    }
+    const tips = Array.isArray(data.tips)
+      ? data.tips.map(t => String(t ?? '').trim()).filter(Boolean).slice(0, 3)
+      : undefined;
+    return {
+      ok: true,
+      data: {
+        observation,
+        ...(tips && tips.length ? { tips } : {}),
+      },
+      attempts: 1,
+    };
+  } catch (e) {
+    const err = mapApiError(e);
+    console.warn('[review-ai] module-observation failed', err);
+    return { ok: false, error: err.error, attempts: 1, httpStatus: err.httpStatus, details: err.details };
+  }
+}
+
 export type ParseFinanceOneLinerFromImageAccountHint = {
   name: string;
   account_no?: string | null;

@@ -238,7 +238,7 @@ export function MessagesInboxPanelView(model: MessagesInboxPanelModel) {
               <View style={[styles.noteCard, { borderColor: fold.line, backgroundColor: fold.card }]}>
                 <AppIcon name="notifications-none" size={12} color={fold.sage} />
                 <Text style={[styles.noteText, { color: fold.muted }]}>
-                  点任意一条会跳到对应业务，并标记为已读。
+                  点任意一条会跳到对应业务并标记已读；右上角「清除」可一键清空，历史项不再显示。
                 </Text>
               </View>
             </View>

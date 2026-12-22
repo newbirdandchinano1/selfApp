@@ -28,6 +28,8 @@ export function DailyReviewListScreenView({
   configuredDow,
   todayYmd,
   yesterdayYmd,
+  openClock,
+  openTick,
   refreshControl,
   openDay,
   goBack,
@@ -35,6 +37,7 @@ export function DailyReviewListScreenView({
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
   const allDailyCols = useMemo(() => dailyTemplate.flatMap(d => d.columns), [dailyTemplate]);
+  void openTick;
 
   const renderChip = (entry: DailyEntry) => {
     const skipped = isDailySkipped(entry.ymd, reviewCycleEndYmd, configuredDow);
@@ -92,7 +95,8 @@ export function DailyReviewListScreenView({
 
   const renderRow = (entry: DailyEntry) => {
     const skipped = isDailySkipped(entry.ymd, reviewCycleEndYmd, configuredDow);
-    const canEdit = !skipped && isDailyReviewEditableYmd(entry.ymd, todayYmd);
+    const canEdit = !skipped && isDailyReviewEditableYmd(entry.ymd, todayYmd, { openClock });
+    const lockedBeforeOpen = !canEdit && entry.ymd === todayYmd;
     const filled = !skipped && dailyEntryHasContent(entry.fields);
     const previewRaw = previewTextFromFields(entry.fields, allDailyCols);
     const previewShort = previewRaw.length > 56 ? `${previewRaw.slice(0, 56)}…` : previewRaw || '（未填写）';
@@ -103,7 +107,15 @@ export function DailyReviewListScreenView({
         onPress={() => openDay(entry.ymd)}
         accessibilityRole="button"
         accessibilityLabel={`${entry.label}，${
-          skipped ? '周复盘日' : !canEdit ? '未来' : filled ? '已填' : '待填'
+          skipped
+            ? '周复盘日'
+            : lockedBeforeOpen
+              ? '尚未到开放时间'
+              : !canEdit
+                ? '未来'
+                : filled
+                  ? '已填'
+                  : '待填'
         }`}
         style={({ pressed }) => [
           styles.row,
@@ -135,6 +147,10 @@ export function DailyReviewListScreenView({
             {skipped ? (
               <Text style={[Typography.caption, { color: colors.primary }]} maxFontSizeMultiplier={1.35}>
                 周复盘日
+              </Text>
+            ) : lockedBeforeOpen ? (
+              <Text style={[Typography.caption, { color: colors.textMuted }]} maxFontSizeMultiplier={1.35}>
+                未开放
               </Text>
             ) : !canEdit ? (
               <Text style={[Typography.caption, { color: colors.textMuted }]} maxFontSizeMultiplier={1.35}>

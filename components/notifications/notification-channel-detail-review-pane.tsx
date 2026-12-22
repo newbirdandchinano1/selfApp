@@ -51,11 +51,11 @@ export function NotificationChannelDetailReviewPane({
     <>
       <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
         <View style={styles.sectionHead}>
-          <Text style={[styles.sectionTitle, ink.sectionTitle]}>日复盘提醒</Text>
-          <Text style={[styles.sectionHint, ink.sectionHint]}>{reviewEnabled ? reviewClock : '未开启'}</Text>
+          <Text style={[styles.sectionTitle, ink.sectionTitle]}>日复盘开放 · 提醒</Text>
+          <Text style={[styles.sectionHint, ink.sectionHint]}>{reviewClock}</Text>
         </View>
         <Text style={[styles.desc, ink.desc]}>
-          每日固定时刻提醒填写日复盘；已填写或周复盘日会跳过。
+          该时刻是日复盘开放开关：到点前只读，到点后可写；之后新建的任务/项目/习惯不计入当日统计。通知可单独开关。
         </Text>
         <View style={[styles.toggleRow, { marginTop: 8 }]}>
           <View style={{ flex: 1, paddingRight: 10 }}>
@@ -74,10 +74,10 @@ export function NotificationChannelDetailReviewPane({
           />
         </View>
         <Pressable
-          disabled={busy || !reviewEnabled}
+          disabled={busy}
           onPress={() => onOpenTimePicker('review', reviewTime)}
-          style={[styles.linkRow, { opacity: !reviewEnabled ? 0.55 : 1 }]}>
-          <Text style={[styles.linkLabel, ink.linkLabel]}>提醒时刻</Text>
+          style={styles.linkRow}>
+          <Text style={[styles.linkLabel, ink.linkLabel]}>开放时间</Text>
           <Text style={[styles.linkValue, { color: fold.amber }]}>{reviewClock} ›</Text>
         </Pressable>
         <Pressable onPress={onOpenReviewSettings} style={styles.linkRow}>

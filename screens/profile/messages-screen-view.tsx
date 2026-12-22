@@ -22,6 +22,7 @@ export function MessagesScreenView(model: MessagesScreenModel) {
     tabs,
     headerMeta,
     onMarkAllRead,
+    onClearAll,
     setTab,
     segWidth,
     setSegWidth,
@@ -62,12 +63,12 @@ export function MessagesScreenView(model: MessagesScreenModel) {
             {headerMeta.sub}
           </Text>
         </View>
-        {headerMeta.action === 'readall' ? (
+        {headerMeta.action === 'readall' || headerMeta.action === 'clear' ? (
           <Pressable
-            onPress={onMarkAllRead}
+            onPress={headerMeta.action === 'clear' ? onClearAll : onMarkAllRead}
             disabled={headerMeta.actionDisabled}
             accessibilityRole="button"
-            accessibilityLabel="全部已读"
+            accessibilityLabel={headerMeta.action === 'clear' ? '清除通知' : '全部已读'}
             style={({ pressed }) => [
               styles.pillBtn,
               {
@@ -76,8 +77,14 @@ export function MessagesScreenView(model: MessagesScreenModel) {
                 opacity: headerMeta.actionDisabled ? 0.4 : pressed ? 0.85 : 1,
               },
             ]}>
-            <AppIcon name="check-circle-outline" size={12} color={fold.ink2} />
-            <Text style={[styles.pillLabel, { color: fold.ink2 }]}>全部已读</Text>
+            <AppIcon
+              name={headerMeta.action === 'clear' ? 'delete-outline' : 'check-circle-outline'}
+              size={12}
+              color={fold.ink2}
+            />
+            <Text style={[styles.pillLabel, { color: fold.ink2 }]}>
+              {headerMeta.action === 'clear' ? '清除' : '全部已读'}
+            </Text>
           </Pressable>
         ) : (
           <View

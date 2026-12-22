@@ -12,7 +12,14 @@ import { useWishBoardData } from '@/hooks/use-wish-board-data';
 import { toast } from '@/lib/app-feedback';
 import { resolveWishBoardIconOption } from '@/lib/constants/wish-board-icons';
 import { formatSignedMoneyTrunc2 } from '@/hooks/bridges/finance-net-worth';
-import { evaluateWishBoardRedeemEligibilitySync, formatAvailableFromLabel, formatWishHabitConditionMeta, redeemWishBoardItem, type WishBoardRedeemConditionCheck } from '@/hooks/wish-board/wish-board-entity-writes';
+import {
+  evaluateWishBoardRedeemEligibilitySync,
+  formatAvailableFromConditionTitle,
+  isAvailableFromDeferred,
+  formatWishHabitConditionMeta,
+  redeemWishBoardItem,
+  type WishBoardRedeemConditionCheck,
+} from '@/hooks/wish-board/wish-board-entity-writes';
 import type { WishRedeemRecord } from '@/lib/repositories/wish-board/wish-board.types';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -87,8 +94,15 @@ function ConditionRow({
   const iconBg = isNet || isTime || isHabit ? c.coinSoft : check.done ? c.mintSoft : c.priSoft;
   const netExcess = isNet && minNetWorth != null ? Math.max(0, currentNetWorth - minNetWorth) : 0;
   const netGap = isNet && minNetWorth != null ? Math.max(0, minNetWorth - currentNetWorth) : 0;
-  const timeLabel = isTime ? formatAvailableFromLabel(check.title) : '';
-  const title = isNet ? minNetWorth != null ? `净资产 ≥ ${formatMoneyShort(minNetWorth)}` : '净资产达到门槛' : isTime ? `自 ${timeLabel} 起开放兑换` : isHabit ? check.title : `完成${kindLabel(check.kind)}「${check.title}」`;
+  const title = isNet
+    ? minNetWorth != null
+      ? `净资产 ≥ ${formatMoneyShort(minNetWorth)}`
+      : '净资产达到门槛'
+    : isTime
+      ? formatAvailableFromConditionTitle(check.title)
+      : isHabit
+        ? check.title
+        : `完成${kindLabel(check.kind)}「${check.title}」`;
   const voidedMissing = Boolean(check.missing && !isNet);
   const stateText = check.done
     ? '✓ 已达成'
@@ -116,7 +130,9 @@ function ConditionRow({
         ? '已到开放时间，可兑换'
         : check.missing
           ? '开放时间无效，已忽略该门槛'
-          : '到点后自动解锁'
+          : isAvailableFromDeferred(check.title)
+            ? '需在编辑里改回指定时间或关闭限制'
+            : '到点后自动解锁'
       : isHabit
         ? formatWishHabitConditionMeta(check)
         : check.progress

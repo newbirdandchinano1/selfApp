@@ -283,6 +283,57 @@ export async function markAllRead(opts?: {
   return n;
 }
 
+/**
+ * 一键清除收件箱行（默认 `local` 通知 Tab）。
+ * - 删除本机展示行
+ * - 写入 clearedAt 水位，避免服务端增量同步把历史项再拉回列表
+ * - local 源同时回写服务端全部已读（角标 / 他端一致）
+ */
+export async function clearInbox(opts?: {
+  source?: NotificationInboxSource;
+}): Promise<number> {
+  await ensureNotificationInboxTable();
+  const db = await getDatabase();
+  if (!db) return 0;
+  const source = opts?.source ?? 'local';
+  const watermark = new Date().toISOString();
+
+  if (source === 'local') {
+    try {
+      const { AppSettingKey, setAppSetting } = await import('@/lib/app-settings-store');
+      await setAppSetting(AppSettingKey.notificationInboxClearedAt, watermark);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const result = await db.runAsync(`DELETE FROM notification_inbox WHERE source = ?`, [source]);
+  const n = result?.changes ?? 0;
+
+  if (source === 'local') {
+    void import('@/lib/api/reminder-inbox-sync')
+      .then(m => m.mirrorReminderInboxMarkAllReadToServer())
+      .catch(() => undefined);
+  }
+
+  if (n > 0 || source === 'local') {
+    emitNotificationInboxChanged();
+  }
+  return n;
+}
+
+/** 本机通知清除水位（ISO）；无则返回 null。 */
+export async function getInboxClearedAt(): Promise<string | null> {
+  try {
+    const { AppSettingKey, getAppSetting } = await import('@/lib/app-settings-store');
+    const raw = await getAppSetting<string>(AppSettingKey.notificationInboxClearedAt);
+    const t = typeof raw === 'string' ? raw.trim() : '';
+    return t && Number.isFinite(Date.parse(t)) ? t : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function listInbox(opts?: ListInboxOptions): Promise<NotificationInboxRow[]> {
   await ensureNotificationInboxTable();
   const db = await getDatabase();

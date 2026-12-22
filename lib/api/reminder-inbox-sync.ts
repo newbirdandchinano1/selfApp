@@ -11,6 +11,7 @@ import {
 import { AppSettingKey, getAppSetting, setAppSetting } from '@/lib/app-settings-store';
 import {
   getInboxByDedupeKey,
+  getInboxClearedAt,
   markReadByDedupeKey,
   upsertInboxFromNotification,
 } from '@/lib/repositories/notifications/notification-inbox';
@@ -43,6 +44,20 @@ function payloadRecord(payload: unknown): Record<string, unknown> {
 }
 
 async function applyRemoteItem(item: ReminderInboxItemDto): Promise<void> {
+  // 一键清除后：createdAt ≤ 水位的历史项不再回写本地列表（新送达会换新 createdAt）。
+  const clearedAt = await getInboxClearedAt();
+  if (clearedAt) {
+    const createdMs = Date.parse(item.createdAt);
+    const clearedMs = Date.parse(clearedAt);
+    if (
+      Number.isFinite(createdMs) &&
+      Number.isFinite(clearedMs) &&
+      createdMs <= clearedMs
+    ) {
+      return;
+    }
+  }
+
   const data = {
     ...payloadRecord(item.payload),
     type: payloadRecord(item.payload).type ?? item.category,

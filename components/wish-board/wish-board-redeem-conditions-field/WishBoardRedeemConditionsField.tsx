@@ -36,9 +36,12 @@ export function WishBoardRedeemConditionsField(props: Props) {
     onNetWorthChange,
     currentNetWorthLabel,
     availableFromOn,
+    availableFromDeferred,
     availableFromSubtitle,
     availableFromValueLabel,
     openAvailablePicker,
+    setAvailableFromDeferred,
+    setAvailableFromScheduled,
     toggleAvailableFrom,
     availablePickerVisible,
     availableDraftDate,
@@ -133,7 +136,7 @@ export function WishBoardRedeemConditionsField(props: Props) {
         emoji="🕒"
         title="开放兑换时间"
         subtitle={availableFromSubtitle}
-        subtitleLink={availableFromOn ? '更改' : undefined}
+        subtitleLink={availableFromOn && !availableFromDeferred ? '更改' : undefined}
         onPressLink={openAvailablePicker}
         on={availableFromOn}
         disabled={disabled}
@@ -141,6 +144,40 @@ export function WishBoardRedeemConditionsField(props: Props) {
       />
 
       {availableFromOn ? (
+        <View style={styles.timeModeTabs}>
+          {(
+            [
+              { key: 'scheduled' as const, label: '指定时间' },
+              { key: 'deferred' as const, label: '暂不开放' },
+            ] as const
+          ).map(tab => {
+            const selected =
+              tab.key === 'deferred' ? availableFromDeferred : !availableFromDeferred;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => {
+                  if (disabled) return;
+                  if (tab.key === 'deferred') setAvailableFromDeferred();
+                  else setAvailableFromScheduled();
+                }}
+                disabled={disabled}
+                style={[
+                  styles.timeModeTab,
+                  selected ? styles.tabOn : styles.tabOff,
+                  { opacity: disabled ? 0.55 : 1 },
+                ]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                accessibilityLabel={tab.label}>
+                <Text style={[styles.tabText, selected && styles.tabTextOn]}>{tab.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {availableFromOn && !availableFromDeferred ? (
         <Pressable
           onPress={openAvailablePicker}
           disabled={disabled}
@@ -151,6 +188,14 @@ export function WishBoardRedeemConditionsField(props: Props) {
           <Text style={styles.timeValue}>{availableFromValueLabel}</Text>
           <MaterialIcons name="event" size={18} color={c.pri} />
         </Pressable>
+      ) : null}
+
+      {availableFromOn && availableFromDeferred ? (
+        <View style={styles.timeRow}>
+          <Text style={styles.timeLabel}>状态</Text>
+          <Text style={styles.timeValue}>暂不开放兑换</Text>
+          <MaterialIcons name="pause-circle-outline" size={18} color={c.muted} />
+        </View>
       ) : null}
 
       <AvailableFromPickerModal

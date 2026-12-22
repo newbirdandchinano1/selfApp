@@ -10,6 +10,7 @@ export function WeeklyReviewGridView({
   refreshControl,
   onRegisterReload,
   onSwitchToMonthly,
+  onWeekMetaChange,
   embedded = false,
   skipMountReload = false,
   active = true,
@@ -18,6 +19,11 @@ export function WeeklyReviewGridView({
   refreshControl?: React.ReactElement<RefreshControlProps>;
   onRegisterReload?: (reload: ReviewGridReloadFn) => void;
   onSwitchToMonthly?: () => void;
+  onWeekMetaChange?: (meta: {
+    weekStartYmd: string;
+    weekRangeLabel: string;
+    canEdit: boolean;
+  }) => void;
   embedded?: boolean;
   skipMountReload?: boolean;
   active?: boolean;
@@ -25,6 +31,7 @@ export function WeeklyReviewGridView({
   const model = useWeeklyReviewGrid({
     pageApiKey,
     onRegisterReload,
+    onWeekMetaChange,
     embedded,
     skipMountReload,
     active,

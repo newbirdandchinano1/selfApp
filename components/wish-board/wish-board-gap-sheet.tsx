@@ -6,7 +6,8 @@ import {
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
 import { formatSignedMoneyTrunc2 } from '@/hooks/bridges/finance-net-worth';
 import {
-  formatAvailableFromLabel,
+  formatAvailableFromConditionTitle,
+  isAvailableFromDeferred,
   formatWishHabitConditionMeta,
   type WishBoardRedeemConditionCheck,
   type WishBoardRedeemConditionKind,
@@ -128,8 +129,12 @@ export function WishBoardGapSheet({
           subtitle = current != null ? `当前 ${formatMoneyShort(current)}` : '净资产同步后判定';
         }
       } else if (check.kind === 'available_from') {
-        rowTitle = `自 ${formatAvailableFromLabel(check.title)} 起开放兑换`;
-        subtitle = check.missing ? '开放时间无效，已忽略' : '到点后自动解锁';
+        rowTitle = formatAvailableFromConditionTitle(check.title);
+        subtitle = check.missing
+          ? '开放时间无效，已忽略'
+          : isAvailableFromDeferred(check.title)
+            ? '编辑心愿可改回指定时间'
+            : '到点后自动解锁';
       } else if (check.kind === 'habit') {
         rowTitle = check.title;
         subtitle = formatWishHabitConditionMeta(check);

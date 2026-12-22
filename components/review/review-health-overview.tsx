@@ -1,7 +1,7 @@
 /**
- * 复盘健康「总览」：水分 / 蛋白 / 碳水 / 热量（+ 可选体重）。
- * 日卡片对齐移动端设计稿：综合进度 + 体重辅轴 + 四色横条 + 页脚。
- * 周/月详情折线见 `ReviewHealthNutritionChartPanel`；本组件周月仍可作合计条兜底。
+ * 复盘健康「总览」：水分 / 蛋白 / 碳水 / 热量。
+ * 日卡片：综合进度 + 四色横条 + 可选页脚；周/月可作合计条兜底。
+ * 周/月详情折线见 `ReviewHealthNutritionChartPanel`。
  */
 import { useFoldTheme } from '@/components/review/fold-ui';
 import type { ReviewDayFacts, ReviewFactsScope } from '@/lib/review/review-day-facts';
@@ -105,7 +105,6 @@ function DailyPrimary({
 }) {
   const { fold } = useFoldTheme();
   const pct = compositeNutritionPct(health);
-  const weight = health.weightKg;
 
   return (
     <View style={compact ? styles.primaryCompact : styles.primary}>
@@ -130,16 +129,6 @@ function DailyPrimary({
           四项营养 · 按各自目标计算
         </Text>
       </View>
-      {weight != null ? (
-        <View style={styles.sideStat}>
-          <Text style={[styles.sideStatValue, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
-            {round1(weight)} kg
-          </Text>
-          <Text style={[styles.sideStatLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
-            今日体重
-          </Text>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -289,9 +278,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     marginTop: 4,
   },
-  sideStat: { alignItems: 'flex-end', flexShrink: 0 },
-  sideStatValue: { fontSize: 13, fontWeight: '700' },
-  sideStatLabel: { fontSize: 9, marginTop: 2 },
   bars: { gap: 8 },
   barsCard: { gap: 8 },
   barRow: {

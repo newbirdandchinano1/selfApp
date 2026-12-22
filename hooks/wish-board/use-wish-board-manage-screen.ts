@@ -7,7 +7,11 @@ import { useReducedMotionState } from '@/hooks/use-reduced-motion';
 import { useWishBoardData } from '@/hooks/use-wish-board-data';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import { resolveWishBoardIconOption } from '@/lib/constants/wish-board-icons';
-import { deleteWishBoardItem } from '@/hooks/wish-board/wish-board-entity-writes';
+import {
+  deleteWishBoardItem,
+  isWishBoardItemRedeemDeferred,
+  WISH_REDEEM_DEFERRED_LABEL,
+} from '@/hooks/wish-board/wish-board-entity-writes';
 import type { WishBoardItemRow } from '@/lib/repositories/wish-board/wish-board.types';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -17,6 +21,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 function buildRowSubtitle(item: WishBoardItemRow, redeemCount: number, eligible: boolean): string {
   const typeText = item.wish_type === 'repeat' ? '可重复' : '一次性';
   const points = `${formatWishBoxPoints(item.cost_points)} 积分`;
+  if (isWishBoardItemRedeemDeferred(item.extra_data)) {
+    return `${typeText} · ${points} · ${WISH_REDEEM_DEFERRED_LABEL}`;
+  }
   if (!eligible) return `${typeText} · ${points} · 暂不可兑`;
   if (item.wish_type === 'repeat' && redeemCount > 0) {
     return `${typeText} · ${points} · 已兑换 ${redeemCount} 次`;

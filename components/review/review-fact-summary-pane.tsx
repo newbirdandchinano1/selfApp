@@ -100,7 +100,6 @@ function PanelHead({ title, right }: { title: string; right?: string }) {
 function HealthKpiGrid({ health }: { health: ReviewDayFacts['health'] }) {
   const { fold } = useFoldTheme();
   const pct = compositeNutritionPct(health);
-  const weight = health.weightKg;
   return (
     <View style={styles.kpiGrid}>
       <View style={[styles.kpi, { backgroundColor: fold.card, borderColor: fold.line }]}>
@@ -111,17 +110,6 @@ function HealthKpiGrid({ health }: { health: ReviewDayFacts['health'] }) {
           {pct != null ? pct : '—'}
           {pct != null ? (
             <Text style={[styles.kpiUnit, { color: fold.muted }]}>%</Text>
-          ) : null}
-        </Text>
-      </View>
-      <View style={[styles.kpi, { backgroundColor: fold.card, borderColor: fold.line }]}>
-        <Text style={[styles.kpiLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
-          今日体重
-        </Text>
-        <Text style={[styles.kpiValue, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
-          {weight != null ? weight : '—'}
-          {weight != null ? (
-            <Text style={[styles.kpiUnit, { color: fold.muted }]}> kg</Text>
           ) : null}
         </Text>
       </View>
@@ -159,10 +147,20 @@ function HealthPeriodKpiGrid({
   );
 }
 
+function healthIntakeAmountLabel(record: ReviewDayHealthRecord): string {
+  if (record.calories > 0) return `约 ${Math.round(record.calories)} kcal`;
+  const hydration = Number(record.hydration ?? 0) || 0;
+  if (hydration > 0) return `${Math.round(hydration)} ml`;
+  return '—';
+}
+
 function HealthIntakeRow({ record, last }: { record: ReviewDayHealthRecord; last?: boolean }) {
   const { fold } = useFoldTheme();
   const comment = (record.comment ?? '').trim();
-  const isWater = /水|饮|hydration/i.test(record.title) && record.calories <= 0;
+  const hydration = Number(record.hydration ?? 0) || 0;
+  const isWater =
+    (hydration > 0 && record.calories <= 0) ||
+    (/水|饮|hydration/i.test(record.title) && record.calories <= 0);
   return (
     <View
       style={[
@@ -185,7 +183,7 @@ function HealthIntakeRow({ record, last }: { record: ReviewDayHealthRecord; last
         ) : null}
       </View>
       <Text style={[styles.listValue, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
-        {record.calories > 0 ? `约 ${Math.round(record.calories)} kcal` : '—'}
+        {healthIntakeAmountLabel(record)}
       </Text>
     </View>
   );

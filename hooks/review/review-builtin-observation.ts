@@ -2,10 +2,13 @@
  * 内置事实维度详情 · 基于本页数据的观察文案（纯计算，无网络）。
  * 对齐设计稿「AI 观察与复盘建议」：给用户可编辑的判断提示，不做评分。
  */
-import type {
-  ReviewDayFactItem,
-  ReviewDayFacts,
-  ReviewFactsScope,
+import {
+  formatFinanceFactsText,
+  formatHealthFactsText,
+  formatTasksFactsText,
+  type ReviewDayFactItem,
+  type ReviewDayFacts,
+  type ReviewFactsScope,
 } from '@/lib/review/review-day-facts';
 import { emptyReviewLifeRoadFacts } from '@/lib/review/review-life-road-facts';
 import type { ReviewBuiltinModuleKey } from '@/lib/repositories/insights/review-template-defaults';
@@ -179,6 +182,47 @@ export function buildReviewBuiltinObservation(
     default:
       return '';
   }
+}
+
+/** 供 L1 module-observation 的事实摘要；无可用数据时返回 null。 */
+export function buildReviewBuiltinObservationFactsText(
+  moduleKey: ReviewFactBuiltinKey,
+  scope: ReviewFactsScope,
+  facts: ReviewDayFacts | null,
+  columnFactsText?: string | null,
+): string | null {
+  const fromColumn = (columnFactsText ?? '').trim();
+  if (fromColumn) return fromColumn;
+  if (!facts) return null;
+
+  if (moduleKey === 'health') {
+    const text = formatHealthFactsText(facts, scope).trim();
+    return text || null;
+  }
+  if (moduleKey === 'tasks') {
+    const text = formatTasksFactsText(facts, scope).trim();
+    return text || null;
+  }
+  if (moduleKey === 'finance') {
+    const text = formatFinanceFactsText(facts, scope).trim();
+    return text || null;
+  }
+  if (moduleKey === 'life_road') {
+    const road = facts.lifeRoad ?? emptyReviewLifeRoadFacts();
+    const lines: string[] = ['【我的道路】'];
+    if (road.monthTitle) lines.push(`月目标：${road.monthTitle}`);
+    if (road.monthStatusLabel) lines.push(`状态：${road.monthStatusLabel}`);
+    if (road.weekRangeLabel) lines.push(`本周区间：${road.weekRangeLabel}`);
+    if (road.weekTotal > 0) lines.push(`本周推进：${road.weekDone}/${road.weekTotal}`);
+    if (road.monthTotal > 0) lines.push(`本月推进：${road.monthDone}/${road.monthTotal}`);
+    if (road.monthProjectCount > 0) {
+      lines.push(`关联项目：${road.monthProjectCount}（完成 ${road.monthProjectsDone}）`);
+    }
+    if (road.weekTitles.length) lines.push(`推进预览：${road.weekTitles.slice(0, 3).join('、')}`);
+    if (road.monthNote) lines.push(`备注：${road.monthNote}`);
+    return lines.length > 1 ? lines.join('\n') : null;
+  }
+  return null;
 }
 
 export function reviewBuiltinComposeTitle(moduleKey: ReviewFactBuiltinKey): string {

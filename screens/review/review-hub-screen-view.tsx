@@ -342,6 +342,7 @@ export function ReviewHubScreenView({ model }: { model: ReviewHubScreenModel }) 
             refreshControl={model.refreshControl}
             onRegisterReload={model.registerWeeklyReload}
             onSwitchToMonthly={model.switchToMonthly}
+            onWeekMetaChange={model.onWeekMetaChange}
             embedded
             skipMountReload
             active={model.scope === 'weekly'}

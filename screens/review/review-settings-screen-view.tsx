@@ -247,7 +247,7 @@ export function ReviewSettingsScreenView({ model }: { model: ReviewSettingsScree
           </FoldCard>
 
           <FoldCard style={styles.card}>
-            <CardHead title="每日提醒" hint="本机通知 · 跳过已填与复盘日" />
+            <CardHead title="每日开放 · 提醒" hint="到点可写 · 之后新建不计入当日统计" />
             <View style={styles.toggleRow}>
               <View style={[styles.rowIcon, { backgroundColor: fold.sage2 }]}>
                 <MaterialIcons name="notifications-none" size={18} color={fold.pine} />
@@ -257,7 +257,7 @@ export function ReviewSettingsScreenView({ model }: { model: ReviewSettingsScree
                   每天提醒我写日复盘
                 </Text>
                 <Text style={[styles.rowSub, { color: fold.muted }]} maxFontSizeMultiplier={1.3}>
-                  仅在当天尚未落笔时送达
+                  通知可关；下方时刻仍是当日复盘开放开关
                 </Text>
               </View>
               <FoldSwitch
@@ -271,14 +271,13 @@ export function ReviewSettingsScreenView({ model }: { model: ReviewSettingsScree
             <Pressable
               onPress={() => {
                 if (Platform.OS === 'web') return;
-                if (!dailyReminderEnabled) return;
                 setDailyReminderTimePickerOpen(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel="设置提醒时间"
+              accessibilityLabel="设置日复盘开放时间"
               style={({ pressed }) => [styles.timeRow, { opacity: pressed ? 0.85 : 1 }]}>
               <Text style={[styles.timeLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
-                提醒时间
+                开放时间
               </Text>
               <View style={styles.timeRight}>
                 <View
@@ -287,7 +286,6 @@ export function ReviewSettingsScreenView({ model }: { model: ReviewSettingsScree
                     {
                       backgroundColor: fold.paper2,
                       borderColor: fold.line,
-                      opacity: dailyReminderEnabled ? 1 : 0.55,
                     },
                   ]}>
                   <Text style={[styles.timeValue, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
@@ -618,7 +616,7 @@ export function ReviewSettingsScreenView({ model }: { model: ReviewSettingsScree
               styles.reminderTimePickerCard,
               { backgroundColor: fold.card, borderColor: fold.line },
             ]}>
-            <Text style={[styles.modalTitle, { color: fold.ink }]}>选择提醒时间</Text>
+            <Text style={[styles.modalTitle, { color: fold.ink }]}>选择日复盘开放时间</Text>
             <DateTimePicker
               value={dailyReminderTime}
               mode="time"

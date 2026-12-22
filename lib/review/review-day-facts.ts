@@ -26,7 +26,7 @@ export { emptyReviewLifeRoadFacts, reviewLifeRoadHasStructure } from '@/lib/revi
  * 统一约定：
  * - 区块标题用【】，块与块之间空一行
  * - 列表项以「· 」开头；完成/未完成分小节，标题带数量
- * - 健康：仅摄入汇总（+ 体重），不写入逐条记录与 AI 点评
+ * - 健康：一键写入仅摄入汇总（+ 体重），不含逐条记录与 AI 点评；日详情 UI 另展示流水
  * - 任务：青蛙任务 / 待办 / 小习惯 分开，并列出未完成
  * - 财务：周期汇总 + 流水
  */
@@ -51,6 +51,8 @@ export type ReviewDayHealthRecord = {
   id: string;
   title: string;
   calories: number;
+  /** 单条水分（ml）；饮水行用于右侧展示 */
+  hydration?: number;
   comment: string;
 };
 
@@ -121,7 +123,7 @@ export type ReviewDayFacts = {
     targetCarbohydrate: number;
     targetCalories: number;
     weightKg: number | null;
-    /** 仅供内部汇总热量；一键写入不再输出逐条 */
+    /** 当日逐条摄入（日详情流水）；一键写入文本仍只用汇总，不含逐条 */
     records: ReviewDayHealthRecord[];
     /** 周/月合并：有摄入或体重的天数 */
     daysWithData?: number;
@@ -231,6 +233,26 @@ function asFinanceTxns(raw: unknown): ReviewDayFinanceTxn[] {
   return out;
 }
 
+function asHealthRecords(raw: unknown): ReviewDayHealthRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ReviewDayHealthRecord[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    const o = row as Record<string, unknown>;
+    const id = String(o.id ?? '').trim();
+    if (!id) continue;
+    const hydration = Number(o.hydration ?? 0) || 0;
+    out.push({
+      id,
+      title: String(o.title ?? '').trim() || '摄入',
+      calories: Number(o.calories ?? 0) || 0,
+      ...(hydration > 0 ? { hydration } : {}),
+      comment: String(o.comment ?? '').trim(),
+    });
+  }
+  return out;
+}
+
 /**
  * 把 period-facts / day-facts 出站 JSON 收成 App `ReviewDayFacts`。
  * 缺字段回落 empty；不在此拼本地仓库。
@@ -287,7 +309,7 @@ export function coerceReviewDayFacts(raw: unknown): ReviewDayFacts {
         typeof hh.weightKg === 'number' && Number.isFinite(hh.weightKg) && hh.weightKg > 0
           ? hh.weightKg
           : null,
-      records: [],
+      records: asHealthRecords(hh.records),
       daysWithData: typeof hh.daysWithData === 'number' ? hh.daysWithData : undefined,
       periodDays: typeof hh.periodDays === 'number' ? hh.periodDays : undefined,
       weightFirstKg:

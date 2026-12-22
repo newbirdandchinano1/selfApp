@@ -1,5 +1,6 @@
 /**
- * 编辑项目 · 更多设置卡（1.G.2b）：依赖 / 推进习惯绑定 / 计数器 / 奖励积分。纯展示。
+ * 编辑项目 · 更多设置卡（1.G.2b）：依赖 / 推进习惯绑定 / 计数器。纯展示。
+ * 奖励积分已上移到备注卡（与新建项目一致）。
  */
 import { PrerequisiteProjectPickerField } from '@/components/projects/PrerequisiteProjectPickerField';
 import { ProgressHabitBindingsField } from '@/components/projects/ProgressHabitBindingsField';
@@ -9,7 +10,6 @@ import {
   EDIT_PROJECT_FROW_BORDER,
   editProjectFormStyles as styles,
 } from '@/components/tasks/edit-project-form.styles';
-import { RewardPointsStepper } from '@/components/tasks/RewardPointsStepper';
 import type { HabitRow } from '@/lib/repositories/habits/habit.types';
 import type { ProjectRow } from '@/lib/repositories/projects/project.types';
 import type { ProjectProgressHabitBinding } from '@/lib/repositories/projects/project-progress-habits';
@@ -44,10 +44,6 @@ export type EditProjectMorePaneProps = {
   progressCounters: ProgressCounter[];
   onChangeProgressCounters: (counters: ProgressCounter[]) => void;
   logicalTodayYmd: string;
-  rewardN: number;
-  rewardPointsText: string;
-  onChangeRewardPointsText: (value: string) => void;
-  monoFontFamily?: string;
   ink: string;
   ink2: string;
   faint: string;
@@ -78,10 +74,6 @@ export function EditProjectMorePane({
   progressCounters,
   onChangeProgressCounters,
   logicalTodayYmd,
-  rewardN,
-  rewardPointsText,
-  onChangeRewardPointsText,
-  monoFontFamily,
   ink,
   ink2,
   faint,
@@ -171,21 +163,6 @@ export function EditProjectMorePane({
                   surfaceLowest={surfaceLowest}
                 />
               </View>
-            </View>
-            <View style={[styles.frow, frowBorder]}>
-              <Text style={[styles.frowLab, { color: '#8A968C' }]}>奖励积分</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.frowValBold, { color: ink2 }]}>
-                  {rewardN > 0 ? `+${rewardN}` : String(rewardN)}
-                </Text>
-                <Text style={{ fontSize: 10, color: faint }}>项目完成时结算</Text>
-              </View>
-              <RewardPointsStepper
-                value={rewardPointsText}
-                onChange={onChangeRewardPointsText}
-                disabled={formBusy}
-                monoFontFamily={monoFontFamily}
-              />
             </View>
           </View>
         ) : null}

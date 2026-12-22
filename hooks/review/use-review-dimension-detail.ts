@@ -6,6 +6,7 @@ import type { ReviewFieldEditorState } from '@/components/review/review-field-ed
 import {
   formatReviewHeaderDate,
   formatReviewMonthLabel,
+  isDailyReviewEditableYmd,
   isMonthlyReviewEditable,
   loadReviewPeriodSnapshot,
   monthEndYmdFromMonthStart,
@@ -14,6 +15,7 @@ import {
   shiftYmd,
 } from '@/hooks/review/review-utils';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
+import { useDailyReviewOpenClock } from '@/hooks/review/use-daily-review-open-clock';
 import { useReviewDetailAi } from '@/hooks/review/use-review-detail-ai';
 import { useReviewDetailEditor } from '@/hooks/review/use-review-detail-editor';
 import { usePageApiSync } from '@/hooks/use-page-api-sync';
@@ -150,6 +152,10 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
       : scope === 'weekly'
         ? firstParam(params.weekStartYmd)
         : firstParam(params.monthStartYmd);
+  const { openClock, openTick } = useDailyReviewOpenClock(
+    scope === 'daily' ? periodYmd || todayYmd : todayYmd,
+    todayYmd,
+  );
   const paramDimensionId = firstParam(params.dimensionId);
   const [dimensionId, setDimensionId] = useState(paramDimensionId);
   const { wrapLoad } = usePageApiSync(SCOPE_PAGE_KEY[scope]);
@@ -262,7 +268,7 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
               payload: serializeReviewBody(fieldModelsToValues(models), journal.meta),
               title: tpl.find(d => d.id === activeDimId)?.title ?? entry?.label ?? fallbackTitle,
               label: formatReviewHeaderDate(periodYmd),
-              editable: periodYmd <= todayYmd,
+              editable: isDailyReviewEditableYmd(periodYmd, todayYmd, { openClock }),
               journalMeta: journal.meta,
             });
             return;
@@ -354,6 +360,7 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
       applyLoadedState,
       fallbackTitle,
       hydratedRef,
+      openClock,
       periodYmd,
       resetEditorOnError,
       scope,
@@ -365,6 +372,12 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
   useEffect(() => {
     void reload({ silent: readyOnceRef.current });
   }, [reload]);
+
+  /** 到点后把日复盘详情从只读翻为可写（不整页重载） */
+  useEffect(() => {
+    if (scope !== 'daily' || !periodYmd || !hydratedRef.current) return;
+    setCanEdit(isDailyReviewEditableYmd(periodYmd, todayYmd, { openClock }));
+  }, [scope, periodYmd, todayYmd, openClock, openTick, setCanEdit, hydratedRef]);
 
   useEffect(() => {
     if (!hydratedRef.current || !dimensionId || template.length === 0) return;

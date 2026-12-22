@@ -61,6 +61,7 @@ export async function loadReviewSettingsBundle(todayYmd: string): Promise<Review
       snapshot.reviewCycleEndYmd,
       snapshot.configuredDow,
       todayYmd,
+      { openClock: { hour: reminderSettings.hour, minute: reminderSettings.minute } },
     ),
     dailyReminderEnabled: reminderSettings.enabled,
     dailyReminderTime: dailyReviewReminderTimeToDate(reminderSettings.hour, reminderSettings.minute),

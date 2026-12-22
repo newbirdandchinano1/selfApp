@@ -72,6 +72,7 @@ import {
   parseYmdParts,
   WEEKDAY_LABELS,
 } from '@/hooks/review/daily-review-grid-helpers';
+import { useDailyReviewOpenClock } from '@/hooks/review/use-daily-review-open-clock';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -93,6 +94,9 @@ export type DailyReviewGridModel = {
   highlightDimensionId: string | null;
   skipped: boolean;
   canEdit: boolean;
+  /** 不可写原因：未来日 / 今日尚未到开放时刻 */
+  lockedReason: 'future' | 'before_open' | null;
+  openClockLabel: string;
   weekFilled: number;
   weekTotal: number;
   streak: number;
@@ -154,6 +158,7 @@ export function useDailyReviewGrid({
 }): DailyReviewGridModel {
   const router = useRouter();
   const { logicalTodayYmd: todayYmd } = usePageDayBoundary('review');
+  const { openClock, openTick } = useDailyReviewOpenClock(ymd, todayYmd);
   const { wrapLoad } = usePageApiSync(pageApiKey);
 
   const [loading, setLoading] = useState(true);
@@ -186,7 +191,17 @@ export function useDailyReviewGrid({
   const focusEmptyDoneRef = useRef(false);
 
   const skipped = isDailySkipped(ymd, reviewCycleEndYmd, configuredDow);
-  const canEdit = !skipped && isDailyReviewEditableYmd(ymd, todayYmd);
+  const canEdit = useMemo(
+    () => !skipped && isDailyReviewEditableYmd(ymd, todayYmd, { openClock }),
+    [skipped, ymd, todayYmd, openClock, openTick],
+  );
+  const lockedReason = useMemo((): 'future' | 'before_open' | null => {
+    if (skipped || canEdit) return null;
+    if (ymd > todayYmd) return 'future';
+    if (ymd === todayYmd) return 'before_open';
+    return null;
+  }, [skipped, canEdit, ymd, todayYmd]);
+  const openClockLabel = formatDailyReviewReminderClock(openClock.hour, openClock.minute);
 
   const weekFilled = useMemo(
     () => countFilledDailyEntries(periodEntries, reviewCycleEndYmd, configuredDow),
@@ -196,9 +211,11 @@ export function useDailyReviewGrid({
     () =>
       Math.max(
         weekFilled,
-        countEditableDailyEntries(periodEntries, reviewCycleEndYmd, configuredDow, todayYmd),
+        countEditableDailyEntries(periodEntries, reviewCycleEndYmd, configuredDow, todayYmd, {
+          openClock,
+        }),
       ),
-    [configuredDow, periodEntries, reviewCycleEndYmd, todayYmd, weekFilled],
+    [configuredDow, openClock, openTick, periodEntries, reviewCycleEndYmd, todayYmd, weekFilled],
   );
 
   const streak = useMemo(
@@ -241,15 +258,18 @@ export function useDailyReviewGrid({
         ]);
         if (gen !== loadGenRef.current) return;
         setDailyReminderEnabled(reminderSettings.enabled);
-        let nextLabel: string | null = null;
+        // 时刻即开放开关：关通知时仍展示开放时间
+        const clockLabel = formatDailyReviewReminderClock(
+          reminderSettings.hour,
+          reminderSettings.minute,
+        );
+        let nextLabel: string | null = clockLabel;
         if (reminderSettings.enabled) {
           const nextFire = await findNextDailyReviewReminderFireAt(
             reminderSettings.hour,
             reminderSettings.minute,
           ).catch(() => null);
-          nextLabel = nextFire
-            ? formatNextReminderShort(nextFire)
-            : formatDailyReviewReminderClock(reminderSettings.hour, reminderSettings.minute);
+          if (nextFire) nextLabel = formatNextReminderShort(nextFire);
         }
         setDailyReminderTimeLabel(nextLabel);
         setDailyTemplate(snapshot.dailyTemplate.length ? snapshot.dailyTemplate : dailyTpl);
@@ -640,6 +660,8 @@ export function useDailyReviewGrid({
     highlightDimensionId,
     skipped,
     canEdit,
+    lockedReason,
+    openClockLabel,
     weekFilled,
     weekTotal,
     streak,

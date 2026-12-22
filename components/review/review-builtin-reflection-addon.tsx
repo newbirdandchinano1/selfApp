@@ -1,25 +1,25 @@
 /**
  * 内置事实维度详情底部：AI 观察卡 + 「我的×复盘」编辑区。
- * 对齐设计稿 builtinAddon；保存内容进入期刊字段，并由「我的复盘」汇总。
+ * 对齐设计稿 builtinAddon；观察文案由 Hook 拉 L1，本组件只展示。
  */
 import type { ReviewFieldEditorState } from '@/components/review/review-field-editor';
 import { ReviewFieldEditor } from '@/components/review/review-field-editor';
 import { FoldPillButton, useFoldTheme } from '@/components/review/fold-ui';
 import { Radius, Spacing } from '@/constants/design-tokens';
 import {
-  buildReviewBuiltinObservation,
   reviewBuiltinComposeBadge,
   reviewBuiltinComposeTitle,
   type ReviewFactBuiltinKey,
 } from '@/hooks/review/review-builtin-observation';
-import type { ReviewDayFacts, ReviewFactsScope } from '@/hooks/bridges/review-day-facts';
+import type { ReviewBuiltinObservationSource } from '@/hooks/review/use-review-builtin-observation';
+import type { ReviewFactsScope } from '@/hooks/bridges/review-day-facts';
 import {
   emptyReviewFieldModel,
   type ReviewFieldModel,
   type TextSelection,
 } from '@/lib/review/review-journal-format';
 import { MaterialIcons } from '@expo/vector-icons';
-import React, { useMemo } from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -31,7 +31,11 @@ import {
 type Props = {
   moduleKey: ReviewFactBuiltinKey;
   scope: ReviewFactsScope;
-  facts: ReviewDayFacts | null;
+  observation: string;
+  tips?: string[];
+  observationBusy?: boolean;
+  observationSource?: ReviewBuiltinObservationSource;
+  onRefreshObservation?: () => void;
   canEdit: boolean;
   saving: boolean;
   savedFlash: boolean;
@@ -50,7 +54,11 @@ type Props = {
 export function ReviewBuiltinReflectionAddon({
   moduleKey,
   scope,
-  facts,
+  observation,
+  tips = [],
+  observationBusy = false,
+  observationSource = 'fallback',
+  onRefreshObservation,
   canEdit,
   saving,
   savedFlash,
@@ -66,13 +74,11 @@ export function ReviewBuiltinReflectionAddon({
   onToolbar,
 }: Props) {
   const { fold } = useFoldTheme();
-  const observation = useMemo(
-    () => buildReviewBuiltinObservation(moduleKey, scope, facts),
-    [moduleKey, scope, facts],
-  );
   const composeTitle = reviewBuiltinComposeTitle(moduleKey);
   const composeBadge = reviewBuiltinComposeBadge(scope);
   const saveLabel = saving ? '保存中' : savedFlash ? '已保存' : '保存记录';
+  const chipLabel =
+    observationSource === 'ai' ? 'AI · 基于本页数据' : observationBusy ? '生成中…' : '基于本页数据';
 
   return (
     <View style={styles.root}>
@@ -80,16 +86,33 @@ export function ReviewBuiltinReflectionAddon({
         <View style={styles.aiTop}>
           <View style={styles.aiLabelRow}>
             <View style={[styles.aiSpark, { backgroundColor: fold.heat1 }]}>
-              <MaterialIcons name="auto-awesome" size={14} color={fold.pine} />
+              {observationBusy ? (
+                <ActivityIndicator size="small" color={fold.pine} />
+              ) : (
+                <MaterialIcons name="auto-awesome" size={14} color={fold.pine} />
+              )}
             </View>
             <Text style={[styles.aiTitle, { color: fold.pine }]} maxFontSizeMultiplier={1.25}>
               AI 观察与复盘建议
             </Text>
           </View>
-          <View style={[styles.aiChip, { backgroundColor: fold.heat1 }]}>
-            <Text style={[styles.aiChipText, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-              基于本页数据
-            </Text>
+          <View style={styles.aiTopRight}>
+            {onRefreshObservation ? (
+              <Pressable
+                onPress={onRefreshObservation}
+                disabled={observationBusy}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="重新生成观察"
+                style={({ pressed }) => [{ opacity: observationBusy ? 0.4 : pressed ? 0.7 : 1 }]}>
+                <MaterialIcons name="refresh" size={16} color={fold.muted} />
+              </Pressable>
+            ) : null}
+            <View style={[styles.aiChip, { backgroundColor: fold.heat1 }]}>
+              <Text style={[styles.aiChipText, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+                {chipLabel}
+              </Text>
+            </View>
           </View>
         </View>
         <Text style={[styles.aiSubhead, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
@@ -98,20 +121,35 @@ export function ReviewBuiltinReflectionAddon({
         <Text style={[styles.aiBody, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
           {observation}
         </Text>
+        {tips.length > 0 ? (
+          <View style={styles.tipsBlock}>
+            <Text style={[styles.tipsTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.2}>
+              复盘建议
+            </Text>
+            {tips.map((tip, idx) => (
+              <Text
+                key={`${idx}-${tip.slice(0, 12)}`}
+                style={[styles.tipLine, { color: fold.ink2 }]}
+                maxFontSizeMultiplier={1.25}>
+                · {tip}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         <View style={[styles.aiActions, { borderTopColor: fold.heat1 }]}>
           <Text style={[styles.aiDisclaimer, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
             AI 建议仅供参考，以你的实际情况为准
           </Text>
           <Pressable
             onPress={() => onUseAsDraft(observation)}
-            disabled={!canEdit || draftBusy}
+            disabled={!canEdit || draftBusy || !observation.trim()}
             accessibilityRole="button"
             accessibilityLabel="作为复盘草稿"
             style={({ pressed }) => [
               styles.draftBtn,
               {
                 backgroundColor: fold.pineButton,
-                opacity: !canEdit || draftBusy ? 0.45 : pressed ? 0.88 : 1,
+                opacity: !canEdit || draftBusy || !observation.trim() ? 0.45 : pressed ? 0.88 : 1,
               },
             ]}>
             {draftBusy ? (
@@ -230,6 +268,12 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  aiTopRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
   aiSpark: {
     width: 23,
     height: 23,
@@ -258,6 +302,19 @@ const styles = StyleSheet.create({
   aiBody: {
     fontSize: 12,
     lineHeight: 22,
+  },
+  tipsBlock: {
+    gap: 2,
+    marginTop: 4,
+  },
+  tipsTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  tipLine: {
+    fontSize: 12,
+    lineHeight: 20,
   },
   aiActions: {
     flexDirection: 'row',

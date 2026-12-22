@@ -1,13 +1,19 @@
 /** 周复盘网格：装载 + 字段态（2.F.1）；共享装载/自动保存/AI 弹层见 review-grid-shared。 */
 import {
   dailyEntryHasContent,
+  formatRangeLabel,
   isDailySkipped,
   isoWeekNumber,
   loadReviewPeriodSnapshot,
+  resolveReviewPeriodRolling,
   rollupWeeklyFieldsFromDailyEntries,
   WEEKLY_REVIEW_WEEKDAY_LABELS,
   type DailyEntry,
 } from '@/hooks/review/review-utils';
+import {
+  resolveReviewCycleForYmd,
+  shiftReviewCycleStartYmd,
+} from '@/hooks/review/review-cycle';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
 import {
   useReviewAiSheet,
@@ -19,6 +25,7 @@ import { usePageApiSync } from '@/hooks/use-page-api-sync';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import { countDimensionsWithContent } from '@/hooks/review/daily-review-grid-helpers';
 import { type ReviewDayFacts } from '@/lib/review/review-day-facts';
+import { parseYmd } from '@/lib/date';
 import {
   collectColumnIds,
   emptyFieldValues,
@@ -30,11 +37,7 @@ import {
   listReviewTemplate,
 } from '@/lib/repositories/insights/review-template';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
-import {
-  getRollingSevenDayRange,
-  getRollingSevenDayRangeEndingOnNextReviewDay,
-  type WeeklyReviewMetrics,
-} from '@/lib/repositories/insights/weekly-review';
+import { type WeeklyReviewMetrics } from '@/lib/repositories/insights/weekly-review';
 import {
   fetchReviewPeriodFacts,
   fetchReviewWeekly,
@@ -47,7 +50,7 @@ import {
 } from '@/lib/repositories/insights/weekly-review-journal';
 import { syncWeeklyReviewReminderNotification } from '@/lib/review/weekly-review-reminder-notifications';
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export type WeeklyReviewStat = {
   value: number | null;
@@ -91,17 +94,29 @@ export type WeeklyReviewGridModel = {
   onCloseAi: () => void;
   persistAiText: (text: string) => Promise<void>;
   entryHasContent: (entry: DailyEntry) => boolean;
+  goPrevWeek: () => void;
+  goNextWeek: () => void;
+  goCurrentWeek: () => void;
+  canGoNextWeek: boolean;
+  isCurrentWeek: boolean;
 };
 
 export function useWeeklyReviewGrid({
   pageApiKey,
   onRegisterReload,
+  onWeekMetaChange,
   embedded = false,
   skipMountReload = false,
   active = true,
 }: {
   pageApiKey: string;
   onRegisterReload?: (reload: ReviewGridReloadFn) => void;
+  /** Hub 顶栏「第 N 周」跟翻周同步 */
+  onWeekMetaChange?: (meta: {
+    weekStartYmd: string;
+    weekRangeLabel: string;
+    canEdit: boolean;
+  }) => void;
   /** Hub 内嵌：聚焦静默 skipNetwork */
   embedded?: boolean;
   /** Hub 内嵌：跳过挂载自动 reload */
@@ -127,6 +142,8 @@ export function useWeeklyReviewGrid({
   const [weekRangeLabel, setWeekRangeLabel] = useState('');
   const [summarizedAt, setSummarizedAt] = useState<Date | null>(null);
   const [aiCoaching, setAiCoaching] = useState<string | null>(null);
+  /** 翻周锚定日（落在目标周期内即可） */
+  const [focusAnchorYmd, setFocusAnchorYmd] = useState(todayYmd);
   const { aiOpen, onOpenAi, onCloseAi } = useReviewAiSheet();
   const journalMetaRef = useRef({
     execution_score: 0,
@@ -138,6 +155,20 @@ export function useWeeklyReviewGrid({
   const hydratedRef = useRef(false);
   const readyOnceRef = useRef(false);
   const loadGenRef = useRef(0);
+  const focusAnchorRef = useRef(focusAnchorYmd);
+  focusAnchorRef.current = focusAnchorYmd;
+  const onWeekMetaChangeRef = useRef(onWeekMetaChange);
+  onWeekMetaChangeRef.current = onWeekMetaChange;
+
+  useEffect(() => {
+    setFocusAnchorYmd(prev => {
+      const todayCycle = resolveReviewCycleForYmd(todayYmd, configuredDow).startYmd;
+      const prevCycle = resolveReviewCycleForYmd(prev, configuredDow).startYmd;
+      // 逻辑日翻页：若仍停在「今天那一周」，跟到新今天
+      if (prevCycle === todayCycle || prev === todayYmd) return todayYmd;
+      return prev;
+    });
+  }, [configuredDow, todayYmd]);
 
   const skippedYmds = useMemo(() => {
     const set = new Set<string>();
@@ -158,31 +189,45 @@ export function useWeeklyReviewGrid({
 
       const runBody = async () => {
         await ensureBuiltinCascadeReviewModules();
+        const anchorYmd = focusAnchorRef.current || todayYmd;
         // 网格禁止 home；本地缺周刊时才打 weekly
         const [snapshot, weeklyTpl] = await Promise.all([
-          loadReviewPeriodSnapshot(todayYmd, { network: 'none' }),
+          loadReviewPeriodSnapshot(todayYmd, { network: 'none', cycleAnchorYmd: anchorYmd }),
           listReviewTemplate('weekly'),
         ]);
         if (gen !== loadGenRef.current) return;
 
-        setConfiguredDow(snapshot.configuredDow);
-        setCanEdit(snapshot.canEditWeekly);
-        setWeekRangeLabel(snapshot.weekRangeLabel);
-        setDailyEntries(snapshot.dailyEntries);
-        setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
-
-        const rolling =
-          snapshot.configuredDow !== null
-            ? getRollingSevenDayRangeEndingOnNextReviewDay(new Date(), snapshot.configuredDow)
-            : getRollingSevenDayRange(new Date());
+        const rolling = resolveReviewPeriodRolling(
+          parseYmd(anchorYmd) ?? new Date(),
+          snapshot.configuredDow,
+        );
+        const todayRolling = resolveReviewPeriodRolling(
+          parseYmd(todayYmd) ?? new Date(),
+          snapshot.configuredDow,
+        );
         const startYmd = rolling.startYmd;
+        /** 已结束 / 当天为终点的周期可写；未来周期只读 */
+        const editableCycle = rolling.endYmd <= todayYmd;
+        const isFocusCurrent = startYmd === todayRolling.startYmd;
+        const nextCanEdit = editableCycle && (isFocusCurrent ? snapshot.canEditWeekly : true);
+
+        setConfiguredDow(snapshot.configuredDow);
+        setCanEdit(nextCanEdit);
+        setWeekRangeLabel(snapshot.weekRangeLabel || formatRangeLabel(rolling.start, rolling.end));
+        setDailyEntries(snapshot.dailyEntries);
+        setReviewCycleEndYmd(snapshot.reviewCycleEndYmd || rolling.endYmd);
         setPeriodStartYmd(startYmd);
         setWeeklyTemplate(weeklyTpl);
+        onWeekMetaChangeRef.current?.({
+          weekStartYmd: startYmd,
+          weekRangeLabel: snapshot.weekRangeLabel || formatRangeLabel(rolling.start, rolling.end),
+          canEdit: nextCanEdit,
+        });
 
         const wColIds = collectColumnIds(weeklyTpl);
         const skipYmds = new Set<string>();
         for (const e of snapshot.dailyEntries) {
-          if (isDailySkipped(e.ymd, snapshot.reviewCycleEndYmd, snapshot.configuredDow)) {
+          if (isDailySkipped(e.ymd, snapshot.reviewCycleEndYmd || rolling.endYmd, snapshot.configuredDow)) {
             skipYmds.add(e.ymd);
           }
         }
@@ -199,7 +244,7 @@ export function useWeeklyReviewGrid({
           await rollupWeeklyFieldsFromDailyEntries(
             base,
             snapshot.dailyEntries,
-            snapshot.reviewCycleEndYmd,
+            snapshot.reviewCycleEndYmd || rolling.endYmd,
             snapshot.configuredDow,
             { facts: null },
           ),
@@ -236,7 +281,7 @@ export function useWeeklyReviewGrid({
             await rollupWeeklyFieldsFromDailyEntries(
               base,
               snapshot.dailyEntries,
-              snapshot.reviewCycleEndYmd,
+              snapshot.reviewCycleEndYmd || rolling.endYmd,
               snapshot.configuredDow,
               { facts: periodFacts },
             ),
@@ -276,6 +321,36 @@ export function useWeeklyReviewGrid({
     embedded,
     active,
   });
+
+  /** 翻周后重装本周刊文（静默，避免骨架闪） */
+  useEffect(() => {
+    if (!readyOnceRef.current) return;
+    void reload({ silent: true, skipNetwork: false });
+  }, [focusAnchorYmd, reload]);
+
+  const todayCycleStart = useMemo(
+    () => resolveReviewCycleForYmd(todayYmd, configuredDow).startYmd,
+    [configuredDow, todayYmd],
+  );
+  const focusCycleStart = useMemo(
+    () => resolveReviewCycleForYmd(focusAnchorYmd, configuredDow).startYmd,
+    [configuredDow, focusAnchorYmd],
+  );
+  const isCurrentWeek = focusCycleStart === todayCycleStart;
+  const canGoNextWeek = focusCycleStart < todayCycleStart;
+
+  const goPrevWeek = useCallback(() => {
+    setFocusAnchorYmd(shiftReviewCycleStartYmd(focusCycleStart, -1));
+  }, [focusCycleStart]);
+
+  const goNextWeek = useCallback(() => {
+    if (!canGoNextWeek) return;
+    setFocusAnchorYmd(shiftReviewCycleStartYmd(focusCycleStart, 1));
+  }, [canGoNextWeek, focusCycleStart]);
+
+  const goCurrentWeek = useCallback(() => {
+    setFocusAnchorYmd(todayYmd);
+  }, [todayYmd]);
 
   /** 复盘日全开；非复盘日也允许草稿维度落库（素材暂存） */
   const canDraft = configuredDow !== null;
@@ -428,5 +503,10 @@ export function useWeeklyReviewGrid({
     onCloseAi,
     persistAiText,
     entryHasContent: entry => dailyEntryHasContent(entry.fields),
+    goPrevWeek,
+    goNextWeek,
+    goCurrentWeek,
+    canGoNextWeek,
+    isCurrentWeek,
   };
 }

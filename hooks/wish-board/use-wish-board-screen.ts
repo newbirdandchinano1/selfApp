@@ -8,7 +8,13 @@ import {
 } from '@/hooks/wish-board/wish-board-segment';
 import type { WishBoardSuggestNextPick } from '@/components/wish-board/wish-board-suggest-next-sheet';
 import { formatWishBoxPoints } from '@/constants/wish-box-ui';
-import { loadWishBoardDefaultUser } from '@/hooks/wish-board/wish-board-entity-writes';
+import {
+  formatAvailableFromLabel,
+  isAvailableFromDeferred,
+  isWishBoardItemRedeemDeferred,
+  loadWishBoardDefaultUser,
+  WISH_REDEEM_DEFERRED_LABEL,
+} from '@/hooks/wish-board/wish-board-entity-writes';
 import { useNotificationInboxBadges, formatInboxBadgeCount } from '@/hooks/use-notification-inbox-badges';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
 import { useWishBoardData } from '@/hooks/use-wish-board-data';
@@ -136,6 +142,7 @@ export function useWishBoardScreen(): WishBoardScreenModel {
     if (!nearestWaiting) return null;
     const elig = eligibilityById.get(nearestWaiting.id);
     const shortfall = Math.max(0, nearestWaiting.cost_points - balance);
+    const deferred = isWishBoardItemRedeemDeferred(nearestWaiting.extra_data);
     type HintPart = { text: string; strong?: boolean };
     const groups: HintPart[][] = [];
     for (const p of elig?.pending ?? []) {
@@ -147,10 +154,24 @@ export function useWishBoardScreen(): WishBoardScreenModel {
             ? [{ text: '还差 ' }, { text: formatWishBoardMoneyShort(gap), strong: true }]
             : [{ text: '净资产未达标' }],
         );
+      } else if (p.kind === 'available_from') {
+        groups.push([
+          {
+            text: isAvailableFromDeferred(p.title)
+              ? '暂不开放兑换 · 编辑可改回'
+              : `等到 ${formatAvailableFromLabel(p.title)} 开放`,
+          },
+        ]);
       } else if (p.kind === 'todo') {
         groups.push([{ text: `完成待办「${p.missing ? '关联项已删除' : p.title}」` }]);
       } else if (p.kind === 'task') {
         groups.push([{ text: `完成任务「${p.missing ? '关联项已删除' : p.title}」` }]);
+      } else if (p.kind === 'habit') {
+        groups.push([{ text: `完成小习惯「${p.missing ? '关联项已删除' : p.title}」` }]);
+      } else if (p.kind === 'life_road_node') {
+        groups.push([{ text: `抵达道路「${p.missing ? '关联项已删除' : p.title}」` }]);
+      } else if (p.kind === 'life_road_acceptance') {
+        groups.push([{ text: `完成验收「${p.missing ? '关联项已删除' : p.title}」` }]);
       } else {
         groups.push([{ text: `完成项目「${p.missing ? '关联项已删除' : p.title}」` }]);
       }
@@ -164,7 +185,9 @@ export function useWishBoardScreen(): WishBoardScreenModel {
       parts.push(...group);
     });
     return {
-      title: `${nearestWaiting.title} · 还差一点点`,
+      title: deferred
+        ? `${nearestWaiting.title} · ${WISH_REDEEM_DEFERRED_LABEL}`
+        : `${nearestWaiting.title} · 还差一点点`,
       parts:
         parts.length > 0
           ? parts

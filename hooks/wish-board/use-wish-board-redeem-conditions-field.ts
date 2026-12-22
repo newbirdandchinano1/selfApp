@@ -26,10 +26,12 @@ import { formatSignedMoneyTrunc2 } from '@/hooks/bridges/finance-net-worth';
 import { standaloneTodoEditorHref } from '@/hooks/bridges/standalone-todo-task';
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
 import {
+  AVAILABLE_FROM_DEFERRED,
   buildTaskTreeFromRows,
   formatAvailableFromDate,
   formatAvailableFromLabel,
   formatWishHabitPickerSubtitle,
+  isAvailableFromDeferred,
   isHabitEligibleForWishRedeem,
   isProjectBoundTask,
   isProjectRedeemConditionMet,
@@ -147,6 +149,7 @@ export function useWishBoardRedeemConditionsField({
   const bindingOn = boundCount > 0;
   const netWorthOn = value.min_net_worth != null;
   const availableFromOn = value.available_from != null;
+  const availableFromDeferred = isAvailableFromDeferred(value.available_from);
 
   /** 绑定副标题：单项目时带进度（设计稿「晨间跑步 · 21 天项目（18 / 21）· 更换」） */
   const bindingSubtitle = useMemo(() => {
@@ -184,9 +187,11 @@ export function useWishBoardRedeemConditionsField({
     value,
   ]);
 
-  const availableFromSubtitle = availableFromOn
-    ? `自 ${formatAvailableFromLabel(value.available_from)} 起可兑`
-    : '到点后才可兑换 · 点右侧开关设置';
+  const availableFromSubtitle = !availableFromOn
+    ? '到点后才可兑换 · 也可暂不开放'
+    : availableFromDeferred
+      ? '暂不开放兑换 · 可改回指定时间'
+      : `自 ${formatAvailableFromLabel(value.available_from)} 起可兑`;
   const availableFromValueLabel = formatAvailableFromLabel(value.available_from);
   const currentNetWorthLabel =
     currentNetWorth != null && Number.isFinite(currentNetWorth)
@@ -300,6 +305,7 @@ export function useWishBoardRedeemConditionsField({
         onChange({ ...value, available_from: null });
         return;
       }
+      // 开启默认进入「指定时间」，可再切到暂不开放
       const initial = parseAvailableFromDate(value.available_from) ?? defaultAvailableFromDate();
       setAvailableDraftDate(initial);
       onChange({ ...value, available_from: formatAvailableFromDate(initial) });
@@ -309,12 +315,29 @@ export function useWishBoardRedeemConditionsField({
     [onChange, value],
   );
 
+  const setAvailableFromDeferred = useCallback(() => {
+    setAvailablePickerVisible(false);
+    onChange({ ...value, available_from: AVAILABLE_FROM_DEFERRED });
+  }, [onChange, value]);
+
+  const setAvailableFromScheduled = useCallback(() => {
+    const initial = parseAvailableFromDate(value.available_from) ?? defaultAvailableFromDate();
+    setAvailableDraftDate(initial);
+    onChange({ ...value, available_from: formatAvailableFromDate(initial) });
+    setAvailablePickerMode('date');
+    setAvailablePickerVisible(true);
+  }, [onChange, value]);
+
   const openAvailablePicker = useCallback(() => {
+    if (isAvailableFromDeferred(value.available_from)) {
+      setAvailableFromScheduled();
+      return;
+    }
     const initial = parseAvailableFromDate(value.available_from) ?? defaultAvailableFromDate();
     setAvailableDraftDate(initial);
     setAvailablePickerMode('date');
     setAvailablePickerVisible(true);
-  }, [value.available_from]);
+  }, [setAvailableFromScheduled, value.available_from]);
 
   const commitAvailableDraft = useCallback(
     (date: Date) => {
@@ -672,9 +695,12 @@ export function useWishBoardRedeemConditionsField({
     onNetWorthChange,
     currentNetWorthLabel,
     availableFromOn,
+    availableFromDeferred,
     availableFromSubtitle,
     availableFromValueLabel,
     openAvailablePicker,
+    setAvailableFromDeferred,
+    setAvailableFromScheduled,
     toggleAvailableFrom,
     availablePickerVisible,
     availableDraftDate,

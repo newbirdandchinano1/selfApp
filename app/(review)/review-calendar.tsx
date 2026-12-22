@@ -9,6 +9,7 @@ import {
   isFutureYmd,
   isoWeekNumber,
 } from '@/hooks/review/review-utils';
+import { useDailyReviewOpenClock } from '@/hooks/review/use-daily-review-open-clock';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
 import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
@@ -105,6 +106,7 @@ export default function ReviewCalendarScreen() {
 
   const [visibleMonth, setVisibleMonth] = useState(() => monthStart(todayDate));
   const [selectedYmd, setSelectedYmd] = useState(logicalTodayYmd);
+  const { openClock, openTick } = useDailyReviewOpenClock(selectedYmd || logicalTodayYmd, logicalTodayYmd);
   const prevLogicalTodayYmdRef = useRef(logicalTodayYmd);
   useEffect(() => {
     const prev = prevLogicalTodayYmdRef.current;
@@ -189,9 +191,12 @@ export default function ReviewCalendarScreen() {
   const isSelectedToday = selectedYmd === logicalTodayYmd;
   const isSelectedFuture = isFutureYmd(selectedYmd, logicalTodayYmd);
   const isSelectedSkipped = isDailyReviewSkippedForYmd(selectedYmd, configuredDow);
-  const selectedCanEditDaily =
-    isDailyReviewEditableYmd(selectedYmd, logicalTodayYmd) && !isSelectedSkipped;
+  const selectedCanEditDaily = useMemo(
+    () => isDailyReviewEditableYmd(selectedYmd, logicalTodayYmd, { openClock }) && !isSelectedSkipped,
+    [selectedYmd, logicalTodayYmd, openClock, openTick, isSelectedSkipped],
+  );
   const selectedCanEditWeekly = isSelectedSkipped && !isSelectedFuture;
+  const selectedBeforeOpen = isSelectedToday && !selectedCanEditDaily && !isSelectedSkipped;
 
   const filledDimCount = useMemo(
     () => dailyTemplate.filter(dim => isDimensionFilled(dim, selectedFields)).length,
@@ -202,9 +207,11 @@ export default function ReviewCalendarScreen() {
     ? isSelectedSkipped
       ? '该日为周复盘日，到达当天后再填写每周复盘'
       : '未来日期暂不可填写日复盘'
-    : isSelectedSkipped
-      ? '该日为周复盘日，请填写每周复盘'
-      : '这一天还没有写下复盘，点下方按钮去填写';
+    : selectedBeforeOpen
+      ? `今日 ${String(openClock.hour).padStart(2, '0')}:${String(openClock.minute).padStart(2, '0')} 后开放编写；此前仅可浏览`
+      : isSelectedSkipped
+        ? '该日为周复盘日，请填写每周复盘'
+        : '这一天还没有写下复盘，点下方按钮去填写';
 
   const selectedEmoji = isSelectedFuture
     ? '🌙'

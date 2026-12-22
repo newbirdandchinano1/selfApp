@@ -35,6 +35,7 @@ import {
   parseHabitReminder,
 } from '@/lib/repositories/habits/habit-reminder-meta';
 import {
+  clearInbox,
   getInboxByDedupeKey,
   listInbox,
   markAllRead,
@@ -151,4 +152,10 @@ export async function markAllNotificationsRead(
   ...args: Parameters<typeof markAllRead>
 ) {
   return markAllRead(...args);
+}
+
+export async function clearAllNotifications(
+  ...args: Parameters<typeof clearInbox>
+) {
+  return clearInbox(...args);
 }

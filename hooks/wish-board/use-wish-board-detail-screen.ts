@@ -10,7 +10,6 @@ import { resolveWishBoardIconOption } from '@/lib/constants/wish-board-icons';
 import { formatSignedMoneyTrunc2 } from '@/lib/finance/finance-net-worth';
 import {
   evaluateWishBoardRedeemEligibilitySync,
-  formatAvailableFromLabel,
   formatWishHabitConditionMeta,
   getWishBoardItemById,
   isVoidedMissingWishBind,

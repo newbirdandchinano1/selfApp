@@ -199,6 +199,58 @@ function DailyListPanel({
   );
 }
 
+const UNFINISHED_KIND_ORDER: ReviewDayFactItem['kind'][] = ['frog', 'todo', 'habit'];
+
+function groupUnfinishedByKind(items: ReviewDayFactItem[]) {
+  return UNFINISHED_KIND_ORDER.map(kind => ({
+    kind,
+    title: kindLabel(kind),
+    items: items.filter(i => i.kind === kind),
+  })).filter(group => group.items.length > 0);
+}
+
+/** 未完成事项按青蛙 / 待办 / 习惯分组展示 */
+function UnfinishedByKindPanel({ items }: { items: ReviewDayFactItem[] }) {
+  const { fold } = useFoldTheme();
+  const groups = groupUnfinishedByKind(items);
+  const total = items.length;
+
+  return (
+    <View style={[styles.panel, { backgroundColor: fold.card, borderColor: fold.line }]}>
+      <PanelHead title="未完成事项" right={`${total} 项`} />
+      {total === 0 ? (
+        <View style={[styles.noData, { backgroundColor: fold.paper2 }]}>
+          <Text style={[styles.noDataText, { color: fold.muted, textAlign: 'center' }]}>
+            今日事项都已完成
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.kindGroups}>
+          {groups.map((group, groupIndex) => (
+            <View key={group.kind} style={styles.kindGroup}>
+              <View style={styles.kindHead}>
+                <Text style={[styles.kindTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.2}>
+                  {group.title}
+                </Text>
+                <Text style={[styles.kindCount, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+                  {group.items.length} 项
+                </Text>
+              </View>
+              {group.items.map((item, i) => (
+                <DailyListRow
+                  key={item.id}
+                  item={item}
+                  last={groupIndex === groups.length - 1 && i === group.items.length - 1}
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 function DailyTasksSummary({ facts }: { facts: ReviewDayFacts }) {
   const frogs = countFactItemProgress(facts.frogs, 'daily');
   const todos = countFactItemProgress(facts.todos, 'daily');
@@ -231,12 +283,7 @@ function DailyTasksSummary({ facts }: { facts: ReviewDayFacts }) {
         items={facts.frogs}
         emptyText="今日没有青蛙任务"
       />
-      <DailyListPanel
-        title="未完成事项"
-        right={`${unfinished.length} 项`}
-        items={unfinished}
-        emptyText="今日事项都已完成"
-      />
+      <UnfinishedByKindPanel items={unfinished} />
     </View>
   );
 }
@@ -360,6 +407,17 @@ const styles = StyleSheet.create({
   listTitle: { fontSize: 10, fontWeight: '700', marginBottom: 4 },
   listSub: { fontSize: 9 },
   listValue: { fontSize: 10, fontWeight: '600', flexShrink: 0 },
+  kindGroups: { gap: 10, marginTop: 2 },
+  kindGroup: { gap: 0 },
+  kindHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+    marginBottom: 2,
+  },
+  kindTitle: { fontSize: 10, fontWeight: '700' },
+  kindCount: { fontSize: 9 },
   noData: {
     paddingVertical: 20,
     paddingHorizontal: 12,

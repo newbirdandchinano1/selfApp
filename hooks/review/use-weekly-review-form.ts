@@ -12,6 +12,7 @@ import {
   type DailyEntry,
 } from '@/hooks/review/review-utils';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
+import { useDailyReviewOpenClock } from '@/hooks/review/use-daily-review-open-clock';
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
 import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
 import { resetPageApiSession, shouldSkipPageFocusApiRefresh } from '@/lib/page-api-session';
@@ -142,6 +143,7 @@ export function useWeeklyReviewForm({
   const insets = useSafeAreaInsets();
   const apiKey = pageApiKey ?? PAGE_API_KEY;
   const { logicalTodayYmd: todayYmd } = usePageDayBoundary('review');
+  const { openClock, openTick } = useDailyReviewOpenClock(todayYmd, todayYmd);
   const { wrapLoad } = usePageApiSync(apiKey);
 
   const [loading, setLoading] = useState(true);
@@ -363,8 +365,11 @@ export function useWeeklyReviewForm({
   );
 
   const dailyEditableCount = useMemo(
-    () => countEditableDailyEntries(dailyEntries, reviewCycleEndYmd, configuredDow, todayYmd),
-    [dailyEntries, reviewCycleEndYmd, configuredDow, todayYmd],
+    () =>
+      countEditableDailyEntries(dailyEntries, reviewCycleEndYmd, configuredDow, todayYmd, {
+        openClock,
+      }),
+    [dailyEntries, reviewCycleEndYmd, configuredDow, todayYmd, openClock, openTick],
   );
 
   const filledDailyEntries = useMemo(

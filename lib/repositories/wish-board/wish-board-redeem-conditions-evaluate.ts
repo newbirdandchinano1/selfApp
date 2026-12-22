@@ -23,7 +23,8 @@ import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-nod
 import {
   AVAILABLE_FROM_CHECK_ID,
   NET_WORTH_CHECK_ID,
-  formatAvailableFromLabel,
+  formatAvailableFromPendingMessage,
+  isAvailableFromDeferred,
   isAvailableFromMet,
   isHabitEligibleForWishRedeem,
   isHabitWishRedeemConditionMet,
@@ -99,7 +100,7 @@ function singlePendingMessage(pending: WishBoardRedeemConditionCheck[]): string 
   const only = pending[0]!;
   if (only.kind === 'net_worth') return `净资产不足（${only.title}）`;
   if (only.kind === 'available_from') {
-    return `尚未到开放兑换时间（自 ${formatAvailableFromLabel(only.title)} 起）`;
+    return formatAvailableFromPendingMessage(only.title);
   }
   if (only.kind === 'habit') {
     if (only.ineligible) return `小习惯「${only.title}」未设周期目标`;
@@ -257,13 +258,15 @@ export function evaluateWishBoardRedeemEligibilitySync(
   }
   if (conditions.available_from != null) {
     const done = isAvailableFromMet(conditions.available_from);
+    const deferred = isAvailableFromDeferred(conditions.available_from);
     checks.push({
       kind: 'available_from',
       id: AVAILABLE_FROM_CHECK_ID,
-      /** title 存规范时间串；展示层用 formatAvailableFromLabel */
+      /** title 存规范时间串或 deferred；展示层用 formatAvailableFrom* */
       title: conditions.available_from,
       done,
-      missing: !parseAvailableFromDate(conditions.available_from),
+      /** deferred 合法且持续拦截；仅无效时间串才作废 */
+      missing: !deferred && !parseAvailableFromDate(conditions.available_from),
       progress: null,
     });
   }

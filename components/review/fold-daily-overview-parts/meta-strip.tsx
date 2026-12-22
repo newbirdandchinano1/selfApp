@@ -108,15 +108,19 @@ export function FoldDayMetaStrip({
         <Pressable
           onPress={onOpenReminderSettings}
           accessibilityRole="button"
-          accessibilityLabel={reminderEnabled && reminderTimeLabel ? `每日 ${reminderTimeLabel} 提醒` : '设置复盘提醒'}
+          accessibilityLabel={
+            reminderTimeLabel
+              ? `日复盘开放时间 ${reminderTimeLabel}`
+              : '设置日复盘开放时间与提醒'
+          }
           style={({ pressed }) => [styles.metaItem, pressed && { opacity: 0.65 }]}>
           <MaterialIcons
-            name={reminderEnabled ? 'notifications-active' : 'notifications-none'}
+            name={reminderEnabled ? 'notifications-active' : 'schedule'}
             size={16}
             color={palette.sage}
           />
           <Text style={[styles.metaText, { color: palette.inkSoft }]} maxFontSizeMultiplier={1.35}>
-            {reminderEnabled && reminderTimeLabel ? reminderTimeLabel : '提醒'}
+            {reminderTimeLabel ?? '开放'}
           </Text>
         </Pressable>
 

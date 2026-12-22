@@ -4,7 +4,10 @@
  */
 
 import { formatWishBoxPoints } from '@/constants/wish-box-ui';
-import type { WishBoardRedeemEligibility } from '@/lib/repositories/wish-board/wish-board-redeem-conditions';
+import {
+  isAvailableFromDeferred,
+  type WishBoardRedeemEligibility,
+} from '@/lib/repositories/wish-board/wish-board-redeem-conditions';
 
 export function buildWishBoardGapCoachTemplate(
   wishTitle: string,
@@ -40,7 +43,9 @@ export function buildWishBoardGapCoachTemplate(
         : only?.kind === 'net_worth'
           ? '攒到净资产门槛'
           : only?.kind === 'available_from'
-            ? '等到开放时间'
+            ? isAvailableFromDeferred(only.title)
+              ? '开放兑换'
+              : '等到开放时间'
             : '完成关联事项';
     return {
       headline: `${kindHint}就能解锁 ✨`,

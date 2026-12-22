@@ -105,6 +105,7 @@ App（X-API-Key + metadata.user_access_token）──► /api/v1/agent/chat*
 | 13d | POST | `/api/v1/ai/review/outline` | 写前提纲（日 / 周） |
 | 13e | POST | `/api/v1/ai/review/period-insights` | 跨周期趋势洞察（只读） |
 | 13f | POST | `/api/v1/ai/review/suggest-template-copy` | 模板栏目文案建议 |
+| 13g | POST | `/api/v1/ai/review/module-observation` | 内置维度 AI 观察与复盘建议 |
 | 14 | POST | `/api/v1/ai/recipe/parse-from-text` | 文本 → 菜谱结构化草稿 |
 | 15 | POST | `/api/v1/ai/recipe/parse-from-image` | 成品图/菜谱截图 → 菜谱草稿 |
 | 16 | POST | `/api/v1/ai/recipe/suggest-week-plan` | 库内周排餐候选 |
@@ -754,6 +755,32 @@ App 门面：`periodInsightsReview` + `buildReviewPeriodInsightPeriods`；Hub「
 ```
 
 App 门面：`suggestReviewTemplateCopy`；模板设置「AI 建议栏目说明」→ 逐栏 / 全部写入 placeholder 草稿 → 用户再点保存。
+
+**`POST .../review/module-observation`**
+
+内置事实维度（健康 / 任务 / 财务 / 道路）「AI 观察与复盘建议」。客户端上传本页事实摘要，返回可编辑观察正文（可选 tips）。**不落库**；写入复盘栏须用户确认。
+
+```json
+{
+  "module_key": "health",
+  "scope": "daily",
+  "period_label": "12月22日",
+  "facts_text": "【今日摄入】\n水分 1800/2000ml · 蛋白 60/90g · …"
+}
+```
+
+`module_key`：`health` | `tasks` | `finance` | `life_road`。`scope`：`daily` | `weekly` | `monthly`。成功 `data`：
+
+```json
+{
+  "observation": "今天水分接近目标，蛋白质仍有缺口；热量略超，建议回看晚餐是否估算偏高。",
+  "tips": ["下一餐先补蛋白质", "睡前补一杯水"]
+}
+```
+
+App 门面：`moduleObservationReview`；维度详情 `ReviewBuiltinReflectionAddon`（失败回退本地规则文案）。  
+桌面：`aiReviewModuleObservation` + `runReviewModuleObservation`；日/周/月事实编辑区 `ReviewBuiltinObservationPanel`（失败回退本地规则文案）。  
+Agent Tool：`review.module_observation`。
 
 ### 4.6 菜谱
 

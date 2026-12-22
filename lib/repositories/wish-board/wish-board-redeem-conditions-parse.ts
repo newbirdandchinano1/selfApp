@@ -19,6 +19,8 @@ import { isStandaloneTodoTask } from '@/lib/tasks/standalone-todo-task';
 const REDEEM_CONDITIONS_KEY = 'redeem_conditions';
 export const NET_WORTH_CHECK_ID = 'min_net_worth';
 export const AVAILABLE_FROM_CHECK_ID = 'available_from';
+/** 开放兑换时间搁置：暂不开放兑换（无具体时刻，须用户改回指定时间或关闭限制） */
+export const AVAILABLE_FROM_DEFERRED = 'deferred';
 
 export type WishBoardRedeemConditions = {
   /** 须全部完成（completed / archived）的项目 */
@@ -39,8 +41,8 @@ export type WishBoardRedeemConditions = {
   /** 当前净资产须 ≥ 该值（与资产页「当前净资产」同一公式）；null 表示不限制 */
   min_net_worth: number | null;
   /**
-   * 开放兑换时间（本地墙上时钟，规范为 `YYYY-MM-DD HH:mm:00`）；
-   * 到达该时刻后才可兑换；null 表示不限制。
+   * 开放兑换时间：本地墙上时钟 `YYYY-MM-DD HH:mm:00`，或 `deferred`（暂不开放）；
+   * null 表示不限制。
    */
   available_from: string | null;
 };
@@ -206,12 +208,21 @@ export function normalizeMinNetWorth(raw: unknown): number | null {
   return n;
 }
 
-/** 解析开放兑换时间为本地 `YYYY-MM-DD HH:mm:00`；无效则 null */
+/** 列表 / 标签统一文案 */
+export const WISH_REDEEM_DEFERRED_LABEL = '暂不开放';
+
+/** 是否为「暂不开放兑换」搁置哨兵 */
+export function isAvailableFromDeferred(raw: string | null | undefined): boolean {
+  return String(raw ?? '').trim().toLowerCase() === AVAILABLE_FROM_DEFERRED;
+}
+
+/** 解析开放兑换时间：`YYYY-MM-DD HH:mm:00` / `deferred`；无效则 null */
 export function normalizeAvailableFrom(raw: unknown): string | null {
   if (raw == null || raw === '') return null;
   if (typeof raw !== 'string' && typeof raw !== 'number') return null;
   const text = String(raw).trim();
   if (!text) return null;
+  if (text.toLowerCase() === AVAILABLE_FROM_DEFERRED) return AVAILABLE_FROM_DEFERRED;
 
   const match = text.match(
     /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/,
@@ -272,6 +283,7 @@ export function parseAvailableFromDate(raw: string | null | undefined): Date | n
 }
 
 export function formatAvailableFromLabel(raw: string | null | undefined): string {
+  if (isAvailableFromDeferred(raw)) return '暂不开放兑换';
   const date = parseAvailableFromDate(raw);
   if (!date) return '未设置';
   const y = date.getFullYear();
@@ -282,12 +294,29 @@ export function formatAvailableFromLabel(raw: string | null | undefined): string
   return `${y}年${mo}月${d}日 ${hh}:${mm}`;
 }
 
-/** 当前本地时间是否已到达开放兑换时刻 */
+/** 条件行标题：暂不开放 / 自某时起开放兑换 */
+export function formatAvailableFromConditionTitle(
+  raw: string | null | undefined,
+): string {
+  if (isAvailableFromDeferred(raw)) return '暂不开放兑换';
+  return `自 ${formatAvailableFromLabel(raw)} 起开放兑换`;
+}
+
+/** 未满足时的提示文案 */
+export function formatAvailableFromPendingMessage(
+  raw: string | null | undefined,
+): string {
+  if (isAvailableFromDeferred(raw)) return '暂不开放兑换';
+  return `尚未到开放兑换时间（自 ${formatAvailableFromLabel(raw)} 起）`;
+}
+
+/** 当前本地时间是否已到达开放兑换时刻（deferred 恒为未满足） */
 export function isAvailableFromMet(
   availableFrom: string | null | undefined,
   now: Date = new Date(),
 ): boolean {
   if (availableFrom == null || availableFrom === '') return true;
+  if (isAvailableFromDeferred(availableFrom)) return false;
   const date = parseAvailableFromDate(availableFrom);
   if (!date) return false;
   return now.getTime() >= date.getTime();
@@ -325,6 +354,15 @@ export function parseWishBoardRedeemConditions(
     min_net_worth: normalizeMinNetWorth(obj.min_net_worth),
     available_from: normalizeAvailableFrom(obj.available_from),
   };
+}
+
+/** 从 extra_data 判断心愿是否搁置兑换（列表特殊标记用） */
+export function isWishBoardItemRedeemDeferred(
+  extraData: string | null | undefined,
+): boolean {
+  return isAvailableFromDeferred(
+    parseWishBoardRedeemConditions(extraData).available_from,
+  );
 }
 
 export function mergeWishBoardRedeemConditions(
@@ -489,7 +527,11 @@ export function formatWishBoardRedeemConditionsSummary(
   if (!hasWishBoardRedeemConditions(conditions)) return null;
   const parts: string[] = [];
   if (conditions.available_from != null) {
-    parts.push(`自 ${formatAvailableFromLabel(conditions.available_from)} 起开放`);
+    parts.push(
+      isAvailableFromDeferred(conditions.available_from)
+        ? '暂不开放兑换'
+        : `自 ${formatAvailableFromLabel(conditions.available_from)} 起开放`,
+    );
   }
   if (conditions.min_net_worth != null) {
     parts.push(`净资产 ≥ ${formatSignedMoneyTrunc2(conditions.min_net_worth)}`);
@@ -517,7 +559,11 @@ export function formatWishBoardRedeemConditionsSummary(
 
   const names: string[] = [];
   if (conditions.available_from != null) {
-    names.push(`自 ${formatAvailableFromLabel(conditions.available_from)} 起开放`);
+    names.push(
+      isAvailableFromDeferred(conditions.available_from)
+        ? '暂不开放兑换'
+        : `自 ${formatAvailableFromLabel(conditions.available_from)} 起开放`,
+    );
   }
   if (conditions.min_net_worth != null) {
     names.push(`净资产 ≥ ${formatSignedMoneyTrunc2(conditions.min_net_worth)}`);

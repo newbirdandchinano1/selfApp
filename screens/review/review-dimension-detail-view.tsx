@@ -19,6 +19,7 @@ import {
   reviewFactModuleHref,
 } from '@/hooks/review/review-dimension-card-preview';
 import type { ReviewFactBuiltinKey } from '@/hooks/review/review-builtin-observation';
+import { useReviewBuiltinObservation } from '@/hooks/review/use-review-builtin-observation';
 import {
   emptyReviewFieldModel,
   reviewContentToPlainDisplay,
@@ -126,6 +127,15 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
 
   const factComposeColumn = isFactCard ? dimension?.columns[0] ?? null : null;
   const factComposeColumnId = factComposeColumn?.id ?? '';
+  const factModuleKey = isFactCard ? (moduleKey as ReviewFactBuiltinKey) : null;
+  const builtinObservation = useReviewBuiltinObservation({
+    moduleKey: factModuleKey,
+    scope,
+    periodLabel,
+    facts: periodFacts,
+    columnFactsText: factComposeColumnId ? factsTextByColumn[factComposeColumnId] : null,
+    enabled: Boolean(factModuleKey),
+  });
 
   const activeColumn = dimension?.columns.find(c => c.id === activeColumnId) ?? dimension?.columns[0] ?? null;
   const activeEditorState = activeColumnId ? editorStateByColumn[activeColumnId] ?? DEFAULT_EDITOR_STATE : DEFAULT_EDITOR_STATE;
@@ -437,7 +447,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 />
               ) : null}
 
-              {isFactCard && yesterdayRows.length > 0 ? (
+              {isFactCard && moduleKey === 'health' && yesterdayRows.length > 0 ? (
                 <View style={[styles.yesterdayCard, { backgroundColor: fold.card, borderColor: fold.line }]}>
                   <View style={styles.yesterdayHead}>
                     <Text style={[styles.fieldTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
@@ -474,7 +484,11 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 <ReviewBuiltinReflectionAddon
                   moduleKey={moduleKey as ReviewFactBuiltinKey}
                   scope={scope}
-                  facts={periodFacts}
+                  observation={builtinObservation.observation}
+                  tips={builtinObservation.tips}
+                  observationBusy={builtinObservation.busy}
+                  observationSource={builtinObservation.source}
+                  onRefreshObservation={builtinObservation.refresh}
                   canEdit={canEdit}
                   saving={saving}
                   savedFlash={savedFlash}

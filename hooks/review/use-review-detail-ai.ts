@@ -494,7 +494,16 @@ export function useReviewDetailAi(opts: {
         current: Math.round(periodFacts.health.hydration),
         prev: Math.round(yesterdayFacts.health.hydration),
       },
-      { label: '任务', current: periodFacts.tasks.length, prev: yesterdayFacts.tasks.length },
+      {
+        label: '蛋白',
+        current: Math.round(periodFacts.health.protein),
+        prev: Math.round(yesterdayFacts.health.protein),
+      },
+      {
+        label: '碳水',
+        current: Math.round(periodFacts.health.carbohydrate),
+        prev: Math.round(yesterdayFacts.health.carbohydrate),
+      },
     ];
     return rows.filter(row => row.current > 0 || row.prev > 0);
   }, [scope, periodFacts, yesterdayFacts]);

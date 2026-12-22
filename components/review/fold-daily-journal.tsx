@@ -1,3 +1,4 @@
+import { FoldDailyDayStrip } from '@/components/review/fold-daily-day-strip';
 import { FoldRiseIn, useFoldMotionGate } from '@/hooks/fold-motion';
 import { FoldCard, FoldSectionHeader, FoldTag, foldFonts, useFoldTheme } from '@/components/review/fold-ui';
 import {
@@ -8,6 +9,7 @@ import {
   splitEntryLabel,
   type DailyEntry,
 } from '@/hooks/review/review-utils';
+import { useDailyReviewOpenClock } from '@/hooks/review/use-daily-review-open-clock';
 import { Typography } from '@/constants/design-tokens';
 import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
@@ -22,7 +24,7 @@ import {
   type RefreshControlProps,
 } from 'react-native';
 
-const WEEKDAY_SHORT = ['日', '一', '二', '三', '四', '五', '六'] as const;
+export { FoldDailyDayStrip } from '@/components/review/fold-daily-day-strip';
 
 function cleanLine(raw: string): string {
   return raw
@@ -54,77 +56,6 @@ function summarize(
   const title = (lines[0] ?? '').slice(0, 16);
   const preview = lines.slice(1).join(' · ');
   return { title, preview, filledDims };
-}
-
-type DayChipState = 'filled' | 'missing' | 'week';
-
-/** 本周日期条：Hub 一级页与日刊列表共用。 */
-export function FoldDailyDayStrip({
-  entries,
-  todayYmd,
-  selectedYmd,
-  reviewCycleEndYmd,
-  configuredDow,
-  onSelectDay,
-  animate,
-}: {
-  entries: DailyEntry[];
-  todayYmd: string;
-  selectedYmd: string;
-  reviewCycleEndYmd: string;
-  configuredDow: number | null;
-  onSelectDay: (ymd: string) => void;
-  animate: boolean;
-}) {
-  const { palette } = useFoldTheme();
-  return (
-    <View style={styles.strip}>
-      {entries.map((entry, index) => {
-        const isToday = entry.ymd === todayYmd;
-        const isSelected = entry.ymd === selectedYmd;
-        const skipped = isDailySkipped(entry.ymd, reviewCycleEndYmd, configuredDow);
-        const filled = !skipped && dailyEntryHasContent(entry.fields);
-        const state: DayChipState = skipped ? 'week' : filled ? 'filled' : 'missing';
-        const date = Number(entry.ymd.slice(8, 10));
-        const dow = new Date(Number(entry.ymd.slice(0, 4)), Number(entry.ymd.slice(5, 7)) - 1, date).getDay();
-        const weekend = dow === 0 || dow === 6;
-        const dotColor =
-          state === 'week' ? palette.amber : state === 'filled' ? palette.sage : palette.lineStrong;
-        const statusLabel = state === 'week' ? '周复盘日' : filled ? '已填' : '待填';
-
-        return (
-          <FoldRiseIn key={entry.ymd} animate={animate} index={index} staggerMs={55} duration={420} style={styles.dayCapWrap}>
-            <Pressable
-              onPress={() => onSelectDay(entry.ymd)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`${entry.label}${isToday ? '，今天' : ''}，${statusLabel}${isSelected ? '，当前查看' : ''}`}
-              style={({ pressed }) => [
-                styles.dayCap,
-                isSelected && { backgroundColor: palette.pineSolid, borderColor: palette.pineSolid },
-                !isSelected && isToday && { borderColor: palette.pine + '66' },
-                pressed && { opacity: 0.85 },
-              ]}>
-              <Text
-                style={[
-                  styles.dayCapDow,
-                  { color: isSelected ? palette.onPine : weekend ? palette.clay : palette.muted },
-                ]}
-                maxFontSizeMultiplier={1.35}>
-                {WEEKDAY_SHORT[dow]}
-              </Text>
-              <Text
-                style={[styles.dayCapNum, { color: isSelected ? palette.onPine : palette.inkSoft }]}
-                maxFontSizeMultiplier={1.35}>
-                {String(date).padStart(2, '0')}
-              </Text>
-              <View style={[styles.dayCapDot, { backgroundColor: isSelected ? palette.onPine : dotColor }]} />
-            </Pressable>
-          </FoldRiseIn>
-        );
-      })}
-    </View>
-  );
 }
 
 function StatusHint({
@@ -184,6 +115,7 @@ export function FoldDailyJournal({
   const { palette } = useFoldTheme();
   const { animate } = useFoldMotionGate();
   const [selectedYmd, setSelectedYmd] = useState(todayYmd);
+  const { openClock, openTick } = useDailyReviewOpenClock(selectedYmd || todayYmd, todayYmd);
 
   useEffect(() => {
     setSelectedYmd(todayYmd);
@@ -210,8 +142,13 @@ export function FoldDailyJournal({
     ? isDailySkipped(selectedEntry.ymd, reviewCycleEndYmd, configuredDow)
     : false;
   const filled = !!selectedEntry && !skipped && dailyEntryHasContent(selectedEntry.fields);
-  const canEdit =
-    !!selectedEntry && !skipped && isDailyReviewEditableYmd(selectedEntry.ymd, todayYmd);
+  const canEdit = useMemo(
+    () =>
+      !!selectedEntry &&
+      !skipped &&
+      isDailyReviewEditableYmd(selectedEntry.ymd, todayYmd, { openClock }),
+    [selectedEntry, skipped, todayYmd, openClock, openTick],
+  );
   const isToday = selectedEntry?.ymd === todayYmd;
   const isYesterday = selectedEntry?.ymd === yesterdayYmd;
   const { date, weekday } = selectedEntry
@@ -244,7 +181,7 @@ export function FoldDailyJournal({
             </Text>
           </View>
           <Text style={[styles.syncText, { color: palette.faint }]} maxFontSizeMultiplier={1.35}>
-            点顶部日期切换
+            左右滑翻周 · 点日期切换
           </Text>
         </View>
       </FoldRiseIn>
@@ -396,7 +333,7 @@ export function FoldDailyJournal({
       <View style={styles.pullHint}>
         <MaterialIcons name="keyboard-arrow-down" size={12} color={palette.faint} />
         <Text style={[styles.pullHintText, { color: palette.faint }]} maxFontSizeMultiplier={1.35}>
-          下拉刷新 · 点顶部日期切换
+          下拉刷新 · 左右滑翻周
         </Text>
       </View>
     </ScrollView>
@@ -408,37 +345,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 120,
-  },
-  strip: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 4,
-  },
-  dayCapWrap: {
-    flex: 1,
-  },
-  dayCap: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 13,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent',
-    gap: 3,
-  },
-  dayCapDow: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  dayCapNum: {
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: foldFonts.mono,
-    letterSpacing: -0.3,
-  },
-  dayCapDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
   },
   syncLine: {
     flexDirection: 'row',

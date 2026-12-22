@@ -3,6 +3,7 @@
  * inbox / feed Hook 经此读写本地收件箱与远程资讯，不再直连 repository / remote-inbox API。
  */
 import {
+  clearAllNotifications,
   loadInboxByDedupeKey,
   loadNotificationInbox,
   markAllNotificationsRead,
@@ -22,6 +23,7 @@ import {
 export type { NotificationInboxRow, RemoteInboxItem, RemoteInboxPage };
 
 export {
+  clearAllNotifications,
   loadInboxByDedupeKey,
   loadNotificationInbox,
   markAllNotificationsRead,

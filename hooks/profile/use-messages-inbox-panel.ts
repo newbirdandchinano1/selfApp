@@ -1,6 +1,6 @@
 /**
  * useMessagesInboxPanel（7.C.3）：无 JSX。
- * 消息 · 通知列表：本地收件箱、筛选芯片、未读点、全部已读、深链聚焦。
+ * 消息 · 通知列表：本地收件箱、筛选芯片、未读点、一键清除、深链聚焦。
  */
 import type { FoldPalette } from '@/constants/review-fold-theme';
 import { useFoldMotionGate } from '@/hooks/fold-motion';
@@ -11,6 +11,7 @@ import {
   stripReminderAccessorySuffix,
 } from '@/hooks/bridges/notification-strong-reminder';
 import {
+  clearAllNotifications,
   loadInboxByDedupeKey,
   loadNotificationInbox,
   markAllNotificationsRead,
@@ -21,7 +22,7 @@ import {
 } from '@/hooks/profile/messages-entity-writes';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FlatList } from 'react-native';
+import { Alert, type FlatList } from 'react-native';
 
 export type MessagesInboxItem = {
   id: string;
@@ -36,6 +37,7 @@ export type MessagesInboxItem = {
 
 export type MessagesInboxPanelHandle = {
   markAllRead: () => void;
+  clearAll: () => void;
 };
 
 export type MessagesInboxPanelProps = {
@@ -91,6 +93,7 @@ export type MessagesInboxPanelModel = {
   onViewableItemsChanged: (info: ViewabilityInfo) => void;
   chipLabel: (id: MessagesInboxFilterId) => string;
   markAllRead: () => void;
+  clearAll: () => void;
 };
 
 function toListItem(row: NotificationInboxRow): MessagesInboxItem {
@@ -291,6 +294,22 @@ export function useMessagesInboxPanel({
     });
   }, [reload, unreadCount]);
 
+  const doClearAll = useCallback(() => {
+    if (items.length === 0) return;
+    Alert.alert('清除通知', '清除后历史通知将不再显示，确定吗？', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '清除',
+        style: 'destructive',
+        onPress: () => {
+          void clearAllNotifications({ source: 'local' }).then(() => {
+            void reload();
+          });
+        },
+      },
+    ]);
+  }, [items.length, reload]);
+
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 40 }).current;
   const onViewableItemsChanged = useRef<() => void>(() => {}).current;
 
@@ -317,5 +336,6 @@ export function useMessagesInboxPanel({
     onViewableItemsChanged,
     chipLabel,
     markAllRead: doMarkAllRead,
+    clearAll: doClearAll,
   };
 }

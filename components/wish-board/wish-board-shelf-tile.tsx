@@ -7,7 +7,11 @@ import {
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
 import { resolveWishBoardIconOption } from '@/lib/constants/wish-board-icons';
-import type { WishBoardRedeemEligibility } from '@/lib/repositories/wish-board/wish-board-redeem-conditions';
+import {
+  isWishBoardItemRedeemDeferred,
+  WISH_REDEEM_DEFERRED_LABEL,
+  type WishBoardRedeemEligibility,
+} from '@/hooks/wish-board/wish-board-entity-writes';
 import type { WishBoardItemRow } from '@/lib/repositories/wish-board/wish-board.types';
 import React from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -41,8 +45,13 @@ export function WishBoardShelfTile({ variant, item, balance, eligibility, onPres
   const shortfall = pointsShortfall(cost, bal);
   const ratio = progressRatio(cost, bal);
   const locked = !isReady;
-  // 锁因标签：条件确实未达成时沿用设计稿文案；只差积分时避免误报「条件未达成」
-  const lockLabel = !eligibility || !eligibility.conditionsOk ? '条件未达成' : '积分不足';
+  const deferred = isWishBoardItemRedeemDeferred(item.extra_data);
+  // 锁因标签：搁置优先；其余条件未达成 / 积分不足
+  const lockLabel = deferred
+    ? WISH_REDEEM_DEFERRED_LABEL
+    : !eligibility || !eligibility.conditionsOk
+      ? '条件未达成'
+      : '积分不足';
 
   const { isDark, c, shadows } = useWishBoxTheme();
   const styles = useWishStyles(makeStyles);
@@ -143,7 +152,7 @@ export function WishBoardShelfTile({ variant, item, balance, eligibility, onPres
         <Animated.View
           style={[styles.lockBadge, { backgroundColor: tileColors.lockBg, transform: [{ rotate: lockRotate }] }]}
           pointerEvents="none">
-          <Text style={styles.lockEmoji}>🔒</Text>
+          <Text style={styles.lockEmoji}>{deferred ? '⏸' : '🔒'}</Text>
         </Animated.View>
       ) : null}
 
@@ -169,8 +178,8 @@ export function WishBoardShelfTile({ variant, item, balance, eligibility, onPres
           </Text>
         </View>
         {locked ? (
-          <View style={[styles.tag, styles.tagLock]}>
-            <Text style={styles.tagLockText}>{lockLabel}</Text>
+          <View style={[styles.tag, deferred ? styles.tagDeferred : styles.tagLock]}>
+            <Text style={deferred ? styles.tagDeferredText : styles.tagLockText}>{lockLabel}</Text>
           </View>
         ) : null}
       </View>
@@ -305,6 +314,9 @@ function makeStyles(c: WishBoxPalette, _shadows: WishBoxShadowSet) {
   tagLock: {
     backgroundColor: c.graySoft,
   },
+  tagDeferred: {
+    backgroundColor: c.amberSoft,
+  },
   tagText: {
     fontSize: 11,
     fontWeight: '700',
@@ -319,6 +331,11 @@ function makeStyles(c: WishBoxPalette, _shadows: WishBoxShadowSet) {
     fontSize: 11,
     fontWeight: '700',
     color: c.muted,
+  },
+  tagDeferredText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: c.once,
   },
   foot: {
     flexDirection: 'row',

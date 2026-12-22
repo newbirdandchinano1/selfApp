@@ -1,5 +1,5 @@
 /**
- * 编辑项目 · 备注/验收卡（1.G.2a）：长期开关、验收清单或备注+附图。纯展示。
+ * 编辑项目 · 备注/验收卡（1.G.2a）：奖励积分、长期开关、验收清单或备注+附图。纯展示。
  */
 import { FoldRiseIn } from '@/hooks/fold-motion';
 import { AcceptanceChecklistEditor } from '@/components/tasks/AcceptanceChecklistEditor';
@@ -8,6 +8,7 @@ import {
   editProjectFormStyles as styles,
 } from '@/components/tasks/edit-project-form.styles';
 import { NoteImageAttach } from '@/components/tasks/note-image-attach';
+import { RewardPointsStepper } from '@/components/tasks/RewardPointsStepper';
 import { TaskFoldSwitch } from '@/components/tasks/task-fold-switch';
 import type { AcceptanceCriterionItem } from '@/lib/acceptance-criteria';
 import React from 'react';
@@ -18,6 +19,10 @@ export type EditProjectNotesPaneProps = {
   formBusy: boolean;
   foldCardBg: string;
   foldCardBorder: string;
+  rewardN: number;
+  rewardPointsText: string;
+  onChangeRewardPointsText: (value: string) => void;
+  monoFontFamily?: string;
   isLongTermProject: boolean;
   onChangeLongTerm: (next: boolean) => void;
   acceptanceItems: AcceptanceCriterionItem[];
@@ -39,6 +44,10 @@ export function EditProjectNotesPane({
   formBusy,
   foldCardBg,
   foldCardBorder,
+  rewardN,
+  rewardPointsText,
+  onChangeRewardPointsText,
+  monoFontFamily,
   isLongTermProject,
   onChangeLongTerm,
   acceptanceItems,
@@ -65,6 +74,21 @@ export function EditProjectNotesPane({
           { backgroundColor: foldCardBg, borderColor: foldCardBorder },
         ]}>
         <View style={styles.frow}>
+          <Text style={[styles.frowLab, { color: '#8A968C' }]}>奖励积分</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.frowValBold, { color: ink2 }]}>
+              {rewardN > 0 ? `+${rewardN}` : String(rewardN)}
+            </Text>
+            <Text style={{ fontSize: 10, color: faint }}>项目完成时结算</Text>
+          </View>
+          <RewardPointsStepper
+            value={rewardPointsText}
+            onChange={onChangeRewardPointsText}
+            disabled={formBusy}
+            monoFontFamily={monoFontFamily}
+          />
+        </View>
+        <View style={[styles.frow, frowBorder]}>
           <Text style={[styles.frowLab, { color: '#8A968C' }]}>长期</Text>
           <Text style={{ flex: 1, fontSize: 12, color: faint }}>
             开启后写验收标准；无子任务时可指派青蛙

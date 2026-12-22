@@ -170,3 +170,19 @@ export async function aiReviewSuggestTemplateCopy(body: {
 }): Promise<ReviewSuggestTemplateCopyResult> {
   return agentAiRequest(`${AI_PREFIX}/review/suggest-template-copy`, { method: 'POST', body });
 }
+
+export type ReviewModuleKey = 'health' | 'tasks' | 'finance' | 'life_road';
+
+export type ReviewModuleObservationResult = {
+  observation: string;
+  tips?: string[];
+};
+
+export async function aiReviewModuleObservation(body: {
+  module_key: ReviewModuleKey;
+  scope?: 'daily' | 'weekly' | 'monthly';
+  period_label?: string;
+  facts_text: string;
+}): Promise<ReviewModuleObservationResult> {
+  return agentAiRequest(`${AI_PREFIX}/review/module-observation`, { method: 'POST', body });
+}

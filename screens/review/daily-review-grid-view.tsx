@@ -42,6 +42,8 @@ export function DailyReviewGridView({
   highlightDimensionId,
   skipped,
   canEdit,
+  lockedReason,
+  openClockLabel,
   weekFilled,
   weekTotal,
   streak,
@@ -123,6 +125,12 @@ export function DailyReviewGridView({
             body="先把这一周合上，再翻开新的一页。"
             actionLabel="去填写"
             onPress={goWeekly}
+          />
+        ) : lockedReason === 'before_open' ? (
+          <FoldBoundaryBanner
+            variant="locked"
+            title={`今日 ${openClockLabel} 后开放编写`}
+            body="开放前仅可浏览；开放后新建的任务、项目、习惯不计入当天复盘统计。"
           />
         ) : !canEdit ? (
           <FoldBoundaryBanner

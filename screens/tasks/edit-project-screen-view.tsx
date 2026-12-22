@@ -202,6 +202,10 @@ export function EditProjectScreenView(m: EditProjectScreenViewProps) {
                 formBusy={formBusy}
                 foldCardBg={foldCardBg}
                 foldCardBorder={foldCardBorder}
+                rewardN={rewardN}
+                rewardPointsText={rewardPointsText}
+                onChangeRewardPointsText={setRewardPointsText}
+                monoFontFamily={fonts.mono}
                 isLongTermProject={isLongTermProject}
                 onChangeLongTerm={(next) => {
                   if (next) {
@@ -308,10 +312,6 @@ export function EditProjectScreenView(m: EditProjectScreenViewProps) {
                 progressCounters={progressCounters}
                 onChangeProgressCounters={setProgressCounters}
                 logicalTodayYmd={logicalTodayYmd}
-                rewardN={rewardN}
-                rewardPointsText={rewardPointsText}
-                onChangeRewardPointsText={setRewardPointsText}
-                monoFontFamily={fonts.mono}
                 ink={tf.ink}
                 ink2={tf.ink2}
                 faint={tf.faint}

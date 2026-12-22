@@ -3,6 +3,7 @@
  * 加载/洞察/导航 → 本 Hook；纯文案派生 → review-hub-derived。
  * 日刊一级页直接嵌入日复盘网格（与周/月一致），不再经「今日日刊」卡片跳转。
  */
+import { resolveReviewCycleForYmd } from '@/hooks/review/review-cycle';
 import { loadReviewPeriodSnapshot, type DailyEntry } from '@/hooks/review/review-utils';
 import type { ReviewGridReloadFn } from '@/hooks/review/review-grid-shared';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
@@ -101,6 +102,11 @@ export type ReviewHubScreenModel = {
   registerWeeklyReload: (fn: ReviewGridReloadFn) => void;
   registerMonthlyReload: (fn: ReviewGridReloadFn) => void;
   setMonthLabel: (label: string) => void;
+  onWeekMetaChange: (meta: {
+    weekStartYmd: string;
+    weekRangeLabel: string;
+    canEdit: boolean;
+  }) => void;
   switchToWeekly: () => void;
   switchToMonthly: () => void;
 };
@@ -175,6 +181,8 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
   const monthlyReloadRef = useRef<ReviewGridReloadFn | null>(null);
   /** Hub 已完成至少一次 snapshot；子网格晚注册时立刻 silent 补灌 */
   const snapshotReadyRef = useRef(false);
+  /** 日条当前已灌的周期起点；翻周后按 dailyYmd 补灌，避免芯片状态错位 */
+  const dailyCycleStartRef = useRef('');
 
   useEffect(() => {
     resetTabBarAutoHide();
@@ -194,11 +202,15 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     ]);
   }, []);
 
+  const dailyYmdRef = useRef(dailyYmd);
+  dailyYmdRef.current = dailyYmd;
+
   const reloadSnapshot = useCallback(
     async (forceRefresh = false) => {
       markTabHomeUiLoadStart(REVIEW_HUB_PAGE_API_KEY, { forceRefresh });
       try {
         await wrapLoad(async () => {
+          // home 窗口始终跟「今天」；日条所在周期由下方 effect 按 dailyYmd 补灌
           const snapshot = await loadReviewPeriodSnapshot(todayYmd, {
             network: 'home',
             forceRefresh,
@@ -209,6 +221,23 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
           setPeriodStartYmd(snapshot.periodStartYmd);
           setDailyEntries(snapshot.dailyEntries);
           setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
+          dailyCycleStartRef.current = resolveReviewCycleForYmd(
+            todayYmd,
+            snapshot.configuredDow,
+          ).startYmd;
+          // 若日条停在别的周期，立刻补灌（仍用 snapshot.configuredDow，避免闭包陈旧）
+          const focusYmd = dailyYmdRef.current;
+          const focusCycle = resolveReviewCycleForYmd(focusYmd, snapshot.configuredDow).startYmd;
+          if (focusCycle !== dailyCycleStartRef.current) {
+            const focused = await loadReviewPeriodSnapshot(todayYmd, {
+              network: 'none',
+              cycleAnchorYmd: focusYmd,
+            });
+            dailyCycleStartRef.current = focusCycle;
+            setDailyEntries(focused.dailyEntries);
+            setReviewCycleEndYmd(focused.reviewCycleEndYmd);
+            setConfiguredDow(focused.configuredDow);
+          }
         }, forceRefresh);
         snapshotReadyRef.current = true;
       } finally {
@@ -217,6 +246,28 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     },
     [todayYmd, wrapLoad],
   );
+
+  /** 日条左右翻周期：仅本地补灌该周 entries，不重打 home */
+  useEffect(() => {
+    if (!snapshotReadyRef.current) return;
+    const cycleStart = resolveReviewCycleForYmd(dailyYmd, configuredDow).startYmd;
+    if (cycleStart === dailyCycleStartRef.current) return;
+    let cancelled = false;
+    void (async () => {
+      const snapshot = await loadReviewPeriodSnapshot(todayYmd, {
+        network: 'none',
+        cycleAnchorYmd: dailyYmd,
+      });
+      if (cancelled) return;
+      dailyCycleStartRef.current = cycleStart;
+      setDailyEntries(snapshot.dailyEntries);
+      setReviewCycleEndYmd(snapshot.reviewCycleEndYmd);
+      setConfiguredDow(snapshot.configuredDow);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [configuredDow, dailyYmd, todayYmd]);
 
   const reload = useCallback(
     async (forceRefresh = false) => {
@@ -278,6 +329,15 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
   const onDailyYmdChange = useCallback((ymd: string) => {
     setDailyYmd(ymd);
   }, []);
+
+  /** 周网格翻周后回写顶栏周期文案；canEditWeekly 仍表示「今天是复盘日」 */
+  const onWeekMetaChange = useCallback(
+    (meta: { weekStartYmd: string; weekRangeLabel: string; canEdit: boolean }) => {
+      setPeriodStartYmd(meta.weekStartYmd);
+      setWeekRangeLabel(meta.weekRangeLabel);
+    },
+    [],
+  );
 
   const headerSubtitle = buildReviewHubHeaderSubtitle({
     scope,
@@ -424,6 +484,7 @@ export function useReviewHubScreen(): ReviewHubScreenModel {
     registerWeeklyReload,
     registerMonthlyReload,
     setMonthLabel,
+    onWeekMetaChange,
     switchToWeekly: () => onChangeScope('weekly'),
     switchToMonthly: () => onChangeScope('monthly'),
   };

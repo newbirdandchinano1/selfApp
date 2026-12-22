@@ -29,9 +29,15 @@ import {
   isTodayConfiguredWeeklyReviewDay,
   WEEKLY_REVIEW_WEEKDAY_LABELS,
 } from '@/hooks/bridges/weekly-review-settings';
+import {
+  getDefaultDailyReviewOpenClock,
+  hasDailyReviewOpenedOnYmd,
+  type DailyReviewOpenClock,
+} from '@/lib/review/daily-review-reminder-settings';
 
 export { WEEKLY_REVIEW_WEEKDAY_LABELS };
 export type { DailyEntry };
+export type { DailyReviewOpenClock };
 export { rollupMonthlyFieldsFromWeeklyJournals, rollupWeeklyFieldsFromDailyEntries };
 
 const HEADER_WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六'] as const;
@@ -99,9 +105,30 @@ export function resolveReviewPeriodRolling(today: Date, configuredDow: number | 
     : getRollingSevenDayRange(today);
 }
 
-/** 每日复盘：过去与自然日「今天」可填；未来日期不可填。 */
-export function isDailyReviewEditableYmd(ymd: string, todayYmd: string): boolean {
-  return ymd <= todayYmd;
+export {
+  dayOffsetInCycle,
+  daysInReviewCycle,
+  resolveReviewCycleForYmd,
+  shiftReviewCycleStartYmd,
+  ymdInCycle,
+  type ReviewCycleRange,
+} from '@/hooks/review/review-cycle';
+
+/**
+ * 每日复盘可写判定：
+ * - 未来日：不可写
+ * - 过去日：可写
+ * - 今天：须已过「日复盘开放时刻」（与每日提醒时间同源；默认 21:00）
+ */
+export function isDailyReviewEditableYmd(
+  ymd: string,
+  todayYmd: string,
+  opts?: { now?: Date; openClock?: DailyReviewOpenClock },
+): boolean {
+  if (ymd > todayYmd) return false;
+  if (ymd < todayYmd) return true;
+  const clock = opts?.openClock ?? getDefaultDailyReviewOpenClock();
+  return hasDailyReviewOpenedOnYmd(ymd, clock, opts?.now ?? new Date());
 }
 
 export function isFutureYmd(ymd: string, todayYmd: string): boolean {
@@ -145,20 +172,29 @@ export type ReviewPeriodSnapshot = {
 
 export async function loadReviewPeriodSnapshot(
   todayYmd: string,
-  opts?: { network?: 'home' | 'none'; forceRefresh?: boolean },
+  opts?: {
+    network?: 'home' | 'none';
+    forceRefresh?: boolean;
+    /** 日条 / 周刊翻周期时锚定；默认逻辑今天 */
+    cycleAnchorYmd?: string;
+  },
 ): Promise<ReviewPeriodSnapshot> {
   const dow = await getWeeklyReviewConfiguredWeekday();
-  const today = new Date();
-  const rolling =
-    dow !== null ? getRollingSevenDayRangeEndingOnNextReviewDay(today, dow) : getRollingSevenDayRange(today);
+  const today = parseYmd(todayYmd) ?? new Date();
+  const cycleAnchor = opts?.cycleAnchorYmd?.trim()
+    ? (parseYmd(opts.cycleAnchorYmd) ?? today)
+    : today;
+  /** home 灌库窗口仍跟「今天」周期，避免翻历史周时漏拉当前窗 */
+  const homeRolling = resolveReviewPeriodRolling(today, dow);
+  const rolling = resolveReviewPeriodRolling(cycleAnchor, dow);
   const monthStart = monthStartYmdFromYmd(todayYmd);
 
   // Hub 冷启动 / 下拉：network:'home'；网格一律 'none'，禁止再打 home
   const homeParams = {
     logicalToday: todayYmd,
-    dailyStart: rolling.startYmd,
-    dailyEnd: rolling.endYmd,
-    weekStart: rolling.startYmd,
+    dailyStart: homeRolling.startYmd,
+    dailyEnd: homeRolling.endYmd,
+    weekStart: homeRolling.startYmd,
     monthStart,
   };
   if (
@@ -210,7 +246,7 @@ export async function loadReviewPeriodSnapshot(
     reviewCycleEndYmd: dow !== null ? rolling.endYmd : '',
     canEditWeekly,
     weekRangeLabel: formatRangeLabel(rolling.start, rolling.end),
-    periodStartYmd: canEditWeekly ? rolling.startYmd : '',
+    periodStartYmd: rolling.startYmd,
   };
 }
 
@@ -229,11 +265,12 @@ export function countEditableDailyEntries(
   reviewCycleEndYmd: string,
   configuredDow: number | null,
   todayYmd: string,
+  opts?: { now?: Date; openClock?: DailyReviewOpenClock },
 ): number {
   return entries.filter(
     e =>
       !isDailyReviewSkippedOnWeeklyReviewDay(e.ymd, reviewCycleEndYmd, configuredDow) &&
-      isDailyReviewEditableYmd(e.ymd, todayYmd),
+      isDailyReviewEditableYmd(e.ymd, todayYmd, opts),
   ).length;
 }
 

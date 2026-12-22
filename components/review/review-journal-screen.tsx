@@ -33,6 +33,11 @@ type WeeklyProps = CommonProps & {
   scope: 'weekly';
   onRegisterReload?: (reload: ReviewGridReloadFn) => void;
   onSwitchToMonthly?: () => void;
+  onWeekMetaChange?: (meta: {
+    weekStartYmd: string;
+    weekRangeLabel: string;
+    canEdit: boolean;
+  }) => void;
 };
 
 type MonthlyProps = CommonProps & {
@@ -70,6 +75,7 @@ export function ReviewJournalScreen(props: ReviewJournalScreenProps) {
         refreshControl={props.refreshControl}
         onRegisterReload={props.onRegisterReload}
         onSwitchToMonthly={props.onSwitchToMonthly}
+        onWeekMetaChange={props.onWeekMetaChange}
         embedded={embedded}
         skipMountReload={skipMountReload}
         active={active}
