@@ -1,12 +1,13 @@
 /**
  * 复盘财务 · 周/月收支图（对齐设计稿「每日收支走势 / 每周收支与净额」）。
  * 收入、支出用分组柱；净额用折线，三者不混成单一柱图。
+ * 支持点击某天/某周查看详情。
  */
 import { useFoldTheme } from '@/components/review/fold-ui';
 import { parseYmd } from '@/lib/date';
 import type { ReviewFactsScope, ReviewFinanceDayPoint } from '@/lib/review/review-day-facts';
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
 const INCOME_COLOR = '#5F8A6E';
@@ -87,6 +88,36 @@ function formatTick(v: number): string {
   return String(Math.round(v));
 }
 
+function formatMoney(v: number): string {
+  const rounded = Math.round(v);
+  const sign = rounded < 0 ? '-' : '';
+  return `${sign}¥${Math.abs(rounded).toLocaleString('zh-CN')}`;
+}
+
+function formatBarTitle(bar: FinanceFlowBar, scope: 'weekly' | 'monthly'): string {
+  if (scope === 'monthly') return bar.label;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(bar.key)) {
+    const d = parseYmd(bar.key);
+    if (d) return `周${WEEKDAY_CN[d.getDay()] ?? ''} · ${d.getMonth() + 1}/${d.getDate()}`;
+  }
+  return bar.label ? `周${bar.label}` : bar.key;
+}
+
+/** 分组柱图：按柱中心映射最近点索引 */
+function barIndexFromLocationX(
+  locationX: number,
+  layoutWidth: number,
+  n: number,
+): number {
+  if (n <= 1 || layoutWidth <= 0) return 0;
+  const scale = CHART_W / layoutWidth;
+  const xInView = locationX * scale;
+  const iw = CHART_W - PAD.L - PAD.R;
+  const clamped = Math.max(PAD.L, Math.min(CHART_W - PAD.R, xInView));
+  const t = (clamped - PAD.L) / iw;
+  return Math.max(0, Math.min(n - 1, Math.floor(t * n)));
+}
+
 export function buildFinanceFlowChartInsight(
   bars: FinanceFlowBar[],
   scope: 'weekly' | 'monthly',
@@ -133,9 +164,11 @@ function periodHeadRight(bars: FinanceFlowBar[], scope: 'weekly' | 'monthly'): s
 function FinanceBarsLineChart({
   bars,
   chartHeight,
+  selectedIndex,
 }: {
   bars: FinanceFlowBar[];
   chartHeight: number;
+  selectedIndex: number | null;
 }) {
   const iw = CHART_W - PAD.L - PAD.R;
   const ih = chartHeight - PAD.T - PAD.B;
@@ -174,17 +207,30 @@ function FinanceBarsLineChart({
           </React.Fragment>
         );
       })}
+      {selectedIndex != null ? (
+        <Line
+          x1={xAt(selectedIndex)}
+          y1={PAD.T}
+          x2={xAt(selectedIndex)}
+          y2={PAD.T + ih}
+          stroke="#A0A69B"
+          strokeWidth={1}
+          strokeDasharray="3 3"
+          strokeOpacity={0.55}
+        />
+      ) : null}
       {bars.map((b, i) => {
         const cx = xAt(i);
         const incomeH = PAD.T + ih - yAt(b.income);
         const expenseH = PAD.T + ih - yAt(b.expense);
+        const selected = selectedIndex === i;
         return (
           <React.Fragment key={b.key}>
             <SvgText
               x={cx}
               y={chartHeight - 6}
               textAnchor="middle"
-              fill="#9AA196"
+              fill={selected ? '#5F8A6E' : '#9AA196'}
               fontSize={8}>
               {b.label}
             </SvgText>
@@ -195,7 +241,7 @@ function FinanceBarsLineChart({
               height={Math.max(0, incomeH)}
               rx={3}
               fill={INCOME_COLOR}
-              opacity={0.9}
+              opacity={selected ? 1 : 0.9}
             />
             <Rect
               x={cx + 1}
@@ -204,7 +250,7 @@ function FinanceBarsLineChart({
               height={Math.max(0, expenseH)}
               rx={3}
               fill={EXPENSE_COLOR}
-              opacity={0.9}
+              opacity={selected ? 1 : 0.9}
             />
           </React.Fragment>
         );
@@ -217,18 +263,82 @@ function FinanceBarsLineChart({
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {bars.map((b, i) => (
-        <Circle
-          key={`net-${b.key}`}
-          cx={xAt(i)}
-          cy={yAt(b.net)}
-          r={2.8}
-          fill={NET_COLOR}
-          stroke="#FFFEF9"
-          strokeWidth={1.2}
-        />
-      ))}
+      {bars.map((b, i) => {
+        const selected = selectedIndex === i;
+        return (
+          <Circle
+            key={`net-${b.key}`}
+            cx={xAt(i)}
+            cy={yAt(b.net)}
+            r={selected ? 3.8 : 2.8}
+            fill={NET_COLOR}
+            stroke="#FFFEF9"
+            strokeWidth={selected ? 1.6 : 1.2}
+          />
+        );
+      })}
     </Svg>
+  );
+}
+
+function DayDetailPanel({
+  bar,
+  scope,
+  onClear,
+}: {
+  bar: FinanceFlowBar;
+  scope: 'weekly' | 'monthly';
+  onClear: () => void;
+}) {
+  const { fold } = useFoldTheme();
+  const title = formatBarTitle(bar, scope);
+  const hasFlow = bar.income > 0 || bar.expense > 0 || Math.abs(bar.net) > 0.005;
+  const unitLabel = scope === 'weekly' ? '当天' : '当周';
+
+  return (
+    <View style={[styles.dayDetail, { backgroundColor: fold.paper2 }]}>
+      <View style={styles.dayDetailHead}>
+        <Text style={[styles.dayDetailTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
+          {title}
+        </Text>
+        <Pressable
+          onPress={onClear}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="关闭详情">
+          <Text style={[styles.dayDetailClose, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+            收起
+          </Text>
+        </Pressable>
+      </View>
+      {!hasFlow ? (
+        <Text style={[styles.dayDetailEmpty, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
+          {unitLabel}暂无流水记录
+        </Text>
+      ) : (
+        <View style={styles.dayDetailRows}>
+          {(
+            [
+              { label: '收入', color: INCOME_COLOR, value: bar.income },
+              { label: '支出', color: EXPENSE_COLOR, value: bar.expense },
+              { label: '净额', color: NET_COLOR, value: bar.net },
+            ] as const
+          ).map(row => (
+            <View key={row.label} style={styles.dayDetailRow}>
+              <View style={[styles.dayDetailDot, { backgroundColor: row.color }]} />
+              <Text style={[styles.dayDetailLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+                {row.label}
+              </Text>
+              <Text
+                style={[styles.dayDetailValue, { color: fold.ink }]}
+                maxFontSizeMultiplier={1.2}>
+                {formatMoney(row.value)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -249,6 +359,8 @@ export function ReviewFinanceFlowChartPanel({
   headRightOverride?: string;
 }) {
   const { fold } = useFoldTheme();
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const chartWidthRef = useRef(0);
 
   const bars = useMemo(() => {
     if (series.length === 0) {
@@ -276,12 +388,20 @@ export function ReviewFinanceFlowChartPanel({
 
   const insight = useMemo(() => buildFinanceFlowChartInsight(bars, scope), [bars, scope]);
   const hasData = series.some(p => p.hasFlow || p.income > 0 || p.expense > 0);
+  const selectedBar =
+    selectedIndex != null && selectedIndex >= 0 && selectedIndex < bars.length
+      ? bars[selectedIndex]!
+      : null;
+
+  useEffect(() => {
+    setSelectedIndex(null);
+  }, [series, scope]);
 
   const title = scope === 'weekly' ? '每日收支走势' : '每周收支与净额';
   const hint =
     scope === 'weekly'
-      ? '收入与支出采用并列柱形，净额采用折线；三者语义不同，不混成单一柱图。'
-      : '收入、支出用分组柱；净额用折线观察每周现金流变化。';
+      ? '收入与支出用并列柱，净额用折线；点击某天可查看当日详情。'
+      : '收入、支出用分组柱，净额用折线；点击某周可查看当周详情。';
 
   const headRight =
     headRightOverride ??
@@ -316,9 +436,31 @@ export function ReviewFinanceFlowChartPanel({
           <Text style={[styles.noDataText, { color: fold.muted }]}>暂无按日流水数据</Text>
         </View>
       ) : (
-        <View style={styles.chartWrap}>
-          <FinanceBarsLineChart bars={bars} chartHeight={chartHeight} />
-        </View>
+        <Pressable
+          style={styles.chartWrap}
+          onLayout={e => {
+            chartWidthRef.current = e.nativeEvent.layout.width;
+          }}
+          onPress={e => {
+            const idx = barIndexFromLocationX(
+              e.nativeEvent.locationX,
+              chartWidthRef.current,
+              bars.length,
+            );
+            setSelectedIndex(prev => (prev === idx ? null : idx));
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={
+            scope === 'weekly'
+              ? '收支图表，点击某天查看当日详情'
+              : '收支图表，点击某周查看当周详情'
+          }>
+          <FinanceBarsLineChart
+            bars={bars}
+            chartHeight={chartHeight}
+            selectedIndex={selectedIndex}
+          />
+        </Pressable>
       )}
 
       <View style={styles.legend}>
@@ -342,7 +484,13 @@ export function ReviewFinanceFlowChartPanel({
         </View>
       </View>
 
-      {showInsight ? (
+      {selectedBar ? (
+        <DayDetailPanel
+          bar={selectedBar}
+          scope={scope}
+          onClear={() => setSelectedIndex(null)}
+        />
+      ) : showInsight ? (
         <View style={[styles.insight, { backgroundColor: '#F0F3EB' }]}>
           <Text style={[styles.insightText, { color: '#607766' }]} maxFontSizeMultiplier={1.25}>
             {insight}
@@ -398,4 +546,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   noDataText: { fontSize: 10 },
+  dayDetail: {
+    marginTop: 11,
+    paddingVertical: 10,
+    paddingHorizontal: 11,
+    borderRadius: 10,
+    gap: 8,
+  },
+  dayDetailHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dayDetailTitle: { fontSize: 11, fontWeight: '700' },
+  dayDetailClose: { fontSize: 10, fontWeight: '600' },
+  dayDetailEmpty: { fontSize: 10, lineHeight: 15 },
+  dayDetailRows: { gap: 7 },
+  dayDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dayDetailDot: { width: 6, height: 6, borderRadius: 3 },
+  dayDetailLabel: { width: 40, fontSize: 10 },
+  dayDetailValue: {
+    flex: 1,
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+  },
 });

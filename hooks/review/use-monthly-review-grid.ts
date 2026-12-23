@@ -192,8 +192,8 @@ export function useMonthlyReviewGrid({
         const colIds = collectColumnIds(tpl);
         const journal = parseDailyReviewJournal(row?.body ?? null, colIds);
         const migrated = migrateMonthlyLegacyFields(journal.fields, row?.body);
-        // 刊文先出屏：文本 rollup，facts 后台补
-        setFields(await rollupMonthlyFieldsFromWeeklyJournals(migrated, monthStartYmd, { facts: null }));
+        // 空栏默认空白；汇总仅经「从周复盘补入」等显式操作写入
+        setFields(migrated);
         setMeta(journal.meta);
         lastPersistedBodyRef.current = serializeReviewBody(migrated, journal.meta);
 
@@ -214,20 +214,15 @@ export function useMonthlyReviewGrid({
         hydratedRef.current = true;
         readyOnceRef.current = true;
 
-        // period-facts 后台补，不挡住 Hub notifyAll
+        // period-facts 后台补（只供摘要卡，不灌入刊文字段）
         void fetchReviewPeriodFacts({
           start: monthStartYmd,
           end: monthEnd,
           scope: 'monthly',
         })
-          .then(async periodFacts => {
+          .then(periodFacts => {
             if (gen !== loadGenRef.current) return;
             setFacts(periodFacts);
-            setFields(
-              await rollupMonthlyFieldsFromWeeklyJournals(migrated, monthStartYmd, {
-                facts: periodFacts,
-              }),
-            );
           })
           .catch(() => {
             if (gen !== loadGenRef.current) return;

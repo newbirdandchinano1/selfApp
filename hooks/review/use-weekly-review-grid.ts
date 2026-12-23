@@ -6,7 +6,6 @@ import {
   isoWeekNumber,
   loadReviewPeriodSnapshot,
   resolveReviewPeriodRolling,
-  rollupWeeklyFieldsFromDailyEntries,
   WEEKLY_REVIEW_WEEKDAY_LABELS,
   type DailyEntry,
 } from '@/hooks/review/review-utils';
@@ -225,12 +224,6 @@ export function useWeeklyReviewGrid({
         });
 
         const wColIds = collectColumnIds(weeklyTpl);
-        const skipYmds = new Set<string>();
-        for (const e of snapshot.dailyEntries) {
-          if (isDailySkipped(e.ymd, snapshot.reviewCycleEndYmd || rolling.endYmd, snapshot.configuredDow)) {
-            skipYmds.add(e.ymd);
-          }
-        }
         let row = await getWeeklyReviewJournalByWeek(startYmd);
         if (!row && !skipNetwork && shouldFetchReviewFromApi()) {
           await fetchReviewWeekly({ weekStart: startYmd }).catch(() => null);
@@ -239,16 +232,8 @@ export function useWeeklyReviewGrid({
         if (gen !== loadGenRef.current) return;
 
         const base = row ? parseWeeklyReviewFields(row, wColIds) : emptyFieldValues(wColIds);
-        // 刊文先出屏：文本 rollup，不挡骨架；facts 后台补
-        setFields(
-          await rollupWeeklyFieldsFromDailyEntries(
-            base,
-            snapshot.dailyEntries,
-            snapshot.reviewCycleEndYmd || rolling.endYmd,
-            snapshot.configuredDow,
-            { facts: null },
-          ),
-        );
+        // 空栏默认空白；周期事实仅经详情「写入本周数据」等显式操作写入
+        setFields(base);
         setAiCoaching(row?.ai_coaching ?? null);
         setSummarizedAt(new Date());
         journalMetaRef.current = {
@@ -263,29 +248,20 @@ export function useWeeklyReviewGrid({
         hydratedRef.current = true;
         readyOnceRef.current = true;
 
-        // metrics / period-facts 后台补，不挡住 Hub notifyAll
+        // metrics / period-facts 后台补（只供摘要卡，不灌入刊文字段）
         void (async () => {
           const [weekMetrics, periodFacts] = await Promise.all([
             fetchWeeklyReviewMetrics(rolling.end, 'rolling-7').catch(() => null),
+            // 复盘日只是不写日刊，健康/任务/财务/道路仍有数据，图表须含满 7 天
             fetchReviewPeriodFacts({
               start: startYmd,
               end: rolling.endYmd,
               scope: 'weekly',
-              skipYmds,
             }).catch(() => null),
           ]);
           if (gen !== loadGenRef.current) return;
           setMetrics(weekMetrics);
           setFacts(periodFacts);
-          setFields(
-            await rollupWeeklyFieldsFromDailyEntries(
-              base,
-              snapshot.dailyEntries,
-              snapshot.reviewCycleEndYmd || rolling.endYmd,
-              snapshot.configuredDow,
-              { facts: periodFacts },
-            ),
-          );
         })();
       };
 

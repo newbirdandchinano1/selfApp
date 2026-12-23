@@ -302,6 +302,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                   scope={scope}
                   facts={periodFacts}
                   handwritten={handwrittenRoad}
+                  periodYmd={periodYmd}
                   onCopySummary={
                     summaryClipboardText
                       ? () => {

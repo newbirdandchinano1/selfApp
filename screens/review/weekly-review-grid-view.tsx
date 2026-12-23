@@ -302,7 +302,7 @@ export function WeeklyReviewGridView({
                 <View style={styles.summaryRow}>
                   <MaterialIcons name="auto-awesome" size={11} color={fold.sage} />
                   <Text maxFontSizeMultiplier={1.3} style={[styles.summaryText, { color: fold.muted }]}>
-                    空栏已自动汇总近 7 天日复盘，已填内容不会被覆盖
+                    输入框默认空白；上方数据卡展示本周事实，感想请手写或用「写入本周数据」
                   </Text>
                 </View>
               </FoldRiseIn>
@@ -440,8 +440,8 @@ export function WeeklyReviewGridView({
                   {saving
                     ? '保存中…'
                     : summarizedAt
-                      ? `已自动汇总 · ${clockLabel(summarizedAt)}`
-                      : '自动汇总已开启'}
+                      ? `已自动保存 · ${clockLabel(summarizedAt)}`
+                      : '自动保存已开启'}
                 </Text>
               </View>
 

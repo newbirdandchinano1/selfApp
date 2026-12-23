@@ -67,7 +67,7 @@ export type ReviewDayFinanceTxn = {
   ymd?: string;
 };
 
-/** 周/月营养完成度折线：按日封顶百分比（0–100） */
+/** 周/月营养完成度折线：按日封顶百分比（0–100）+ 当日绝对量（点选详情） */
 export type ReviewHealthDayPoint = {
   ymd: string;
   hydrationPct: number;
@@ -76,6 +76,15 @@ export type ReviewHealthDayPoint = {
   caloriesPct: number;
   weightKg: number | null;
   hasIntake: boolean;
+  /** 当日摄入绝对量；旧载荷可能缺省 */
+  hydration?: number;
+  protein?: number;
+  carbohydrate?: number;
+  calories?: number;
+  targetHydration?: number;
+  targetProtein?: number;
+  targetCarbohydrate?: number;
+  targetCalories?: number;
 };
 
 /** 周/月任务执行密度柱：按日完成 / 安排 */
@@ -435,6 +444,14 @@ function healthDayPointFromPart(part: ReviewDayFacts, ymd: string): ReviewHealth
     caloriesPct: metricPctCapped(h.calories, h.targetCalories),
     weightKg: h.weightKg,
     hasIntake,
+    hydration: h.hydration,
+    protein: h.protein,
+    carbohydrate: h.carbohydrate,
+    calories: h.calories,
+    targetHydration: h.targetHydration,
+    targetProtein: h.targetProtein,
+    targetCarbohydrate: h.targetCarbohydrate,
+    targetCalories: h.targetCalories,
   };
 }
 

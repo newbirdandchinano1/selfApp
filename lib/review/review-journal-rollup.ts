@@ -89,7 +89,10 @@ function factsPatchFromPeriod(
   return builtinReviewFactsFieldPatch(scope, facts);
 }
 
-/** 从近六天（跳过周复盘日）汇总到周复盘空栏；健康/任务/财务用统一排版 */
+/**
+ * 从本周期日刊汇总到周复盘空栏。
+ * 文本只合并「非周复盘日」的日刊；健康/任务/财务事实仍按满 7 天区间（复盘日也有数据）。
+ */
 export async function rollupWeeklyFieldsFromDailyEntries(
   fields: ReviewFieldValues,
   dailyEntries: DailyEntry[],
@@ -110,20 +113,14 @@ export async function rollupWeeklyFieldsFromDailyEntries(
   let factsPatch: ReviewFieldValues = {};
   if (opts && 'facts' in opts) {
     factsPatch = factsPatchFromPeriod('weekly', opts.facts);
-  } else if (activeEntries.length > 0) {
-    const startYmd = activeEntries[0]!.ymd;
-    const endYmd = activeEntries[activeEntries.length - 1]!.ymd;
-    const skip = new Set(
-      dailyEntries
-        .filter(e => isDailyReviewSkippedOnWeeklyReviewDay(e.ymd, reviewCycleEndYmd, configuredDow))
-        .map(e => e.ymd),
-    );
+  } else if (dailyEntries.length > 0) {
+    const startYmd = dailyEntries[0]!.ymd;
+    const endYmd = dailyEntries[dailyEntries.length - 1]!.ymd;
     try {
       const facts = await fetchReviewPeriodFacts({
         start: startYmd,
         end: endYmd,
         scope: 'weekly',
-        skipYmds: skip,
       });
       factsPatch = factsPatchFromPeriod('weekly', facts);
     } catch (e) {

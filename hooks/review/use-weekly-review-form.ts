@@ -7,7 +7,6 @@ import {
   countFilledDailyEntries,
   dailyEntryHasContent,
   loadReviewPeriodSnapshot,
-  rollupWeeklyFieldsFromDailyEntries,
   WEEKLY_REVIEW_WEEKDAY_LABELS,
   type DailyEntry,
 } from '@/hooks/review/review-utils';
@@ -220,14 +219,7 @@ export function useWeeklyReviewForm({
             const base = previewRow
               ? parseWeeklyReviewFields(previewRow, wColIds)
               : emptyFieldValues(wColIds);
-            setWeeklyFields(
-              await rollupWeeklyFieldsFromDailyEntries(
-                base,
-                snapshot.dailyEntries,
-                snapshot.reviewCycleEndYmd,
-                snapshot.configuredDow,
-              ),
-            );
+            setWeeklyFields(base);
             setExecutionScore(0);
             setAiCoaching(null);
             setAdjustTasks(false);
@@ -243,14 +235,7 @@ export function useWeeklyReviewForm({
           ]);
           setMetrics(m);
           const base = row ? parseWeeklyReviewFields(row, wColIds) : emptyFieldValues(wColIds);
-          setWeeklyFields(
-            await rollupWeeklyFieldsFromDailyEntries(
-              base,
-              snapshot.dailyEntries,
-              snapshot.reviewCycleEndYmd,
-              snapshot.configuredDow,
-            ),
-          );
+          setWeeklyFields(base);
           if (row) {
             setExecutionScore(row.execution_score > 0 ? row.execution_score : 0);
             setAiCoaching(row.ai_coaching);

@@ -466,6 +466,96 @@ export function FoldDimensionGrid({
               : showMyReviewPeriod
                 ? 'PERSONAL REFLECTION · 总结与反思'
                 : null;
+        const openDim = () => onOpenDimension(dim.id);
+        const a11yLabel = `${dim.title}，${preview.tag}，${
+          preview.kind === 'fact' ? '点击查看汇总' : canEdit ? '点击编辑' : '点击查看'
+        }`;
+        const dimHead = (
+          <View style={styles.dimHead}>
+            <View style={styles.dimName}>
+              <View
+                style={[
+                  styles.dimIcon,
+                  showFactPeriod ? styles.dimIconHealth : null,
+                  { backgroundColor: meta.iconBg },
+                ]}>
+                <MaterialIcons
+                  name={meta.icon}
+                  size={showFactPeriod ? 14 : 12}
+                  color={meta.iconColor}
+                />
+              </View>
+              <View style={showFactPeriod ? styles.dimTitleBlock : undefined}>
+                <Text
+                  style={[
+                    styles.dimTitle,
+                    showFactPeriod ? styles.dimTitleHealth : null,
+                    { color: fold.ink2 },
+                  ]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.25}>
+                  {dim.title}
+                </Text>
+                {subtitle ? (
+                  <Text
+                    style={[styles.dimSubtitle, { color: fold.muted }]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.2}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+            <View style={styles.dimTagRow}>
+              <FoldTag tone={tagTone}>{preview.tag}</FoldTag>
+              {showFinancePeriod ? (
+                <MaterialIcons name="chevron-right" size={16} color={fold.faint} />
+              ) : null}
+            </View>
+          </View>
+        );
+        const dimBody = showHealthPeriod ? (
+          <ReviewHealthPeriodHomeCard health={health} scope={scope} onOpenDetail={openDim} />
+        ) : showTasksPeriod ? (
+          <ReviewTasksPeriodHomeCard facts={facts} scope={scope} />
+        ) : showFinancePeriod ? (
+          <ReviewFinancePeriodHomeCard facts={facts} scope={scope} />
+        ) : showLifeRoadPeriod ? (
+          <ReviewLifeRoadPeriodHomeCard facts={facts} scope={scope} />
+        ) : showMyReviewPeriod ? (
+          <ReviewMyReviewOverview
+            preview={preview.primary}
+            hasContent={preview.hasContent}
+            scope={scope}
+            showFoot
+          />
+        ) : (
+          <>
+            <Text
+              style={[
+                styles.dimPreview,
+                { color: preview.hasContent ? fold.ink2 : fold.muted, fontWeight: '600' },
+              ]}
+              numberOfLines={preview.secondary ? 1 : 2}
+              maxFontSizeMultiplier={1.3}>
+              {preview.primary}
+            </Text>
+            {preview.secondary ? (
+              <Text
+                style={[styles.dimPreview, { color: fold.muted }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.25}>
+                {preview.secondary}
+              </Text>
+            ) : null}
+          </>
+        );
+        const cardStyle = [
+          styles.dimCard,
+          showFactPeriod ? styles.dimCardHealth : null,
+          { backgroundColor: fold.card, borderColor: fold.line },
+        ];
+
         return (
           <FoldRiseIn
             key={dim.id}
@@ -474,99 +564,33 @@ export function FoldDimensionGrid({
             delayMs={staggerDelayMs}
             staggerMs={55}
             duration={420}>
-            <Pressable
-              onPress={() => onOpenDimension(dim.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`${dim.title}，${preview.tag}，${
-                preview.kind === 'fact' ? '点击查看汇总' : canEdit ? '点击编辑' : '点击查看'
-              }`}
-              style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}>
-              <View
-                style={[
-                  styles.dimCard,
-                  showFactPeriod ? styles.dimCardHealth : null,
-                  { backgroundColor: fold.card, borderColor: fold.line },
-                ]}>
-                <View style={styles.dimHead}>
-                  <View style={styles.dimName}>
-                    <View
-                      style={[
-                        styles.dimIcon,
-                        showFactPeriod ? styles.dimIconHealth : null,
-                        { backgroundColor: meta.iconBg },
-                      ]}>
-                      <MaterialIcons
-                        name={meta.icon}
-                        size={showFactPeriod ? 14 : 12}
-                        color={meta.iconColor}
-                      />
-                    </View>
-                    <View style={showFactPeriod ? styles.dimTitleBlock : undefined}>
-                      <Text
-                        style={[
-                          styles.dimTitle,
-                          showFactPeriod ? styles.dimTitleHealth : null,
-                          { color: fold.ink2 },
-                        ]}
-                        numberOfLines={1}
-                        maxFontSizeMultiplier={1.25}>
-                        {dim.title}
-                      </Text>
-                      {subtitle ? (
-                        <Text
-                          style={[styles.dimSubtitle, { color: fold.muted }]}
-                          numberOfLines={1}
-                          maxFontSizeMultiplier={1.2}>
-                          {subtitle}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </View>
-                  <View style={styles.dimTagRow}>
-                    <FoldTag tone={tagTone}>{preview.tag}</FoldTag>
-                    {showFinancePeriod ? (
-                      <MaterialIcons name="chevron-right" size={16} color={fold.faint} />
-                    ) : null}
-                  </View>
-                </View>
-                {showHealthPeriod ? (
-                  <ReviewHealthPeriodHomeCard health={health} scope={scope} />
-                ) : showTasksPeriod ? (
-                  <ReviewTasksPeriodHomeCard facts={facts} scope={scope} />
-                ) : showFinancePeriod ? (
-                  <ReviewFinancePeriodHomeCard facts={facts} scope={scope} />
-                ) : showLifeRoadPeriod ? (
-                  <ReviewLifeRoadPeriodHomeCard facts={facts} scope={scope} />
-                ) : showMyReviewPeriod ? (
-                  <ReviewMyReviewOverview
-                    preview={preview.primary}
-                    hasContent={preview.hasContent}
-                    scope={scope}
-                    showFoot
-                  />
-                ) : (
-                  <>
-                    <Text
-                      style={[
-                        styles.dimPreview,
-                        { color: preview.hasContent ? fold.ink2 : fold.muted, fontWeight: '600' },
-                      ]}
-                      numberOfLines={preview.secondary ? 1 : 2}
-                      maxFontSizeMultiplier={1.3}>
-                      {preview.primary}
-                    </Text>
-                    {preview.secondary ? (
-                      <Text
-                        style={[styles.dimPreview, { color: fold.muted }]}
-                        numberOfLines={1}
-                        maxFontSizeMultiplier={1.25}>
-                        {preview.secondary}
-                      </Text>
-                    ) : null}
-                  </>
-                )}
+            {/* 带周/月图表的卡：仅标题区进详情，避免盖住图表点选单日 */}
+            {showHealthPeriod ||
+            showTasksPeriod ||
+            showFinancePeriod ||
+            showLifeRoadPeriod ? (
+              <View style={cardStyle}>
+                <Pressable
+                  onPress={openDim}
+                  accessibilityRole="button"
+                  accessibilityLabel={a11yLabel}
+                  style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}>
+                  {dimHead}
+                </Pressable>
+                {dimBody}
               </View>
-            </Pressable>
+            ) : (
+              <Pressable
+                onPress={openDim}
+                accessibilityRole="button"
+                accessibilityLabel={a11yLabel}
+                style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}>
+                <View style={cardStyle}>
+                  {dimHead}
+                  {dimBody}
+                </View>
+              </Pressable>
+            )}
           </FoldRiseIn>
         );
       })}

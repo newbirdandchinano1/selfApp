@@ -1,6 +1,5 @@
 /** 日复盘网格纯展示（1.F.1c）。数据与回调来自 useDailyReviewGrid。 */
 import {
-  FoldAiMini,
   FoldBoundaryBanner,
   FoldDateTitle,
   FoldDayAppBar,
@@ -8,14 +7,15 @@ import {
   FoldProgressCard,
 } from '@/components/review/fold-daily-overview-parts';
 import { FoldCard, FoldSectionHeader, useFoldTheme } from '@/components/review/fold-ui';
-import { ReviewAiAnalysisScreen } from '@/components/review/review-ai-analysis-screen';
 import { ReviewOutlineSheet } from '@/components/review/review-ai-p1-sheets';
 import { ReviewGridSkeleton } from '@/components/skeletons/review';
 import { Typography } from '@/constants/design-tokens';
 
+import { countDimensionsWithContent } from '@/hooks/review/daily-review-grid-helpers';
+import { resolveReviewBuiltinModuleKey } from '@/hooks/review/review-dimension-card-preview';
 import type { DailyReviewGridModel } from '@/hooks/review/use-daily-review-grid';
 import { styles } from '@/screens/review/daily-review-grid.styles';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import type { RefreshControlProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,7 +36,6 @@ export function DailyReviewGridView({
   weekdayLabel,
   subLabel,
   fields,
-  meta,
   dailyTemplate,
   facts,
   highlightDimensionId,
@@ -47,29 +46,18 @@ export function DailyReviewGridView({
   weekFilled,
   weekTotal,
   streak,
-  filledDims,
-  allDimsFilled,
-  weekNo,
-  weekStartYmd,
-  ymd,
-  aiPeriodLabel,
-  dailyEntries,
   goBack,
-  aiOpen,
   outlineOpen,
   outlineBusy,
   outlineError,
   outlineData,
   openDimension,
-  persistAiText,
-  openAiAnalysis,
   openMore,
   goWeekly,
   runOutlineGenerate,
   fillOutlineIntoEmpty,
   openOutlineDimension,
   closeOutlineSheet,
-  onCloseAi,
   refreshControl,
   embedded = false,
 }: DailyReviewGridViewProps) {
@@ -77,6 +65,18 @@ export function DailyReviewGridView({
   const { palette, pageBackground, atmosphereActive } = useFoldTheme();
   /** 氛围开启时透出天气层，内容靠各 FoldCard 米白/玻璃面分割，勿铺整页纸底 */
   const rootBg = atmosphereActive ? pageBackground : palette.paper;
+  /** 日复盘首页隐藏「我的道路」；进度/预览与网格一致 */
+  const visibleDailyTemplate = useMemo(
+    () =>
+      dailyTemplate.filter(
+        dim => resolveReviewBuiltinModuleKey('daily', dim.id, dim.title) !== 'life_road',
+      ),
+    [dailyTemplate],
+  );
+  const visibleFilledDims = useMemo(
+    () => countDimensionsWithContent('daily', visibleDailyTemplate, fields, facts),
+    [visibleDailyTemplate, fields, facts],
+  );
 
   if (invalidYmd) {
     return (
@@ -141,8 +141,8 @@ export function DailyReviewGridView({
         ) : null}
 
         <FoldProgressCard
-          filledDims={filledDims}
-          totalDims={Math.max(dailyTemplate.length, 1)}
+          filledDims={visibleFilledDims}
+          totalDims={Math.max(visibleDailyTemplate.length, 1)}
           weekFilled={weekFilled}
           weekTotal={Math.max(weekTotal, 1)}
           streak={streak}
@@ -153,10 +153,10 @@ export function DailyReviewGridView({
             <View style={styles.dimSectionHead}>
               <FoldSectionHeader
                 title="维度预览"
-                hint={`事实看数据 · 感想可写 · ${filledDims}/${dailyTemplate.length} 有内容`}
+                hint={`事实看数据 · 感想可写 · ${visibleFilledDims}/${visibleDailyTemplate.length} 有内容`}
               />
             </View>
-            {dailyTemplate.length === 0 ? (
+            {visibleDailyTemplate.length === 0 ? (
               <FoldCard tone="muted" style={styles.emptyCard}>
                 <Text style={[Typography.bodyStrong, { color: palette.ink }]} maxFontSizeMultiplier={1.35}>
                   尚未配置日复盘维度
@@ -169,7 +169,7 @@ export function DailyReviewGridView({
               </FoldCard>
             ) : (
               <FoldDimensionGrid
-                dimensions={dailyTemplate}
+                dimensions={visibleDailyTemplate}
                 fields={fields}
                 canEdit={canEdit}
                 onOpenDimension={openDimension}
@@ -177,13 +177,6 @@ export function DailyReviewGridView({
                 facts={facts}
               />
             )}
-
-            <FoldAiMini
-              text={meta.ai_analysis}
-              onOpen={openAiAnalysis}
-              ready={allDimsFilled}
-              readyHint="请先写完「我的复盘」等感想栏，再生成分析"
-            />
           </>
         ) : null}
 
@@ -196,23 +189,6 @@ export function DailyReviewGridView({
           </View>
         ) : null}
       </ScrollView>
-
-      <ReviewAiAnalysisScreen
-        visible={aiOpen}
-        onClose={onCloseAi}
-        scope="daily"
-        scopeLabel="日复盘"
-        weekNo={weekNo}
-        periodLabel={aiPeriodLabel}
-        weekStartYmd={weekStartYmd}
-        periodYmd={ymd}
-        template={dailyTemplate}
-        fields={fields}
-        dailyEntries={dailyEntries}
-        initialText={meta.ai_analysis ?? null}
-        canEdit={canEdit}
-        onPersist={persistAiText}
-      />
 
       <ReviewOutlineSheet
         visible={outlineOpen}

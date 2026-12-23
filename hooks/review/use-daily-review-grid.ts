@@ -1,4 +1,4 @@
-/** 日复盘网格：装载 + 字段态（2.F.1）；共享装载/自动保存/AI 弹层见 review-grid-shared。 */
+/** 日复盘网格：装载 + 字段态（2.F.1）；共享装载/自动保存见 review-grid-shared。 */
 import {
   countDailyReviewStreak,
   countEditableDailyEntries,
@@ -16,7 +16,6 @@ import {
 import type { ReviewOutlineItem, ReviewOutlineResult } from '@/lib/ai-api-client';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
 import {
-  useReviewAiSheet,
   useReviewGridAutosave,
   useReviewGridLoadLifecycle,
   type ReviewGridReloadFn,
@@ -40,7 +39,6 @@ import {
   formatReviewDayFactsInsertText,
   type ReviewDayFacts,
 } from '@/lib/review/review-day-facts';
-import { reviewCanRunAiAnalysis } from '@/lib/review/review-ai-analysis';
 import {
   fetchReviewDaily,
   fetchReviewDayFacts,
@@ -64,7 +62,6 @@ import {
 import { ensureBuiltinDailyReviewModules, listReviewTemplate } from '@/lib/repositories/insights/review-template';
 import type { ReviewDimensionTemplate } from '@/lib/repositories/insights/review-template.types';
 import {
-  areReflectionDimensionsFilled,
   clockNow,
   countDimensionsWithContent,
   findFirstEmptyReflectionDimensionId,
@@ -101,16 +98,10 @@ export type DailyReviewGridModel = {
   weekTotal: number;
   streak: number;
   filledDims: number;
-  allDimsFilled: boolean;
   todayTaskDimensionId: string | null;
-  weekNo: number;
-  weekStartYmd: string;
   ymd: string;
   todayYmd: string;
-  aiPeriodLabel: string;
-  dailyEntries: DailyEntry[];
   goBack: () => void;
-  aiOpen: boolean;
   outlineOpen: boolean;
   outlineBusy: boolean;
   outlineError: string | null;
@@ -120,8 +111,6 @@ export type DailyReviewGridModel = {
   openDimension: (dimensionId: string) => void;
   openReminderSettings: () => void;
   insertFacts: () => void;
-  persistAiText: (text: string) => Promise<void>;
-  openAiAnalysis: () => void;
   openMore: () => void;
   goWeekly: () => void;
   openOutlineSheet: () => void;
@@ -129,7 +118,6 @@ export type DailyReviewGridModel = {
   fillOutlineIntoEmpty: (items: ReviewOutlineItem[]) => void;
   openOutlineDimension: (item: ReviewOutlineItem) => void;
   closeOutlineSheet: () => void;
-  onCloseAi: () => void;
 };
 
 export function useDailyReviewGrid({
@@ -176,7 +164,6 @@ export function useDailyReviewGrid({
   const [dailyReminderEnabled, setDailyReminderEnabled] = useState(false);
   const [dailyReminderTimeLabel, setDailyReminderTimeLabel] = useState<string | null>(null);
   const [highlightDimensionId, setHighlightDimensionId] = useState<string | null>(null);
-  const { aiOpen, openAiAfterAlert, onCloseAi } = useReviewAiSheet();
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [outlineBusy, setOutlineBusy] = useState(false);
   const [outlineError, setOutlineError] = useState<string | null>(null);
@@ -567,20 +554,6 @@ export function useDailyReviewGrid({
     toast.success(`已写入 ${entries.length} 栏今日数据`);
   }, [canEdit, facts, templateColumnIds]);
 
-  const persistAiText = useCallback(
-    async (text: string) => {
-      if (!ymd) return;
-      const nextMeta = { ...meta, ai_analysis: text };
-      setMeta(nextMeta);
-      await upsertDailyReviewJournal(ymd, serializeReviewBody(fields, nextMeta));
-      if (ymd === todayYmd) {
-        void syncDailyReviewReminderNotification();
-      }
-      setSavedAt(clockNow());
-    },
-    [fields, meta, todayYmd, ymd],
-  );
-
   const parts = useMemo(() => parseYmdParts(ymd), [ymd]);
   const dateLabel = parts ? `${parts.month}月${parts.day}日` : entryLabel;
   const weekdayLabel = parts ? `周${WEEKDAY_LABELS[parts.dow]}` : '';
@@ -592,31 +565,10 @@ export function useDailyReviewGrid({
     saving ? '保存中…' : savedAt ? `已自动保存 ${savedAt}` : '自动保存开启'
   }`;
 
-  const weekNo = useMemo(() => isoWeekNumber(ymd), [ymd]);
-  const weekStartYmd = periodEntries[0]?.ymd || ymd;
-
   const todayTaskDimensionId = useMemo(() => {
     const hit = dailyTemplate.find(dim => dim.title.includes('任务'));
     return hit?.id ?? dailyTemplate[0]?.id ?? null;
   }, [dailyTemplate]);
-
-  const allDimsFilled = useMemo(
-    () => areReflectionDimensionsFilled('daily', dailyTemplate, fields),
-    [dailyTemplate, fields],
-  );
-
-  /** Alert 关闭后再开 Modal，避免 Android 上 Alert+Modal 叠层卡住 */
-  const openAiAnalysis = useCallback(() => {
-    const hasExisting = (meta.ai_analysis ?? '').trim().length > 0;
-    if (!hasExisting) {
-      const gate = reviewCanRunAiAnalysis({ scope: 'daily', template: dailyTemplate, fields });
-      if (!gate.ok) {
-        toast.info(gate.reason);
-        return;
-      }
-    }
-    openAiAfterAlert();
-  }, [dailyTemplate, fields, meta.ai_analysis, openAiAfterAlert]);
 
   const goBack = useCallback(() => {
     router.back();
@@ -634,13 +586,9 @@ export function useDailyReviewGrid({
         ? [{ text: '生成写前提纲', onPress: () => setTimeout(() => openOutlineSheet(), 280) }]
         : []),
       { text: '去填写每周复盘', onPress: () => (onSwitchToWeekly ? onSwitchToWeekly() : router.push('/weekly-review-form')) },
-      {
-        text: allDimsFilled ? 'AI 复盘分析' : 'AI 复盘分析（请先写完格子）',
-        onPress: openAiAnalysis,
-      },
       { text: '取消', style: 'cancel' },
     ]);
-  }, [allDimsFilled, canEdit, insertFacts, onSwitchToWeekly, openAiAnalysis, openOutlineSheet, router]);
+  }, [canEdit, insertFacts, onSwitchToWeekly, openOutlineSheet, router]);
 
   return {
     showSkeleton: loading && !readyOnceRef.current,
@@ -666,16 +614,10 @@ export function useDailyReviewGrid({
     weekTotal,
     streak,
     filledDims,
-    allDimsFilled,
     todayTaskDimensionId,
-    weekNo,
-    weekStartYmd,
     ymd,
     todayYmd,
-    aiPeriodLabel: formatReviewHeaderDate(ymd),
-    dailyEntries: periodEntries,
     goBack,
-    aiOpen,
     outlineOpen,
     outlineBusy,
     outlineError,
@@ -685,8 +627,6 @@ export function useDailyReviewGrid({
     openDimension,
     openReminderSettings,
     insertFacts,
-    persistAiText,
-    openAiAnalysis,
     openMore,
     goWeekly,
     openOutlineSheet,
@@ -694,7 +634,6 @@ export function useDailyReviewGrid({
     fillOutlineIntoEmpty,
     openOutlineDimension,
     closeOutlineSheet,
-    onCloseAi,
   };
 }
 

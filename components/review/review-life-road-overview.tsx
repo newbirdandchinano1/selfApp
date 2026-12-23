@@ -50,6 +50,9 @@ export function ReviewLifeRoadOverview({
   const pct = progressPct(done, total);
   const progressLabel = useMonthAxis ? '本月推进' : '本周推进';
   const title = road.monthTitle?.trim() || null;
+  const weekTitles = useMonthAxis
+    ? []
+    : (road.weekTitles ?? []).map(t => t.trim()).filter(Boolean).slice(0, 3);
   const meta =
     road.monthLabel || road.monthStatusLabel
       ? `本月目标${road.monthLabel ? ` · ${road.monthLabel}` : ''}`
@@ -112,6 +115,20 @@ export function ReviewLifeRoadOverview({
         />
       </View>
 
+      {weekTitles.length > 0 ? (
+        <View style={styles.previewList}>
+          {weekTitles.map((item, idx) => (
+            <Text
+              key={`${idx}:${item}`}
+              style={[styles.previewItem, { color: fold.ink2 }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.25}>
+              · {item}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
       {showFoot ? <DailyFoot projectCount={road.monthProjectCount} /> : null}
     </View>
   );
@@ -155,6 +172,14 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 10,
     backgroundColor: '#648B70',
+  },
+  previewList: {
+    marginTop: 10,
+    gap: 4,
+  },
+  previewItem: {
+    fontSize: 11,
+    lineHeight: 16,
   },
   foot: {
     borderTopWidth: StyleSheet.hairlineWidth,

@@ -1,18 +1,19 @@
 /**
  * 复盘健康 · 周/月营养完成度折线（对齐设计稿「每日营养完成度 / 营养完成度趋势」）。
+ * 支持点击某天查看当日摄入详情。
  */
 import { useWeatherAwareFoldTheme as useFoldTheme } from '@/hooks/use-weather-aware-fold-theme';
 import { parseYmd } from '@/lib/date';
 import type { ReviewFactsScope, ReviewHealthDayPoint } from '@/lib/review/review-day-facts';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 
 const SERIES_META = [
-  { key: 'hydrationPct' as const, label: '水分', color: '#7895A5' },
-  { key: 'proteinPct' as const, label: '蛋白质', color: '#5F8A6E' },
-  { key: 'carbohydratePct' as const, label: '碳水', color: '#E0B35A' },
-  { key: 'caloriesPct' as const, label: '热量预算使用', color: '#C87962' },
+  { key: 'hydrationPct' as const, label: '水分', color: '#7895A5', unit: 'ml', absKey: 'hydration' as const, targetKey: 'targetHydration' as const },
+  { key: 'proteinPct' as const, label: '蛋白质', color: '#5F8A6E', unit: 'g', absKey: 'protein' as const, targetKey: 'targetProtein' as const },
+  { key: 'carbohydratePct' as const, label: '碳水', color: '#E0B35A', unit: 'g', absKey: 'carbohydrate' as const, targetKey: 'targetCarbohydrate' as const },
+  { key: 'caloriesPct' as const, label: '热量预算使用', color: '#C87962', unit: 'kcal', absKey: 'calories' as const, targetKey: 'targetCalories' as const },
 ];
 
 const CHART_W = 340;
@@ -34,6 +35,14 @@ function monthDayLabel(ymd: string): string {
   return String(d.getDate());
 }
 
+function formatDayTitle(ymd: string, scope: 'weekly' | 'monthly'): string {
+  const d = parseYmd(ymd);
+  if (!d) return ymd;
+  const md = `${d.getMonth() + 1}/${d.getDate()}`;
+  if (scope === 'weekly') return `周${WEEKDAY_CN[d.getDay()] ?? ''} · ${md}`;
+  return md;
+}
+
 function buildXLabels(series: ReviewHealthDayPoint[], scope: 'weekly' | 'monthly'): string[] {
   if (scope === 'weekly') return series.map(p => weekdayLabel(p.ymd));
   const n = series.length;
@@ -49,6 +58,27 @@ function stddev(values: number[]): number {
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
   const varSum = values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length;
   return Math.sqrt(varSum);
+}
+
+function formatAbs(value: number, unit: string): string {
+  if (unit === 'kcal' || unit === 'ml') return String(Math.round(value));
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+/** 将触摸 x（布局坐标）映射到最近点索引 */
+function dayIndexFromLocationX(
+  locationX: number,
+  layoutWidth: number,
+  n: number,
+): number {
+  if (n <= 1 || layoutWidth <= 0) return 0;
+  const scale = CHART_W / layoutWidth;
+  const xInView = locationX * scale;
+  const iw = CHART_W - PAD.L - PAD.R;
+  const clamped = Math.max(PAD.L, Math.min(CHART_W - PAD.R, xInView));
+  const t = (clamped - PAD.L) / iw;
+  return Math.max(0, Math.min(n - 1, Math.round(t * (n - 1))));
 }
 
 export function buildNutritionChartInsight(
@@ -94,6 +124,97 @@ function periodHeadRight(series: ReviewHealthDayPoint[], scope: 'weekly' | 'mont
   return month != null ? `${month}月 · 日均` : '日均';
 }
 
+function DayDetailPanel({
+  point,
+  scope,
+  onClear,
+  onOpenDetail,
+}: {
+  point: ReviewHealthDayPoint;
+  scope: 'weekly' | 'monthly';
+  onClear: () => void;
+  onOpenDetail?: () => void;
+}) {
+  const { fold } = useFoldTheme();
+  const title = formatDayTitle(point.ymd, scope);
+
+  const body = (
+    <>
+      {!point.hasIntake ? (
+        <Text style={[styles.dayDetailEmpty, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
+          当天暂无摄入记录
+        </Text>
+      ) : (
+        <View style={styles.dayDetailRows}>
+          {SERIES_META.map(meta => {
+            const pct = point[meta.key];
+            const abs = point[meta.absKey];
+            const target = point[meta.targetKey];
+            const hasAbs = typeof abs === 'number' && Number.isFinite(abs);
+            const hasTarget = typeof target === 'number' && target > 0;
+            const valueText = hasAbs
+              ? hasTarget
+                ? `${formatAbs(abs, meta.unit)} / ${formatAbs(target, meta.unit)} ${meta.unit}`
+                : `${formatAbs(abs, meta.unit)} ${meta.unit}`
+              : null;
+            return (
+              <View key={meta.key} style={styles.dayDetailRow}>
+                <View style={[styles.dayDetailDot, { backgroundColor: meta.color }]} />
+                <Text
+                  style={[styles.dayDetailLabel, { color: fold.muted }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}>
+                  {meta.label}
+                </Text>
+                <Text
+                  style={[styles.dayDetailValue, { color: fold.ink2 }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}>
+                  {valueText ?? ''}
+                </Text>
+                <Text
+                  style={[styles.dayDetailPct, { color: fold.ink }]}
+                  maxFontSizeMultiplier={1.2}>
+                  {pct}%
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </>
+  );
+
+  return (
+    <View style={[styles.dayDetail, { backgroundColor: fold.paper2 }]}>
+      <View style={styles.dayDetailHead}>
+        <Text style={[styles.dayDetailTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
+          {title}
+        </Text>
+        <Pressable
+          onPress={onClear}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="关闭当日详情">
+          <Text style={[styles.dayDetailClose, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+            收起
+          </Text>
+        </Pressable>
+      </View>
+      {onOpenDetail ? (
+        <Pressable
+          onPress={onOpenDetail}
+          accessibilityRole="button"
+          accessibilityLabel="查看健康维度详情">
+          {body}
+        </Pressable>
+      ) : (
+        body
+      )}
+    </View>
+  );
+}
+
 export function ReviewHealthNutritionChartPanel({
   series,
   scope,
@@ -101,6 +222,7 @@ export function ReviewHealthNutritionChartPanel({
   legendInteractive = true,
   showInsight = true,
   chartHeight = DEFAULT_CHART_H,
+  onChromePress,
 }: {
   series: ReviewHealthDayPoint[];
   scope: Extract<ReviewFactsScope, 'weekly' | 'monthly'>;
@@ -109,19 +231,31 @@ export function ReviewHealthNutritionChartPanel({
   legendInteractive?: boolean;
   showInsight?: boolean;
   chartHeight?: number;
+  /** 标题 / 提示 / 图例 / 洞察等非绘图区点击（首页卡用来进维度详情） */
+  onChromePress?: () => void;
 }) {
   const { fold } = useFoldTheme();
   const [focusKey, setFocusKey] = useState<SeriesKey | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const chartWidthRef = useRef(0);
   const labels = useMemo(() => buildXLabels(series, scope), [series, scope]);
   const insight = useMemo(() => buildNutritionChartInsight(series, scope), [series, scope]);
+  const selectedPoint =
+    selectedIndex != null && selectedIndex >= 0 && selectedIndex < series.length
+      ? series[selectedIndex]!
+      : null;
+
+  useEffect(() => {
+    setSelectedIndex(null);
+  }, [series, scope]);
 
   const title = scope === 'weekly' ? '每日营养完成度' : '营养完成度趋势';
   const hint =
     scope === 'weekly'
-      ? '以目标完成百分比统一尺度，避免 ml、g、kcal 直接放在同一坐标轴。'
+      ? '以目标完成百分比统一尺度；点击某天可查看当日详情。'
       : legendInteractive
-        ? '每个点代表当天完成度；点击图例可聚焦单项。'
-        : '每个点代表当天完成度。';
+        ? '每个点代表当天完成度；点击某天可看详情，点图例可聚焦单项。'
+        : '每个点代表当天完成度；点击某天可查看当日详情。';
 
   const iw = CHART_W - PAD.L - PAD.R;
   const ih = chartHeight - PAD.T - PAD.B;
@@ -129,6 +263,20 @@ export function ReviewHealthNutritionChartPanel({
   const xAt = (i: number) => PAD.L + (n <= 1 ? iw / 2 : (iw * i) / (n - 1));
   const yAt = (v: number) => PAD.T + ih - (Math.min(100, Math.max(0, v)) / 100) * ih;
   const ticks = [0, 25, 50, 75, 100];
+
+  const wrapChrome = (node: React.ReactNode, key?: string) => {
+    if (!onChromePress) return node;
+    return (
+      <Pressable
+        key={key}
+        onPress={onChromePress}
+        accessibilityRole="button"
+        accessibilityLabel="查看健康维度详情"
+        style={({ pressed }) => [{ opacity: pressed ? 0.88 : 1 }]}>
+        {node}
+      </Pressable>
+    );
+  };
 
   const legendNode = (
     <View style={styles.legend}>
@@ -143,6 +291,13 @@ export function ReviewHealthNutritionChartPanel({
             </Text>
           </>
         );
+        if (onChromePress) {
+          return (
+            <View key={meta.key} style={[styles.legendItem, dimmed && { opacity: 0.4 }]}>
+              {body}
+            </View>
+          );
+        }
         if (!legendInteractive) {
           return (
             <View key={meta.key} style={[styles.legendItem, dimmed && { opacity: 0.4 }]}>
@@ -164,12 +319,8 @@ export function ReviewHealthNutritionChartPanel({
     </View>
   );
 
-  return (
-    <View
-      style={[
-        embedded ? styles.embedded : styles.panel,
-        !embedded && { backgroundColor: fold.card, borderColor: fold.line },
-      ]}>
+  const headAndHint = (
+    <>
       <View style={styles.panelHead}>
         <Text style={[styles.panelHeadTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.3}>
           {title}
@@ -181,14 +332,59 @@ export function ReviewHealthNutritionChartPanel({
       <Text style={[styles.panelHint, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
         {hint}
       </Text>
+    </>
+  );
+
+  const insightOrDay = selectedPoint ? (
+    <DayDetailPanel
+      point={selectedPoint}
+      scope={scope}
+      onClear={() => setSelectedIndex(null)}
+      onOpenDetail={onChromePress}
+    />
+  ) : showInsight ? (
+    <View style={[styles.insight, { backgroundColor: '#F0F3EB' }]}>
+      <Text style={[styles.insightText, { color: '#607766' }]} maxFontSizeMultiplier={1.25}>
+        {insight}
+      </Text>
+    </View>
+  ) : null;
+
+  return (
+    <View
+      style={[
+        embedded ? styles.embedded : styles.panel,
+        !embedded && { backgroundColor: fold.card, borderColor: fold.line },
+      ]}>
+      {wrapChrome(headAndHint)}
 
       {series.length === 0 ? (
-        <View style={[styles.noData, { backgroundColor: fold.paper2 }]}>
-          <Text style={[styles.noDataText, { color: fold.muted }]}>暂无按日完成度数据</Text>
-        </View>
+        wrapChrome(
+          <View style={[styles.noData, { backgroundColor: fold.paper2 }]}>
+            <Text style={[styles.noDataText, { color: fold.muted }]}>暂无按日完成度数据</Text>
+          </View>,
+        )
       ) : (
-        <View style={styles.chartWrap}>
-          <Svg width="100%" height={chartHeight} viewBox={`0 0 ${CHART_W} ${chartHeight}`}>
+        <Pressable
+          style={styles.chartWrap}
+          onLayout={e => {
+            chartWidthRef.current = e.nativeEvent.layout.width;
+          }}
+          onPress={e => {
+            const idx = dayIndexFromLocationX(
+              e.nativeEvent.locationX,
+              chartWidthRef.current,
+              series.length,
+            );
+            setSelectedIndex(prev => (prev === idx ? null : idx));
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="营养完成度图表，点击某天查看当日详情">
+          <Svg
+            width="100%"
+            height={chartHeight}
+            viewBox={`0 0 ${CHART_W} ${chartHeight}`}
+            preserveAspectRatio="none">
             {ticks.map(t => (
               <React.Fragment key={t}>
                 <Line
@@ -209,6 +405,18 @@ export function ReviewHealthNutritionChartPanel({
                 </SvgText>
               </React.Fragment>
             ))}
+            {selectedIndex != null ? (
+              <Line
+                x1={xAt(selectedIndex)}
+                y1={PAD.T}
+                x2={xAt(selectedIndex)}
+                y2={PAD.T + ih}
+                stroke="#A0A69B"
+                strokeWidth={1}
+                strokeDasharray="3 3"
+                strokeOpacity={0.55}
+              />
+            ) : null}
             {labels.map((label, i) =>
               label ? (
                 <SvgText
@@ -216,7 +424,7 @@ export function ReviewHealthNutritionChartPanel({
                   x={xAt(i)}
                   y={chartHeight - 6}
                   textAnchor="middle"
-                  fill="#9AA196"
+                  fill={selectedIndex === i ? '#5F8A6E' : '#9AA196'}
                   fontSize={8}>
                   {label}
                 </SvgText>
@@ -236,34 +444,35 @@ export function ReviewHealthNutritionChartPanel({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                  {series.map((p, i) => (
-                    <Circle
-                      key={`${meta.key}-${i}`}
-                      cx={xAt(i)}
-                      cy={yAt(p[meta.key])}
-                      r={dimmed ? 1.6 : 2.5}
-                      fill={meta.color}
-                      fillOpacity={dimmed ? 0.25 : 1}
-                      stroke="#FFFEF9"
-                      strokeWidth={1.2}
-                    />
-                  ))}
+                  {series.map((p, i) => {
+                    const selected = selectedIndex === i;
+                    return (
+                      <Circle
+                        key={`${meta.key}-${i}`}
+                        cx={xAt(i)}
+                        cy={yAt(p[meta.key])}
+                        r={selected ? 3.6 : dimmed ? 1.6 : 2.5}
+                        fill={meta.color}
+                        fillOpacity={dimmed && !selected ? 0.25 : 1}
+                        stroke="#FFFEF9"
+                        strokeWidth={selected ? 1.6 : 1.2}
+                      />
+                    );
+                  })}
                 </React.Fragment>
               );
             })}
           </Svg>
-        </View>
+        </Pressable>
       )}
 
-      {legendNode}
+      {wrapChrome(legendNode)}
 
-      {showInsight ? (
-        <View style={[styles.insight, { backgroundColor: '#F0F3EB' }]}>
-          <Text style={[styles.insightText, { color: '#607766' }]} maxFontSizeMultiplier={1.25}>
-            {insight}
-          </Text>
-        </View>
-      ) : null}
+      {selectedPoint
+        ? insightOrDay
+        : showInsight
+          ? wrapChrome(insightOrDay)
+          : null}
     </View>
   );
 }
@@ -313,4 +522,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   noDataText: { fontSize: 10 },
+  dayDetail: {
+    marginTop: 11,
+    paddingVertical: 10,
+    paddingHorizontal: 11,
+    borderRadius: 10,
+    gap: 8,
+  },
+  dayDetailHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dayDetailTitle: { fontSize: 11, fontWeight: '700' },
+  dayDetailClose: { fontSize: 10, fontWeight: '600' },
+  dayDetailEmpty: { fontSize: 10, lineHeight: 15 },
+  dayDetailRows: { gap: 7 },
+  dayDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dayDetailDot: { width: 6, height: 6, borderRadius: 3 },
+  dayDetailLabel: { width: 72, fontSize: 10 },
+  dayDetailValue: {
+    flex: 1,
+    fontSize: 10,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  dayDetailPct: {
+    width: 36,
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+  },
 });

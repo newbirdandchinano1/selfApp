@@ -266,32 +266,27 @@ export async function deleteReviewDimension(id: string): Promise<void> {
   if (!current) return;
 
   const columns =
-    (await db.getAllAsync<{ id: string; sync_status: string | null }>(
-      `SELECT id, sync_status FROM ${COL_TABLE} WHERE dimension_id = ?`,
-      [id],
-    )) ?? [];
+    (await db.getAllAsync<{ id: string }>(`SELECT id FROM ${COL_TABLE} WHERE dimension_id = ?`, [id])) ??
+    [];
 
   const { ensureApiLoggedIn, apiDeleteRecord, ApiRequestError } = await import('@/lib/api-client');
   const { formatServerFirstWriteError } = await import('@/lib/api/server-first-write');
 
   try {
     await ensureApiLoggedIn();
+    // 服务端行可能仍以 pending_create 落库（列默认值）；本地同状态时也必须打删除 API，否则拉回。
     for (const col of columns) {
-      if (col.sync_status !== 'pending_create') {
-        try {
-          await apiDeleteRecord(COL_TABLE, col.id);
-        } catch (e) {
-          if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) throw e;
-        }
-      }
-      await db.runAsync(`DELETE FROM ${COL_TABLE} WHERE id = ?`, [col.id]);
-    }
-    if (current.sync_status !== 'pending_create') {
       try {
-        await apiDeleteRecord(DIM_TABLE, id);
+        await apiDeleteRecord(COL_TABLE, col.id);
       } catch (e) {
         if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) throw e;
       }
+      await db.runAsync(`DELETE FROM ${COL_TABLE} WHERE id = ?`, [col.id]);
+    }
+    try {
+      await apiDeleteRecord(DIM_TABLE, id);
+    } catch (e) {
+      if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) throw e;
     }
     await db.runAsync(`DELETE FROM ${DIM_TABLE} WHERE id = ?`, [id]);
   } catch (e) {
@@ -448,12 +443,11 @@ export async function deleteReviewColumn(id: string): Promise<void> {
 
   try {
     await ensureApiLoggedIn();
-    if (current.sync_status !== 'pending_create') {
-      try {
-        await apiDeleteRecord(COL_TABLE, id);
-      } catch (e) {
-        if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) throw e;
-      }
+    // 同维度删除：勿因本地 pending_create 跳过服务端删除。
+    try {
+      await apiDeleteRecord(COL_TABLE, id);
+    } catch (e) {
+      if (!(e instanceof ApiRequestError) || e.httpStatus !== 404) throw e;
     }
     await db.runAsync(`DELETE FROM ${COL_TABLE} WHERE id = ?`, [id]);
   } catch (e) {

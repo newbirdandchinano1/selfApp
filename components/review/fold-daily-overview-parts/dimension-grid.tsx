@@ -41,20 +41,23 @@ export function FoldDimensionGrid({
 
   const rows = useMemo(
     () =>
-      dimensions.map(dim => {
-        const moduleKey = resolveReviewBuiltinModuleKey('daily', dim.id, dim.title);
-        const highlighted = highlightDimensionId != null && dim.id === highlightDimensionId;
-        const preview = buildReviewDimensionCardPreview({
-          scope: 'daily',
-          moduleKey,
-          fields,
-          columnIds: dim.columns.map(c => c.id),
-          facts,
-          highlight: highlighted,
-          placeholder: dim.columns[0]?.placeholder || '写两句今天的观察…',
-        });
-        return { dim, moduleKey, preview, highlighted };
-      }),
+      dimensions
+        .map(dim => {
+          const moduleKey = resolveReviewBuiltinModuleKey('daily', dim.id, dim.title);
+          const highlighted = highlightDimensionId != null && dim.id === highlightDimensionId;
+          const preview = buildReviewDimensionCardPreview({
+            scope: 'daily',
+            moduleKey,
+            fields,
+            columnIds: dim.columns.map(c => c.id),
+            facts,
+            highlight: highlighted,
+            placeholder: dim.columns[0]?.placeholder || '写两句今天的观察…',
+          });
+          return { dim, moduleKey, preview, highlighted };
+        })
+        // 日复盘首页暂不展示「我的道路」卡（周/月仍保留）
+        .filter(item => item.moduleKey !== 'life_road'),
     [dimensions, fields, facts, highlightDimensionId],
   );
 

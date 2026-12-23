@@ -152,7 +152,6 @@ export function useReviewDetailAi(opts: {
             start: periodYmd,
             end: endYmd,
             scope: 'weekly',
-            skipYmds: new Set([endYmd]),
           });
           if (!cancelled) setPeriodFacts(facts);
           return;

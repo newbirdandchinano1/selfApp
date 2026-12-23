@@ -10,8 +10,6 @@ import {
   isMonthlyReviewEditable,
   loadReviewPeriodSnapshot,
   monthEndYmdFromMonthStart,
-  rollupMonthlyFieldsFromWeeklyJournals,
-  rollupWeeklyFieldsFromDailyEntries,
   shiftYmd,
 } from '@/hooks/review/review-utils';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
@@ -286,12 +284,8 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
             ]);
             const tpl = weeklyTpl;
             const colIds = collectColumnIds(tpl);
-            const parsed = await rollupWeeklyFieldsFromDailyEntries(
-              parseWeeklyReviewFields(row, colIds),
-              snapshot.dailyEntries,
-              snapshot.reviewCycleEndYmd,
-              snapshot.configuredDow,
-            );
+            // 空栏默认空白；周期事实仅经「写入本周数据」等显式操作写入
+            const parsed = parseWeeklyReviewFields(row, colIds);
             const models = fieldValuesToModels(parsed);
             const weeklyMeta: WeeklyJournalMeta = {
               execution_score: row?.execution_score ?? 0,
@@ -335,8 +329,8 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
           const colIds = collectColumnIds(tpl);
           const journal = parseDailyReviewJournal(row?.body ?? null, colIds);
           const migrated = migrateMonthlyLegacyFields(journal.fields, row?.body);
-          const rolled = await rollupMonthlyFieldsFromWeeklyJournals(migrated, periodYmd);
-          const models = fieldValuesToModels(rolled);
+          // 空栏默认空白；汇总仅经「从周复盘补入」等显式操作写入
+          const models = fieldValuesToModels(migrated);
           applyLoadedState({
             tpl,
             models,

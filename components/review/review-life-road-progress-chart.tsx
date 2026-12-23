@@ -1,6 +1,7 @@
 /**
  * 复盘「我的道路」· 周/月累计推进阶梯面积图
  * （对齐设计稿「本周推进节奏 / 本月累计推进趋势」）。
+ * 支持点击某天/某周查看推进详情。
  */
 import { useFoldTheme } from '@/components/review/fold-ui';
 import type {
@@ -8,8 +9,8 @@ import type {
   ReviewLifeRoadProgressGrain,
   ReviewLifeRoadProgressPoint,
 } from '@/hooks/bridges/review-day-facts';
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 const LINE_COLOR = '#5F8A6E';
@@ -42,6 +43,21 @@ function yMaxOf(series: ReviewLifeRoadProgressPoint[]): number {
   const peak = Math.max(0, ...series.map(p => p.cumulative));
   if (peak <= 10) return 10;
   return Math.ceil(peak / 2) * 2;
+}
+
+/** 将触摸 x（布局坐标）映射到最近点索引 */
+function pointIndexFromLocationX(
+  locationX: number,
+  layoutWidth: number,
+  n: number,
+): number {
+  if (n <= 1 || layoutWidth <= 0) return 0;
+  const scale = CHART_W / layoutWidth;
+  const xInView = locationX * scale;
+  const iw = CHART_W - PAD.L - PAD.R;
+  const clamped = Math.max(PAD.L, Math.min(CHART_W - PAD.R, xInView));
+  const t = (clamped - PAD.L) / iw;
+  return Math.max(0, Math.min(n - 1, Math.round(t * (n - 1))));
 }
 
 function buildInsight(
@@ -85,10 +101,12 @@ function StepAreaChart({
   series,
   yMax,
   chartHeight,
+  selectedIndex,
 }: {
   series: ReviewLifeRoadProgressPoint[];
   yMax: number;
   chartHeight: number;
+  selectedIndex: number | null;
 }) {
   const iw = CHART_W - PAD.L - PAD.R;
   const ih = chartHeight - PAD.T - PAD.B;
@@ -123,6 +141,18 @@ function StepAreaChart({
           </SvgText>
         </React.Fragment>
       ))}
+      {selectedIndex != null ? (
+        <Line
+          x1={xAt(selectedIndex)}
+          y1={PAD.T}
+          x2={xAt(selectedIndex)}
+          y2={PAD.T + ih}
+          stroke="#A0A69B"
+          strokeWidth={1}
+          strokeDasharray="3 3"
+          strokeOpacity={0.55}
+        />
+      ) : null}
       {series.map((p, i) =>
         p.label ? (
           <SvgText
@@ -130,7 +160,7 @@ function StepAreaChart({
             x={xAt(i)}
             y={chartHeight - 6}
             textAnchor="middle"
-            fill="#9AA196"
+            fill={selectedIndex === i ? '#5F8A6E' : '#9AA196'}
             fontSize={8}>
             {p.label}
           </SvgText>
@@ -144,18 +174,79 @@ function StepAreaChart({
         strokeWidth={2.6}
         strokeLinejoin="round"
       />
-      {series.map((p, i) => (
-        <Circle
-          key={`pt-${p.key}`}
-          cx={xAt(i)}
-          cy={yAt(p.cumulative)}
-          r={3}
-          fill={LINE_COLOR}
-          stroke="#FFFEF9"
-          strokeWidth={1.5}
-        />
-      ))}
+      {series.map((p, i) => {
+        const selected = selectedIndex === i;
+        return (
+          <Circle
+            key={`pt-${p.key}`}
+            cx={xAt(i)}
+            cy={yAt(p.cumulative)}
+            r={selected ? 4.2 : 3}
+            fill={LINE_COLOR}
+            stroke="#FFFEF9"
+            strokeWidth={selected ? 1.8 : 1.5}
+          />
+        );
+      })}
     </Svg>
+  );
+}
+
+function DayDetailPanel({
+  point,
+  grain,
+  onClear,
+}: {
+  point: ReviewLifeRoadProgressPoint;
+  grain: ReviewLifeRoadProgressGrain;
+  onClear: () => void;
+}) {
+  const { fold } = useFoldTheme();
+  const unitLabel = grain === 'day' ? '当天' : '当周';
+
+  return (
+    <View style={[styles.dayDetail, { backgroundColor: fold.paper2 }]}>
+      <View style={styles.dayDetailHead}>
+        <Text style={[styles.dayDetailTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
+          {point.label || point.key}
+        </Text>
+        <Pressable
+          onPress={onClear}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="关闭详情">
+          <Text style={[styles.dayDetailClose, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+            收起
+          </Text>
+        </Pressable>
+      </View>
+      {point.added <= 0 && point.cumulative <= 0 ? (
+        <Text style={[styles.dayDetailEmpty, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
+          {unitLabel}暂无推进完成
+        </Text>
+      ) : (
+        <View style={styles.dayDetailRows}>
+          <View style={styles.dayDetailRow}>
+            <View style={[styles.dayDetailDot, { backgroundColor: LEGEND_ADDED }]} />
+            <Text style={[styles.dayDetailLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+              {grain === 'day' ? '当日新增' : '当周新增'}
+            </Text>
+            <Text style={[styles.dayDetailValue, { color: fold.ink }]} maxFontSizeMultiplier={1.2}>
+              {point.added} 项
+            </Text>
+          </View>
+          <View style={styles.dayDetailRow}>
+            <View style={[styles.dayDetailDot, { backgroundColor: LINE_COLOR }]} />
+            <Text style={[styles.dayDetailLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+              累计完成
+            </Text>
+            <Text style={[styles.dayDetailValue, { color: fold.ink }]} maxFontSizeMultiplier={1.2}>
+              {point.cumulative} 项
+            </Text>
+          </View>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -175,6 +266,8 @@ export function ReviewLifeRoadProgressChartPanel({
   chartHeight?: number;
 }) {
   const { fold } = useFoldTheme();
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const chartWidthRef = useRef(0);
   const resolvedGrain: ReviewLifeRoadProgressGrain =
     grain ?? (scope === 'weekly' ? 'day' : 'week');
 
@@ -189,13 +282,21 @@ export function ReviewLifeRoadProgressChartPanel({
     [displaySeries, resolvedGrain],
   );
   const hasData = series.some(p => p.added > 0 || p.cumulative > 0);
+  const selectedPoint =
+    selectedIndex != null && selectedIndex >= 0 && selectedIndex < displaySeries.length
+      ? displaySeries[selectedIndex]!
+      : null;
+
+  useEffect(() => {
+    setSelectedIndex(null);
+  }, [series, scope, resolvedGrain]);
 
   const title = scope === 'weekly' ? '本周推进节奏' : '本月累计推进趋势';
   const headRight = scope === 'weekly' ? '累计完成事项' : '按周累计';
   const hint =
     scope === 'weekly'
-      ? '道路是目标推进，不是每日打卡。用累计阶梯/面积表达完成事项逐步累积，避免误解成每天都必须增长。'
-      : '阶梯面积图体现累计完成的关联任务；图例中的每周新增由相邻阶梯差值体现。';
+      ? '累计阶梯表达推进累积；点击某天可查看当日新增与累计。'
+      : '阶梯面积体现累计完成；点击某周可查看当周新增与累计。';
 
   return (
     <View
@@ -220,9 +321,32 @@ export function ReviewLifeRoadProgressChartPanel({
           <Text style={[styles.noDataText, { color: fold.muted }]}>暂无推进完成数据</Text>
         </View>
       ) : (
-        <View style={styles.chartWrap}>
-          <StepAreaChart series={displaySeries} yMax={yMax} chartHeight={chartHeight} />
-        </View>
+        <Pressable
+          style={styles.chartWrap}
+          onLayout={e => {
+            chartWidthRef.current = e.nativeEvent.layout.width;
+          }}
+          onPress={e => {
+            const idx = pointIndexFromLocationX(
+              e.nativeEvent.locationX,
+              chartWidthRef.current,
+              displaySeries.length,
+            );
+            setSelectedIndex(prev => (prev === idx ? null : idx));
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={
+            resolvedGrain === 'day'
+              ? '推进图表，点击某天查看当日详情'
+              : '推进图表，点击某周查看当周详情'
+          }>
+          <StepAreaChart
+            series={displaySeries}
+            yMax={yMax}
+            chartHeight={chartHeight}
+            selectedIndex={selectedIndex}
+          />
+        </Pressable>
       )}
 
       {scope === 'monthly' ? (
@@ -242,7 +366,13 @@ export function ReviewLifeRoadProgressChartPanel({
         </View>
       ) : null}
 
-      {showInsight ? (
+      {selectedPoint ? (
+        <DayDetailPanel
+          point={selectedPoint}
+          grain={resolvedGrain}
+          onClear={() => setSelectedIndex(null)}
+        />
+      ) : showInsight ? (
         <View style={[styles.insight, { backgroundColor: '#F0F3EB' }]}>
           <Text style={[styles.insightText, { color: '#607766' }]} maxFontSizeMultiplier={1.25}>
             {insight}
@@ -298,4 +428,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   noDataText: { fontSize: 10 },
+  dayDetail: {
+    marginTop: 11,
+    paddingVertical: 10,
+    paddingHorizontal: 11,
+    borderRadius: 10,
+    gap: 8,
+  },
+  dayDetailHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dayDetailTitle: { fontSize: 11, fontWeight: '700' },
+  dayDetailClose: { fontSize: 10, fontWeight: '600' },
+  dayDetailEmpty: { fontSize: 10, lineHeight: 15 },
+  dayDetailRows: { gap: 7 },
+  dayDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dayDetailDot: { width: 6, height: 6, borderRadius: 3 },
+  dayDetailLabel: { width: 64, fontSize: 10 },
+  dayDetailValue: {
+    flex: 1,
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+  },
 });

@@ -10,22 +10,26 @@ import {
 } from '@/components/review/review-health-overview';
 import { ReviewHealthNutritionChartPanel } from '@/components/review/review-health-nutrition-chart';
 import { ReviewLifeRoadProgressChartPanel } from '@/components/review/review-life-road-progress-chart';
+import { ReviewLifeRoadWeekTree } from '@/components/review/review-life-road-week-tree';
 import { ReviewTasksSummary } from '@/components/review/review-tasks-summary';
 import { Typography } from '@/constants/design-tokens';
 import {
   reviewFactModuleActionLabel,
   reviewFactModuleHref,
 } from '@/hooks/review/review-dimension-card-preview';
+import { useReviewLifeRoadWeekTree } from '@/hooks/review/use-review-life-road-week-tree';
 import { emptyReviewDayHealth } from '@/hooks/bridges/review-day-facts';
+import { useLifeRoadTheme } from '@/hooks/use-life-road-theme';
 import type {
   ReviewDayFacts,
   ReviewDayHealthRecord,
   ReviewFactsScope,
 } from '@/lib/review/review-day-facts';
 import type { ReviewBuiltinModuleKey } from '@/lib/repositories/insights/review-template-defaults';
+import type { RoadWeekProgressTree } from '@/lib/life-road/load-road-week-progress-tree';
 import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 function emptyTasksFacts(): ReviewDayFacts {
   return {
@@ -350,28 +354,70 @@ function LifeRoadSummary({
   handwritten,
   facts,
   scope,
+  weekTreeLoading = false,
+  weekProgressTree = null,
 }: {
   handwritten: string;
   facts: ReviewDayFacts | null;
   scope: ReviewFactsScope;
+  weekTreeLoading?: boolean;
+  weekProgressTree?: RoadWeekProgressTree | null;
 }) {
   const { fold } = useFoldTheme();
+  const { lr } = useLifeRoadTheme();
   const road = facts?.lifeRoad;
   const useMonth = scope === 'monthly';
   const done = useMonth ? road?.monthDone ?? 0 : road?.weekDone ?? 0;
   const total = useMonth ? road?.monthTotal ?? 0 : road?.weekTotal ?? 0;
+  const weekTitles = useMonth
+    ? []
+    : (road?.weekTitles ?? []).map(t => t.trim()).filter(Boolean).slice(0, 3);
   const hasStructure = Boolean(
     road &&
-      (road.monthTitle || road.weekTotal > 0 || road.monthProjectCount > 0 || road.monthTotal > 0),
+      (road.monthTitle ||
+        road.weekTotal > 0 ||
+        road.monthProjectCount > 0 ||
+        road.monthTotal > 0 ||
+        weekTitles.length > 0),
   );
-  const isPeriod = scope === 'weekly' || scope === 'monthly';
   const series = road?.progressSeries ?? [];
   const grain = road?.progressGrain ?? (useMonth ? 'week' : 'day');
 
+  // 周复盘详情：完整本周推进项目树（对齐我的道路）；手写由下方 roadEditor 承担
+  if (scope === 'weekly') {
+    const tree = weekProgressTree;
+    return (
+      <View style={styles.blockGap}>
+        <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
+          {weekTreeLoading ? (
+            <ActivityIndicator color={fold.pine} style={{ marginVertical: 16 }} />
+          ) : tree ? (
+            <ReviewLifeRoadWeekTree
+              lr={lr}
+              weekRangeLabel={tree.weekRangeLabel}
+              weekDone={tree.weekDone}
+              weekTotal={tree.weekTotal}
+              weekTree={tree.weekTree}
+              weekEmptyReason={tree.weekEmptyReason}
+            />
+          ) : null}
+        </View>
+        {handwritten.trim() ? (
+          <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
+            <SectionTitle title="手写记录" />
+            <Text style={[Typography.body, { color: fold.ink2, lineHeight: 22 }]}>
+              {handwritten.trim()}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.blockGap}>
-      {isPeriod ? (
-        <ReviewLifeRoadProgressChartPanel series={series} grain={grain} scope={scope} />
+      {scope === 'monthly' ? (
+        <ReviewLifeRoadProgressChartPanel series={series} grain={grain} scope="monthly" />
       ) : null}
       <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
         <SectionTitle title={hasStructure ? '道路推进' : handwritten.trim() ? '手写记录' : '道路'} />
@@ -387,6 +433,28 @@ function LifeRoadSummary({
               {useMonth ? '本月' : '本周'}推进 {done}/{total}
               {road.monthProjectCount > 0 ? ` · 本月项目 ${road.monthProjectCount} 个` : ''}
             </Text>
+            {weekTitles.length > 0 ? (
+              <View style={{ gap: 0 }}>
+                <Text style={[styles.muted, { color: fold.muted, marginBottom: 2 }]}>推进预览</Text>
+                {weekTitles.map((title, idx) => (
+                  <View
+                    key={`${idx}:${title}`}
+                    style={[
+                      styles.itemRow,
+                      idx === weekTitles.length - 1
+                        ? { borderBottomWidth: 0, paddingBottom: 0 }
+                        : { borderBottomColor: fold.line },
+                    ]}>
+                    <Text
+                      style={[styles.itemTitle, { color: fold.ink2 }]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.3}>
+                      {title}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
             {handwritten.trim() ? (
               <Text style={[Typography.body, { color: fold.ink2, lineHeight: 22, marginTop: 4 }]}>
                 {handwritten.trim()}
@@ -412,6 +480,7 @@ export function ReviewFactSummaryPane({
   handwritten = '',
   roadEditor,
   onCopySummary,
+  periodYmd = null,
 }: {
   moduleKey: ReviewBuiltinModuleKey;
   scope: ReviewFactsScope;
@@ -420,11 +489,18 @@ export function ReviewFactSummaryPane({
   /** 道路手写编辑区（外层传入，保持分层） */
   roadEditor?: React.ReactNode;
   onCopySummary?: () => void;
+  /** 周复盘起日；用于拉本周推进完整树 */
+  periodYmd?: string | null;
 }) {
   const { fold } = useFoldTheme();
   const router = useRouter();
   const href = reviewFactModuleHref(moduleKey);
   const actionLabel = reviewFactModuleActionLabel(moduleKey);
+  const weekTreeEnabled = moduleKey === 'life_road' && scope === 'weekly';
+  const { loading: weekTreeLoading, tree: weekProgressTree } = useReviewLifeRoadWeekTree({
+    enabled: weekTreeEnabled,
+    weekStartYmd: weekTreeEnabled ? periodYmd : null,
+  });
 
   const goBusiness = () => {
     if (href) router.push(href as never);
@@ -432,6 +508,14 @@ export function ReviewFactSummaryPane({
 
   const isEmpty = useMemo(() => {
     if (moduleKey === 'life_road') {
+      if (scope === 'weekly') {
+        return (
+          !weekTreeLoading &&
+          weekProgressTree.weekTree.length === 0 &&
+          weekProgressTree.weekTotal === 0 &&
+          !handwritten.trim()
+        );
+      }
       const road = facts?.lifeRoad;
       const hasStructure = Boolean(
         road &&
@@ -462,7 +546,15 @@ export function ReviewFactSummaryPane({
       return facts.finance.txns.length === 0 && facts.finance.income <= 0 && facts.finance.expense <= 0;
     }
     return true;
-  }, [facts, handwritten, moduleKey]);
+  }, [
+    facts,
+    handwritten,
+    moduleKey,
+    scope,
+    weekProgressTree.weekTotal,
+    weekProgressTree.weekTree.length,
+    weekTreeLoading,
+  ]);
 
   const emptyTitle =
     moduleKey === 'health'
@@ -476,7 +568,7 @@ export function ReviewFactSummaryPane({
   const isHealth = moduleKey === 'health';
   const isDailyHealth = isHealth && scope === 'daily';
   const isTasks = moduleKey === 'tasks';
-  // 健康 / 任务详情始终走设计稿结构（含 0 值空态）；其它事实卡仍可整页空态
+  // 健康 / 任务 / 周道路树始终走结构（含空态）；其它事实卡仍可整页空态
   const showEmptyBlock = isEmpty && moduleKey !== 'life_road' && !isHealth && !isTasks;
 
   const periodSub =
@@ -528,7 +620,13 @@ export function ReviewFactSummaryPane({
       ) : moduleKey === 'finance' && facts ? (
         <FinanceSummary facts={facts} scope={scope} />
       ) : moduleKey === 'life_road' ? (
-        <LifeRoadSummary handwritten={handwritten} facts={facts} scope={scope} />
+        <LifeRoadSummary
+          handwritten={handwritten}
+          facts={facts}
+          scope={scope}
+          weekTreeLoading={weekTreeLoading}
+          weekProgressTree={weekTreeEnabled ? weekProgressTree : null}
+        />
       ) : null}
 
       {moduleKey === 'life_road' && roadEditor ? <View style={{ marginTop: 4 }}>{roadEditor}</View> : null}

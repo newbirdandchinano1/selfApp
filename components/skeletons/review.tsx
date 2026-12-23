@@ -99,18 +99,6 @@ export function ReviewGridSkeleton() {
         ))}
       </View>
 
-      {/* FoldAiMini */}
-      <FoldSkeletonCard style={styles.aiCard}>
-        <View style={styles.aiHead}>
-          <Skeleton width={34} height={34} borderRadius={17} />
-          <View style={styles.aiCopy}>
-            <Skeleton width={96} height={15} borderRadius={6} />
-            <Skeleton width="92%" height={12} borderRadius={5} style={styles.aiSummary} />
-            <Skeleton width="64%" height={12} borderRadius={5} />
-          </View>
-        </View>
-        <Skeleton width="100%" height={44} borderRadius={12} />
-      </FoldSkeletonCard>
     </View>
   );
 }
@@ -266,25 +254,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
     marginTop: 4,
-  },
-  aiCard: {
-    marginTop: 8,
-    marginBottom: 4,
-    gap: 12,
-    paddingVertical: 14,
-  },
-  aiHead: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  aiCopy: {
-    flex: 1,
-    minWidth: 0,
-    gap: 6,
-  },
-  aiSummary: {
-    marginTop: 2,
   },
   dimDetailPage: {
     width: '100%',

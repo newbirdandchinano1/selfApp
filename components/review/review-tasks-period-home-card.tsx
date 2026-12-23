@@ -9,8 +9,8 @@ import type {
   ReviewFactsScope,
   ReviewTasksDayPoint,
 } from '@/lib/review/review-day-facts';
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 /** 设计稿柱色：高亮蓝 / 常态蓝 / 空灰 */
 const BAR = {
@@ -177,7 +177,24 @@ function AxisChip({
   );
 }
 
-function PeriodBarChart({ bars }: { bars: ChartBar[] }) {
+function formatBarTitle(bar: ChartBar, scope: 'weekly' | 'monthly'): string {
+  if (scope === 'monthly') return bar.label.startsWith('W') ? `第${bar.label.slice(1)}周` : bar.label;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(bar.key)) {
+    const d = parseYmd(bar.key);
+    if (d) return `周${WEEKDAY_CN[d.getDay()] ?? ''} · ${d.getMonth() + 1}/${d.getDate()}`;
+  }
+  return bar.label ? `周${bar.label}` : bar.key;
+}
+
+function PeriodBarChart({
+  bars,
+  selectedKey,
+  onSelectBar,
+}: {
+  bars: ChartBar[];
+  selectedKey: string | null;
+  onSelectBar: (bar: ChartBar) => void;
+}) {
   const { fold } = useFoldTheme();
   const peak = Math.max(0, ...bars.map(b => b.pct));
   const chartH = 72;
@@ -188,8 +205,14 @@ function PeriodBarChart({ bars }: { bars: ChartBar[] }) {
       <View style={[styles.barsRow, { height: chartH }]}>
         {bars.map(b => {
           const h = b.pct <= 0 ? 4 : Math.max(8, Math.round((b.pct / 100) * chartH));
+          const selected = selectedKey === b.key;
           return (
-            <View key={b.key} style={styles.barCol}>
+            <Pressable
+              key={b.key}
+              style={[styles.barCol, selected && { backgroundColor: 'rgba(47,107,255,0.08)', borderRadius: 8 }]}
+              onPress={() => onSelectBar(b)}
+              accessibilityRole="button"
+              accessibilityLabel={`${b.label}完成率${b.pct}%`}>
               <View style={styles.barTrack}>
                 <View
                   style={[
@@ -197,17 +220,73 @@ function PeriodBarChart({ bars }: { bars: ChartBar[] }) {
                     {
                       height: h,
                       backgroundColor: barColor(b.pct, peak),
+                      opacity: selected ? 1 : 0.92,
                     },
                   ]}
                 />
               </View>
-              <Text style={[styles.barLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+              <Text
+                style={[
+                  styles.barLabel,
+                  { color: selected ? fold.pine : fold.muted, fontWeight: selected ? '700' : '600' },
+                ]}
+                maxFontSizeMultiplier={1.15}>
                 {b.label}
               </Text>
-            </View>
+            </Pressable>
           );
         })}
       </View>
+    </View>
+  );
+}
+
+function DayDetailPanel({
+  bar,
+  scope,
+  onClear,
+}: {
+  bar: ChartBar;
+  scope: 'weekly' | 'monthly';
+  onClear: () => void;
+}) {
+  const { fold } = useFoldTheme();
+  const title = formatBarTitle(bar, scope);
+  const unitLabel = scope === 'weekly' ? '当天' : '当周';
+
+  return (
+    <View style={[styles.dayDetail, { backgroundColor: fold.paper2 }]}>
+      <View style={styles.dayDetailHead}>
+        <Text style={[styles.dayDetailTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
+          {title}
+        </Text>
+        <Pressable
+          onPress={onClear}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="关闭详情">
+          <Text style={[styles.dayDetailClose, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+            收起
+          </Text>
+        </Pressable>
+      </View>
+      {bar.total <= 0 ? (
+        <Text style={[styles.dayDetailEmpty, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
+          {unitLabel}暂无安排任务
+        </Text>
+      ) : (
+        <View style={styles.dayDetailRow}>
+          <Text style={[styles.dayDetailLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+            完成
+          </Text>
+          <Text style={[styles.dayDetailValue, { color: fold.ink }]} maxFontSizeMultiplier={1.2}>
+            {bar.done} / {bar.total} 项
+          </Text>
+          <Text style={[styles.dayDetailPct, { color: fold.ink }]} maxFontSizeMultiplier={1.2}>
+            {bar.pct}%
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -220,6 +299,7 @@ export function ReviewTasksPeriodHomeCard({
   scope: 'weekly' | 'monthly';
 }) {
   const { fold } = useFoldTheme();
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const series = facts?.tasksDailySeries ?? [];
   const frogs = axisOf(facts?.frogs ?? [], scope);
   const todos = axisOf(facts?.todos ?? [], scope);
@@ -250,22 +330,40 @@ export function ReviewTasksPeriodHomeCard({
     }));
   }, [scope, series]);
 
+  const selectedBar = selectedKey != null ? bars.find(b => b.key === selectedKey) ?? null : null;
+
+  useEffect(() => {
+    setSelectedKey(null);
+  }, [scope, series]);
+
   const insight = buildTasksPeriodInsight(scope, series, frogs, todos, habits, densityPct);
 
   return (
     <View style={styles.root}>
       <DensityRow done={done} total={total} />
-      <PeriodBarChart bars={bars} />
+      <PeriodBarChart
+        bars={bars}
+        selectedKey={selectedKey}
+        onSelectBar={bar => setSelectedKey(prev => (prev === bar.key ? null : bar.key))}
+      />
       <View style={styles.chipRow}>
         <AxisChip label="青蛙" done={frogs.done} total={frogs.total} tone="green" />
         <AxisChip label="待办" done={todos.done} total={todos.total} tone="gray" />
         <AxisChip label="习惯" done={habits.done} total={habits.total} tone="blue" />
       </View>
-      <View style={[styles.foot, { borderTopColor: fold.line }]}>
-        <Text style={[styles.footText, { color: fold.muted }]} numberOfLines={2} maxFontSizeMultiplier={1.25}>
-          {insight}
-        </Text>
-      </View>
+      {selectedBar ? (
+        <DayDetailPanel
+          bar={selectedBar}
+          scope={scope}
+          onClear={() => setSelectedKey(null)}
+        />
+      ) : (
+        <View style={[styles.foot, { borderTopColor: fold.line }]}>
+          <Text style={[styles.footText, { color: fold.muted }]} numberOfLines={2} maxFontSizeMultiplier={1.25}>
+            {insight}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -358,5 +456,38 @@ const styles = StyleSheet.create({
   footText: {
     fontSize: 11,
     lineHeight: 16,
+  },
+  dayDetail: {
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 11,
+    gap: 8,
+  },
+  dayDetailHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dayDetailTitle: { fontSize: 11, fontWeight: '700' },
+  dayDetailClose: { fontSize: 10, fontWeight: '600' },
+  dayDetailEmpty: { fontSize: 10, lineHeight: 15 },
+  dayDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dayDetailLabel: { width: 36, fontSize: 10 },
+  dayDetailValue: {
+    flex: 1,
+    fontSize: 10,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  dayDetailPct: {
+    minWidth: 40,
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
   },
 });

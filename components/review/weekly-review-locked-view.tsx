@@ -182,6 +182,81 @@ export function WeeklyReviewLockedView({
                 : showMyReview
                   ? 'PERSONAL REFLECTION · 总结与反思'
                   : null;
+          const openDim = () => onOpenDimension(dim.id);
+          const a11yLabel = `${dim.title}，${dim.badge}，点击${dim.draftable ? '写草稿' : '查看'}`;
+          const dimHead = (
+            <View style={styles.dimHead}>
+              <View style={styles.dimNameRow}>
+                <Text style={[styles.dimGlyph, { color: accent }]} maxFontSizeMultiplier={1.2}>
+                  {dim.glyph}
+                </Text>
+                <View style={showFact ? styles.dimTitleBlock : undefined}>
+                  <Text
+                    style={[
+                      styles.dimTitle,
+                      showFact ? styles.dimTitleHealth : null,
+                      { color: fold.ink },
+                    ]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.3}>
+                    {dim.title}
+                  </Text>
+                  {subtitle ? (
+                    <Text
+                      style={[styles.dimSubtitle, { color: fold.muted }]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.2}>
+                      {subtitle}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              {dim.draftable ? (
+                <MaterialIcons name="edit" size={13} color={fold.amber} />
+              ) : (
+                <MaterialIcons name="lock-outline" size={12} color={fold.faint} />
+              )}
+            </View>
+          );
+          const dimBody = showHealth ? (
+            <ReviewHealthPeriodHomeCard health={health} scope="weekly" onOpenDetail={openDim} />
+          ) : showTasks ? (
+            <ReviewTasksPeriodHomeCard facts={facts} scope="weekly" />
+          ) : showFinance ? (
+            <ReviewFinancePeriodHomeCard facts={facts} scope="weekly" />
+          ) : showLifeRoad ? (
+            <ReviewLifeRoadPeriodHomeCard facts={facts ?? null} scope="weekly" />
+          ) : showMyReview ? (
+            <ReviewMyReviewOverview
+              preview={
+                dim.filled
+                  ? dim.preview
+                  : '本周值得保留的是什么？需要调整的是计划是否过满、执行是否被打断。'
+              }
+              hasContent={dim.filled}
+              scope="weekly"
+              showFoot
+            />
+          ) : (
+            <>
+              <Text
+                style={[
+                  styles.dimBadge,
+                  { color: dim.draftable ? palette.amberInk : fold.faint },
+                ]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}>
+                {dim.badge}
+              </Text>
+              <Text
+                style={[styles.dimPreview, { color: fold.muted }]}
+                numberOfLines={2}
+                maxFontSizeMultiplier={1.3}>
+                {dim.preview}
+              </Text>
+            </>
+          );
+
           return (
             <FoldRiseIn
               key={dim.id}
@@ -190,86 +265,34 @@ export function WeeklyReviewLockedView({
               delayMs={200}
               staggerMs={55}
               duration={420}>
-              <Pressable
-                onPress={() => onOpenDimension(dim.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`${dim.title}，${dim.badge}，点击${dim.draftable ? '写草稿' : '查看'}`}
-                style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}>
+              {/* 带周/月图表的卡：仅标题区进详情，避免盖住图表点选单日 */}
+              {showHealth || showTasks || showFinance || showLifeRoad ? (
                 <FoldCard
-                  style={[styles.dimCard, showFact ? styles.dimCardHealth : null]}
+                  style={[styles.dimCard, styles.dimCardHealth]}
                   padded={false}>
-                  <View style={styles.dimHead}>
-                    <View style={styles.dimNameRow}>
-                      <Text style={[styles.dimGlyph, { color: accent }]} maxFontSizeMultiplier={1.2}>
-                        {dim.glyph}
-                      </Text>
-                      <View style={showFact ? styles.dimTitleBlock : undefined}>
-                        <Text
-                          style={[
-                            styles.dimTitle,
-                            showFact ? styles.dimTitleHealth : null,
-                            { color: fold.ink },
-                          ]}
-                          numberOfLines={1}
-                          maxFontSizeMultiplier={1.3}>
-                          {dim.title}
-                        </Text>
-                        {subtitle ? (
-                          <Text
-                            style={[styles.dimSubtitle, { color: fold.muted }]}
-                            numberOfLines={1}
-                            maxFontSizeMultiplier={1.2}>
-                            {subtitle}
-                          </Text>
-                        ) : null}
-                      </View>
-                    </View>
-                    {dim.draftable ? (
-                      <MaterialIcons name="edit" size={13} color={fold.amber} />
-                    ) : (
-                      <MaterialIcons name="lock-outline" size={12} color={fold.faint} />
-                    )}
-                  </View>
-                  {showHealth ? (
-                    <ReviewHealthPeriodHomeCard health={health} scope="weekly" />
-                  ) : showTasks ? (
-                    <ReviewTasksPeriodHomeCard facts={facts} scope="weekly" />
-                  ) : showFinance ? (
-                    <ReviewFinancePeriodHomeCard facts={facts} scope="weekly" />
-                  ) : showLifeRoad ? (
-                    <ReviewLifeRoadPeriodHomeCard facts={facts ?? null} scope="weekly" />
-                  ) : showMyReview ? (
-                    <ReviewMyReviewOverview
-                      preview={
-                        dim.filled
-                          ? dim.preview
-                          : '本周值得保留的是什么？需要调整的是计划是否过满、执行是否被打断。'
-                      }
-                      hasContent={dim.filled}
-                      scope="weekly"
-                      showFoot
-                    />
-                  ) : (
-                    <>
-                      <Text
-                        style={[
-                          styles.dimBadge,
-                          { color: dim.draftable ? palette.amberInk : fold.faint },
-                        ]}
-                        numberOfLines={1}
-                        maxFontSizeMultiplier={1.2}>
-                        {dim.badge}
-                      </Text>
-                      <Text
-                        style={[styles.dimPreview, { color: fold.muted }]}
-                        numberOfLines={2}
-                        maxFontSizeMultiplier={1.3}>
-                        {dim.preview}
-                      </Text>
-                    </>
-                  )}
+                  <Pressable
+                    onPress={openDim}
+                    accessibilityRole="button"
+                    accessibilityLabel={a11yLabel}
+                    style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}>
+                    {dimHead}
+                  </Pressable>
+                  {dimBody}
                 </FoldCard>
-              </Pressable>
+              ) : (
+                <Pressable
+                  onPress={openDim}
+                  accessibilityRole="button"
+                  accessibilityLabel={a11yLabel}
+                  style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}>
+                  <FoldCard
+                    style={[styles.dimCard, showFact ? styles.dimCardHealth : null]}
+                    padded={false}>
+                    {dimHead}
+                    {dimBody}
+                  </FoldCard>
+                </Pressable>
+              )}
             </FoldRiseIn>
           );
         })}
