@@ -10,9 +10,12 @@ import { resolveWishBoardIconOption } from '@/lib/constants/wish-board-icons';
 import { formatSignedMoneyTrunc2 } from '@/lib/finance/finance-net-worth';
 import {
   evaluateWishBoardRedeemEligibilitySync,
+  formatWishBoardLinkLabel,
   formatWishHabitConditionMeta,
   getWishBoardItemById,
   isVoidedMissingWishBind,
+  openWishBoardLink,
+  parseWishBoardLinkUrl,
   pruneVoidedMissingWishBinds,
   redeemWishBoardItem,
   updateWishBoardItem,
@@ -637,6 +640,14 @@ const ctaLabel = isRedeemedOnce
   : canRedeem
     ? `立即兑换 · ${formatWishBoxPoints(item?.cost_points ?? 0)} 积分`
     : '暂不可兑换';
+const linkUrl = item ? parseWishBoardLinkUrl(item.extra_data) : null;
+const linkLabel = linkUrl ? formatWishBoardLinkLabel(linkUrl) : null;
+const onOpenLink = () => {
+  if (!linkUrl) return;
+  void openWishBoardLink(linkUrl).catch(e => {
+    toast.error(e instanceof Error ? e.message : '打开链接失败');
+  });
+};
 
   return {
     balance,
@@ -656,6 +667,8 @@ const ctaLabel = isRedeemedOnce
     isRepeat,
     item,
     items,
+    linkLabel,
+    linkUrl,
     loadError,
     loading,
     motionOn,
@@ -664,6 +677,7 @@ const ctaLabel = isRedeemedOnce
     notifyAncestorsDataChanged,
     onConfirmRedeem,
     onGapAction,
+    onOpenLink,
     onPressCta,
     params,
     pendingCount,

@@ -13,6 +13,15 @@ import type {
 
 export type { ReviewLifeRoadProgressGrain, ReviewLifeRoadProgressPoint } from '@/lib/review/review-life-road-progress';
 
+/** 月达标清单条目（period-facts.lifeRoad；对齐 life-road acceptance_criteria） */
+export type ReviewLifeRoadAcceptanceItem = {
+  id: string;
+  text: string;
+  done: boolean;
+  priority: 'p0' | 'p1' | 'p2' | 'p3' | 'p4';
+  children?: ReviewLifeRoadAcceptanceItem[];
+};
+
 export type ReviewLifeRoadFacts = {
   monthTitle: string | null;
   monthStatus: LifeRoadNodeStatus | null;
@@ -36,6 +45,8 @@ export type ReviewLifeRoadFacts = {
   /** 周/月累计推进序列（日粒或周粒） */
   progressSeries: ReviewLifeRoadProgressPoint[];
   progressGrain: ReviewLifeRoadProgressGrain | null;
+  /** 本月达标清单（任务树）；无清单时为空数组 */
+  acceptanceItems: ReviewLifeRoadAcceptanceItem[];
 };
 
 export type LoadReviewLifeRoadFactsOpts = {
@@ -64,6 +75,7 @@ export function emptyReviewLifeRoadFacts(opts?: { monthLabel?: string }): Review
     emptyReason: 'no_month_goal',
     progressSeries: [],
     progressGrain: null,
+    acceptanceItems: [],
   };
 }
 
@@ -90,6 +102,7 @@ export function reviewLifeRoadHasStructure(lifeRoad: ReviewLifeRoadFacts | null 
     lifeRoad.monthTitle ||
       lifeRoad.weekTotal > 0 ||
       lifeRoad.monthProjectCount > 0 ||
-      lifeRoad.monthTotal > 0,
+      lifeRoad.monthTotal > 0 ||
+      (lifeRoad.acceptanceItems?.length ?? 0) > 0,
   );
 }

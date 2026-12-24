@@ -39,7 +39,6 @@ import {
 } from '@/lib/life-road/life-road-screen-rules';
 import type {
   RoadMindMapModel,
-  RoadMonthSlot,
   RoadQuarterSlot,
   RoadYearBranch,
 } from '@/lib/life-road/life-road-tree';
@@ -97,7 +96,6 @@ export type LifeRoadScreenModel = {
   monthNode: LifeRoadNodeRow | null;
   monthTitle: string;
   monthNote: string;
-  monthProjects: RoadMonthSlot['projects'];
   monthProjectProgress: MonthProjectProgress;
   monthProjectProgressById: Record<string, MonthProjectProgress>;
   hubContextDrawerOpen: boolean;
@@ -130,7 +128,6 @@ export type LifeRoadScreenModel = {
   openDirection: () => void;
   openNode: (target: LifeRoadDraftTarget) => void;
   openCreateCurrentMonth: () => void;
-  openCreateProject: () => void;
   openAssignWeekFromMonth: (card: LifeRoadHubWeekCard) => void;
   /** 已有周目标：改名 / 重新指派月达标 */
   openEditWeekGoal: (input: {
@@ -282,18 +279,6 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
       }),
     );
   }, [openNode, yearNow, monthNow, currentQuarterSlot?.node?.id]);
-
-  const openCreateProject = useCallback(() => {
-    const monthId = currentMonthSlot?.node?.id;
-    if (!monthId) {
-      toast.warn('请先创建本月目标');
-      return;
-    }
-    router.push({
-      pathname: '/add-project',
-      params: { life_month_goal_id: monthId },
-    });
-  }, [currentMonthSlot?.node?.id, router]);
 
   const [assignWeekTarget, setAssignWeekTarget] = useState<{
     weekKey: string;
@@ -562,7 +547,6 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     monthNode: hub.monthNode,
     monthTitle: hub.monthTitle,
     monthNote: hub.monthNote,
-    monthProjects: hub.monthProjects,
     monthProjectProgress: hub.monthProjectProgress,
     monthProjectProgressById: load.monthProjectProgressById,
     hubContextDrawerOpen,
@@ -593,7 +577,6 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     openDirection,
     openNode,
     openCreateCurrentMonth,
-    openCreateProject,
     openAssignWeekFromMonth,
     openEditWeekGoal,
     closeAssignWeekFromMonth,

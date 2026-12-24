@@ -83,6 +83,8 @@ export function useWishBoardRedeemConditionsField({
   const [netWorthText, setNetWorthText] = useState(
     value.min_net_worth == null ? '' : String(value.min_net_worth),
   );
+  /** 与门槛数值解耦：清空输入框时开关仍保持开启，仅关开关才关掉条件 */
+  const [netWorthEnabled, setNetWorthEnabled] = useState(value.min_net_worth != null);
   const [availablePickerVisible, setAvailablePickerVisible] = useState(false);
   const [availablePickerMode, setAvailablePickerMode] = useState<'date' | 'time'>('date');
   const [availableDraftDate, setAvailableDraftDate] = useState<Date>(() =>
@@ -147,7 +149,7 @@ export function useWishBoardRedeemConditionsField({
     (value.life_road_node_ids?.length ?? 0) +
     (value.life_road_acceptance_ids?.length ?? 0);
   const bindingOn = boundCount > 0;
-  const netWorthOn = value.min_net_worth != null;
+  const netWorthOn = netWorthEnabled;
   const availableFromOn = value.available_from != null;
   const availableFromDeferred = isAvailableFromDeferred(value.available_from);
 
@@ -266,6 +268,7 @@ export function useWishBoardRedeemConditionsField({
 
   const toggleNetWorth = useCallback(
     (next: boolean) => {
+      setNetWorthEnabled(next);
       if (!next) {
         setNetWorthText('');
         onChange({ ...value, min_net_worth: null });
@@ -287,6 +290,7 @@ export function useWishBoardRedeemConditionsField({
       setNetWorthText(text);
       const trimmed = text.trim();
       if (!trimmed) {
+        // 清空数字只清数值，不关开关（用户可能正在重输）
         if (value.min_net_worth != null) onChange({ ...value, min_net_worth: null });
         return;
       }
@@ -305,12 +309,10 @@ export function useWishBoardRedeemConditionsField({
         onChange({ ...value, available_from: null });
         return;
       }
-      // 开启默认进入「指定时间」，可再切到暂不开放
+      // 开启默认「指定时间」并填入默认时刻；不自动弹日期选择器，点时间行再改
       const initial = parseAvailableFromDate(value.available_from) ?? defaultAvailableFromDate();
       setAvailableDraftDate(initial);
       onChange({ ...value, available_from: formatAvailableFromDate(initial) });
-      setAvailablePickerMode('date');
-      setAvailablePickerVisible(true);
     },
     [onChange, value],
   );
@@ -324,20 +326,21 @@ export function useWishBoardRedeemConditionsField({
     const initial = parseAvailableFromDate(value.available_from) ?? defaultAvailableFromDate();
     setAvailableDraftDate(initial);
     onChange({ ...value, available_from: formatAvailableFromDate(initial) });
-    setAvailablePickerMode('date');
-    setAvailablePickerVisible(true);
+    // 切到「指定时间」只露出时间行，不自动弹窗
   }, [onChange, value]);
 
   const openAvailablePicker = useCallback(() => {
     if (isAvailableFromDeferred(value.available_from)) {
-      setAvailableFromScheduled();
-      return;
+      const initial = defaultAvailableFromDate();
+      setAvailableDraftDate(initial);
+      onChange({ ...value, available_from: formatAvailableFromDate(initial) });
+    } else {
+      const initial = parseAvailableFromDate(value.available_from) ?? defaultAvailableFromDate();
+      setAvailableDraftDate(initial);
     }
-    const initial = parseAvailableFromDate(value.available_from) ?? defaultAvailableFromDate();
-    setAvailableDraftDate(initial);
     setAvailablePickerMode('date');
     setAvailablePickerVisible(true);
-  }, [setAvailableFromScheduled, value.available_from]);
+  }, [onChange, value]);
 
   const commitAvailableDraft = useCallback(
     (date: Date) => {
@@ -645,7 +648,11 @@ export function useWishBoardRedeemConditionsField({
         };
         onChange(next);
         if (next.min_net_worth != null) {
+          setNetWorthEnabled(true);
           setNetWorthText(String(next.min_net_worth));
+        } else {
+          setNetWorthEnabled(false);
+          setNetWorthText('');
         }
         setAiBindReason((data.reason || '').trim() || null);
         toast.success('已预填兑换条件，可再调整');

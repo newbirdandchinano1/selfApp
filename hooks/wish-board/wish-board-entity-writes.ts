@@ -106,6 +106,15 @@ export {
   updateWishBoardItem,
 };
 
+export {
+  WISH_LINK_URL_MAX,
+  formatWishBoardLinkLabel,
+  mergeWishBoardLinkUrl,
+  normalizeWishBoardLinkUrl,
+  openWishBoardLink,
+  parseWishBoardLinkUrl,
+} from '@/lib/wish-board/wish-link';
+
 export async function loadProfileWishBoard(
   ...args: Parameters<typeof fetchProfileWishBoard>
 ) {

@@ -1,7 +1,7 @@
 import { lifeRoadType } from '@/constants/life-road-theme';
 import { StyleSheet } from 'react-native';
 
-/** Hub 工作台专用样式（月目标 Hero / 本周推进 / 本月项目） */
+/** Hub 工作台专用样式（月目标 Hero / 本周推进 / 未归入横幅） */
 export const lifeRoadHubStyles = StyleSheet.create({
   monthHeroTop: {
     flexDirection: 'row',
@@ -116,52 +116,6 @@ export const lifeRoadHubStyles = StyleSheet.create({
     marginTop: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  projSectionHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    paddingHorizontal: 2,
-  },
-  tileGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  projTile: {
-    width: '47.5%',
-    flexGrow: 1,
-    minHeight: 112,
-    padding: 14,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: 'space-between',
-  },
-  projTileTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  /** 本月项目列表壳 */
-  projList: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  projListRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-  },
-  emptySurface: {
-    paddingVertical: 20,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
   },
   unplannedBanner: {
     marginTop: 16,

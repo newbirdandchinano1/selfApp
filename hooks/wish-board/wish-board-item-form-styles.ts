@@ -329,6 +329,14 @@ export function makeStyles(c: WishBoxPalette, shadows: WishBoxShadowSet) {
     fontSize: 13.5,
     color: c.ink,
   },
+  linkHint: {
+    marginTop: 6,
+    marginBottom: 2,
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: c.muted,
+    fontWeight: '600',
+  },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',

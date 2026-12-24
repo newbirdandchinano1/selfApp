@@ -12,6 +12,8 @@ export type WishBoardItemFormValues = {
   wish_type: WishBoardWishType;
   cost_points: number;
   redeem_conditions: WishBoardRedeemConditions;
+  /** 购物网站 / App 深链，可选 */
+  link_url: string | null;
 };
 
 export type WishBoardItemFormInitial = {
@@ -21,6 +23,7 @@ export type WishBoardItemFormInitial = {
   wish_type?: WishBoardWishType;
   cost_points?: number;
   redeem_conditions?: WishBoardRedeemConditions;
+  link_url?: string | null;
 };
 
 export type InitialValues = WishBoardItemFormInitial;

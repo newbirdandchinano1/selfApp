@@ -106,6 +106,17 @@ import {
   normalizeTaskPriority,
 } from '@/hooks/bridges/repositories/tasks/task.types';
 import {
+  areAllTasksInProjectTreeDone,
+  areAllLeafTasksInTreeDone,
+  getProjectTreeTaskProgress,
+  isProjectListProgressComplete,
+  isTaskNodeDoneOrCancelled,
+  getProjectInboxAutoArchiveDueYmd,
+  isProjectInboxProgressComplete,
+  pickFirstNonInboxProjectCategoryId,
+  collectIncompleteTasksFromProjectTree,
+} from '@/lib/tasks/project-inbox-progress';
+import {
   formatScheduleDateToYMD,
   getStandaloneTodoOverdueDisplayYmd,
   isMatrixTaskInCurrentWeek,
@@ -460,7 +471,7 @@ export {
   isProjectInboxProgressComplete,
   pickFirstNonInboxProjectCategoryId,
   collectIncompleteTasksFromProjectTree,
-} from '@/lib/tasks/project-inbox-progress';
+};
 
 /** 项目列表展开区：隐藏已完成/已取消任务（保留仍有未完成子节点的父任务） */
 export function filterProjectListTaskTree(nodes: TaskTreeNode[], hideCompleted: boolean): TaskTreeNode[] {

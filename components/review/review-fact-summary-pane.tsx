@@ -9,6 +9,7 @@ import {
   compositeNutritionPct,
 } from '@/components/review/review-health-overview';
 import { ReviewHealthNutritionChartPanel } from '@/components/review/review-health-nutrition-chart';
+import { ReviewLifeRoadAcceptanceList } from '@/components/review/review-life-road-acceptance-list';
 import { ReviewLifeRoadProgressChartPanel } from '@/components/review/review-life-road-progress-chart';
 import { ReviewLifeRoadWeekTree } from '@/components/review/review-life-road-week-tree';
 import { ReviewTasksSummary } from '@/components/review/review-tasks-summary';
@@ -17,6 +18,7 @@ import {
   reviewFactModuleActionLabel,
   reviewFactModuleHref,
 } from '@/hooks/review/review-dimension-card-preview';
+import { useReviewLifeRoadMonthAcceptance } from '@/hooks/review/use-review-life-road-month-acceptance';
 import { useReviewLifeRoadWeekTree } from '@/hooks/review/use-review-life-road-week-tree';
 import { emptyReviewDayHealth } from '@/hooks/bridges/review-day-facts';
 import { useLifeRoadTheme } from '@/hooks/use-life-road-theme';
@@ -25,6 +27,7 @@ import type {
   ReviewDayHealthRecord,
   ReviewFactsScope,
 } from '@/lib/review/review-day-facts';
+import type { ReviewLifeRoadAcceptanceItem } from '@/lib/review/review-life-road-facts';
 import type { ReviewBuiltinModuleKey } from '@/lib/repositories/insights/review-template-defaults';
 import type { RoadWeekProgressTree } from '@/lib/life-road/load-road-week-progress-tree';
 import { useRouter } from 'expo-router';
@@ -356,12 +359,16 @@ function LifeRoadSummary({
   scope,
   weekTreeLoading = false,
   weekProgressTree = null,
+  monthAcceptanceLoading = false,
+  monthAcceptanceItems = [],
 }: {
   handwritten: string;
   facts: ReviewDayFacts | null;
   scope: ReviewFactsScope;
   weekTreeLoading?: boolean;
   weekProgressTree?: RoadWeekProgressTree | null;
+  monthAcceptanceLoading?: boolean;
+  monthAcceptanceItems?: ReviewLifeRoadAcceptanceItem[];
 }) {
   const { fold } = useFoldTheme();
   const { lr } = useLifeRoadTheme();
@@ -372,22 +379,29 @@ function LifeRoadSummary({
   const weekTitles = useMonth
     ? []
     : (road?.weekTitles ?? []).map(t => t.trim()).filter(Boolean).slice(0, 3);
+  /** 本地清单优先（与 Hub 同口径）；period-facts 仅作回退 */
+  const acceptanceItems =
+    monthAcceptanceItems.length > 0
+      ? monthAcceptanceItems
+      : (road?.acceptanceItems ?? []);
   const hasStructure = Boolean(
-    road &&
-      (road.monthTitle ||
-        road.weekTotal > 0 ||
-        road.monthProjectCount > 0 ||
-        road.monthTotal > 0 ||
-        weekTitles.length > 0),
+    acceptanceItems.length > 0 ||
+      (road &&
+        (road.monthTitle ||
+          road.weekTotal > 0 ||
+          road.monthProjectCount > 0 ||
+          road.monthTotal > 0 ||
+          weekTitles.length > 0)),
   );
   const series = road?.progressSeries ?? [];
   const grain = road?.progressGrain ?? (useMonth ? 'week' : 'day');
 
-  // 周复盘详情：完整本周推进项目树（对齐我的道路）；手写由下方 roadEditor 承担
+  // 周复盘详情：推进节奏图 + 本周推进项目树；手写由下方 roadEditor 承担
   if (scope === 'weekly') {
     const tree = weekProgressTree;
     return (
       <View style={styles.blockGap}>
+        <ReviewLifeRoadProgressChartPanel series={series} grain={grain} scope="weekly" />
         <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
           {weekTreeLoading ? (
             <ActivityIndicator color={fold.pine} style={{ marginVertical: 16 }} />
@@ -419,20 +433,31 @@ function LifeRoadSummary({
       {scope === 'monthly' ? (
         <ReviewLifeRoadProgressChartPanel series={series} grain={grain} scope="monthly" />
       ) : null}
+      {scope === 'monthly' ? (
+        monthAcceptanceLoading && acceptanceItems.length === 0 ? (
+          <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
+            <ActivityIndicator color={fold.pine} style={{ marginVertical: 12 }} />
+          </View>
+        ) : (
+          <ReviewLifeRoadAcceptanceList items={acceptanceItems} />
+        )
+      ) : null}
       <View style={[styles.card, { backgroundColor: fold.card, borderColor: fold.line }]}>
         <SectionTitle title={hasStructure ? '道路推进' : handwritten.trim() ? '手写记录' : '道路'} />
-        {hasStructure && road ? (
+        {hasStructure ? (
           <View style={{ gap: 8 }}>
-            {road.monthTitle ? (
+            {road?.monthTitle ? (
               <Text style={[Typography.bodyStrong, { color: fold.ink2, lineHeight: 22 }]}>
                 {road.monthTitle}
                 {road.monthStatusLabel ? ` · ${road.monthStatusLabel}` : ''}
               </Text>
             ) : null}
-            <Text style={[styles.muted, { color: fold.muted }]}>
-              {useMonth ? '本月' : '本周'}推进 {done}/{total}
-              {road.monthProjectCount > 0 ? ` · 本月项目 ${road.monthProjectCount} 个` : ''}
-            </Text>
+            {road ? (
+              <Text style={[styles.muted, { color: fold.muted }]}>
+                {useMonth ? '本月' : '本周'}推进 {done}/{total}
+                {road.monthProjectCount > 0 ? ` · 本月项目 ${road.monthProjectCount} 个` : ''}
+              </Text>
+            ) : null}
             {weekTitles.length > 0 ? (
               <View style={{ gap: 0 }}>
                 <Text style={[styles.muted, { color: fold.muted, marginBottom: 2 }]}>推进预览</Text>
@@ -497,10 +522,16 @@ export function ReviewFactSummaryPane({
   const href = reviewFactModuleHref(moduleKey);
   const actionLabel = reviewFactModuleActionLabel(moduleKey);
   const weekTreeEnabled = moduleKey === 'life_road' && scope === 'weekly';
+  const monthAcceptanceEnabled = moduleKey === 'life_road' && scope === 'monthly';
   const { loading: weekTreeLoading, tree: weekProgressTree } = useReviewLifeRoadWeekTree({
     enabled: weekTreeEnabled,
     weekStartYmd: weekTreeEnabled ? periodYmd : null,
   });
+  const { loading: monthAcceptanceLoading, bundle: monthAcceptance } =
+    useReviewLifeRoadMonthAcceptance({
+      enabled: monthAcceptanceEnabled,
+      monthStartYmd: monthAcceptanceEnabled ? periodYmd : null,
+    });
 
   const goBusiness = () => {
     if (href) router.push(href as never);
@@ -516,13 +547,17 @@ export function ReviewFactSummaryPane({
           !handwritten.trim()
         );
       }
+      if (scope === 'monthly' && monthAcceptanceLoading) return false;
       const road = facts?.lifeRoad;
       const hasStructure = Boolean(
         road &&
           (road.monthTitle ||
             road.weekTotal > 0 ||
             road.monthProjectCount > 0 ||
-            road.monthTotal > 0),
+            road.monthTotal > 0 ||
+            (road.acceptanceItems?.length ?? 0) > 0 ||
+            monthAcceptance.items.length > 0 ||
+            monthAcceptance.monthTitle),
       );
       return !hasStructure && !handwritten.trim();
     }
@@ -550,6 +585,9 @@ export function ReviewFactSummaryPane({
     facts,
     handwritten,
     moduleKey,
+    monthAcceptance.items.length,
+    monthAcceptance.monthTitle,
+    monthAcceptanceLoading,
     scope,
     weekProgressTree.weekTotal,
     weekProgressTree.weekTree.length,
@@ -626,6 +664,8 @@ export function ReviewFactSummaryPane({
           scope={scope}
           weekTreeLoading={weekTreeLoading}
           weekProgressTree={weekTreeEnabled ? weekProgressTree : null}
+          monthAcceptanceLoading={monthAcceptanceEnabled ? monthAcceptanceLoading : false}
+          monthAcceptanceItems={monthAcceptanceEnabled ? monthAcceptance.items : []}
         />
       ) : null}
 

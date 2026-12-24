@@ -87,6 +87,8 @@ export type CreateWishBoardItemInput = {
   sort_order?: number;
   /** 写入 extra_data.redeem_conditions */
   redeem_conditions?: WishBoardRedeemConditionsInput | null;
+  /** 写入 extra_data.link_url：购物网站 / App 深链，可选 */
+  link_url?: string | null;
   extra_data?: string | null;
 };
 
@@ -106,4 +108,6 @@ export type UpdateWishBoardItemInput = Partial<
   >
 > & {
   redeem_conditions?: WishBoardRedeemConditionsInput | null;
+  /** 写入 extra_data.link_url；传 null 清除 */
+  link_url?: string | null;
 };

@@ -45,7 +45,6 @@ export function LifeRoadScreenView({
   monthNode,
   monthTitle,
   monthNote,
-  monthProjects,
   monthProjectProgress,
   monthProjectProgressById,
   hubContextDrawerOpen,
@@ -73,7 +72,6 @@ export function LifeRoadScreenView({
   openDirection,
   openNode,
   openCreateCurrentMonth,
-  openCreateProject,
   openAssignWeekFromMonth,
   openEditWeekGoal,
   closeAssignWeekFromMonth,
@@ -198,7 +196,6 @@ export function LifeRoadScreenView({
             monthNode={monthNode}
             monthTitle={monthTitle}
             monthNote={monthNote}
-            monthProjects={monthProjects}
             monthProjectProgress={monthProjectProgress}
             hubContextDrawerOpen={hubContextDrawerOpen}
             onToggleHubContextDrawer={() => setHubContextDrawerOpen((v) => !v)}
@@ -249,11 +246,6 @@ export function LifeRoadScreenView({
             onEditWeekGoal={openEditWeekGoal}
             onCreateProjectForWeekGoal={openCreateProjectForWeekGoal}
             onImportProjectForWeekGoal={openImportProjectForWeekGoal}
-            onCreateProject={openCreateProject}
-            onPressWeekSchedule={() => {
-              if (monthNode) openNode({ mode: 'edit', node: monthNode });
-            }}
-            onPressProject={openProject}
             unplannedCount={unplannedCount}
             onPressUnplanned={() => setManualMode('panorama')}
           />

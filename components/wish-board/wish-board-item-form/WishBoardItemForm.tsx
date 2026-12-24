@@ -53,6 +53,8 @@ export function WishBoardItemForm(props: Props) {
     setTitleClamped,
     description,
     setDescription,
+    linkUrl,
+    setLinkUrl,
     costText,
     setCostText,
     iconKey,
@@ -65,6 +67,7 @@ export function WishBoardItemForm(props: Props) {
     stepCost,
     COST_STEP,
     TITLE_MAX,
+    WISH_LINK_URL_MAX,
     typeOptions,
     aiModalOpen,
     aiSheetMode,
@@ -175,6 +178,24 @@ export function WishBoardItemForm(props: Props) {
           wishId={wishId}
           editable={!disabled}
         />
+
+        <WishFormLabel
+          label="购买链接"
+          hint={linkUrl.trim() ? `${[...linkUrl].length}/${WISH_LINK_URL_MAX}` : '可选'}
+        />
+        <TextInput
+          value={linkUrl}
+          onChangeText={text => setLinkUrl([...text].slice(0, WISH_LINK_URL_MAX).join(''))}
+          editable={!disabled}
+          placeholder="粘贴淘宝 / 京东 / 官网链接"
+          placeholderTextColor={c.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          textContentType="URL"
+          style={[styles.field, styles.fieldText]}
+        />
+        <Text style={styles.linkHint}>兑换后可一键跳转购物 App 或网站</Text>
 
         <WishFormLabel
           label="所需积分"

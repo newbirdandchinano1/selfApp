@@ -556,6 +556,26 @@ function makeStyles(c: WishBoxPalette, shadows: WishBoxShadowSet) {
       paddingHorizontal: 22,
       marginTop: 12
     },
+    linkBtn: {
+      alignSelf: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 99,
+      backgroundColor: c.priSoft,
+      borderWidth: 1,
+      borderColor: c.priLine,
+      maxWidth: '86%',
+    },
+    linkBtnText: {
+      flexShrink: 1,
+      fontSize: 12.5,
+      fontWeight: '700',
+      color: c.pri,
+    },
     card: {
       marginHorizontal: 16,
       marginTop: 16,
@@ -794,6 +814,8 @@ export function WishBoardDetailScreenView(model: WishBoardDetailScreenModel) {
     isRepeat,
     item,
     items,
+    linkLabel,
+    linkUrl,
     loadError,
     loading,
     motionOn,
@@ -802,6 +824,7 @@ export function WishBoardDetailScreenView(model: WishBoardDetailScreenModel) {
     notifyAncestorsDataChanged,
     onConfirmRedeem,
     onGapAction,
+    onOpenLink,
     onPressCta,
     params,
     pendingCount,
@@ -908,6 +931,18 @@ if (!item) {
           {item.description ? <View style={styles.descWrap}>
               <WishBoardDescriptionView description={item.description} color={c.ink2} alignCenter />
             </View> : null}
+          {linkUrl ? (
+            <Pressable
+              onPress={onOpenLink}
+              style={({ pressed }) => [styles.linkBtn, { opacity: pressed ? 0.75 : 1 }]}
+              accessibilityRole="link"
+              accessibilityLabel={`打开购买链接 ${linkLabel ?? ''}`}>
+              <MaterialIcons name="open-in-new" size={15} color={c.pri} />
+              <Text style={styles.linkBtnText} numberOfLines={1}>
+                {linkLabel ?? '打开链接'}
+              </Text>
+            </Pressable>
+          ) : null}
         </RiseIn>
 
         {condChecks.length > 0 && eligibility ? <RiseIn animate={motionOn} index={1}>

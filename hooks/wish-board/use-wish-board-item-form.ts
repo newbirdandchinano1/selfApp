@@ -30,6 +30,10 @@ import {
 } from '@/lib/constants/wish-board-icons';
 import type { WishBoardWishType } from '@/lib/repositories/wish-board/wish-board.types';
 import { assertNonNegativeCostPoints, formatPoints, POINTS_ABS_MAX } from '@/lib/reward-points';
+import {
+  WISH_LINK_URL_MAX,
+  normalizeWishBoardLinkUrl,
+} from '@/lib/wish-board/wish-link';
 import * as ImagePicker from 'expo-image-picker';
 import { useMemo, useState } from 'react';
 import { Keyboard } from 'react-native';
@@ -68,6 +72,7 @@ export function useWishBoardItemForm({
   const [redeemConditions, setRedeemConditions] = useState<WishBoardRedeemConditions>(
     initial?.redeem_conditions ?? emptyWishBoardRedeemConditions(),
   );
+  const [linkUrl, setLinkUrl] = useState(initial?.link_url ?? '');
 
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiSheetMode, setAiSheetMode] = useState<'menu' | 'text'>('menu');
@@ -354,6 +359,13 @@ export function useWishBoardItemForm({
         lifeRoadAcceptanceIds: acceptanceIds,
       });
     }
+    let nextLink: string | null = null;
+    try {
+      nextLink = normalizeWishBoardLinkUrl(linkUrl);
+    } catch (e) {
+      toast.warn(e instanceof Error ? e.message : '链接格式不正确');
+      return;
+    }
     onSubmit({
       title: trimmedTitle,
       description: description.trim() || null,
@@ -361,6 +373,7 @@ export function useWishBoardItemForm({
       wish_type: wishType,
       cost_points: nextCost,
       redeem_conditions: nextConditions,
+      link_url: nextLink,
     });
   };
 
@@ -399,6 +412,8 @@ export function useWishBoardItemForm({
     setTitleClamped,
     description,
     setDescription,
+    linkUrl,
+    setLinkUrl,
     costText,
     setCostText,
     iconKey,
@@ -411,6 +426,7 @@ export function useWishBoardItemForm({
     stepCost,
     COST_STEP,
     TITLE_MAX,
+    WISH_LINK_URL_MAX,
     typeOptions,
     aiModalOpen,
     aiSheetMode,

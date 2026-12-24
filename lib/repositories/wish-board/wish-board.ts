@@ -24,6 +24,7 @@ import {
   releaseRemovedWishImages,
   releaseWishDescriptionImages,
 } from '@/lib/wish-board/wish-images';
+import { mergeWishBoardLinkUrl, normalizeWishBoardLinkUrl } from '@/lib/wish-board/wish-link';
 import {
   assertWishBoardRedeemEligible,
   emptyWishBoardRedeemConditions,
@@ -108,6 +109,9 @@ function assertWishBoardPayload(input: CreateWishBoardItemInput | UpdateWishBoar
   }
   if ('wish_type' in input && input.wish_type != null && input.wish_type !== 'once' && input.wish_type !== 'repeat') {
     throw new Error('心愿类型无效');
+  }
+  if ('link_url' in input && input.link_url != null && String(input.link_url).trim()) {
+    normalizeWishBoardLinkUrl(input.link_url);
   }
 }
 export async function listWishBoardItems(opts?: PageApiReadOpts): Promise<WishBoardItemRow[]> {
@@ -272,7 +276,7 @@ export async function getWishBoardItemById(id: string): Promise<WishBoardItemRow
 
 function resolveWishBoardExtraData(
   currentExtra: string | null | undefined,
-  input: Pick<CreateWishBoardItemInput, 'extra_data' | 'redeem_conditions'>,
+  input: Pick<CreateWishBoardItemInput, 'extra_data' | 'redeem_conditions' | 'link_url'>,
 ): string | null {
   let extra =
     input.extra_data !== undefined ? input.extra_data : (currentExtra ?? null);
@@ -281,6 +285,9 @@ function resolveWishBoardExtraData(
       extra,
       input.redeem_conditions ?? emptyWishBoardRedeemConditions(),
     );
+  }
+  if (input.link_url !== undefined) {
+    extra = mergeWishBoardLinkUrl(extra, input.link_url);
   }
   return extra?.trim() ? extra : null;
 }

@@ -1,5 +1,5 @@
 /**
- * 道路「当前月工作台」Hub：组合月目标 Hero、本周推进、本月项目（纯展示）。
+ * 道路「当前月工作台」Hub：组合月目标 Hero、本周推进、未归入道路横幅（纯展示）。
  */
 import { LifeRoadHubMonthHero } from '@/components/life-road/life-road-hub-month-hero';
 import { LifeRoadHubProjectsPane } from '@/components/life-road/life-road-hub-projects-pane';
@@ -7,7 +7,6 @@ import { LifeRoadHubWeekPane } from '@/components/life-road/life-road-hub-week-p
 import type { LifeRoadPalette } from '@/constants/life-road-theme';
 import type { LifeRoadHubWeekCard } from '@/hooks/life-road/life-road-road-aggregation';
 import type { MonthProjectProgress } from '@/lib/life-road/month-project-progress';
-import type { RoadProjectRef } from '@/lib/life-road/life-road-tree';
 import type { RoadWeekTaskItem } from '@/lib/life-road/road-week-tasks';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import React from 'react';
@@ -21,7 +20,6 @@ export type LifeRoadHubPaneProps = {
   monthNode: LifeRoadNodeRow | null;
   monthTitle: string;
   monthNote: string;
-  monthProjects: RoadProjectRef[];
   monthProjectProgress: MonthProjectProgress;
   hubContextDrawerOpen: boolean;
   onToggleHubContextDrawer: () => void;
@@ -55,9 +53,6 @@ export type LifeRoadHubPaneProps = {
     weekGoalName: string;
     weekLabel: string;
   }) => void;
-  onCreateProject: () => void;
-  onPressWeekSchedule: () => void;
-  onPressProject: (projectId: string) => void;
   unplannedCount: number;
   onPressUnplanned: () => void;
 };
@@ -71,7 +66,6 @@ export function LifeRoadHubPane({
   monthNode,
   monthTitle,
   monthNote,
-  monthProjects,
   monthProjectProgress,
   hubContextDrawerOpen,
   onToggleHubContextDrawer,
@@ -96,9 +90,6 @@ export function LifeRoadHubPane({
   onEditWeekGoal,
   onCreateProjectForWeekGoal,
   onImportProjectForWeekGoal,
-  onCreateProject,
-  onPressWeekSchedule,
-  onPressProject,
   unplannedCount,
   onPressUnplanned,
 }: LifeRoadHubPaneProps) {
@@ -144,13 +135,7 @@ export function LifeRoadHubPane({
       />
       <LifeRoadHubProjectsPane
         lr={lr}
-        motionOn={motionOn}
-        hasMonthNode={!!monthNode}
-        monthProjects={monthProjects}
         unplannedCount={unplannedCount}
-        onCreateProject={onCreateProject}
-        onOpenWeekSchedule={onPressWeekSchedule}
-        onPressProject={onPressProject}
         onManageUnplanned={onPressUnplanned}
       />
     </>

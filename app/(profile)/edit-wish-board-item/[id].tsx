@@ -10,6 +10,7 @@ import {
   loadWishBoardLifeRoadNodes,
   loadWishBoardProjects,
   loadWishBoardTasks,
+  parseWishBoardLinkUrl,
   parseWishBoardRedeemConditions,
   updateWishBoardItem,
   type WishBoardRedeemConditions,
@@ -31,6 +32,7 @@ type FormInitial = {
   wish_type: WishBoardWishType;
   cost_points: number;
   redeem_conditions: WishBoardRedeemConditions;
+  link_url: string | null;
 };
 
 /** 编辑 / 查看心愿：与新增同一套表单（设计稿 05「同一表单承载新增与编辑」） */
@@ -94,6 +96,7 @@ export default function EditWishBoardItemScreen() {
           wish_type: row.wish_type,
           cost_points: row.cost_points,
           redeem_conditions: parseWishBoardRedeemConditions(row.extra_data),
+          link_url: parseWishBoardLinkUrl(row.extra_data),
         });
         setOriginalDescription(row.description);
         setRedeemed(row.wish_type === 'once' && row.status === 'redeemed');
@@ -130,6 +133,7 @@ export default function EditWishBoardItemScreen() {
           icon_key: values.icon_key,
           wish_type: values.wish_type,
           redeem_conditions: values.redeem_conditions,
+          link_url: values.link_url,
         });
         await forgetUnusedWishUploads(uploadedUrisRef.current, values.description);
         uploadedUrisRef.current = [];

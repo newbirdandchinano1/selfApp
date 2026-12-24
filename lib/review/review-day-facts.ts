@@ -15,6 +15,7 @@ import {
 } from '@/lib/review/review-life-road-facts';
 
 export type {
+  ReviewLifeRoadAcceptanceItem,
   ReviewLifeRoadFacts,
   ReviewLifeRoadProgressGrain,
   ReviewLifeRoadProgressPoint,

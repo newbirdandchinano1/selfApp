@@ -106,6 +106,11 @@ export function useLifeRoadScreenLoad() {
       try {
         await wrapLoad(async () => {
           await fetchLifeRoadPageData({ serverFallback: true });
+          // 历史只在本机的节点（含月达标清单）补传到服务端；不挡 Hub 展示
+          const { pushLocalLifeRoadNodesToServer } = await import(
+            '@/lib/life-road/push-local-life-road-nodes'
+          );
+          void pushLocalLifeRoadNodesToServer();
           // 首次进入不带 center → 默认本周；之后 focus/pull 保持当前选中周
           await rebuild(isInitial ? null : weekCenterKeyRef.current || null);
         }, force);
