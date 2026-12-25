@@ -91,6 +91,8 @@ export const AppSettingKey = {
   reminderInboxUpdatedSince: '@selfapp/reminder_inbox_updated_since_v1',
   /** 本机通知收件箱一键清除水位（ISO）：createdAt ≤ 此值的历史项不再回写展示 */
   notificationInboxClearedAt: '@selfapp/notification_inbox_cleared_at_v1',
+  /** 单条左滑删除的送达指纹（dedupeKey\\tcreatedAt[]），避免同步把已删项拉回 */
+  notificationInboxDismissedDeliveries: '@selfapp/notification_inbox_dismissed_deliveries_v1',
   /** 饮食偏好与禁忌（过敏、忌口、预设标签） */
   dietaryPrefs: '@selfapp/dietary_prefs_v1',
   /** 菜谱用餐计划（按日+餐次） */
@@ -142,6 +144,7 @@ const LOCAL_ONLY_APP_SETTING_KEYS = new Set<string>([
   AppSettingKey.notificationDailyBudget,
   AppSettingKey.reminderInboxUpdatedSince,
   AppSettingKey.notificationInboxClearedAt,
+  AppSettingKey.notificationInboxDismissedDeliveries,
   AppSettingKey.schedulePlacementMinutesBackfillV1,
   AppSettingKey.scheduleSlotReminderMinutesResyncV1,
 ]);

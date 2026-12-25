@@ -12,6 +12,7 @@ import {
 } from '@/hooks/bridges/notification-strong-reminder';
 import {
   clearAllNotifications,
+  deleteNotificationById,
   loadInboxByDedupeKey,
   loadNotificationInbox,
   markAllNotificationsRead,
@@ -89,6 +90,7 @@ export type MessagesInboxPanelModel = {
   markReadAnim: boolean;
   listRef: React.RefObject<FlatList<MessagesInboxItem> | null>;
   onPressItem: (item: MessagesInboxItem) => void;
+  onDeleteItem: (item: MessagesInboxItem) => void;
   viewabilityConfig: { itemVisiblePercentThreshold: number };
   onViewableItemsChanged: (info: ViewabilityInfo) => void;
   chipLabel: (id: MessagesInboxFilterId) => string;
@@ -238,6 +240,13 @@ export function useMessagesInboxPanel({
     [navigateFromItem, reload],
   );
 
+  const onDeleteItem = useCallback((item: MessagesInboxItem) => {
+    setItems((prev) => prev.filter((row) => row.id !== item.id));
+    void deleteNotificationById(item.id).then((ok) => {
+      if (!ok) void reload();
+    });
+  }, [reload]);
+
   useEffect(() => {
     const rawFocus = focusDedupeKey?.trim();
     if (!rawFocus) return;
@@ -332,6 +341,7 @@ export function useMessagesInboxPanel({
     markReadAnim,
     listRef,
     onPressItem,
+    onDeleteItem,
     viewabilityConfig,
     onViewableItemsChanged,
     chipLabel,

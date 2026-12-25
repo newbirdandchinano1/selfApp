@@ -53,6 +53,24 @@ const messagesInboxPanelStyles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   noteText: { flex: 1, fontSize: 10, lineHeight: 15 },
+  swipeChild: { backgroundColor: 'transparent' },
+  swipeDeleteReveal: {
+    width: 76,
+    marginLeft: 5,
+    justifyContent: 'center',
+  },
+  swipeDeleteAction: {
+    flex: 1,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  swipeDeleteText: {
+    color: '#FFFCF5',
+    fontSize: 11,
+    fontWeight: '700',
+  },
 });
 
 export { messagesInboxPanelStyles };

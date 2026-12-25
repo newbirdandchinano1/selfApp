@@ -11,14 +11,9 @@ import { useProfileScreenActions } from '@/hooks/profile/use-profile-screen-acti
 import { useProfileScreenLoad } from '@/hooks/profile/use-profile-screen-load';
 import {
   buildProfileBodyDisplay,
-  buildProfileWeekRange,
   buildProfileWeightDeltaLabel,
-  buildProfileWishLine,
 } from '@/hooks/profile/profile-screen-derived';
-import type {
-  ProfileCompletenessNudgeJson,
-  ProfileWeekRhythmOpenHint,
-} from '@/lib/ai-api-client';
+import type { ProfileCompletenessNudgeJson } from '@/lib/ai-api-client';
 import { formatYmd } from '@/lib/date';
 import type { ProfileHubStats } from '@/lib/profile/profile-hub-stats';
 import type { UserRow } from '@/lib/repositories/users/user.types';
@@ -50,7 +45,6 @@ export type ProfileScreenModel = {
   weightText: string;
   ageText: string;
   bmiText: string;
-  wishLine: string;
   fillChips: ProfileHubStats['fillChips'];
   completenessPercent: number;
   filledCount: number;
@@ -59,26 +53,18 @@ export type ProfileScreenModel = {
   primaryNudgeChip: string | null;
   completenessNudge: ProfileCompletenessNudgeJson | null;
   moreItems: ProfileMoreMenuItem[];
-  weekRange: string;
   weightDeltaLabel: string;
   archive: ProfileHubStats['archive'] | null;
   externalRefreshToken: number;
   moreOpen: boolean;
-  weekInsightsOpen: boolean;
   weightCommentOpen: boolean;
   setMoreOpen: (open: boolean) => void;
-  setWeekInsightsOpen: (open: boolean) => void;
   setWeightCommentOpen: (open: boolean) => void;
   openEdit: (tab?: string) => void;
   openWishBoard: () => void;
   openLifeRoad: () => void;
   openEditDirection: () => void;
   retryHub: () => void;
-  onOpenInsights: () => void;
-  onPressHabit: () => void;
-  onPressTasks: () => void;
-  onPressReview: () => void;
-  onOpenHint: (hint: ProfileWeekRhythmOpenHint) => void;
   todayYmd: string;
 };
 
@@ -108,8 +94,6 @@ export function useProfileScreen(): ProfileScreenModel {
     () => buildProfileBodyDisplay(load.user, load.hub),
     [load.user, load.hub],
   );
-  const wishLine = useMemo(() => buildProfileWishLine(load.hub), [load.hub]);
-  const weekRange = useMemo(() => buildProfileWeekRange(load.hub), [load.hub]);
   const weightDeltaLabel = useMemo(
     () => buildProfileWeightDeltaLabel(load.hub),
     [load.hub],
@@ -138,7 +122,6 @@ export function useProfileScreen(): ProfileScreenModel {
     weightText: body.weightText,
     ageText: body.ageText,
     bmiText: body.bmiText,
-    wishLine,
     fillChips: actions.fillChips,
     completenessPercent: actions.completenessPercent,
     filledCount: actions.filledCount,
@@ -147,26 +130,18 @@ export function useProfileScreen(): ProfileScreenModel {
     primaryNudgeChip: actions.primaryNudgeChip,
     completenessNudge: actions.completenessNudge,
     moreItems: actions.moreItems,
-    weekRange,
     weightDeltaLabel,
     archive,
     externalRefreshToken: load.externalRefreshToken,
     moreOpen: actions.moreOpen,
-    weekInsightsOpen: actions.weekInsightsOpen,
     weightCommentOpen: actions.weightCommentOpen,
     setMoreOpen: actions.setMoreOpen,
-    setWeekInsightsOpen: actions.setWeekInsightsOpen,
     setWeightCommentOpen: actions.setWeightCommentOpen,
     openEdit: actions.openEdit,
     openWishBoard: actions.openWishBoard,
     openLifeRoad: actions.openLifeRoad,
     openEditDirection: actions.openEditDirection,
     retryHub: actions.retryHub,
-    onOpenInsights: actions.onOpenInsights,
-    onPressHabit: actions.onPressHabit,
-    onPressTasks: actions.onPressTasks,
-    onPressReview: actions.onPressReview,
-    onOpenHint: actions.onOpenHint,
     todayYmd,
   };
 }

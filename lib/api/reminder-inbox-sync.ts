@@ -12,6 +12,7 @@ import { AppSettingKey, getAppSetting, setAppSetting } from '@/lib/app-settings-
 import {
   getInboxByDedupeKey,
   getInboxClearedAt,
+  isInboxDeliveryDismissed,
   markReadByDedupeKey,
   upsertInboxFromNotification,
 } from '@/lib/repositories/notifications/notification-inbox';
@@ -56,6 +57,11 @@ async function applyRemoteItem(item: ReminderInboxItemDto): Promise<void> {
     ) {
       return;
     }
+  }
+
+  // 单条左滑删除：同一次送达不再回写（重新派发会换新 createdAt）。
+  if (await isInboxDeliveryDismissed(item.dedupeKey, item.createdAt)) {
+    return;
   }
 
   const data = {

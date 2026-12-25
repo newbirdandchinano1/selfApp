@@ -503,6 +503,9 @@ export async function saveEditTask(input: SaveEditTaskInput): Promise<SaveEditTa
       }
     }
 
+    // server-first hydrate 走 dirty-ignore，不会自动清祖先会话；与删除路径一致，显式通知列表下次聚焦重读。
+    notifyPageDataChanged(PAGE_API_KEY);
+
     return {
       ok: true,
       formSnapshot,

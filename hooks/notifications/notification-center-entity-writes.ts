@@ -36,6 +36,7 @@ import {
 } from '@/lib/repositories/habits/habit-reminder-meta';
 import {
   clearInbox,
+  deleteInboxById,
   getInboxByDedupeKey,
   listInbox,
   markAllRead,
@@ -158,4 +159,10 @@ export async function clearAllNotifications(
   ...args: Parameters<typeof clearInbox>
 ) {
   return clearInbox(...args);
+}
+
+export async function deleteNotificationById(
+  ...args: Parameters<typeof deleteInboxById>
+) {
+  return deleteInboxById(...args);
 }

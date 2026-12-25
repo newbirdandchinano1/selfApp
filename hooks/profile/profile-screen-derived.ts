@@ -1,9 +1,9 @@
 /**
- * 我的页纯派生（2.E.2）：身文/心愿行/周区间/菜单描述；无 React。
+ * 我的页纯派生（2.E.2）：身文/心愿行/菜单描述；无 React。
  * 主 Hook / actions 只消费本文件。
  */
 import type { AppIconName } from '@/components/ui/app-icon';
-import { formatWeekRangeLabel, type ProfileHubStats } from '@/lib/profile/profile-hub-stats';
+import type { ProfileHubStats } from '@/lib/profile/profile-hub-stats';
 import type { UserRow } from '@/lib/repositories/users/user.types';
 import { formatPoints } from '@/lib/reward-points';
 
@@ -47,12 +47,6 @@ export function buildProfileWishLine(hub: { wish: ProfileHubStats['wish'] } | nu
   if (!hub?.wish.nearestWishTitle) return '去心愿板添加一个目标';
   if (hub.wish.canRedeemNearest) return `可兑换「${hub.wish.nearestWishTitle}」`;
   return `离「${hub.wish.nearestWishTitle}」还差 ${formatPoints(hub.wish.pointsNeeded)} 分 · 最近可兑换心愿`;
-}
-
-/** 本周区间标签 */
-export function buildProfileWeekRange(hub: ProfileHubStats | null): string {
-  if (hub?.week == null) return '';
-  return formatWeekRangeLabel(hub.week.weekStartYmd, hub.week.weekEndYmd);
 }
 
 /** 体重趋势副文案 */

@@ -6,10 +6,7 @@
 import type { ProfileMoreMenuItem } from '@/components/profile/ProfileMoreSheet';
 import { fetchProfileCompletenessNudge } from '@/hooks/profile/profile-page-aggregation';
 import { buildProfileMoreMenuDescriptors } from '@/hooks/profile/profile-screen-derived';
-import type {
-  ProfileCompletenessNudgeJson,
-  ProfileWeekRhythmOpenHint,
-} from '@/lib/ai-api-client';
+import type { ProfileCompletenessNudgeJson } from '@/lib/ai-api-client';
 import type { ProfileHubStats } from '@/lib/profile/profile-hub-stats';
 import type { UserRow } from '@/lib/repositories/users/user.types';
 import { useRouter } from 'expo-router';
@@ -26,7 +23,6 @@ export function useProfileScreenActions(params: UseProfileScreenActionsParams) {
   const router = useRouter();
 
   const [moreOpen, setMoreOpen] = useState(false);
-  const [weekInsightsOpen, setWeekInsightsOpen] = useState(false);
   const [weightCommentOpen, setWeightCommentOpen] = useState(false);
   const [completenessNudge, setCompletenessNudge] =
     useState<ProfileCompletenessNudgeJson | null>(null);
@@ -111,27 +107,10 @@ export function useProfileScreenActions(params: UseProfileScreenActionsParams) {
     }));
   }, [hub, router]);
 
-  const onOpenHint = useCallback(
-    (hint: ProfileWeekRhythmOpenHint) => {
-      if (hint === 'tasks') router.push('/(tabs)/tasks');
-      else if (hint === 'review') router.push('/daily-review');
-      else if (hint === 'life-road') router.push('/life-road');
-      else if (hint === 'wish-board') router.push('/wish-board');
-    },
-    [router],
-  );
-
-  const onOpenInsights = useCallback(() => setWeekInsightsOpen(true), []);
-  const onPressHabit = useCallback(() => router.push('/(tabs)/tasks'), [router]);
-  const onPressTasks = useCallback(() => router.push('/(tabs)/tasks'), [router]);
-  const onPressReview = useCallback(() => router.push('/daily-review'), [router]);
-
   return {
     moreOpen,
-    weekInsightsOpen,
     weightCommentOpen,
     setMoreOpen,
-    setWeekInsightsOpen,
     setWeightCommentOpen,
     fillChips,
     completenessPercent,
@@ -146,11 +125,6 @@ export function useProfileScreenActions(params: UseProfileScreenActionsParams) {
     openLifeRoad,
     openEditDirection,
     retryHub,
-    onOpenInsights,
-    onPressHabit,
-    onPressTasks,
-    onPressReview,
-    onOpenHint,
   };
 }
 

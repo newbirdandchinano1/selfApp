@@ -11,8 +11,28 @@ import {
 } from '@/hooks/profile/use-messages-inbox-panel';
 import { useFoldTheme } from '@/hooks/use-fold-theme';
 import { messagesInboxPanelStyles as styles } from '@/screens/profile/messages/messages-inbox-panel.styles';
+import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
-import { Animated, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { Animated, FlatList, Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Reanimated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+
+/** 侧滑操作条随 progress 显隐，避免合上时透出删除钮 */
+function InboxSwipeActionsReveal({
+  progress,
+  style,
+  children,
+}: {
+  progress: SharedValue<number>;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const p = Math.min(1, Math.max(0, progress.value));
+    return { opacity: p <= 0.02 ? 0 : Math.min(1, (p - 0.02) / 0.28) };
+  });
+  return <Reanimated.View style={[style, animatedStyle]}>{children}</Reanimated.View>;
+}
 
 function formatListTime(iso: string): string {
   const t = Date.parse(iso);
@@ -69,10 +89,11 @@ type RowProps = {
   animate: boolean;
   index: number;
   onPress: () => void;
+  onDelete: () => void;
   markReadAnim: boolean;
 };
 
-function InboxRow({ item, focused, animate, index, onPress, markReadAnim }: RowProps) {
+function InboxRow({ item, focused, animate, index, onPress, onDelete, markReadAnim }: RowProps) {
   const { fold } = useFoldTheme();
   const unread = !item.readAt;
   const icon = iconForCategory(item.category);
@@ -111,47 +132,68 @@ function InboxRow({ item, focused, animate, index, onPress, markReadAnim }: RowP
 
   return (
     <FoldRiseIn animate={animate} index={Math.min(index, 8)} staggerMs={45} fromY={14}>
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={`${unread ? '未读，' : ''}${item.title}`}
-        style={({ pressed }) => [pressed && { transform: [{ scale: 0.985 }] }]}>
-        <Animated.View
-          style={[
-            styles.row,
-            {
-              backgroundColor: focused ? fold.amber2 : unreadBg,
-              borderColor: focused ? fold.amber : unread ? '#E6D6B4' : fold.line,
-            },
-          ]}>
-          <View style={[styles.iconBox, { backgroundColor: icon.bg }]}>
-            <AppIcon name={icon.name} size={15} color={icon.fg} />
-          </View>
-          <View style={styles.rowMain}>
-            <View style={styles.titleRow}>
-              <Text style={[styles.rowTitle, { color: '#3E4B43' }]} numberOfLines={1}>
-                {item.title}
-              </Text>
-              {unread || markReadAnim ? (
-                <Animated.View
-                  style={[
-                    styles.unreadDot,
-                    { backgroundColor: fold.clay, transform: [{ scale: dotScale }] },
-                  ]}
-                />
+      <Swipeable
+        overshootRight={false}
+        friction={2}
+        rightThreshold={40}
+        childrenContainerStyle={styles.swipeChild}
+        renderRightActions={(progress) => (
+          <InboxSwipeActionsReveal progress={progress} style={styles.swipeDeleteReveal}>
+            <Pressable
+              onPress={onDelete}
+              style={({ pressed }) => [
+                styles.swipeDeleteAction,
+                { backgroundColor: fold.clay, opacity: pressed ? 0.9 : 1 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`删除 ${item.title}`}>
+              <MaterialIcons name="delete-outline" size={20} color="#FFFCF5" />
+              <Text style={styles.swipeDeleteText}>删除</Text>
+            </Pressable>
+          </InboxSwipeActionsReveal>
+        )}>
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`${unread ? '未读，' : ''}${item.title}`}
+          style={({ pressed }) => [pressed && { transform: [{ scale: 0.985 }] }]}>
+          <Animated.View
+            style={[
+              styles.row,
+              {
+                backgroundColor: focused ? fold.amber2 : unreadBg,
+                borderColor: focused ? fold.amber : unread ? '#E6D6B4' : fold.line,
+              },
+            ]}>
+            <View style={[styles.iconBox, { backgroundColor: icon.bg }]}>
+              <AppIcon name={icon.name} size={15} color={icon.fg} />
+            </View>
+            <View style={styles.rowMain}>
+              <View style={styles.titleRow}>
+                <Text style={[styles.rowTitle, { color: '#3E4B43' }]} numberOfLines={1}>
+                  {item.title}
+                </Text>
+                {unread || markReadAnim ? (
+                  <Animated.View
+                    style={[
+                      styles.unreadDot,
+                      { backgroundColor: fold.clay, transform: [{ scale: dotScale }] },
+                    ]}
+                  />
+                ) : null}
+              </View>
+              {item.body ? (
+                <Text style={styles.rowBody} numberOfLines={2}>
+                  {item.body}
+                </Text>
               ) : null}
             </View>
-            {item.body ? (
-              <Text style={styles.rowBody} numberOfLines={2}>
-                {item.body}
-              </Text>
-            ) : null}
-          </View>
-          <Text style={[styles.rowTime, { fontFamily: foldFonts.mono }]}>
-            {formatListTime(item.createdAt)}
-          </Text>
-        </Animated.View>
-      </Pressable>
+            <Text style={[styles.rowTime, { fontFamily: foldFonts.mono }]}>
+              {formatListTime(item.createdAt)}
+            </Text>
+          </Animated.View>
+        </Pressable>
+      </Swipeable>
     </FoldRiseIn>
   );
 }
@@ -168,6 +210,7 @@ export function MessagesInboxPanelView(model: MessagesInboxPanelModel) {
     markReadAnim,
     listRef,
     onPressItem,
+    onDeleteItem,
     viewabilityConfig,
     onViewableItemsChanged,
     chipLabel,
@@ -238,7 +281,7 @@ export function MessagesInboxPanelView(model: MessagesInboxPanelModel) {
               <View style={[styles.noteCard, { borderColor: fold.line, backgroundColor: fold.card }]}>
                 <AppIcon name="notifications-none" size={12} color={fold.sage} />
                 <Text style={[styles.noteText, { color: fold.muted }]}>
-                  点任意一条会跳到对应业务并标记已读；右上角「清除」可一键清空，历史项不再显示。
+                  点任意一条会跳到对应业务并标记已读；左滑可删除单条，右上角「清除」可一键清空。
                 </Text>
               </View>
             </View>
@@ -251,6 +294,7 @@ export function MessagesInboxPanelView(model: MessagesInboxPanelModel) {
               focused={focusedKey != null && item.dedupeKey === focusedKey}
               markReadAnim={markReadAnim && !item.readAt}
               onPress={() => onPressItem(item)}
+              onDelete={() => onDeleteItem(item)}
             />
           )}
         />

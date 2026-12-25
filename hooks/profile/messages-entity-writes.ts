@@ -4,6 +4,7 @@
  */
 import {
   clearAllNotifications,
+  deleteNotificationById,
   loadInboxByDedupeKey,
   loadNotificationInbox,
   markAllNotificationsRead,
@@ -24,6 +25,7 @@ export type { NotificationInboxRow, RemoteInboxItem, RemoteInboxPage };
 
 export {
   clearAllNotifications,
+  deleteNotificationById,
   loadInboxByDedupeKey,
   loadNotificationInbox,
   markAllNotificationsRead,

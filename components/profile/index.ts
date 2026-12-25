@@ -14,13 +14,11 @@ export { ProfileHeroPane } from './profile-hero-pane';
 export { ProfileBodyPane } from './profile-body-pane';
 export { ProfilePointsPane } from './profile-points-pane';
 export { ProfileCompletenessPane } from './profile-completeness-pane';
-export { ProfileWeekRhythmPane } from './profile-week-rhythm-pane';
 export { AiLifeRoadAcceptanceSheet } from './ai-life-road-acceptance-sheet';
 export { AiLifeRoadNodeUpdateSheet } from './ai-life-road-node-update-sheet';
 export type { AiLifeRoadNodeUpdateApply } from './ai-life-road-node-update-sheet';
 export { AiCompletionLogCommentSheet } from './ai-completion-log-comment-sheet';
 export { AiPersonaDraftSheet } from './ai-persona-draft-sheet';
-export { AiWeekRhythmInsightsSheet } from './ai-week-rhythm-insights-sheet';
 export { AiProfileWeightCommentSheet } from './ai-profile-weight-comment-sheet';
 export { EditProfileUnsavedDialog } from './EditProfileUnsavedDialog';
 export {

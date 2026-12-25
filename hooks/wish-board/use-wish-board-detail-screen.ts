@@ -527,20 +527,37 @@ const eligibility = React.useMemo(() => {
     allTasks: tasks
   });
 }, [item, balance, entityLookups, currentNetWorth, tasks]);
-/** 打开详情时静默剪掉已删除绑定，避免幽灵条件长期留在 extra_data */
+/**
+ * 打开详情时静默剪掉已删除绑定，避免幽灵条件长期留在 extra_data。
+ * 注意：item 可能经 getWishBoardItemById 先到，而 projects/tasks/habits 仍为空；
+ * 此时缺查找表会被误判为 missing，必须等 board 加载完成后再剪。
+ * 道路节点尚未进入 entityLookups，也不能据此剪 life_road_*。
+ */
+const canSilentlyPruneMissingBind = React.useCallback(
+  (check: Pick<WishBoardRedeemConditionCheck, 'kind' | 'missing'>) => {
+    if (!isVoidedMissingWishBind(check)) return false;
+    if (check.kind === 'life_road_node' || check.kind === 'life_road_acceptance') {
+      return false;
+    }
+    return true;
+  },
+  [],
+);
 const danglingBindKey = React.useMemo(() => {
   if (!eligibility) return '';
   return eligibility.checks
-    .filter(isVoidedMissingWishBind)
+    .filter(canSilentlyPruneMissingBind)
     .map(c => `${c.kind}:${c.id}`)
     .sort()
     .join('|');
-}, [eligibility]);
+}, [eligibility, canSilentlyPruneMissingBind]);
 const pruneAttemptedKeyRef = React.useRef('');
 React.useEffect(() => {
+  if (boardLoading || loadError) return;
   if (!item || item.status === 'redeemed' || !eligibility || !danglingBindKey) return;
   if (pruneAttemptedKeyRef.current === `${item.id}|${danglingBindKey}`) return;
-  const pruned = pruneVoidedMissingWishBinds(eligibility.conditions, eligibility.checks);
+  const prunableChecks = eligibility.checks.filter(canSilentlyPruneMissingBind);
+  const pruned = pruneVoidedMissingWishBinds(eligibility.conditions, prunableChecks);
   if (wishBoardRedeemConditionsEqual(pruned, eligibility.conditions)) return;
   pruneAttemptedKeyRef.current = `${item.id}|${danglingBindKey}`;
   let cancelled = false;
@@ -556,7 +573,15 @@ React.useEffect(() => {
   return () => {
     cancelled = true;
   };
-}, [item, eligibility, danglingBindKey, reload]);
+}, [
+  boardLoading,
+  loadError,
+  item,
+  eligibility,
+  danglingBindKey,
+  reload,
+  canSilentlyPruneMissingBind,
+]);
 const records = React.useMemo(() => redeemRecords.filter(r => r.wish_id === id), [redeemRecords, id]);
 const icon = resolveWishBoardIconOption(item?.icon_key);
 const isRepeat = item?.wish_type === 'repeat';

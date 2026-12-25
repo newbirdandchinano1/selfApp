@@ -302,6 +302,8 @@ export async function clearInbox(opts?: {
     try {
       const { AppSettingKey, setAppSetting } = await import('@/lib/app-settings-store');
       await setAppSetting(AppSettingKey.notificationInboxClearedAt, watermark);
+      // 水位已覆盖历史项，清空单条 dismiss 指纹以免无限膨胀
+      await setAppSetting(AppSettingKey.notificationInboxDismissedDeliveries, []);
     } catch {
       /* ignore */
     }
@@ -320,6 +322,96 @@ export async function clearInbox(opts?: {
     emitNotificationInboxChanged();
   }
   return n;
+}
+
+const DISMISSED_DELIVERY_MAX = 200;
+
+function inboxDeliveryFingerprint(dedupeKey: string, createdAt: string): string {
+  return `${dedupeKey}\t${createdAt}`;
+}
+
+async function loadDismissedDeliveryFingerprints(): Promise<string[]> {
+  try {
+    const { AppSettingKey, getAppSetting } = await import('@/lib/app-settings-store');
+    const raw = await getAppSetting<unknown>(AppSettingKey.notificationInboxDismissedDeliveries);
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((x) => (typeof x === 'string' ? x.trim() : ''))
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+async function rememberDismissedInboxDelivery(
+  dedupeKey: string,
+  createdAt: string,
+): Promise<void> {
+  const key = stripReminderAccessorySuffix(String(dedupeKey ?? '').trim());
+  const at = String(createdAt ?? '').trim();
+  if (!key || !at) return;
+  const fp = inboxDeliveryFingerprint(key, at);
+  try {
+    const { AppSettingKey, setAppSetting } = await import('@/lib/app-settings-store');
+    const prev = await loadDismissedDeliveryFingerprints();
+    if (prev.includes(fp)) return;
+    const next = [...prev, fp];
+    while (next.length > DISMISSED_DELIVERY_MAX) next.shift();
+    await setAppSetting(AppSettingKey.notificationInboxDismissedDeliveries, next);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 单条左滑删除后：同一次送达（dedupe + createdAt）不再被服务端增量拉回。 */
+export async function isInboxDeliveryDismissed(
+  dedupeKey: string,
+  createdAt: string,
+): Promise<boolean> {
+  const key = stripReminderAccessorySuffix(String(dedupeKey ?? '').trim());
+  const at = String(createdAt ?? '').trim();
+  if (!key || !at) return false;
+  const fps = await loadDismissedDeliveryFingerprints();
+  return fps.includes(inboxDeliveryFingerprint(key, at));
+}
+
+/**
+ * 按 id 删除一条收件箱行（消息列表左滑删除）。
+ * - 记下送达指纹，避免增量同步把同一条拉回
+ * - local 源回写服务端已读（角标一致；删除语义不要求服务端物理删行）
+ */
+export async function deleteInboxById(id: string): Promise<boolean> {
+  const rowId = String(id ?? '').trim();
+  if (!rowId) return false;
+  await ensureNotificationInboxTable();
+  const db = await getDatabase();
+  if (!db) return false;
+
+  const row = await db.getFirstAsync<{
+    dedupe_key: string;
+    created_at: string;
+    source: string;
+  }>(`SELECT dedupe_key, created_at, source FROM notification_inbox WHERE id = ? LIMIT 1`, [
+    rowId,
+  ]);
+  if (!row) return false;
+
+  const result = await db.runAsync(`DELETE FROM notification_inbox WHERE id = ?`, [rowId]);
+  const changed = (result?.changes ?? 0) > 0;
+  if (!changed) return false;
+
+  const dedupeKey = stripReminderAccessorySuffix(String(row.dedupe_key ?? '').trim());
+  const createdAt = String(row.created_at ?? '').trim();
+  await rememberDismissedInboxDelivery(dedupeKey, createdAt);
+
+  emitNotificationInboxChanged();
+
+  if (row.source === 'local' && dedupeKey) {
+    void import('@/lib/api/reminder-inbox-sync')
+      .then((m) => m.mirrorReminderInboxReadToServer({ dedupeKey }))
+      .catch(() => undefined);
+  }
+  return true;
 }
 
 /** 本机通知清除水位（ISO）；无则返回 null。 */

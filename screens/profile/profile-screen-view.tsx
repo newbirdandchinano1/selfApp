@@ -4,13 +4,11 @@
 import { AgentHeaderEntry } from '@/components/assistant';
 import { MessagesHeaderEntry } from '@/components/notifications';
 import { AiProfileWeightCommentSheet } from '@/components/profile/ai-profile-weight-comment-sheet';
-import { AiWeekRhythmInsightsSheet } from '@/components/profile/ai-week-rhythm-insights-sheet';
 import { ProfileBodyPane } from '@/components/profile/profile-body-pane';
 import { ProfileHeroPane } from '@/components/profile/profile-hero-pane';
 import { ProfileHoroscopeCard } from '@/components/profile/ProfileHoroscopeCard';
 import { ProfileMoreSheet } from '@/components/profile/ProfileMoreSheet';
 import { ProfileRoadCard } from '@/components/profile/ProfileRoadCard';
-import { ProfileWeekRhythmPane } from '@/components/profile/profile-week-rhythm-pane';
 import { ProfileWeatherCard } from '@/components/profile/ProfileWeatherCard';
 import { FoldRiseIn } from '@/hooks/fold-motion';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -105,7 +103,7 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
           />
         </FoldRiseIn>
 
-        {/* 身份 + 身体资料 + 本周节奏（合并一卡） */}
+        {/* 身份 + 身体资料（合并一卡） */}
         <FoldRiseIn animate={state.motionOn} index={1} staggerMs={45} fromY={12}>
           <ProfileHeroPane
             displayName={state.displayName}
@@ -142,16 +140,6 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
                   : null
               }
             />
-            <ProfileWeekRhythmPane
-              embedded
-              weekRange={state.weekRange}
-              week={state.hub?.week ?? null}
-              animate={state.motionOn}
-              onOpenInsights={state.onOpenInsights}
-              onPressHabit={state.onPressHabit}
-              onPressTasks={state.onPressTasks}
-              onPressReview={state.onPressReview}
-            />
           </ProfileHeroPane>
         </FoldRiseIn>
 
@@ -184,34 +172,6 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
         visible={state.moreOpen}
         items={state.moreItems}
         onClose={() => state.setMoreOpen(false)}
-      />
-
-      <AiWeekRhythmInsightsSheet
-        visible={state.weekInsightsOpen}
-        onClose={() => state.setWeekInsightsOpen(false)}
-        todayYmd={state.todayYmd}
-        week={
-          state.hub?.week
-            ? {
-                habit_check_in_rate_percent: state.hub.week.habitCheckInRatePercent,
-                habit_check_in_total: state.hub.week.habitCheckInTotal,
-                habit_expected_slots: state.hub.week.habitExpectedSlots,
-                tasks_completed: state.hub.week.tasksCompleted,
-                tasks_delta_vs_last_week: state.hub.week.tasksDeltaVsLastWeek,
-                daily_review_days: state.hub.week.dailyReviewDays,
-                days_elapsed_inclusive: state.hub.week.daysElapsedInclusive,
-                weekly_review_done: state.hub.week.weeklyReviewDone,
-              }
-            : undefined
-        }
-        roadFocusLine={state.hub?.road.yearFocus ?? state.hub?.road.direction}
-        wishGapLine={state.wishLine}
-        personaOneLiner={
-          state.hub?.archive.personaFilled
-            ? `画像已填 · ${state.hub.archive.personaCharCount} 字`
-            : '画像未填'
-        }
-        onOpenHint={state.onOpenHint}
       />
 
       <AiProfileWeightCommentSheet
