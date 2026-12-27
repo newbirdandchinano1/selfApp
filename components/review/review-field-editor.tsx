@@ -37,6 +37,9 @@ type Props = {
   caretColor: string;
   backgroundColor: string;
   containerStyle?: StyleProp<ViewStyle>;
+  onFocus?: () => void;
+  /** 键盘弹起时压低编辑区最小高度 */
+  compact?: boolean;
 };
 
 export function ReviewFieldEditor({
@@ -53,6 +56,8 @@ export function ReviewFieldEditor({
   caretColor,
   backgroundColor,
   containerStyle,
+  onFocus,
+  compact = false,
 }: Props) {
   const { fold } = useFoldTheme();
   const updateTextBlock = useCallback(
@@ -137,10 +142,13 @@ export function ReviewFieldEditor({
             textColor={textColor}
             placeholderColor={placeholderColor}
             caretColor={caretColor}
-            containerStyle={styles.textBlock}
-            inputStyle={styles.textInput}
+            containerStyle={[styles.textBlock, compact ? styles.textBlockCompact : null]}
+            inputStyle={[styles.textInput, compact ? styles.textInputCompact : null]}
             editable={editable}
-            onFocus={() => onEditorStateChange({ blockIndex, selection: editorState.selection })}
+            onFocus={() => {
+              onEditorStateChange({ blockIndex, selection: editorState.selection });
+              onFocus?.();
+            }}
           />
         );
       })}
@@ -175,8 +183,14 @@ const styles = StyleSheet.create({
   textBlock: {
     minHeight: 120,
   },
+  textBlockCompact: {
+    minHeight: 88,
+  },
   textInput: {
     minHeight: 120,
+  },
+  textInputCompact: {
+    minHeight: 88,
   },
   imageWrap: {
     borderRadius: Radius.md,

@@ -96,6 +96,8 @@ export type LifeRoadScreenModel = {
   monthNode: LifeRoadNodeRow | null;
   monthTitle: string;
   monthNote: string;
+  /** 本月达标清单（Hub 月卡 + 周目标指派共用） */
+  monthAcceptance: LifeRoadAcceptanceItem[];
   monthProjectProgress: MonthProjectProgress;
   monthProjectProgressById: Record<string, MonthProjectProgress>;
   hubContextDrawerOpen: boolean;
@@ -103,7 +105,6 @@ export type LifeRoadScreenModel = {
   qPreviewShort: string;
   currentQuarterTitle: string;
   currentYearTitle: string;
-  directionBody: string;
   weekRangeLabel: string;
   weekTasks: RoadWeekTaskItem[];
   weekEmptyReason: RoadWeekTasksEmptyReason;
@@ -112,7 +113,6 @@ export type LifeRoadScreenModel = {
   weekLoading: boolean;
   unplannedCount: number;
   // panorama
-  keywords: string[];
   selectedQuarterTab: number;
   revealEmptySeason: boolean;
   focusPulseId: string | null;
@@ -125,7 +125,6 @@ export type LifeRoadScreenModel = {
   setHubContextDrawerOpen: Dispatch<SetStateAction<boolean>>;
   setSelectedQuarterTab: Dispatch<SetStateAction<1 | 2 | 3 | 4>>;
   setRevealEmptySeason: Dispatch<SetStateAction<boolean>>;
-  openDirection: () => void;
   openNode: (target: LifeRoadDraftTarget) => void;
   openCreateCurrentMonth: () => void;
   openAssignWeekFromMonth: (card: LifeRoadHubWeekCard) => void;
@@ -153,7 +152,6 @@ export type LifeRoadScreenModel = {
   /** null=新增指派；有 goalId=改名/重新指派 */
   assignWeekTarget: { weekKey: string; goalId: string | null } | null;
   assignReGoal: { link_item_id?: string | null; text: string } | null;
-  monthAcceptance: LifeRoadAcceptanceItem[];
   monthAssignLineageLayers: LifeRoadAcceptanceItem[][];
   assignTakenParentIds: string[];
   assignBusy: boolean;
@@ -221,14 +219,12 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
   const hub = useMemo(
     () =>
       buildLifeRoadHubPresentation({
-        direction: load.direction,
         currentYearBranch,
         currentMonthSlot,
         currentQuarterSlot,
         monthProjectProgressById: load.monthProjectProgressById,
       }),
     [
-      load.direction,
       load.monthProjectProgressById,
       currentYearBranch,
       currentMonthSlot,
@@ -255,10 +251,6 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
       clearTimeout(clearPulse);
     };
   }, [focusMonthId, viewMode, load.model]);
-
-  const openDirection = useCallback(() => {
-    router.push('/edit-life-direction');
-  }, [router]);
 
   const openNode = useCallback(
     (target: LifeRoadDraftTarget) => {
@@ -288,11 +280,6 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     LifeRoadAcceptanceItem[][]
   >([]);
   const [assignBusy, setAssignBusy] = useState(false);
-
-  const monthAcceptance = useMemo(
-    () => parseAcceptanceCriteria(hub.monthNode?.extra_data),
-    [hub.monthNode?.extra_data],
-  );
 
   const assignReGoal = useMemo(() => {
     const goalId = assignWeekTarget?.goalId?.trim();
@@ -547,6 +534,7 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     monthNode: hub.monthNode,
     monthTitle: hub.monthTitle,
     monthNote: hub.monthNote,
+    monthAcceptance: hub.monthAcceptance,
     monthProjectProgress: hub.monthProjectProgress,
     monthProjectProgressById: load.monthProjectProgressById,
     hubContextDrawerOpen,
@@ -554,7 +542,6 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     qPreviewShort: hub.qPreviewShort,
     currentQuarterTitle: hub.currentQuarterTitle,
     currentYearTitle: hub.currentYearTitle,
-    directionBody: hub.directionBody,
     weekRangeLabel: load.weekRangeLabel,
     weekTasks: load.weekTasks,
     weekEmptyReason: load.weekEmptyReason,
@@ -562,7 +549,6 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     weekCenterKey: load.weekCenterKey,
     weekLoading: load.weekLoading,
     unplannedCount: load.unplannedCount,
-    keywords: hub.keywords,
     selectedQuarterTab,
     revealEmptySeason,
     focusPulseId,
@@ -574,7 +560,6 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     setHubContextDrawerOpen,
     setSelectedQuarterTab,
     setRevealEmptySeason,
-    openDirection,
     openNode,
     openCreateCurrentMonth,
     openAssignWeekFromMonth,
@@ -586,7 +571,6 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
     weekGoalImport,
     assignWeekTarget,
     assignReGoal,
-    monthAcceptance,
     monthAssignLineageLayers,
     assignTakenParentIds,
     assignBusy,

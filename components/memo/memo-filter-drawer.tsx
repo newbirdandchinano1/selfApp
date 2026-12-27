@@ -1,13 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { MotionPressable } from '@/components/ui';
 import { Layout, Spacing } from '@/constants/design-tokens';
 import { MemoText } from '@/constants/memo-ui';
-import { useReducedMotionState } from '@/hooks/use-reduced-motion';
 import type { TagRow } from '@/lib/repositories/tags/tag.types';
 
 type Props = {
@@ -31,120 +28,82 @@ type Props = {
   renderList: () => React.ReactNode;
 };
 
-const OPEN_RATIO = 0.38;
-
 /**
- * 页顶抽屉：在搜索栏区域下拉露出标签；列表区走 FlatList RefreshControl 下拉刷新。
- * 不响应点击展开。
+ * 页顶筛选条：搜索 + 排序 + 标签常显；列表区走 FlatList RefreshControl。
  */
 export function MemoFilterDrawer(props: Props) {
-  const { paper, cavity, line, renderList } = props;
-  const { enabled: reduceMotion, ready: motionReady } = useReducedMotionState();
-  const motionOff = reduceMotion || !motionReady;
-  const pull = useSharedValue(0);
-  const interior = useSharedValue(1);
-  const touchStartY = useSharedValue(0);
-  const touchStartX = useSharedValue(0);
-  const gestureStart = useSharedValue(0);
-  const engaged = useSharedValue(false);
-  const [interiorHeight, setInteriorHeight] = useState(0);
-
-  useEffect(() => {
-    const next = Math.max(interiorHeight, 1);
-    interior.value = next;
-    if (pull.value > 8) pull.value = next;
-  }, [interior, interiorHeight, pull]);
-
-  const pan = useMemo(
-    () =>
-      Gesture.Pan()
-        .manualActivation(true)
-        .onTouchesDown((e) => {
-          'worklet';
-          const t = e.allTouches[0];
-          if (!t) return;
-          touchStartX.value = t.absoluteX;
-          touchStartY.value = t.absoluteY;
-        })
-        .onTouchesMove((e, state) => {
-          'worklet';
-          const t = e.allTouches[0];
-          if (!t) return;
-          const dx = t.absoluteX - touchStartX.value;
-          const dy = t.absoluteY - touchStartY.value;
-          if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy)) {
-            state.fail();
-            return;
-          }
-          const open = pull.value > interior.value * 0.5;
-          if (dy > 10 || (dy < -12 && open)) state.activate();
-        })
-        .onStart(() => {
-          'worklet';
-          engaged.value = true;
-          gestureStart.value = pull.value;
-        })
-        .onUpdate((e) => {
-          'worklet';
-          const ceiling = interior.value;
-          let next = gestureStart.value + e.translationY;
-          if (next < 0) next = 0;
-          if (next > ceiling) next = ceiling + (next - ceiling) * 0.2;
-          pull.value = next;
-        })
-        .onFinalize(() => {
-          'worklet';
-          if (!engaged.value) return;
-          engaged.value = false;
-          const interiorH = interior.value;
-          const current = pull.value;
-          const duration = motionOff ? 0 : 220;
-          if (current > interiorH * OPEN_RATIO) {
-            pull.value = withTiming(interiorH, { duration });
-          } else {
-            pull.value = withTiming(0, { duration });
-          }
-        }),
-    [engaged, gestureStart, interior, motionOff, pull, touchStartX, touchStartY],
-  );
-
-  const clipStyle = useAnimatedStyle(() => ({
-    height: Math.min(Math.max(pull.value, 0), interior.value),
-    overflow: 'hidden' as const,
-  }));
+  const { paper, line, renderList } = props;
 
   return (
     <View style={styles.column}>
-      <GestureDetector gesture={pan}>
-        <View style={[styles.shell, { backgroundColor: paper, borderBottomColor: line }]}>
-          <DrawerFace {...props} />
-          <Animated.View style={[styles.clip, clipStyle, { backgroundColor: cavity }]}>
-            <View
-              style={styles.interiorMeasure}
-              onLayout={event => {
-                const next = Math.ceil(event.nativeEvent.layout.height);
-                setInteriorHeight(prev => (prev === next ? prev : next));
-              }}>
-              <DrawerInterior {...props} />
-            </View>
-          </Animated.View>
-          <View pointerEvents="none" style={styles.handleRow}>
-            <View style={[styles.handle, { backgroundColor: line }]} />
-          </View>
-        </View>
-      </GestureDetector>
+      <View style={[styles.shell, { backgroundColor: paper, borderBottomColor: line }]}>
+        <SearchFace {...props} />
+        <TagStrip {...props} />
+      </View>
       {renderList()}
     </View>
   );
 }
 
-function DrawerInterior({
+function SearchFace({
+  search,
+  onSearchChange,
+  onSort,
+  paper,
+  searchBg,
+  ink,
+  muted,
+  line,
+  primary,
+  chipBg,
+}: Props) {
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  return (
+    <View style={[styles.face, { backgroundColor: paper }]}>
+      <View style={styles.faceRow}>
+        <View
+          style={[
+            styles.searchWrap,
+            { backgroundColor: searchBg, borderColor: searchFocused ? primary : line },
+          ]}>
+          <MaterialIcons name="search" size={18} color={muted} />
+          <TextInput
+            value={search}
+            onChangeText={onSearchChange}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            placeholder="搜索标题或正文"
+            placeholderTextColor={muted}
+            style={[styles.searchInput, { color: ink }]}
+            returnKeyType="search"
+          />
+          {search ? (
+            <MotionPressable onPress={() => onSearchChange('')} hitSlop={8} accessibilityLabel="清除搜索">
+              <MaterialIcons name="close" size={18} color={muted} />
+            </MotionPressable>
+          ) : null}
+        </View>
+        <MotionPressable
+          onPress={onSort}
+          accessibilityLabel="排序"
+          hitSlop={6}
+          style={[styles.sortBtn, { borderColor: line, backgroundColor: chipBg }]}>
+          <MaterialIcons name="sort" size={18} color={primary} />
+        </MotionPressable>
+      </View>
+    </View>
+  );
+}
+
+function TagStrip({
   tagFilter,
   filterAll,
   filterNone,
   onTagFilter,
   usedTags,
   onManageTags,
+  cavity,
   chipBg,
   ink,
   muted,
@@ -152,7 +111,7 @@ function DrawerInterior({
   primary,
 }: Props) {
   return (
-    <View style={styles.interior}>
+    <View style={[styles.tagStrip, { backgroundColor: cavity }]}>
       <Text style={[styles.kicker, { color: muted }]}>标签</Text>
       <View style={styles.tagWrap}>
         <TagChip
@@ -193,71 +152,6 @@ function DrawerInterior({
           <Text style={[styles.chipText, { color: primary }]}>管理标签</Text>
         </MotionPressable>
       </View>
-    </View>
-  );
-}
-
-function DrawerFace({
-  search,
-  onSearchChange,
-  tagFilter,
-  filterAll,
-  filterNone,
-  usedTags,
-  onSort,
-  paper,
-  searchBg,
-  ink,
-  muted,
-  line,
-  primary,
-  chipBg,
-}: Props) {
-  const [searchFocused, setSearchFocused] = useState(false);
-  const tagLabel = useMemo(() => {
-    if (tagFilter === filterAll) return '';
-    if (tagFilter === filterNone) return '无标签';
-    return usedTags.find(tag => tag.id === tagFilter)?.name ?? '';
-  }, [filterAll, filterNone, tagFilter, usedTags]);
-
-  return (
-    <View style={[styles.face, { backgroundColor: paper }]}>
-      <View style={styles.faceRow}>
-        <View
-          style={[
-            styles.searchWrap,
-            { backgroundColor: searchBg, borderColor: searchFocused ? primary : line },
-          ]}>
-          <MaterialIcons name="search" size={18} color={muted} />
-          <TextInput
-            value={search}
-            onChangeText={onSearchChange}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => setSearchFocused(false)}
-            placeholder="搜索标题或正文"
-            placeholderTextColor={muted}
-            style={[styles.searchInput, { color: ink }]}
-            returnKeyType="search"
-          />
-          {search ? (
-            <MotionPressable onPress={() => onSearchChange('')} hitSlop={8} accessibilityLabel="清除搜索">
-              <MaterialIcons name="close" size={18} color={muted} />
-            </MotionPressable>
-          ) : null}
-        </View>
-        <MotionPressable
-          onPress={onSort}
-          accessibilityLabel="排序"
-          hitSlop={6}
-          style={[styles.sortBtn, { borderColor: line, backgroundColor: chipBg }]}>
-          <MaterialIcons name="sort" size={18} color={primary} />
-        </MotionPressable>
-      </View>
-      {tagLabel ? (
-        <Text numberOfLines={1} style={[styles.tagHint, { color: primary }]}>
-          {tagLabel}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -334,21 +228,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tagHint: {
-    ...MemoText.kicker,
-    textAlign: 'center',
-    marginTop: 6,
-    paddingHorizontal: Spacing['5xl'],
-  },
-  clip: { overflow: 'hidden' },
-  interiorMeasure: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-  },
-  interior: {
-    paddingTop: Spacing.md,
+  tagStrip: {
+    paddingTop: Spacing.sm,
     paddingHorizontal: Spacing['5xl'],
   },
   kicker: { ...MemoText.kicker, marginBottom: 8 },
@@ -370,6 +251,4 @@ const styles = StyleSheet.create({
   },
   chipDot: { width: 7, height: 7, borderRadius: 4 },
   chipText: MemoText.chip,
-  handleRow: { alignItems: 'center', paddingBottom: 8 },
-  handle: { width: 42, height: 4, borderRadius: 2 },
 });

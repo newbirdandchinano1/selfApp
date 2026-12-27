@@ -1,7 +1,7 @@
 import { lifeRoadType } from '@/constants/life-road-theme';
 import { StyleSheet } from 'react-native';
 
-/** 道路全景专用样式（总方向 / 今年之上 / 年季月站 / 未规划） */
+/** 道路全景专用样式（今年之上 / 年季月站 / 未规划） */
 export const lifeRoadPanoramaStyles = StyleSheet.create({
   /** 年 / 季 / 月目标正文标题 */
   metroGoalTitle: {

@@ -12,7 +12,6 @@ import {
   type EditNodeFormSnapshot,
 } from '@/hooks/life-road/edit-life-road-node-form';
 import {
-  loadLifeDirectionLocal,
   loadLifeRoadNodeById,
   loadLifeRoadNodes,
   writeLifeRoadNodeCreate,
@@ -47,15 +46,6 @@ export async function loadEditLifeRoadNode(
   if (!row) return { ok: false, reason: 'missing' };
   const { snapshot, baseline } = hydrateEditNodeFromRow(row);
   return { ok: true, nodeId: row.id, snapshot, baseline };
-}
-
-export async function loadEditNodeDirectionBody(): Promise<string> {
-  try {
-    const dir = await loadLifeDirectionLocal();
-    return dir?.body?.trim() ?? '';
-  } catch {
-    return '';
-  }
 }
 
 export async function loadEditNodeMonthProjects(

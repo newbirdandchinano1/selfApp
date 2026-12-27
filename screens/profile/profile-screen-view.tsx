@@ -150,7 +150,6 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
             loading={state.hub == null}
             onOpen={state.openLifeRoad}
             onRetry={state.retryHub}
-            onWriteDirection={state.openEditDirection}
           />
         </FoldRiseIn>
 

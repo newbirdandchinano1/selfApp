@@ -802,6 +802,37 @@ export function reviewDayFactsIsEmpty(facts: ReviewDayFacts): boolean {
   return !hasHealthFacts(facts) && !hasTaskFacts(facts) && !hasFinanceFacts(facts);
 }
 
+/**
+ * 识别「一键写入 / 旧版空栏自动汇总」灌进输入框的结构化正文。
+ * 用户手写（含【小标题】）不命中。
+ */
+export function looksLikeAutoSeededReviewBody(text: string | null | undefined): boolean {
+  const t = String(text ?? '').trim();
+  if (!t) return false;
+  if (t.includes('【任务（青蛙）】')) return true;
+  if (/【(?:本周|本月)?摄入汇总】/.test(t)) return true;
+  if (t.startsWith('【财务】') && t.includes('收入') && t.includes('支出')) return true;
+  // 子周期 rollup：【12月21日】/【12月21日–12月27日】
+  if (/^【\d{1,2}月\d{1,2}日/.test(t)) return true;
+  if (/\n\n【\d{1,2}月\d{1,2}日/.test(t)) return true;
+  return false;
+}
+
+/** 周/月刊：清掉自动汇总进输入框的正文，保留用户手写 */
+export function stripAutoSeededReviewFields(
+  fields: ReviewFieldValues,
+  _scope: 'weekly' | 'monthly',
+): { fields: ReviewFieldValues; stripped: boolean } {
+  const out: ReviewFieldValues = { ...fields };
+  let stripped = false;
+  for (const [id, value] of Object.entries(out)) {
+    if (!looksLikeAutoSeededReviewBody(value)) continue;
+    out[id] = '';
+    stripped = true;
+  }
+  return { fields: out, stripped };
+}
+
 export function reviewDayFactsPreviewLines(facts: ReviewDayFacts): string[] {
   const out: string[] = [];
   const h = facts.health;

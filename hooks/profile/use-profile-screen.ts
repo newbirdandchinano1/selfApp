@@ -63,7 +63,6 @@ export type ProfileScreenModel = {
   openEdit: (tab?: string) => void;
   openWishBoard: () => void;
   openLifeRoad: () => void;
-  openEditDirection: () => void;
   retryHub: () => void;
   todayYmd: string;
 };
@@ -140,7 +139,6 @@ export function useProfileScreen(): ProfileScreenModel {
     openEdit: actions.openEdit,
     openWishBoard: actions.openWishBoard,
     openLifeRoad: actions.openLifeRoad,
-    openEditDirection: actions.openEditDirection,
     retryHub: actions.retryHub,
     todayYmd,
   };

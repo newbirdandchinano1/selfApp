@@ -1,5 +1,5 @@
 /**
- * 我的页「我的道路」摘要卡：有内容时主展本周推进树；空态仍引导写总方向。
+ * 我的页「我的道路」摘要卡：有内容时主展本周推进树；空态引导进入工作台。
  */
 import { ProfileRoadWeekTree } from '@/components/profile/profile-road-week-tree';
 import { useWardrobeFonts } from '@/hooks/wardrobe/use-wardrobe-fonts';
@@ -28,7 +28,6 @@ export type ProfileRoadCardProps = {
   loading?: boolean;
   onOpen: () => void;
   onRetry?: () => void;
-  onWriteDirection?: () => void;
 };
 
 function RefreshIcon({ color }: { color: string }) {
@@ -157,14 +156,14 @@ function useBeaconBreath() {
   return anim;
 }
 
-/** 对齐 HTML：有总方向或任一道路节点即视为「有数据」 */
+/** 有年/季/月节点或本周/月推进内容即视为「有数据」 */
 function roadHasContent(road: ProfileRoadHub): boolean {
   return (
-    Boolean(road.direction?.trim()) ||
     Boolean(road.yearFocus?.trim()) ||
     (road.yearNodeCount ?? 0) > 0 ||
     (road.aboveYearCount ?? 0) > 0 ||
-    (road.monthsWithContent?.length ?? 0) > 0
+    (road.monthsWithContent?.length ?? 0) > 0 ||
+    (road.weekTotal ?? 0) > 0
   );
 }
 
@@ -173,7 +172,6 @@ export function ProfileRoadCard({
   loading = false,
   onOpen,
   onRetry,
-  onWriteDirection,
 }: ProfileRoadCardProps) {
   useWardrobeFonts();
   const { lr, isDark, atmosphereActive } = useWeatherAwareLifeRoadTheme();
@@ -283,22 +281,22 @@ export function ProfileRoadCard({
           </MotionPressable>
         </View>
         <Text style={[lifeRoadType.serifEmpty, { color: lr.ink, marginTop: 10 }]}>
-          写下你的长期北极星
+          从本月目标开始铺路
         </Text>
         <Text style={[styles.lightCopy, { color: lr.sage }]}>
-          不急于拆分任务，先确立年、季、月的时间坐标。
+          先确立年、季、月坐标，再挂上要推进的项目。
         </Text>
         <MotionPressable
-          onPress={onWriteDirection ?? onOpen}
+          onPress={onOpen}
           accessibilityRole="button"
-          accessibilityLabel="写下总方向"
+          accessibilityLabel="进入道路工作台"
           pressScale={Motion.pressScaleButton}
           pressOpacity={Motion.pressOpacityButton}
           style={[
             styles.ctaFull,
             { backgroundColor: lr.ink, minHeight: MIN_TOUCH },
           ]}>
-          <Text style={[lifeRoadType.cta, { color: lr.onRoad }]}>写下总方向</Text>
+          <Text style={[lifeRoadType.cta, { color: lr.onRoad }]}>进入道路</Text>
         </MotionPressable>
       </View>
     );

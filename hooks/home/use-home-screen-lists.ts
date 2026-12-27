@@ -127,36 +127,6 @@ export function useHomeScreenLists(deps: UseHomeScreenListsDeps) {
     };
   }, [selectedDayIntakeTotals, intakeTargetsSnapshot]);
 
-  const suggestMealGap = React.useMemo(
-    () => ({
-      todayYmd: formatLocalYmd(selectedDate),
-      hour: new Date().getHours(),
-      totals: {
-        hydration: dayIntakeDisplay.hydration.current,
-        protein: dayIntakeDisplay.protein.current,
-        carbohydrate: dayIntakeDisplay.carbohydrate.current,
-        calories: dayIntakeDisplay.calories.current,
-      },
-      targets: {
-        hydration: dayIntakeDisplay.hydration.target,
-        protein: dayIntakeDisplay.protein.target,
-        carbohydrate: dayIntakeDisplay.carbohydrate.target,
-        calories: dayIntakeDisplay.calories.target,
-      },
-    }),
-    [selectedDate, dayIntakeDisplay],
-  );
-
-  const hasIntakeGap = React.useMemo(() => {
-    const d = dayIntakeDisplay;
-    return (
-      d.hydration.percent < 100 ||
-      d.protein.percent < 100 ||
-      d.carbohydrate.percent < 100 ||
-      d.calories.percent < 100
-    );
-  }, [dayIntakeDisplay]);
-
   const { weeklyTrend, weeklyTrendDeltaText } = React.useMemo(
     () =>
       buildHomeWeeklyTrendDerived({
@@ -450,7 +420,6 @@ export function useHomeScreenLists(deps: UseHomeScreenListsDeps) {
     canGoNextWeek,
     dayCalorieDeficit,
     dayIntakeDisplay,
-    hasIntakeGap,
     headerEyebrow,
     headerStatusDotColor,
     headerStatusLine,
@@ -462,7 +431,6 @@ export function useHomeScreenLists(deps: UseHomeScreenListsDeps) {
     pointsSettingsDayMetrics,
     recordIntakeSheetContext,
     selectedIsToday,
-    suggestMealGap,
     syncStatusLabel,
     thresholdValueLabels,
     todayScheduleLabel,

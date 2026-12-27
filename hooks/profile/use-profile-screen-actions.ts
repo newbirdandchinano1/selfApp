@@ -36,10 +36,6 @@ export function useProfileScreenActions(params: UseProfileScreenActionsParams) {
   );
   const openWishBoard = useCallback(() => router.push('/wish-board'), [router]);
   const openLifeRoad = useCallback(() => router.push('/life-road'), [router]);
-  const openEditDirection = useCallback(
-    () => router.push('/edit-life-direction'),
-    [router],
-  );
   const retryHub = useCallback(() => {
     void reloadPage(true);
   }, [reloadPage]);
@@ -123,7 +119,6 @@ export function useProfileScreenActions(params: UseProfileScreenActionsParams) {
     openEdit,
     openWishBoard,
     openLifeRoad,
-    openEditDirection,
     retryHub,
   };
 }

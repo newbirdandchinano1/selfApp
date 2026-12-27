@@ -278,10 +278,14 @@ export function useTasksScreenLoad(deps: UseTasksScreenLoadDeps) {
     (hide: boolean) => {
       setHideCompletedProjectTasks(hide);
       void saveHideCompletedProjectTasksPref(hide);
-      if (projectTabApiReadyRef.current) {
+      // 开启隐藏：仅客户端 filterProjectListTaskTree 过滤列表即可。
+      // 勿用 includeCompleted=false 重拉并 replaceMap，否则共享任务树丢掉终态，
+      // 日程表 resolveSubject 会把已完成任务当成「已删除」。
+      // 关闭隐藏：再拉一次，确保接口带回本地可能尚未拼全的终态任务。
+      if (!hide && projectTabApiReadyRef.current) {
         void loadProjectsListFromApiRef.current?.(projectTab, {
           replaceMap: true,
-          hideCompletedProjectTasks: hide,
+          hideCompletedProjectTasks: false,
         });
       }
     },

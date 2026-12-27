@@ -2,6 +2,7 @@
  * 全景：单年地铁图（年头 / Q Tab / 月站 / 项目 chip）。
  */
 import { EditorialStatus } from '@/components/life-road/life-road-hub-chrome';
+import { LifeRoadPanoramaAcceptanceList } from '@/components/life-road/life-road-panorama-acceptance-list';
 import { lifeRoadPanoramaStyles as styles } from '@/components/life-road/life-road-panorama.styles';
 import { AppIcon } from '@/components/ui/app-icon';
 import { lifeRoadType, type LifeRoadPalette } from '@/constants/life-road-theme';
@@ -108,6 +109,12 @@ export function LifeRoadPanoramaYearMetro({
         </View>
         <AppIcon name="chevron-right" size={16} color={lr.muted} />
       </Pressable>
+      <LifeRoadPanoramaAcceptanceList
+        lr={lr}
+        extraData={yearBranch.node?.extra_data}
+        label={`${year} 年达标清单`}
+        defaultExpanded
+      />
 
       <View style={[styles.qTabs, { backgroundColor: lr.paper2 }]}>
         {([1, 2, 3, 4] as const).map((q) => {
@@ -173,6 +180,12 @@ export function LifeRoadPanoramaYearMetro({
         </View>
         <Text style={{ fontSize: 11, color: lr.muted }}>编辑</Text>
       </Pressable>
+      <LifeRoadPanoramaAcceptanceList
+        lr={lr}
+        extraData={qSlot?.node?.extra_data}
+        label={`Q${activeQ} 达标清单`}
+        defaultExpanded
+      />
 
       <View style={styles.metroTrack}>
         <View style={[styles.metroRail, { backgroundColor: lr.line }]} />
@@ -261,6 +274,13 @@ export function LifeRoadPanoramaYearMetro({
                   </View>
                 ) : null}
               </Pressable>
+              <LifeRoadPanoramaAcceptanceList
+                lr={lr}
+                extraData={m.node?.extra_data}
+                label={`${m.month} 月达标清单`}
+                defaultExpanded={false}
+                style={{ marginTop: 8 }}
+              />
               {m.projects.length > 0 ? (
                 <View style={styles.metroChips}>
                   {m.projects.map((p) => (

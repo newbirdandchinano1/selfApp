@@ -29,14 +29,48 @@ import { styles } from '@/screens/review/review-dimension-detail.styles';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useMemo } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Dimensions,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  type KeyboardEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
   const insets = useSafeAreaInsets();
   const { fold, isDark } = useFoldTheme();
   const router = useRouter();
+  const scrollRef = useRef<ScrollView>(null);
+  const editorAnchorRef = useRef<View>(null);
+  const scrollOffsetYRef = useRef(0);
+  const keyboardInsetRef = useRef(0);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  keyboardInsetRef.current = keyboardInset;
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = (e: KeyboardEvent) => {
+      setKeyboardInset(Math.max(0, Math.round(e.endCoordinates.height)));
+    };
+    const onHide = () => setKeyboardInset(0);
+    const subShow = Keyboard.addListener(showEvent, onShow);
+    const subHide = Keyboard.addListener(hideEvent, onHide);
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
+  }, []);
 
   const {
     scope,
@@ -98,6 +132,43 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
     closeVoice,
     runAi,
   } = model;
+
+  const keyboardOpen = keyboardInset > 0;
+  /**
+   * 顶栏 / pill 在 KAV **之外**：offset 只能很小。
+   * 偏大时 iOS 会少垫 padding，编辑区底部仍会被键盘盖住。
+   */
+  const keyboardVerticalOffset = Platform.OS === 'ios' ? 8 : 0;
+
+  const onScrollOffset = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollOffsetYRef.current = e.nativeEvent.contentOffset.y;
+  }, []);
+
+  /** 按窗口坐标把编辑锚点抬到键盘上方（禁止 scrollToEnd） */
+  const scrollEditorIntoView = useCallback(() => {
+    const run = () => {
+      const anchor = editorAnchorRef.current;
+      const scroll = scrollRef.current;
+      if (!anchor || !scroll) return;
+      anchor.measureInWindow((_x, y, _w, height) => {
+        const windowH = Dimensions.get('window').height;
+        const kb = keyboardInsetRef.current;
+        if (kb <= 0) return;
+        const gap = 12;
+        const kbTop = windowH - kb - gap;
+        const editorBottom = y + height;
+        if (editorBottom > kbTop) {
+          scroll.scrollTo({
+            y: Math.max(0, scrollOffsetYRef.current + (editorBottom - kbTop)),
+            animated: true,
+          });
+        }
+      });
+    };
+    requestAnimationFrame(run);
+    setTimeout(run, 100);
+    setTimeout(run, 280);
+  }, []);
 
   const fields = useMemo(() => fieldModelsToValues(fieldModels), [fieldModels]);
 
@@ -167,6 +238,16 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
     },
     [appendPlainIntoColumn, applyToolbarAction, canEdit, factComposeColumnId, setActiveColumnId],
   );
+
+  // 键盘弹起：事实卡已收起上方汇总，先置顶再按锚点微调
+  useEffect(() => {
+    if (!keyboardOpen) return;
+    if (isFactCard || isMyReview) {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      scrollOffsetYRef.current = 0;
+    }
+    scrollEditorIntoView();
+  }, [keyboardOpen, isFactCard, isMyReview, scrollEditorIntoView]);
 
   if (invalidParams) {
     return (
@@ -262,21 +343,25 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
       ) : (
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={8}>
+          behavior="padding"
+          keyboardVerticalOffset={keyboardVerticalOffset}>
           <View style={styles.screenBody}>
             <ScrollView
+              ref={scrollRef}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
+              onScroll={onScrollOffset}
+              scrollEventThrottle={16}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={[
                 styles.scroll,
                 {
-                  paddingBottom:
-                    Spacing['6xl'] + 48 + Math.max(insets.bottom, Spacing.lg),
+                  paddingBottom: keyboardOpen
+                    ? Spacing['4xl']
+                    : Spacing['6xl'] + (isFactCard ? 24 : 48) + Math.max(insets.bottom, Spacing.lg),
                 },
               ]}>
-              {!isFactCard ? (
+              {!isFactCard && !keyboardOpen ? (
                 <View style={styles.contextRow}>
                   <View style={styles.contextLeft}>
                     <View style={[styles.contextDot, { backgroundColor: canEdit ? fold.sage : fold.faint }]} />
@@ -296,7 +381,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 </View>
               ) : null}
 
-              {isFactCard && moduleKey ? (
+              {isFactCard && moduleKey && !keyboardOpen ? (
                 <ReviewFactSummaryPane
                   moduleKey={moduleKey}
                   scope={scope}
@@ -315,7 +400,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 />
               ) : null}
 
-              {isMyReview ? (
+              {isMyReview && !keyboardOpen ? (
                 <ReviewMyReviewDetailPane
                   scope={scope}
                   facts={periodFacts}
@@ -325,7 +410,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
               ) : null}
 
               {!isFactCard && dimension ? (
-                <View style={styles.fieldList}>
+                <View ref={editorAnchorRef} collapsable={false} style={styles.fieldList}>
                   {dimension.columns.map((col, index) => {
                     const colModel = fieldModels[col.id] ?? emptyReviewFieldModel();
                     const active = activeColumnId === col.id;
@@ -411,10 +496,10 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                           placeholder={
                             isMyReview
                               ? scope === 'weekly'
-                                ? '本周整体状态……最值得肯定的进展……下周的重点与取舍……'
+                                ? '写下本周整体结论与下周重点…'
                                 : scope === 'monthly'
-                                  ? '本月关键词……本月最重要的成果……需要停止或调整的事……下个月的主线……'
-                                  : '今天最重要的事是……我遇到的阻碍是……明天我准备……'
+                                  ? '写下本月总结与下月主线…'
+                                  : '写下今天的收获、卡点与下一步…'
                               : col.placeholder || '写收获、卡点、下一步…'
                           }
                           editable={canEdit}
@@ -423,6 +508,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                           caretColor={fold.pine}
                           backgroundColor="transparent"
                           containerStyle={styles.editor}
+                          onFocus={scrollEditorIntoView}
                         />
                       </View>
                     );
@@ -448,7 +534,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 />
               ) : null}
 
-              {isFactCard && moduleKey === 'health' && yesterdayRows.length > 0 ? (
+              {isFactCard && moduleKey === 'health' && yesterdayRows.length > 0 && !keyboardOpen ? (
                 <View style={[styles.yesterdayCard, { backgroundColor: fold.card, borderColor: fold.line }]}>
                   <View style={styles.yesterdayHead}>
                     <Text style={[styles.fieldTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
@@ -482,31 +568,35 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
               ) : null}
 
               {isFactCard && moduleKey && factComposeColumnId ? (
-                <ReviewBuiltinReflectionAddon
-                  moduleKey={moduleKey as ReviewFactBuiltinKey}
-                  scope={scope}
-                  observation={builtinObservation.observation}
-                  tips={builtinObservation.tips}
-                  observationBusy={builtinObservation.busy}
-                  observationSource={builtinObservation.source}
-                  onRefreshObservation={builtinObservation.refresh}
-                  canEdit={canEdit}
-                  saving={saving}
-                  savedFlash={savedFlash}
-                  fieldModel={fieldModels[factComposeColumnId] ?? emptyReviewFieldModel()}
-                  editorState={editorStateByColumn[factComposeColumnId] ?? DEFAULT_EDITOR_STATE}
-                  controlledSelection={controlledSelectionByColumn[factComposeColumnId]}
-                  draftBusy={draftBusyColumnId === factComposeColumnId}
-                  onChange={nextModel => commitFieldModel(factComposeColumnId, nextModel)}
-                  onEditorStateChange={state => onEditorStateChange(factComposeColumnId, state)}
-                  onClearControlledSelection={() => onClearControlledSelection(factComposeColumnId)}
-                  onUseAsDraft={useObservationAsDraft}
-                  onSave={() => void persist({ force: true })}
-                  onToolbar={onFactComposeToolbar}
-                />
+                <View ref={editorAnchorRef} collapsable={false}>
+                  <ReviewBuiltinReflectionAddon
+                    moduleKey={moduleKey as ReviewFactBuiltinKey}
+                    scope={scope}
+                    observation={builtinObservation.observation}
+                    tips={builtinObservation.tips}
+                    observationBusy={builtinObservation.busy}
+                    observationSource={builtinObservation.source}
+                    onRefreshObservation={builtinObservation.refresh}
+                    canEdit={canEdit}
+                    saving={saving}
+                    savedFlash={savedFlash}
+                    fieldModel={fieldModels[factComposeColumnId] ?? emptyReviewFieldModel()}
+                    editorState={editorStateByColumn[factComposeColumnId] ?? DEFAULT_EDITOR_STATE}
+                    controlledSelection={controlledSelectionByColumn[factComposeColumnId]}
+                    draftBusy={draftBusyColumnId === factComposeColumnId}
+                    onChange={nextModel => commitFieldModel(factComposeColumnId, nextModel)}
+                    onEditorStateChange={state => onEditorStateChange(factComposeColumnId, state)}
+                    onClearControlledSelection={() => onClearControlledSelection(factComposeColumnId)}
+                    onUseAsDraft={useObservationAsDraft}
+                    onSave={() => void persist({ force: true })}
+                    onToolbar={onFactComposeToolbar}
+                    onEditorFocus={scrollEditorIntoView}
+                    compact={keyboardOpen}
+                  />
+                </View>
               ) : null}
 
-              {!isFactCard ? (
+              {!isFactCard && !keyboardOpen ? (
                 <View style={styles.hintRow}>
                   <MaterialIcons name="image" size={10} color={fold.faint} />
                   <Text style={[styles.hintText, { color: fold.faint }]}>
@@ -515,7 +605,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 </View>
               ) : null}
 
-              {!isFactCard && scope === 'monthly' ? (
+              {!isFactCard && scope === 'monthly' && !keyboardOpen ? (
                 <View style={styles.aiPanelWrap}>
                   <ReviewAiAnalysisPanel
                     text={meta.ai_analysis}
@@ -528,7 +618,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
               ) : null}
             </ScrollView>
 
-            {!isFactCard ? (
+            {!isFactCard && !keyboardOpen ? (
               <View style={styles.toolbarArea}>
                 <View
                   style={[

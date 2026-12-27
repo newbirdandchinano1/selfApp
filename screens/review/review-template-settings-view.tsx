@@ -334,7 +334,7 @@ export function ReviewTemplateSettingsView({ model }: { model: ReviewTemplateSet
             </Pressable>
 
             <Text style={[styles.footerHint, { color: fold.faint }]}>
-              日复盘是落笔最小单位；周 / 月默认汇总下层同结构栏目。进入页面时自动补齐内置模块，自定义改动会对齐到日 / 周 / 月三份存储。
+              日复盘是落笔最小单位；周 / 月与日共用内置模块结构，空栏保持空白（可选手动补入）。进入页面时自动补齐内置模块，自定义改动会对齐到日 / 周 / 月三份存储。
             </Text>
           </FoldRiseIn>
         </ScrollView>

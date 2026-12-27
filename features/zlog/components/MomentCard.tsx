@@ -116,7 +116,10 @@ export function MomentCard({ moment, index, onMenu }: Props) {
         </View>
 
         {moment.content ? (
-          <Text style={{ fontSize: 14.5, lineHeight: 25, color: colors.ink, marginBottom: 12 }}>
+          <Text
+            selectable
+            style={{ fontSize: 14.5, lineHeight: 25, color: colors.ink, marginBottom: 12 }}
+          >
             {moment.content}
           </Text>
         ) : null}

@@ -65,6 +65,7 @@ import {
   type WeeklyJournalMeta,
 } from '@/hooks/review/review-dimension-detail-helpers';
 import type { ReviewDayFacts } from '@/lib/review/review-day-facts';
+import { stripAutoSeededReviewFields } from '@/lib/review/review-day-facts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -284,9 +285,8 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
             ]);
             const tpl = weeklyTpl;
             const colIds = collectColumnIds(tpl);
-            // 空栏默认空白；周期事实仅经「写入本周数据」等显式操作写入
+            // 空栏默认空白；清掉旧版自动灌入的事实汇总，仅「写入本周数据」才显式写入
             const parsed = parseWeeklyReviewFields(row, colIds);
-            const models = fieldValuesToModels(parsed);
             const weeklyMeta: WeeklyJournalMeta = {
               execution_score: row?.execution_score ?? 0,
               adjust_tasks: row?.adjust_tasks === 1,
@@ -294,11 +294,16 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
               adjust_plans: row?.adjust_plans === 1,
               ai_coaching: row?.ai_coaching ?? null,
             };
+            const storedPayload = serializeWeeklyPersistPayload(parsed, weeklyMeta);
+            const { fields: cleaned, stripped } = stripAutoSeededReviewFields(parsed, 'weekly');
+            const models = fieldValuesToModels(cleaned);
+            const cleanedPayload = serializeWeeklyPersistPayload(cleaned, weeklyMeta);
             weeklyFullEditRef.current = snapshot.canEditWeekly;
             applyLoadedState({
               tpl,
               models,
-              payload: serializeWeeklyPersistPayload(fieldModelsToValues(models), weeklyMeta),
+              // stripped 时用旧 payload 标脏，自动保存会落空栏
+              payload: stripped ? storedPayload : cleanedPayload,
               title: tpl.find(d => d.id === activeDimId)?.title ?? fallbackTitle,
               label: snapshot.weekRangeLabel,
               editable: canEditWeeklyDimension({
@@ -329,12 +334,15 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
           const colIds = collectColumnIds(tpl);
           const journal = parseDailyReviewJournal(row?.body ?? null, colIds);
           const migrated = migrateMonthlyLegacyFields(journal.fields, row?.body);
-          // 空栏默认空白；汇总仅经「从周复盘补入」等显式操作写入
-          const models = fieldValuesToModels(migrated);
+          // 空栏默认空白；清掉旧版自动灌入的汇总，仅「从周复盘补入」等显式操作写入
+          const storedPayload = serializeReviewBody(migrated, journal.meta);
+          const { fields: cleaned, stripped } = stripAutoSeededReviewFields(migrated, 'monthly');
+          const models = fieldValuesToModels(cleaned);
+          const cleanedPayload = serializeReviewBody(cleaned, journal.meta);
           applyLoadedState({
             tpl,
             models,
-            payload: serializeReviewBody(fieldModelsToValues(models), journal.meta),
+            payload: stripped ? storedPayload : cleanedPayload,
             title: tpl.find(d => d.id === activeDimId)?.title ?? fallbackTitle,
             label: formatReviewMonthLabel(periodYmd),
             editable: isMonthlyReviewEditable(periodYmd, todayYmd),

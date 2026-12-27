@@ -4,11 +4,12 @@
  */
 import type { RoadProjectTreeItem } from '@/components/life-road/RoadProjectTaskTreeList';
 import type { MonthWeekProjectRef } from '@/components/life-road/MonthWeekProjectsEditor';
-import {
-  loadLifeDirection,
-  loadLifeRoadNodes,
-} from '@/hooks/life-road/life-road-entity-writes';
+import { loadLifeRoadNodes } from '@/hooks/life-road/life-road-entity-writes';
 import { getDatabase } from '@/lib/database';
+import {
+  parseAcceptanceCriteria,
+  type LifeRoadAcceptanceItem,
+} from '@/lib/life-road/life-road-acceptance';
 import {
   currentCalendarMonth,
   currentCalendarYear,
@@ -49,7 +50,6 @@ import {
 
 export { groupRoadWeekTasksAsTree };
 export type { RoadWeekGoalShell, RoadWeekMountedProject, RoadWeekTaskTreeAcceptance };
-import type { LifeDirectionRow } from '@/lib/repositories/life-road/life-direction.types';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
 import { isProjectInInboxCategory } from '@/lib/repositories/projects/constants';
 import { getProjectCategories } from '@/lib/repositories/projects/project';
@@ -59,10 +59,7 @@ import {
   type TaskTreeNode,
 } from '@/lib/repositories/tasks/task';
 import { fetchProfileLifeRoad } from '@/lib/profile-page-api';
-import {
-  parseDirectionKeywords,
-  truncatePreview,
-} from '@/lib/life-road/life-road-screen-rules';
+import { truncatePreview } from '@/lib/life-road/life-road-screen-rules';
 
 type ProjectWithExtra = RoadProjectRef & {
   extraData?: string | null;
@@ -83,7 +80,6 @@ export type LifeRoadHubWeekCard = {
 };
 
 export type LifeRoadRebuildSlice = {
-  direction: LifeDirectionRow | null;
   model: RoadMindMapModel;
   /** 月节点 id → 绑定项目任务综合进度 */
   monthProjectProgressById: Record<string, MonthProjectProgress>;
@@ -104,6 +100,8 @@ export type LifeRoadHubPresentation = {
   monthNode: LifeRoadNodeRow | null;
   monthTitle: string;
   monthNote: string;
+  /** 本月达标清单（月节点 acceptance_criteria） */
+  monthAcceptance: LifeRoadAcceptanceItem[];
   monthProjects: RoadMonthSlot['projects'];
   /** 本月绑定项目任务综合进度 */
   monthProjectProgress: MonthProjectProgress;
@@ -111,8 +109,6 @@ export type LifeRoadHubPresentation = {
   qPreviewShort: string;
   currentQuarterTitle: string;
   currentYearTitle: string;
-  directionBody: string;
-  keywords: string[];
 };
 
 const ACTIVE_PROJECT_STATUSES = `(
@@ -175,9 +171,8 @@ export function resolveCurrentQuarterSlot(
   return yearBranch.quarters.find((q) => q.quarter === quarterNow) ?? null;
 }
 
-/** Hub 文案/关键词/本月槽位一次派生 */
+/** Hub 本月槽位一次派生 */
 export function buildLifeRoadHubPresentation(input: {
-  direction: LifeDirectionRow | null;
   currentYearBranch: RoadYearBranch | null;
   currentMonthSlot: RoadMonthSlot | null;
   currentQuarterSlot: RoadQuarterSlot | null;
@@ -193,14 +188,13 @@ export function buildLifeRoadHubPresentation(input: {
     monthNode,
     monthTitle: monthNode?.title?.trim() || '',
     monthNote: monthNode?.note?.trim() || '',
+    monthAcceptance: monthNode ? parseAcceptanceCriteria(monthNode.extra_data) : [],
     monthProjects: input.currentMonthSlot?.projects ?? [],
     monthProjectProgress,
     qPreviewTitle,
     qPreviewShort: truncatePreview(qPreviewTitle),
     currentQuarterTitle: input.currentQuarterSlot?.node?.title?.trim() || '',
     currentYearTitle: input.currentYearBranch?.node?.title?.trim() || '',
-    directionBody: input.direction?.body?.trim() || '',
-    keywords: parseDirectionKeywords(input.direction?.extra_data),
   };
 }
 
@@ -383,10 +377,7 @@ async function loadWeekPagerSlice(
 export async function rebuildLifeRoadSlice(opts?: {
   centerWeekKey?: string | null;
 }): Promise<LifeRoadRebuildSlice> {
-  const [dir, nodes] = await Promise.all([
-    loadLifeDirection({ serverFallback: true }),
-    loadLifeRoadNodes({ serverFallback: true }),
-  ]);
+  const nodes = await loadLifeRoadNodes({ serverFallback: true });
 
   const { projectsByMonthId, unplannedList } = await loadProjectsForRoadMap();
   const { unplannedCategories, unplannedTreeMap } =
@@ -398,7 +389,6 @@ export async function rebuildLifeRoadSlice(opts?: {
   ]);
 
   return {
-    direction: dir,
     model,
     monthProjectProgressById,
     unplannedCount: unplannedList.length,

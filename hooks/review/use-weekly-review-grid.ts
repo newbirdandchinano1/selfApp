@@ -23,7 +23,7 @@ import {
 import { usePageApiSync } from '@/hooks/use-page-api-sync';
 import { toast, toUserMessage } from '@/lib/app-feedback';
 import { countDimensionsWithContent } from '@/hooks/review/daily-review-grid-helpers';
-import { type ReviewDayFacts } from '@/lib/review/review-day-facts';
+import { stripAutoSeededReviewFields, type ReviewDayFacts } from '@/lib/review/review-day-facts';
 import { parseYmd } from '@/lib/date';
 import {
   collectColumnIds,
@@ -232,8 +232,9 @@ export function useWeeklyReviewGrid({
         if (gen !== loadGenRef.current) return;
 
         const base = row ? parseWeeklyReviewFields(row, wColIds) : emptyFieldValues(wColIds);
-        // 空栏默认空白；周期事实仅经详情「写入本周数据」等显式操作写入
-        setFields(base);
+        // 空栏默认空白；清掉旧版自动灌入，周期事实仅经详情「写入本周数据」等显式操作写入
+        const { fields: cleaned } = stripAutoSeededReviewFields(base, 'weekly');
+        setFields(cleaned);
         setAiCoaching(row?.ai_coaching ?? null);
         setSummarizedAt(new Date());
         journalMetaRef.current = {

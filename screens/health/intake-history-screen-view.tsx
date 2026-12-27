@@ -4,7 +4,7 @@
 // @ts-nocheck
 import { HealthIntakeDeleteConfirmSheet } from '@/components/health/health-intake-delete-confirm-sheet';
 import { HealthRiseIn } from '@/hooks/health/health-motion';
-import { FILTERS, LOAD_MORE_STEP } from '@/hooks/health/intake-history-derived';
+import { FILTERS, LOAD_MORE_STEP, formatLocaleNum } from '@/hooks/health/intake-history-derived';
 import type { IntakeHistoryScreenModel } from '@/hooks/health/use-intake-history-screen';
 import { intakeHistoryScreenStyles as styles } from '@/screens/health/intake-history-screen.styles';
 import { MaterialIcons } from '@expo/vector-icons';

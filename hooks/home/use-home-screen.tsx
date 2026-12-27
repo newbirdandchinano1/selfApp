@@ -45,8 +45,6 @@ export function useHomeScreen() {
 
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [seedAiDraft, setSeedAiDraft] = React.useState<FoodTextIntakeJson | null>(null);
-  const [suggestMealOpen, setSuggestMealOpen] = React.useState(false);
-  const [dailyWrapupOpen, setDailyWrapupOpen] = React.useState(false);
   const [pointsSettingsOpen, setPointsSettingsOpen] = React.useState(false);
   const [metricPointsSettings, setMetricPointsSettings] = React.useState<HealthMetricPointsSettings>(
     DEFAULT_HEALTH_METRIC_POINTS_SETTINGS,
@@ -404,7 +402,6 @@ export function useHomeScreen() {
     canGoNextWeek,
     dayCalorieDeficit,
     dayIntakeDisplay,
-    hasIntakeGap,
     headerEyebrow,
     headerStatusDotColor,
     headerStatusLine,
@@ -416,7 +413,6 @@ export function useHomeScreen() {
     pointsSettingsDayMetrics,
     recordIntakeSheetContext,
     selectedIsToday,
-    suggestMealGap,
     syncStatusLabel,
     thresholdValueLabels,
     todayScheduleLabel,
@@ -587,7 +583,6 @@ export function useHomeScreen() {
     currentAssistant,
     dailyAiLoading,
     dailyAiTargets,
-    dailyWrapupOpen,
     dayCalorieDeficit,
     dayIntakeDisplay,
     deleteConfirm,
@@ -600,7 +595,6 @@ export function useHomeScreen() {
     goNextWeek,
     goPrevWeek,
     handleRecordIntakeConfirm,
-    hasIntakeGap,
     headerEyebrow,
     headerStatusDotColor,
     headerStatusLine,
@@ -701,7 +695,6 @@ export function useHomeScreen() {
     setChartTipText,
     setDailyAiLoading,
     setDailyAiTargets,
-    setDailyWrapupOpen,
     setDeleteConfirm,
     setDeleteConfirming,
     setHealthReminderLine,
@@ -718,7 +711,6 @@ export function useHomeScreen() {
     setSeedAiDraft,
     setSelectedDate,
     setSheetOpen,
-    setSuggestMealOpen,
     setTrendDeltaOverride,
     setTrendPulseIndex,
     setUser,
@@ -730,8 +722,6 @@ export function useHomeScreen() {
     skeletonOpacity,
     skeletonPending,
     sourceBadges,
-    suggestMealGap,
-    suggestMealOpen,
     suggestNumeric,
     syncStatusLabel,
     thresholdValueLabels,

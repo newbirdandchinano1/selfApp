@@ -49,6 +49,9 @@ type Props = {
   onUseAsDraft: (observation: string) => void;
   onSave: () => void;
   onToolbar: (kind: 'font' | 'todo' | 'heading') => void;
+  onEditorFocus?: () => void;
+  /** 键盘弹起时隐藏上方 AI 观察，把编辑区顶到可视区 */
+  compact?: boolean;
 };
 
 export function ReviewBuiltinReflectionAddon({
@@ -72,6 +75,8 @@ export function ReviewBuiltinReflectionAddon({
   onUseAsDraft,
   onSave,
   onToolbar,
+  onEditorFocus,
+  compact = false,
 }: Props) {
   const { fold } = useFoldTheme();
   const composeTitle = reviewBuiltinComposeTitle(moduleKey);
@@ -82,6 +87,7 @@ export function ReviewBuiltinReflectionAddon({
 
   return (
     <View style={styles.root}>
+      {!compact ? (
       <View style={[styles.aiPanel, { backgroundColor: fold.sage2, borderColor: fold.heat1 }]}>
         <View style={styles.aiTop}>
           <View style={styles.aiLabelRow}>
@@ -162,6 +168,7 @@ export function ReviewBuiltinReflectionAddon({
           </Pressable>
         </View>
       </View>
+      ) : null}
 
       <View style={[styles.compose, { backgroundColor: fold.card, borderColor: fold.line }]}>
         <View style={styles.composeHead}>
@@ -172,9 +179,11 @@ export function ReviewBuiltinReflectionAddon({
             {composeBadge}
           </Text>
         </View>
+        {!compact ? (
         <Text style={[styles.composeHint, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
-          结合上方数据和 AI 提示，写下你自己的判断。这里保存的内容会自动汇总到「我的复盘」。
+          结合上方数据和 AI 提示，写下你自己的判断。
         </Text>
+        ) : null}
 
         <View style={[styles.editorShell, { borderColor: fold.line, backgroundColor: fold.card }]}>
           <View style={[styles.toolbar, { backgroundColor: fold.paper2, borderColor: fold.line }]}>
@@ -189,25 +198,35 @@ export function ReviewBuiltinReflectionAddon({
             onEditorStateChange={onEditorStateChange}
             controlledSelection={controlledSelection}
             onClearControlledSelection={onClearControlledSelection}
-            placeholder="记录事实、你的判断、原因，以及下一步准备怎么做……"
+            placeholder="写下你的判断与下一步…"
             editable={canEdit}
             textColor={fold.ink2}
             placeholderColor={fold.faint}
             caretColor={fold.pine}
             backgroundColor="transparent"
-            containerStyle={styles.editor}
+            containerStyle={[styles.editor, compact ? styles.editorCompact : null]}
+            compact={compact}
+            onFocus={onEditorFocus}
           />
-          <View style={[styles.editorFooter, { borderTopColor: fold.line }]}>
-            <Text style={[styles.footerHint, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-              {saving ? '保存中…' : savedFlash ? '已自动保存' : '编辑内容会自动保留'}
-            </Text>
-            <FoldPillButton
-              label={saveLabel}
-              variant="solid"
-              onPress={onSave}
-              disabled={!canEdit || saving}
-            />
-          </View>
+          {!compact ? (
+            <View style={[styles.editorFooter, { borderTopColor: fold.line }]}>
+              <Text style={[styles.footerHint, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+                {saving ? '保存中…' : savedFlash ? '已自动保存' : '编辑内容会自动保留'}
+              </Text>
+              <FoldPillButton
+                label={saveLabel}
+                variant="solid"
+                onPress={onSave}
+                disabled={!canEdit || saving}
+              />
+            </View>
+          ) : (
+            <View style={[styles.editorFooterCompact, { borderTopColor: fold.line }]}>
+              <Text style={[styles.footerHint, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+                {saving ? '保存中…' : savedFlash ? '已自动保存' : '自动保存已开启'}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
     </View>
@@ -392,6 +411,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
+  editorCompact: {
+    minHeight: 96,
+    paddingVertical: 8,
+  },
   editorFooter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -399,6 +422,11 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  editorFooterCompact: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   footerHint: {

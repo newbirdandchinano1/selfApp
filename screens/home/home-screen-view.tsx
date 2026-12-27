@@ -7,8 +7,6 @@ import {
 } from '@/components/health/record-intake-sheet';
 import { HealthIntakeDeleteConfirmSheet } from '@/components/health/health-intake-delete-confirm-sheet';
 import { HealthMetricPointsSettingsSheet } from '@/components/health/health-metric-points-settings-sheet';
-import { DailyWrapupSheet } from '@/components/health/daily-wrapup-sheet';
-import { SuggestNextMealSheet } from '@/components/health/suggest-next-meal-sheet';
 import { HomeIntakeListPane } from '@/components/home/home-intake-list-pane';
 import { HomeMetricsPane } from '@/components/home/home-metrics-pane';
 import { HomePageHeader } from '@/components/home/home-page-header';
@@ -22,7 +20,6 @@ import { toast } from '@/lib/app-feedback';
 import { formatLocalYmd } from '@/hooks/home/home-health-aggregation';
 import { glassTabBarContentInset } from '@/components/recipe/recipe-glass-tab-bar';
 import { reportTabBarScroll } from '@/lib/tab-bar-auto-hide';
-import { type FoodSuggestNextMealDraft } from '@/hooks/bridges/zhipu-image-parse';
 import { formatHeaderDate, normalizeDate } from '@/hooks/home/home-screen-helpers';
 import { styles } from '@/screens/home/home-screen.styles';
 import React from 'react';
@@ -55,7 +52,6 @@ export function HomeScreenView({
   currentAssistant,
   dailyAiLoading,
   dailyAiTargets,
-  dailyWrapupOpen,
   dayCalorieDeficit,
   dayIntakeDisplay,
   deleteConfirm,
@@ -66,7 +62,6 @@ export function HomeScreenView({
   goNextWeek,
   goPrevWeek,
   handleRecordIntakeConfirm,
-  hasIntakeGap,
   headerStatusDotColor,
   headerStatusLine,
   healthReminderLine,
@@ -121,13 +116,11 @@ export function HomeScreenView({
   setAssistantOpen,
   setAssistantTab,
   setChartTipText,
-  setDailyWrapupOpen,
   setDeleteConfirm,
   setMetricPointsSettings,
   setSeedAiDraft,
   setSelectedDate,
   setSheetOpen,
-  setSuggestMealOpen,
   setTrendDeltaOverride,
   sheetOpen,
   showSkeleton,
@@ -135,8 +128,6 @@ export function HomeScreenView({
   skeletonOpacity,
   skeletonPending,
   sourceBadges,
-  suggestMealGap,
-  suggestMealOpen,
   suggestNumeric,
   syncStatusLabel,
   thresholdValueLabels,
@@ -262,13 +253,10 @@ export function HomeScreenView({
           intakeParseLocked={intakeParseLocked}
           pageLoadError={pageLoadError}
           quickAddEmpty={quickAddEmpty}
-          hasIntakeGap={hasIntakeGap}
           intakeListPreview={intakeListPreview}
           timelineEnterAnims={timelineEnterAnimsRef.current}
           dangerColor={colors.danger}
           onPrimaryColor={colors.onPrimary}
-          onOpenWrapup={() => setDailyWrapupOpen(true)}
-          onOpenSuggestMeal={() => setSuggestMealOpen(true)}
           onOpenHistory={() =>
             router.push({
               pathname: '/intake-history',
@@ -392,40 +380,6 @@ export function HomeScreenView({
         recentPhotos={recordIntakeSheetContext.recentPhotos}
         recentManuals={recordIntakeSheetContext.recentManuals}
         seedAiDraft={seedAiDraft}
-      />
-
-      <SuggestNextMealSheet
-        visible={suggestMealOpen}
-        onClose={() => setSuggestMealOpen(false)}
-        gap={suggestMealGap}
-        quickAddCatalog={quickAddCatalog}
-        onQuickAdd={(item) => {
-          const index = Math.max(
-            0,
-            quickAddCatalog.findIndex((x) => x.key === item.key),
-          );
-          void persistQuickAddIntake(item, index, null);
-        }}
-        onOpenRecipe={(recipeId) => {
-          router.push({ pathname: '/recipe-view/[id]', params: { id: recipeId } });
-        }}
-        onUseDraft={(draft: FoodSuggestNextMealDraft) => {
-          setSeedAiDraft({
-            food_summary: draft.food_summary,
-            hydration_ml: draft.hydration_ml,
-            protein_g: draft.protein_g,
-            carbohydrate_g: draft.carbohydrate_g,
-            calories_kcal: draft.calories_kcal,
-            ai_evaluation: draft.ai_evaluation,
-          });
-          setSheetOpen(true);
-        }}
-      />
-
-      <DailyWrapupSheet
-        visible={dailyWrapupOpen}
-        onClose={() => setDailyWrapupOpen(false)}
-        gap={suggestMealGap}
       />
 
       <HealthIntakeDeleteConfirmSheet

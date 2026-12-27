@@ -193,11 +193,7 @@ export async function fetchTasksBootstrapV2Bundle(opts: {
       }
     }
 
-    const omitTerminal =
-      ('includeCompleted' in terminal && terminal.includeCompleted === false) ||
-      ('includeCancelled' in terminal && terminal.includeCancelled === false);
     const projectsList = await ingestProjectsListApiItems([...mergedById.values()], {
-      omitTerminalFromApi: omitTerminal,
       meta: {
         serverTime: primary.meta?.serverTime,
         includeCompleted:

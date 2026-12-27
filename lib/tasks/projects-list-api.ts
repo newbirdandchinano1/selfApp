@@ -30,7 +30,6 @@ import {
   type TaskTreeNode,
 } from '@/lib/repositories/tasks/task';
 import type { TaskRow } from '@/lib/repositories/tasks/task.types';
-import { isTaskTerminalStatus } from '@/lib/repositories/tasks/task.types';
 import { ensureTaskCategoryMirrorLocally } from '@/lib/repositories/tasks/task-category-mirror';
 import type { PageApiFetchOpts } from '@/lib/page-api-types';
 import { syncTasksTableFromApi } from '@/lib/tasks/tasks-table-sync';
@@ -458,38 +457,19 @@ async function purgeSyncedProjectsAbsentFromTab(
   }
 }
 
+/**
+ * 用本地任务树补全接口树。
+ * includeCompleted=false 时接口会省略终态；本地仍须拼回完整树。
+ * 项目列表用 filterProjectListTaskTree 做展示隐藏；日程表 subjects / 进度统计依赖完整树，
+ * 若此处丢掉终态，课表会把已完成任务 resolve 成「已删除」。
+ */
 async function hydrateTreesFromLocal(
   projects: ProjectRow[],
   apiTreeMap: Record<string, TaskTreeNode[]>,
-  opts?: { omitTerminalFromApi?: boolean },
 ): Promise<Record<string, TaskTreeNode[]>> {
   try {
     const localMap = await getProjectTaskTreeMap(projects.map((p) => p.id));
-    if (!opts?.omitTerminalFromApi) {
-      return mergeProjectTaskTreeMaps(apiTreeMap, localMap);
-    }
-
-    // 接口已省略终态任务：本地终态不必拼回。
-    // 未完成缺席则保留——上游已 syncTasksTableFromApi，他端完成会把本地写成 done；
-    // 仍为 todo 的多为刚新建尚未进 projects-list 树，或接口树截断。
-    const next: Record<string, TaskTreeNode[]> = { ...apiTreeMap };
-    for (const project of projects) {
-      const projectId = String(project.id);
-      const apiTree = apiTreeMap[projectId] ?? [];
-      const localTree = localMap[projectId] ?? [];
-      if (localTree.length === 0) continue;
-      const apiIds = new Set(flattenTaskTree(apiTree).map((t) => String(t.id)));
-      const allowedLocal = flattenTaskTree(localTree).filter((t) => {
-        if (apiIds.has(String(t.id))) return true;
-        const syncStatus = String(t.sync_status ?? 'synced');
-        if (syncStatus === 'pending_create' || syncStatus === 'pending_update') return true;
-        if (isTaskTerminalStatus(t.status)) return false;
-        return true;
-      });
-      if (allowedLocal.length === 0) continue;
-      next[projectId] = unionProjectTaskTrees(apiTree, buildTaskTreeFromRows(allowedLocal));
-    }
-    return next;
+    return mergeProjectTaskTreeMaps(apiTreeMap, localMap);
   } catch (err) {
     console.warn('[projects-list-api] 本地任务树补全失败，沿用接口树', err);
     return apiTreeMap;
@@ -499,11 +479,15 @@ async function hydrateTreesFromLocal(
 /**
  * 将 projects-list / bootstrap-v2 返回的项目+任务树写入本地并补全。
  * 供列表拉取与 bootstrap-v2 共用，避免双份同步逻辑。
+ *
+ * `omitTerminalFromApi` 已废弃：隐藏已完成只影响请求体积与列表 UI 过滤，
+ * 内存树始终与本地合并（含终态），保留字段仅为调用方兼容。
  */
 export async function ingestProjectsListApiItems(
   list: ApiProjectListItem[],
   opts?: {
     meta?: PageListMeta;
+    /** @deprecated 不再影响本地树合并；保留兼容 bootstrap / 旧调用方 */
     omitTerminalFromApi?: boolean;
   },
 ): Promise<ProjectsListData> {
@@ -512,9 +496,7 @@ export async function ingestProjectsListApiItems(
   const taskRows = Object.values(apiTreeMap).flatMap((nodes) => flattenTaskTree(nodes));
 
   await syncProjectsListRows(projects, taskRows);
-  const projectTaskTreeMap = await hydrateTreesFromLocal(projects, apiTreeMap, {
-    omitTerminalFromApi: opts?.omitTerminalFromApi === true,
-  });
+  const projectTaskTreeMap = await hydrateTreesFromLocal(projects, apiTreeMap);
 
   return { projects, projectTaskTreeMap, meta: opts?.meta };
 }
@@ -548,11 +530,7 @@ async function pullProjectsListFromApi(
     }
   }
 
-  const omitTerminalFromApi = queries.some((q) => q.includeCompleted === false);
-  return ingestProjectsListApiItems([...mergedById.values()], {
-    meta,
-    omitTerminalFromApi,
-  });
+  return ingestProjectsListApiItems([...mergedById.values()], { meta });
 }
 
 function resolveTerminalFilters(opts?: ProjectsListFetchOpts): Pick<
@@ -639,20 +617,10 @@ export async function fetchProjectsListForProject(
   const project = data.projects.find((p) => String(p.id) === id);
   let tree = data.projectTaskTreeMap[id] ?? [];
   try {
+    // 与 hydrateTreesFromLocal 同口径：隐藏已完成只影响接口体积 / 列表展示过滤，
+    // 内存树始终与本地合并（含终态），避免日程 subjects 缺行。
     const localTree = await getTasksByProjectId(id);
-    if (terminalFilters.includeCompleted === false) {
-      const apiIds = new Set(flattenTaskTree(tree).map((t) => String(t.id)));
-      const allowedLocal = flattenTaskTree(localTree).filter((t) => {
-        if (apiIds.has(String(t.id))) return true;
-        const syncStatus = String(t.sync_status ?? 'synced');
-        if (syncStatus === 'pending_create' || syncStatus === 'pending_update') return true;
-        if (isTaskTerminalStatus(t.status)) return false;
-        return true;
-      });
-      tree = unionProjectTaskTrees(tree, buildTaskTreeFromRows(allowedLocal));
-    } else {
-      tree = unionProjectTaskTrees(tree, localTree);
-    }
+    tree = unionProjectTaskTrees(tree, localTree);
   } catch (err) {
     console.warn('[projects-list-api] 单项目本地补全失败', err);
   }

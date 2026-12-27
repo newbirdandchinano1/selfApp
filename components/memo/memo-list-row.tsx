@@ -15,7 +15,6 @@ import {
   memoInk,
   memoInkSoft,
   memoPaperColor,
-  memoWash,
   Thumbtack,
   shiftPaper,
 } from './memo-paper';
@@ -71,7 +70,6 @@ export function MemoListRow({
   const edge = shiftPaper(paper, isDark ? 14 : -14);
   const ink = memoInk(isDark);
   const inkSoft = memoInkSoft(isDark);
-  const wash = memoWash(isDark);
   // The memo surface now follows the shared paper/card language used by the
   // other profile modules. Keep the stable paper color for detail continuity,
   // but remove the per-card rotation so text remains calm and scannable.
@@ -213,9 +211,19 @@ export function MemoListRow({
               {tags.slice(0, wide ? 4 : 3).map(t => {
                 const tagStyle = memoTagStyle(t.color, isDark);
                 return (
-                  <View key={t.id} style={[styles.miniTag, { backgroundColor: wash }]}>
-                    <View style={[styles.tagDot, { backgroundColor: tagStyle.color }]} />
-                    <Text style={[styles.miniTagText, { color: ink }]} numberOfLines={1}>
+                  <View
+                    key={t.id}
+                    style={[
+                      styles.miniTag,
+                      {
+                        backgroundColor: tagStyle.backgroundColor,
+                        borderColor: tagStyle.borderColor,
+                        borderLeftWidth: Math.max(tagStyle.borderLeftWidth, StyleSheet.hairlineWidth),
+                        borderLeftColor:
+                          tagStyle.borderLeftWidth > 0 ? tagStyle.borderLeftColor : tagStyle.borderColor,
+                      },
+                    ]}>
+                    <Text style={[styles.miniTagText, { color: tagStyle.color }]} numberOfLines={1}>
                       {t.name}
                     </Text>
                   </View>
@@ -360,14 +368,13 @@ const styles = StyleSheet.create({
   miniTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
     minHeight: 20,
     borderRadius: 5,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 6,
     paddingVertical: 2,
     maxWidth: 120,
   },
-  tagDot: { width: 6, height: 6, borderRadius: 3 },
   miniTagText: { ...MemoText.tag, fontWeight: '600', flexShrink: 1 },
   convertText: { ...MemoText.caption, marginTop: 0 },
   convertPending: {

@@ -20,7 +20,6 @@ import type {
   RoadWeekTaskItem,
   RoadWeekTasksEmptyReason,
 } from '@/lib/life-road/road-week-tasks';
-import type { LifeDirectionRow } from '@/lib/repositories/life-road/life-direction.types';
 import type { RoadProjectTreeItem } from '@/components/life-road/RoadProjectTaskTreeList';
 import type { ProjectCategoryRow } from '@/lib/repositories/projects/project.types';
 import type { TaskTreeNode } from '@/lib/repositories/tasks/task';
@@ -31,7 +30,6 @@ export const LIFE_ROAD_PAGE_KEY = 'life-road';
 export function useLifeRoadScreenLoad() {
   const { wrapLoad } = usePageApiSync(LIFE_ROAD_PAGE_KEY);
 
-  const [direction, setDirection] = useState<LifeDirectionRow | null>(null);
   const [model, setModel] = useState<RoadMindMapModel | null>(null);
   const [monthProjectProgressById, setMonthProjectProgressById] = useState<
     Record<string, MonthProjectProgress>
@@ -57,7 +55,6 @@ export function useLifeRoadScreenLoad() {
   weekCenterKeyRef.current = weekCenterKey;
 
   const applySlice = useCallback((slice: LifeRoadRebuildSlice) => {
-    setDirection(slice.direction);
     setUnplannedCount(slice.unplannedCount);
     setUnplannedProjects(slice.unplannedProjects);
     setUnplannedCategories(slice.unplannedCategories);
@@ -142,7 +139,6 @@ export function useLifeRoadScreenLoad() {
   });
 
   return {
-    direction,
     model,
     monthProjectProgressById,
     unplannedCount,

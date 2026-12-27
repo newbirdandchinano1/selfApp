@@ -6,6 +6,7 @@ import { LifeRoadHubProjectsPane } from '@/components/life-road/life-road-hub-pr
 import { LifeRoadHubWeekPane } from '@/components/life-road/life-road-hub-week-pane';
 import type { LifeRoadPalette } from '@/constants/life-road-theme';
 import type { LifeRoadHubWeekCard } from '@/hooks/life-road/life-road-road-aggregation';
+import type { LifeRoadAcceptanceItem } from '@/lib/life-road/life-road-acceptance';
 import type { MonthProjectProgress } from '@/lib/life-road/month-project-progress';
 import type { RoadWeekTaskItem } from '@/lib/life-road/road-week-tasks';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
@@ -20,6 +21,7 @@ export type LifeRoadHubPaneProps = {
   monthNode: LifeRoadNodeRow | null;
   monthTitle: string;
   monthNote: string;
+  monthAcceptance: LifeRoadAcceptanceItem[];
   monthProjectProgress: MonthProjectProgress;
   hubContextDrawerOpen: boolean;
   onToggleHubContextDrawer: () => void;
@@ -27,10 +29,8 @@ export type LifeRoadHubPaneProps = {
   qPreviewShort: string;
   currentQuarterTitle: string;
   currentYearTitle: string;
-  directionBody: string;
   onPressQuarter: () => void;
   onPressYear: () => void;
-  onPressDirection: () => void;
   onEditMonth: () => void;
   onCreateMonth: () => void;
   weekLoading: boolean;
@@ -66,6 +66,7 @@ export function LifeRoadHubPane({
   monthNode,
   monthTitle,
   monthNote,
+  monthAcceptance,
   monthProjectProgress,
   hubContextDrawerOpen,
   onToggleHubContextDrawer,
@@ -73,10 +74,8 @@ export function LifeRoadHubPane({
   qPreviewShort,
   currentQuarterTitle,
   currentYearTitle,
-  directionBody,
   onPressQuarter,
   onPressYear,
-  onPressDirection,
   onEditMonth,
   onCreateMonth,
   weekLoading,
@@ -104,17 +103,16 @@ export function LifeRoadHubPane({
         monthNode={monthNode}
         monthTitle={monthTitle}
         monthNote={monthNote}
+        monthAcceptance={monthAcceptance}
         monthProjectProgress={monthProjectProgress}
         hubContextDrawerOpen={hubContextDrawerOpen}
         qPreviewTitle={qPreviewTitle}
         qPreviewShort={qPreviewShort}
         quarterTitle={currentQuarterTitle}
         yearTitle={currentYearTitle}
-        directionBody={directionBody}
         onEditMonth={onEditMonth}
         onCreateMonth={onCreateMonth}
         onToggleContextDrawer={onToggleHubContextDrawer}
-        onOpenDirection={onPressDirection}
         onPressQuarter={onPressQuarter}
         onPressYear={onPressYear}
       />

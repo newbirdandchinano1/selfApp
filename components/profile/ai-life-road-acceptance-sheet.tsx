@@ -32,7 +32,6 @@ export type AiLifeRoadAcceptanceSheetProps = {
   note?: string;
   kind?: string;
   existingAcceptance: string[];
-  directionBody?: string;
   /** 将勾选的增量项合并进编辑态列表 */
   onApply: (items: LifeRoadAcceptanceItem[]) => void;
   currentCount: number;
@@ -45,7 +44,6 @@ export function AiLifeRoadAcceptanceSheet({
   note,
   kind,
   existingAcceptance,
-  directionBody,
   onApply,
   currentCount,
 }: AiLifeRoadAcceptanceSheetProps) {
@@ -88,7 +86,6 @@ export function AiLifeRoadAcceptanceSheet({
         note,
         kind,
         existingAcceptance,
-        directionBody,
       });
       if (!r.ok) {
         toast.error(r.error || `生成${noun}失败`);
@@ -102,7 +99,7 @@ export function AiLifeRoadAcceptanceSheet({
     } finally {
       setLoading(false);
     }
-  }, [directionBody, existingAcceptance, kind, note, noun, title]);
+  }, [existingAcceptance, kind, note, noun, title]);
 
   useEffect(() => {
     if (visible && !fetched && !loading && title.trim()) {

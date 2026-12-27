@@ -1,13 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
   Image,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
+  type StyleProp,
+  type TextStyle,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,7 +28,7 @@ import { ImageLightbox } from '../components/ImageLightbox';
 import { PostCover } from '../components/PostCover';
 import { PressableScale } from '../components/PressableScale';
 import { fmtCount, formatTime } from '../utils/format';
-import { htmlToBlocks } from '../utils/html';
+import { htmlToBlocks, type InlineSegment } from '../utils/html';
 import { resolveAvatarColor } from '../utils/avatarColor';
 import { useToast } from '../components/Toast';
 
@@ -47,6 +50,22 @@ export default function DetailScreen() {
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
   const scrollY = useRef(new Animated.Value(0)).current;
+
+  const openExternalUrl = useCallback(
+    async (href: string) => {
+      try {
+        const can = await Linking.canOpenURL(href);
+        if (!can) {
+          show('无法打开该链接', 'warn');
+          return;
+        }
+        await Linking.openURL(href);
+      } catch {
+        show('打开链接失败', 'err');
+      }
+    },
+    [show],
+  );
 
   useEffect(() => {
     if (!Number.isFinite(postId) || postId <= 0) {
@@ -174,6 +193,7 @@ export default function DetailScreen() {
           }}
         >
           <Text
+            selectable
             style={{
               fontFamily: fonts.serif,
               fontWeight: '900',
@@ -258,8 +278,12 @@ export default function DetailScreen() {
               }
               if (block.type === 'h1' || block.type === 'h2' || block.type === 'h3') {
                 return (
-                  <Text
+                  <RichInline
                     key={i}
+                    text={block.text}
+                    segments={block.segments}
+                    linkColor={colors.sage}
+                    onOpenLink={openExternalUrl}
                     style={{
                       fontFamily: fonts.serif,
                       fontWeight: '700',
@@ -269,9 +293,7 @@ export default function DetailScreen() {
                       marginBottom: 10,
                       lineHeight: 30,
                     }}
-                  >
-                    {block.text}
-                  </Text>
+                  />
                 );
               }
               if (block.type === 'quote') {
@@ -288,31 +310,35 @@ export default function DetailScreen() {
                       marginVertical: 10,
                     }}
                   >
-                    <Text
+                    <RichInline
+                      text={block.text}
+                      segments={block.segments}
+                      linkColor={colors.sage}
+                      onOpenLink={openExternalUrl}
                       style={{
                         fontSize: 14,
                         lineHeight: 24,
                         color: colors.inkSoft,
                         fontStyle: 'italic',
                       }}
-                    >
-                      {block.text}
-                    </Text>
+                    />
                   </View>
                 );
               }
               return (
-                <Text
+                <RichInline
                   key={i}
+                  text={block.text}
+                  segments={block.segments}
+                  linkColor={colors.sage}
+                  onOpenLink={openExternalUrl}
                   style={{
                     fontSize: 15.5,
                     lineHeight: 29,
                     color: colors.ink,
                     marginBottom: 14,
                   }}
-                >
-                  {block.text}
-                </Text>
+                />
               );
             })}
           </View>
@@ -362,5 +388,44 @@ function Meta({ icon, value }: { icon: any; value: string }) {
       <Ionicons name={icon} size={14} color={colors.inkFaint} />
       <Text style={{ fontSize: 13, color: colors.inkSoft }}>{value}</Text>
     </View>
+  );
+}
+
+function RichInline({
+  text,
+  segments,
+  style,
+  linkColor,
+  onOpenLink,
+}: {
+  text: string;
+  segments?: InlineSegment[];
+  style: StyleProp<TextStyle>;
+  linkColor: string;
+  onOpenLink: (href: string) => void;
+}) {
+  if (!segments?.length) {
+    return (
+      <Text selectable style={style}>
+        {text}
+      </Text>
+    );
+  }
+  return (
+    <Text selectable style={style}>
+      {segments.map((seg, idx) =>
+        seg.type === 'link' ? (
+          <Text
+            key={`l-${idx}`}
+            style={{ color: linkColor, textDecorationLine: 'underline' }}
+            onPress={() => onOpenLink(seg.href)}
+          >
+            {seg.text}
+          </Text>
+        ) : (
+          <Text key={`t-${idx}`}>{seg.text}</Text>
+        ),
+      )}
+    </Text>
   );
 }

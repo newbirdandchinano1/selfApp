@@ -81,13 +81,10 @@ export type HomeIntakeListPaneProps = {
   intakeParseLocked: boolean;
   pageLoadError: boolean | string | null;
   quickAddEmpty: boolean;
-  hasIntakeGap: boolean;
   intakeListPreview: HomeIntakeListPreview;
   timelineEnterAnims: Animated.Value[];
   dangerColor: string;
   onPrimaryColor: string;
-  onOpenWrapup: () => void;
-  onOpenSuggestMeal: () => void;
   onOpenHistory: () => void;
   onOpenRecord: (line: HomeIntakeListLine) => void;
   onDeleteRecord: (recordId: string) => void;
@@ -100,13 +97,10 @@ export function HomeIntakeListPane({
   intakeParseLocked,
   pageLoadError,
   quickAddEmpty,
-  hasIntakeGap,
   intakeListPreview,
   timelineEnterAnims,
   dangerColor,
   onPrimaryColor,
-  onOpenWrapup,
-  onOpenSuggestMeal,
   onOpenHistory,
   onOpenRecord,
   onDeleteRecord,
@@ -135,24 +129,6 @@ export function HomeIntakeListPane({
           </View>
           <TouchableOpacity
             activeOpacity={0.75}
-            onPress={onOpenWrapup}
-            accessibilityRole="button"
-            accessibilityLabel="今日小结"
-            style={styles.sectionActionRow}>
-            <Text style={[styles.editBtn, { color: hh.pine, marginTop: 0 }]}>今日小结</Text>
-          </TouchableOpacity>
-          {hasIntakeGap ? (
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={onOpenSuggestMeal}
-              accessibilityRole="button"
-              accessibilityLabel="按缺口补一餐"
-              style={styles.sectionActionRow}>
-              <Text style={[styles.editBtn, { color: hh.pine, marginTop: 0 }]}>补一餐</Text>
-            </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity
-            activeOpacity={0.75}
             onPress={onOpenHistory}
             style={styles.sectionActionRow}>
             <Text style={[styles.editBtn, { color: hh.pine, marginTop: 0 }]}>
@@ -175,14 +151,6 @@ export function HomeIntakeListPane({
             <Text style={[styles.intakeEmptyText, { color: hh.muted }]}>
               暂无摄入记录。可点上方快捷卡一键加量，或点右下角 + 手动 / AI / 拍照记录
             </Text>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={onOpenSuggestMeal}
-              style={[styles.suggestMealEmptyBtn, { backgroundColor: hh.pine }]}
-              accessibilityRole="button"
-              accessibilityLabel="按今日缺口补一餐">
-              <Text style={[styles.suggestMealEmptyBtnText, { color: hh.onPine }]}>按缺口补一餐</Text>
-            </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.intakeList}>
@@ -394,16 +362,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     textAlign: 'center',
     lineHeight: 20,
-  },
-  suggestMealEmptyBtn: {
-    marginTop: 14,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  suggestMealEmptyBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
   },
   intakeList: {
     gap: 0,

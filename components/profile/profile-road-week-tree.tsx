@@ -109,7 +109,7 @@ export function ProfileRoadWeekTree({
           {weekTree.map((acc) => (
             <View key={acc.acceptanceKey} style={{ gap: 6 }}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: muted2 }} numberOfLines={2}>
-                {acc.acceptanceText ? `达标 · ${acc.acceptanceText}` : '未绑定月达标'}
+                {acc.acceptanceText ? `月达标 · ${acc.acceptanceText}` : '未绑定月达标'}
               </Text>
               {acc.goals.map((goal) => {
                 const goalKey = goal.weekGoalId ?? goal.weekGoalName ?? '__none__';

@@ -188,17 +188,7 @@ export async function commitLifeRoadNode(
     createdIds.push(created.id);
   }
 
-  // 同卡若带方向正文，一并落库（对照表 A 指向 commit_life_direction）
-  const directionBody =
-    draftString(draft, 'direction_body') || draftString(draft, 'body');
-  if (directionBody) {
-    await commitLifeDirection({
-      body: directionBody,
-      year_theme: draftString(draft, 'year_theme') || undefined,
-    });
-  }
-
-  if (!createdIds.length && !directionBody) {
+  if (!createdIds.length) {
     return fail('incomplete_draft', '没有可写入的道路节点字段');
   }
 
@@ -214,27 +204,9 @@ export async function commitLifeRoadNode(
 }
 
 export async function commitLifeDirection(
-  draft: Record<string, unknown>,
+  _draft: Record<string, unknown>,
 ): Promise<ChatCommitHandlerResult> {
-  const body =
-    draftString(draft, 'body') ||
-    draftString(draft, 'direction_body') ||
-    draftString(draft, 'direction');
-  if (!body) {
-    return fail('incomplete_draft', '缺少总方向正文');
-  }
-
-  const { upsertLifeDirection } = await import(
-    '@/lib/repositories/life-road/life-direction'
-  );
-  const yearTheme = draftString(draft, 'year_theme') || undefined;
-  const row = await upsertLifeDirection({
-    body: body.slice(0, 200),
-    ...(yearTheme ? { year_theme: yearTheme.slice(0, 40) } : {}),
-    id: draftString(draft, 'direction_id') || draftString(draft, 'id') || undefined,
-  });
-  await requestPushPending();
-  return ok(row.id, `已保存人生方向「${(yearTheme || body).slice(0, 40)}」`);
+  return fail('feature_removed', '总方向已下线，请直接创建年/季/月道路节点');
 }
 
 export async function commitLifeBet(

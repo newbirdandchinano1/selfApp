@@ -7,6 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
@@ -39,8 +40,24 @@ export default function MomentsScreen() {
   };
 
   const onMenu = (moment: MomentVO) => {
-    Alert.alert('说说', '要删除这条说说吗？删除后不可恢复。', [
+    const content = (moment.content || '').trim();
+    Alert.alert('说说', undefined, [
       { text: '取消', style: 'cancel' },
+      {
+        text: '复制',
+        onPress: async () => {
+          if (!content) {
+            show('这条说说没有文字', 'warn');
+            return;
+          }
+          try {
+            await Clipboard.setStringAsync(content);
+            show('已复制', 'ok');
+          } catch {
+            show('复制失败', 'err');
+          }
+        },
+      },
       {
         text: '删除',
         style: 'destructive',

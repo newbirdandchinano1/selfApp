@@ -45,6 +45,7 @@ export function LifeRoadScreenView({
   monthNode,
   monthTitle,
   monthNote,
+  monthAcceptance,
   monthProjectProgress,
   monthProjectProgressById,
   hubContextDrawerOpen,
@@ -52,12 +53,10 @@ export function LifeRoadScreenView({
   qPreviewShort,
   currentQuarterTitle,
   currentYearTitle,
-  directionBody,
   weekPagerPages,
   weekCenterKey,
   weekLoading,
   unplannedCount,
-  keywords,
   selectedQuarterTab,
   revealEmptySeason,
   focusPulseId,
@@ -69,7 +68,6 @@ export function LifeRoadScreenView({
   setHubContextDrawerOpen,
   setSelectedQuarterTab,
   setRevealEmptySeason,
-  openDirection,
   openNode,
   openCreateCurrentMonth,
   openAssignWeekFromMonth,
@@ -81,7 +79,6 @@ export function LifeRoadScreenView({
   weekGoalImport,
   assignWeekTarget,
   assignReGoal,
-  monthAcceptance,
   monthAssignLineageLayers,
   assignTakenParentIds,
   assignBusy,
@@ -196,6 +193,7 @@ export function LifeRoadScreenView({
             monthNode={monthNode}
             monthTitle={monthTitle}
             monthNote={monthNote}
+            monthAcceptance={monthAcceptance}
             monthProjectProgress={monthProjectProgress}
             hubContextDrawerOpen={hubContextDrawerOpen}
             onToggleHubContextDrawer={() => setHubContextDrawerOpen((v) => !v)}
@@ -203,7 +201,6 @@ export function LifeRoadScreenView({
             qPreviewShort={qPreviewShort}
             currentQuarterTitle={currentQuarterTitle}
             currentYearTitle={currentYearTitle}
-            directionBody={directionBody}
             onPressQuarter={() => {
               if (currentQuarterSlot?.node) {
                 openNode({ mode: 'edit', node: currentQuarterSlot.node });
@@ -224,7 +221,6 @@ export function LifeRoadScreenView({
                 openNode({ mode: 'create', kind: 'year', calendar_year: yearNow });
               }
             }}
-            onPressDirection={openDirection}
             onEditMonth={() => {
               if (monthNode) openNode({ mode: 'edit', node: monthNode });
             }}
@@ -254,8 +250,6 @@ export function LifeRoadScreenView({
             lr={lr}
             motionOn={motionOn}
             model={model}
-            directionBody={directionBody}
-            keywords={keywords}
             selectedQuarterTab={selectedQuarterTab}
             quarterNow={quarterNow}
             monthNow={monthNow}
@@ -265,7 +259,6 @@ export function LifeRoadScreenView({
             unplannedProjects={unplannedProjects}
             unplannedCategories={unplannedCategories}
             unplannedTreeMap={unplannedTreeMap}
-            onPressDirection={openDirection}
             onCreateFarther={() => openNode({ mode: 'create', kind: 'farther' })}
             onCreateMulti={() => openNode({ mode: 'create', kind: 'multi' })}
             onPressAboveNode={(node) => openNode({ mode: 'edit', node })}

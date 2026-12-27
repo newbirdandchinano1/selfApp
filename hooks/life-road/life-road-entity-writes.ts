@@ -1,12 +1,7 @@
 /**
- * 道路实体写/读门面（节点 CRUD、总方向读取、月父级解析）。
+ * 道路实体写/读门面（节点 CRUD、月父级解析）。
  * Screen / Hook 经此调用，不再直连 life-road repository。
  */
-import {
-  getLifeDirection,
-  getLifeDirectionLocal,
-} from '@/lib/repositories/life-road/life-direction';
-import type { LifeDirectionRow } from '@/lib/repositories/life-road/life-direction.types';
 import {
   createLifeRoadNode,
   deleteLifeRoadNode,
@@ -16,18 +11,6 @@ import {
   updateLifeRoadNode,
 } from '@/lib/repositories/life-road/life-road-node';
 import type { LifeRoadNodeRow } from '@/lib/repositories/life-road/life-road-node.types';
-
-export async function loadLifeDirection(
-  ...args: Parameters<typeof getLifeDirection>
-): Promise<LifeDirectionRow | null> {
-  return getLifeDirection(...args);
-}
-
-export async function loadLifeDirectionLocal(
-  ...args: Parameters<typeof getLifeDirectionLocal>
-): Promise<LifeDirectionRow | null> {
-  return getLifeDirectionLocal(...args);
-}
 
 export async function loadLifeRoadNodes(
   ...args: Parameters<typeof getLifeRoadNodes>

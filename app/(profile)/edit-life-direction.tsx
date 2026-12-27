@@ -1,3 +1,6 @@
-import EditLifeDirectionScreen from '@/screens/profile/EditLifeDirectionScreen';
+import { Redirect } from 'expo-router';
 
-export default EditLifeDirectionScreen;
+/** 总方向已下线：旧深链改到道路工作台。 */
+export default function EditLifeDirectionRedirect() {
+  return <Redirect href="/life-road" />;
+}

@@ -35,7 +35,6 @@ import { listDailyReviewsBetween } from '@/lib/repositories/insights/daily-revie
 import { getWeeklyReviewJournalByWeek } from '@/lib/repositories/insights/weekly-review-journal';
 import { getCurrentWeekRange } from '@/lib/repositories/insights/weekly-review';
 import { listWeightLogsLastNDays } from '@/lib/repositories/health/weight-log';
-import { getLifeDirectionLocal } from '@/lib/repositories/life-road/life-direction';
 import { getLifeRoadNodesLocal } from '@/lib/repositories/life-road/life-road-node';
 import { getPointsEarnedAndSpentBetween } from '@/lib/repositories/points/points';
 import { countAllProjectCompletionLogs } from '@/lib/repositories/projects/project-completion-logs';
@@ -116,9 +115,8 @@ export type ProfileFillChip = {
   tab: 'basic' | 'persona' | 'body';
 };
 
-/** 我的页道路摘要：空态用方向/焦点；有内容时主展本周推进树 */
+/** 我的页道路摘要：有内容时主展本周推进树 */
 export type ProfileRoadHub = {
-  direction: string | null;
   /** 当前月 / 季 / 年目标短句，择一 */
   yearFocus: string | null;
   /** 焦点层级（有 yearFocus 时有值） */
@@ -196,7 +194,6 @@ function weekFieldsFromPreview(week: ProfileRoadWeekPreview): Pick<
 }
 
 const EMPTY_ROAD: ProfileRoadHub = {
-  direction: null,
   yearFocus: null,
   focusKind: null,
   focusTag: null,
@@ -215,8 +212,7 @@ const EMPTY_ROAD: ProfileRoadHub = {
 /** 从本地缓存组装道路 hub；失败不抛，写入 error */
 async function loadRoadHub(): Promise<ProfileRoadHub> {
   try {
-    const [direction, nodes, linked] = await Promise.all([
-      getLifeDirectionLocal(),
+    const [nodes, linked] = await Promise.all([
       getLifeRoadNodesLocal(),
       listLinkedProjectsForRoadHub().catch(() => []),
     ]);
@@ -245,7 +241,6 @@ async function loadRoadHub(): Promise<ProfileRoadHub> {
       (currentMonthSlot?.projects ?? []).map((p) => p.id),
     ).catch(() => EMPTY_MONTH_PROJECT_PROGRESS);
     return {
-      direction: direction?.body?.trim() || null,
       yearFocus: focus?.title ?? resolveYearFocusLine(model),
       focusKind: focus?.kind ?? null,
       focusTag: focus?.focusTag ?? null,

@@ -12,7 +12,6 @@ import { useEditLifeRoadNodeForm } from '@/hooks/life-road/use-edit-life-road-no
 import {
   deleteEditLifeRoadNode,
   loadEditLifeRoadNode,
-  loadEditNodeDirectionBody,
   loadEditNodeMonthProjects,
   loadEditNodeAcceptanceLineage,
   saveEditLifeRoadNode,
@@ -79,7 +78,6 @@ export type EditLifeRoadNodeScreenModel = {
   parentLinkMode: LifeRoadAcceptanceParentLinkMode;
   linkMode: 'quarter' | 'month' | null;
   linkMonthOptions: number[];
-  directionBody: string;
   acceptAiOpen: boolean;
   updateAiOpen: boolean;
   acceptanceTexts: string[];
@@ -152,7 +150,6 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
   >([]);
   const [loading, setLoading] = useState(!form.isNew);
   const [saving, setSaving] = useState(false);
-  const [directionBody, setDirectionBody] = useState('');
 
   const reloadMonthProjects = useCallback(async (monthId: string | null) => {
     setMonthProjects(await loadEditNodeMonthProjects(monthId));
@@ -228,17 +225,6 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
       router,
     ],
   );
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const body = await loadEditNodeDirectionBody();
-      if (!cancelled) setDirectionBody(body);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     if (form.isNew) return;
@@ -426,7 +412,6 @@ export function useEditLifeRoadNodeScreen(): EditLifeRoadNodeScreenModel {
     parentLinkMode: form.parentLinkMode,
     linkMode: form.linkMode,
     linkMonthOptions: form.linkMonthOptions,
-    directionBody,
     acceptAiOpen: form.acceptAiOpen,
     updateAiOpen: form.updateAiOpen,
     acceptanceTexts: form.acceptanceTexts,

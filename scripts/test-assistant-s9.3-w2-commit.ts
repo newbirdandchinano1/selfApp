@@ -129,10 +129,10 @@ async function main() {
     assert.equal(r.error?.code, 'terminal_needs_confirm');
   });
 
-  await checkAsync('缺正文时 commit_life_direction 失败', async () => {
+  await checkAsync('commit_life_direction 已下线', async () => {
     const r = await commitLifeDirection({});
     assert.equal(r.ok, false);
-    assert.equal(r.error?.code, 'incomplete_draft');
+    assert.equal(r.error?.code, 'feature_removed');
   });
 
   await checkAsync('缺标题时 commit_review_dimension 失败', async () => {

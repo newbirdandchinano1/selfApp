@@ -26,7 +26,7 @@ import {
 } from '@/lib/review/review-ai-sections';
 import { reviewContentToPlainDisplay } from '@/lib/review/review-journal-format';
 import { buildReviewPeriodInsightPeriods } from '@/lib/review/review-period-insights';
-import { type ReviewDayFacts } from '@/lib/review/review-day-facts';
+import { stripAutoSeededReviewFields, type ReviewDayFacts } from '@/lib/review/review-day-facts';
 import { periodInsightsReview } from '@/lib/zhipu-image-parse';
 import {
   collectColumnIds,
@@ -192,10 +192,15 @@ export function useMonthlyReviewGrid({
         const colIds = collectColumnIds(tpl);
         const journal = parseDailyReviewJournal(row?.body ?? null, colIds);
         const migrated = migrateMonthlyLegacyFields(journal.fields, row?.body);
-        // 空栏默认空白；汇总仅经「从周复盘补入」等显式操作写入
-        setFields(migrated);
+        // 空栏默认空白；清掉旧版自动灌入，汇总仅经「从周复盘补入」等显式操作写入
+        const { fields: cleaned, stripped } = stripAutoSeededReviewFields(migrated, 'monthly');
+        setFields(cleaned);
         setMeta(journal.meta);
-        lastPersistedBodyRef.current = serializeReviewBody(migrated, journal.meta);
+        const cleanedBody = serializeReviewBody(cleaned, journal.meta);
+        // stripped 时保留旧 body 作 lastPersisted，触发自动保存落空栏
+        lastPersistedBodyRef.current = stripped
+          ? serializeReviewBody(migrated, journal.meta)
+          : cleanedBody;
 
         const linkedWeeks = weeklyRows.filter(weeklyRow => {
           const bodyBits = [

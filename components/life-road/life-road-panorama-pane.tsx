@@ -1,8 +1,7 @@
 /**
- * 道路「全景」：总方向 / 今年之上 / 年季月站 / 未规划（纯展示组合）。
+ * 道路「全景」：今年之上 / 年季月站 / 未规划（纯展示组合）。
  */
 import { LifeRoadPanoramaAbove } from '@/components/life-road/life-road-panorama-above';
-import { LifeRoadPanoramaNorth } from '@/components/life-road/life-road-panorama-north';
 import { LifeRoadPanoramaUnplanned } from '@/components/life-road/life-road-panorama-unplanned';
 import {
   LifeRoadPanoramaYearMetro,
@@ -23,8 +22,6 @@ export type LifeRoadPanoramaPaneProps = {
   lr: LifeRoadPalette;
   motionOn: boolean;
   model: RoadMindMapModel | null;
-  directionBody: string;
-  keywords: string[];
   selectedQuarterTab: number;
   quarterNow: number;
   monthNow: number;
@@ -34,7 +31,6 @@ export type LifeRoadPanoramaPaneProps = {
   unplannedProjects: RoadProjectTreeItem[];
   unplannedCategories: ProjectCategoryRow[];
   unplannedTreeMap: Record<string, TaskTreeNode[]>;
-  onPressDirection: () => void;
   onCreateFarther: () => void;
   onCreateMulti: () => void;
   onPressAboveNode: (node: LifeRoadNodeRow) => void;
@@ -62,8 +58,6 @@ export function LifeRoadPanoramaPane({
   lr,
   motionOn,
   model,
-  directionBody,
-  keywords,
   selectedQuarterTab,
   quarterNow,
   monthNow,
@@ -73,7 +67,6 @@ export function LifeRoadPanoramaPane({
   unplannedProjects,
   unplannedCategories,
   unplannedTreeMap,
-  onPressDirection,
   onCreateFarther,
   onCreateMulti,
   onPressAboveNode,
@@ -87,14 +80,6 @@ export function LifeRoadPanoramaPane({
 }: LifeRoadPanoramaPaneProps) {
   return (
     <>
-      <LifeRoadPanoramaNorth
-        lr={lr}
-        motionOn={motionOn}
-        directionBody={directionBody}
-        keywords={keywords}
-        onPressDirection={onPressDirection}
-      />
-
       <LifeRoadPanoramaAbove
         lr={lr}
         motionOn={motionOn}

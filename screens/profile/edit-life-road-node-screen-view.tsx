@@ -40,7 +40,6 @@ export function EditLifeRoadNodeScreenView({
   acceptance,
   monthAssignLineageLayers,
   itemNoun,
-  directionBody,
   acceptAiOpen,
   updateAiOpen,
   acceptanceTexts,
@@ -127,7 +126,6 @@ export function EditLifeRoadNodeScreenView({
         note={note}
         kind={kind}
         existingAcceptance={acceptanceTexts}
-        directionBody={directionBody || undefined}
         currentCount={acceptanceCount}
         onApply={onApplyAccept}
       />

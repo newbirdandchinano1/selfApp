@@ -102,6 +102,48 @@ export const lifeRoadHubStyles = StyleSheet.create({
     borderRadius: 999,
     overflow: 'hidden',
   },
+  acceptBlock: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+  },
+  acceptHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    gap: 8,
+  },
+  acceptList: {
+    gap: 2,
+  },
+  acceptRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 6,
+  },
+  acceptCheck: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    marginTop: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  acceptText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  acceptEmpty: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: 'rgba(233,242,237,0.55)',
+  },
   taskRowEditorial: {
     flexDirection: 'row',
     alignItems: 'flex-start',
