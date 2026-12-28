@@ -6,6 +6,7 @@ import { MemoCenterSheet, useMemoCenterSheetClose } from '@/components/memo/memo
 import { MemoFilterDrawer } from '@/components/memo/memo-filter-drawer';
 import { MemoListRow } from '@/components/memo/memo-list-row';
 import { MemoListSkeleton } from '@/components/memo/memo-list-skeleton';
+import { MemoTagNoteSheet } from '@/components/memo/memo-tag-note-sheet';
 import { AppIconButton, MotionPressable } from '@/components/ui';
 import type { MemoListScreenModel } from '@/hooks/memo/use-memo-list-screen';
 import { memoListPreviewTitle, type MemoItem, type MemoSortMode } from '@/hooks/bridges/memos';
@@ -146,9 +147,12 @@ export function MemoListScreenView(m: MemoListScreenViewProps) {
     sortMenuVisible,
     sortMode,
     tagFilter,
+    tagNoteTag,
     tagsByMemoId,
     timeInside,
     togglePin,
+    openTagNote,
+    setTagNoteTag,
     usedTags,
     wall,
   } = m;
@@ -171,6 +175,7 @@ export function MemoListScreenView(m: MemoListScreenViewProps) {
             converting={isConverting}
             onPress={openRow}
             onLongPress={openRowActions}
+            onTagPress={openTagNote}
           />
         );
       };
@@ -188,6 +193,7 @@ export function MemoListScreenView(m: MemoListScreenViewProps) {
       highlightId,
       openRow,
       openRowActions,
+      openTagNote,
       sortMode,
       tagsByMemoId,
       timeInside,
@@ -299,6 +305,15 @@ export function MemoListScreenView(m: MemoListScreenViewProps) {
           onPick={applySortMode}
         />
       </MemoCenterSheet>
+
+      <MemoTagNoteSheet
+        tag={tagNoteTag}
+        onClose={() => setTagNoteTag(null)}
+        ink={ink}
+        muted={muted}
+        surface={colors.surface}
+        line={line}
+      />
     </>
   );
 }

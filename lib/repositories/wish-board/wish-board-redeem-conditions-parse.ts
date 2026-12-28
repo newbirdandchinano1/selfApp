@@ -68,6 +68,11 @@ export type WishBoardRedeemConditionCheck = {
    * 项目=项目下有效任务完成比；任务/待办=子任务完成比；无子项或未提供 allTasks 时为 null。
    */
   progress: { done: number; total: number } | null;
+  /**
+   * 连续进度 0–1（如净资产）；有值时综合进度优先用它。
+   * 缺省：done→1；有 progress→done/total；否则 0。
+   */
+  ratio?: number | null;
   /** 小习惯类型（仅 kind=habit） */
   habit_kind?: Extract<HabitKind, 'build' | 'break'> | null;
   /** 小习惯未设周期目标，无法作为门槛 */

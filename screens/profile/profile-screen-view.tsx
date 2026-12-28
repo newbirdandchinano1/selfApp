@@ -1,8 +1,6 @@
 /**
  * 我的页纯展示（1.E.2）：全部数据与回调来自 useProfileScreen，View 只负责组装 pane。
  */
-import { AgentHeaderEntry } from '@/components/assistant';
-import { MessagesHeaderEntry } from '@/components/notifications';
 import { AiProfileWeightCommentSheet } from '@/components/profile/ai-profile-weight-comment-sheet';
 import { ProfileBodyPane } from '@/components/profile/profile-body-pane';
 import { ProfileHeroPane } from '@/components/profile/profile-hero-pane';
@@ -11,8 +9,7 @@ import { ProfileMoreSheet } from '@/components/profile/ProfileMoreSheet';
 import { ProfileRoadCard } from '@/components/profile/ProfileRoadCard';
 import { ProfileWeatherCard } from '@/components/profile/ProfileWeatherCard';
 import { FoldRiseIn } from '@/hooks/fold-motion';
-import { AppIcon } from '@/components/ui/app-icon';
-import { PageDateTitle } from '@/components/ui/page-date-title';
+import { TabPageHeader } from '@/components/ui/tab-page-header';
 import { glassTabBarContentInset } from '@/components/recipe/recipe-glass-tab-bar';
 import { appFonts } from '@/constants/app-fonts';
 import { Spacing } from '@/constants/design-tokens';
@@ -20,12 +17,11 @@ import type { ProfileScreenModel } from '@/hooks/profile/use-profile-screen';
 import { formatPageDateParts } from '@/lib/datetime';
 import { reportTabBarScroll } from '@/lib/tab-bar-auto-hide';
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
   const { dateLabel, weekdayLabel } = formatPageDateParts(state.todayYmd);
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: state.pageBackground }]} edges={['left', 'right']}>
       <ScrollView
@@ -34,7 +30,7 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: state.insetsTop + 8,
+            paddingTop: state.insetsTop,
             paddingBottom: state.scrollBottomPad + glassTabBarContentInset(state.insetsBottom),
             maxWidth: state.contentMaxWidth,
             width: '100%',
@@ -44,62 +40,25 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
         ]}
         onScroll={(e) => reportTabBarScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}>
-        {/* AppBar — 与复盘同款日期标题 */}
         <FoldRiseIn animate={state.motionOn} index={0} staggerMs={45} fromY={10}>
-          <PageDateTitle
+          <TabPageHeader
+            tab="profile"
             dateLabel={dateLabel}
             weekdayLabel={weekdayLabel}
             subLabel={`PROFILE · 本机优先 · ${state.syncClock} 已同步`}
             ink={state.fold.ink}
             muted={state.fold.muted}
             serifFontFamily={appFonts.serif}
-            trailing={
-              <>
-                <AgentHeaderEntry
-                  color={state.fold.ink2}
-                  size={18}
-                  style={[
-                    styles.iconBtn,
-                    {
-                      borderColor: state.fold.line,
-                      backgroundColor: state.toolBtnBg,
-                      minWidth: 33,
-                      minHeight: 33,
-                    },
-                  ]}
-                />
-                <MessagesHeaderEntry
-                  color={state.fold.ink2}
-                  size={18}
-                  badgeColor={state.fold.clay}
-                  badgeBorderColor={state.fold.paper}
-                  style={[
-                    styles.iconBtn,
-                    {
-                      borderColor: state.fold.line,
-                      backgroundColor: state.toolBtnBg,
-                      minWidth: 33,
-                      minHeight: 33,
-                    },
-                  ]}
-                />
-                <Pressable
-                  onPress={() => state.setMoreOpen(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="更多菜单"
-                  style={({ pressed }) => [
-                    styles.iconBtn,
-                    {
-                      borderColor: state.fold.line,
-                      backgroundColor: pressed ? state.fold.paper2 : state.toolBtnBg,
-                      minWidth: 33,
-                      minHeight: 33,
-                    },
-                  ]}>
-                  <AppIcon name="more-horiz" size={18} color={state.fold.ink2} />
-                </Pressable>
-              </>
-            }
+            pageBackground="transparent"
+            borderColor={state.fold.line}
+            insetsTop={0}
+            padded={false}
+            hideBottomBorder
+            iconColor={state.fold.ink2}
+            messagesBadgeColor={state.fold.clay}
+            messagesBadgeBorderColor={state.fold.paper}
+            weatherChipBg="transparent"
+            onMorePress={() => state.setMoreOpen(true)}
           />
         </FoldRiseIn>
 
@@ -187,12 +146,4 @@ export function ProfileScreenView({ state }: { state: ProfileScreenModel }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { gap: 8 },
-  iconBtn: {
-    width: 33,
-    height: 33,
-    borderRadius: 17,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

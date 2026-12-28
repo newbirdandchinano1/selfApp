@@ -13,6 +13,7 @@ export { WishBoardRedeemConditionsField } from './wish-board-redeem-conditions-f
 export { WishBoardDescriptionView } from './wish-board-description-view';
 export { WishBoardDescriptionField } from './wish-board-description-field';
 export { WishBoardGapSheet } from './wish-board-gap-sheet';
+export { WishBoardProgressSheet } from './wish-board-progress-sheet';
 export { WishBoardInsightsSheet } from './wish-board-insights-sheet';
 export { WishBoardSuggestNextSheet } from './wish-board-suggest-next-sheet';
 export type { WishBoardSuggestNextPick } from './wish-board-suggest-next-sheet';

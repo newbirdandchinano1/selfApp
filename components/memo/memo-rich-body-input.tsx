@@ -190,8 +190,12 @@ function runFormat(editor: EditorBridge, action: MemoFormatAction, extras?: { im
     case 'image':
       if (extras?.imageUri) {
         const uri = extras.imageUri;
-        void displayUriForTipTap(uri).then((src) => {
-          editor.setImage(src);
+        // insertContent：插在光标处并保留既有正文；避免 setImage+focus 在相册返回后选区异常时整段被替换
+        void displayUriForTipTap(uri).then(src => {
+          editor.insertContent([
+            { type: 'image', attrs: { src } },
+            { type: 'paragraph' },
+          ]);
         });
       }
       break;
@@ -248,7 +252,8 @@ export const MemoRichBodyInput = forwardRef<MemoRichBodyInputHandle, Props>(
     // tentap + bridge 组合会触发 TS2589
     const editor = useEditorBridge({
       autofocus: false,
-      avoidIosKeyboard: true,
+      // fill 模式由页面 KeyboardAvoidingView 负责避让；再开 avoidIosKeyboard 会叠出大块空白
+      avoidIosKeyboard: !fill,
       dynamicHeight: !fill,
       initialContent,
       bridgeExtensions,

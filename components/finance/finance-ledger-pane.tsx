@@ -143,7 +143,7 @@ export function FinanceLedgerPane({
               <View style={[styles.emptyStateIconWrap, { backgroundColor: sage2 }]}>
                 <MaterialIcons name="event-note" size={18} color={subtle} />
               </View>
-              <Text style={[styles.emptyStateTitle, { color: text }]}>今天暂无记录</Text>
+              <Text style={[styles.emptyStateTitle, { color: text }]}>这一天暂无记录</Text>
               <Text style={[styles.emptyStateSubTitle, { color: subtle }]}>
                 点右下角记一笔，开始第一笔
               </Text>

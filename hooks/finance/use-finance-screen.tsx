@@ -23,6 +23,7 @@ import { subscribeFinanceSheetSaved } from '@/lib/finance-transaction-sheet/cont
 import { loadScheduledFinanceExpenses } from '@/lib/finance/finance-scheduled-expense';
 import { scheduleRunScheduledFinanceExpenses } from '@/lib/finance/finance-scheduled-expense-runner';
 import { parseStoredDatetime } from '@/lib/api-mysql-datetime';
+import { formatPageDateParts } from '@/lib/datetime';
 import { usePageDayBoundary } from '@/contexts/day-boundary-context';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import React from 'react';
@@ -31,6 +32,20 @@ import { type SentenceResolveResult } from '@/hooks/finance/finance-screen-helpe
 export function useFinanceScreen() {
   const { logicalTodayYmd: calendarTodayYmd, logicalTodayDate: today, boundary: financeDayBoundary } =
     usePageDayBoundary('finance');
+
+  const [weekStripSelectedYmd, setWeekStripSelectedYmd] = React.useState(calendarTodayYmd);
+  const prevCalendarTodayYmdRef = React.useRef(calendarTodayYmd);
+  React.useEffect(() => {
+    const prev = prevCalendarTodayYmdRef.current;
+    prevCalendarTodayYmdRef.current = calendarTodayYmd;
+    if (prev === calendarTodayYmd) return;
+    setWeekStripSelectedYmd((focusPrev) => (focusPrev === prev ? calendarTodayYmd : focusPrev));
+  }, [calendarTodayYmd]);
+
+  const onWeekStripSelectDay = React.useCallback((ymd: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return;
+    setWeekStripSelectedYmd(ymd);
+  }, []);
 
   const {
     markPageDirty,
@@ -95,8 +110,6 @@ export function useFinanceScreen() {
     financeSkeletonOpacity,
     foldAnimate,
     formatCurrencyWithDecimals,
-    headerDateLabel,
-    headerWeekdayLabel,
     headerScrim,
     headerSubLabel,
     insets,
@@ -404,6 +417,7 @@ export function useFinanceScreen() {
     financeTransactions,
     today,
     getDayKey,
+    focusYmd: weekStripSelectedYmd,
   });
 
   const {
@@ -434,6 +448,9 @@ export function useFinanceScreen() {
     todayBudgetExpenseTotal,
     todayDisplayTxns,
     todayExpenseTotal,
+    todayIncomeTotal,
+    ledgerTodayTitle,
+    weekStripMarksByYmd,
   } = useFinanceScreenLists({
     financeAccounts,
     financeTransactions,
@@ -441,11 +458,11 @@ export function useFinanceScreen() {
     sortedTransactions,
     pendingAutoLedgers,
     todayDayKey,
+    weekStripSelectedYmd,
     visibleDayKeySet,
     getDayKey,
     calendarYesterdayYmd,
     weekdayCn,
-    today,
     serverMonthly,
     budgetRefreshDay,
     monthBudgetSettings,
@@ -460,6 +477,11 @@ export function useFinanceScreen() {
     tertiary,
     text,
   });
+
+  const isWeekStripToday = weekStripSelectedYmd === todayDayKey;
+  const ledgerHasMoreHistoryDays = isWeekStripToday && hasMoreHistoryDays;
+  const { dateLabel: headerDateLabel, weekdayLabel: headerWeekdayLabel } =
+    formatPageDateParts(weekStripSelectedYmd);
 
   const {
     budgetAdjustAiHint,
@@ -650,13 +672,14 @@ export function useFinanceScreen() {
     handleTimePickerChange,
     handleTransferParseOneLiner,
     hasAccounts,
-    hasMoreHistoryDays,
+    hasMoreHistoryDays: ledgerHasMoreHistoryDays,
     headerDateLabel,
     headerWeekdayLabel,
     headerScrim,
     headerSubLabel,
     hiddenAmountText,
     historySections,
+    isWeekStripToday,
     initialFinanceLoadPending,
     insets,
     isAccountPickerVisible,
@@ -765,6 +788,11 @@ export function useFinanceScreen() {
     todayBudgetUsagePct,
     todayDisplayTxns,
     todayExpenseTotal,
+    todayIncomeTotal,
+    ledgerTodayTitle,
+    weekStripSelectedYmd,
+    weekStripMarksByYmd,
+    onWeekStripSelectDay,
     todayTxns,
     totalAssetsAmount,
     totalLiabilitiesAbsAmount,

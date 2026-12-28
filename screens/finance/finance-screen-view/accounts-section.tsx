@@ -52,7 +52,7 @@ export type FinanceScreenAccountsSectionProps = {
   todayTxns: any[];
   historySections: any[];
   yesterdayDayKey: string;
-  weekdayLabels: string[];
+  weekdayLabels: readonly string[];
   formatCurrency: (n: number) => string;
   hasDisplayTxns: boolean;
   isLoadingMoreDays: boolean;
@@ -220,7 +220,7 @@ export function FinanceScreenAccountsSection(p: FinanceScreenAccountsSectionProp
           sage={p.sage}
           sage2={p.sage2}
           clay2={p.clay2}
-          monoFont={p.monoFont}
+          monoFont={p.monoFont ?? ''}
           todayTitle={p.todayTitle}
           todayExpenseText={p.todayExpenseText}
           todayTxns={p.todayTxns}

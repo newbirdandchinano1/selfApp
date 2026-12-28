@@ -244,9 +244,16 @@ export function evaluateWishBoardRedeemEligibilitySync(
       typeof lookups.currentNetWorth === 'number' && Number.isFinite(lookups.currentNetWorth)
         ? lookups.currentNetWorth
         : null;
-    const done = current != null && isNetWorthAtLeast(current, conditions.min_net_worth);
-    const needLabel = formatSignedMoneyTrunc2(conditions.min_net_worth);
+    const need = conditions.min_net_worth;
+    const done = current != null && isNetWorthAtLeast(current, need);
+    const needLabel = formatSignedMoneyTrunc2(need);
     const currentLabel = current != null ? formatSignedMoneyTrunc2(current) : '未知';
+    const ratio =
+      current == null
+        ? null
+        : need <= 0
+          ? 1
+          : Math.max(0, Math.min(1, current / need));
     checks.push({
       kind: 'net_worth',
       id: NET_WORTH_CHECK_ID,
@@ -254,6 +261,7 @@ export function evaluateWishBoardRedeemEligibilitySync(
       done,
       missing: current == null,
       progress: null,
+      ratio,
     });
   }
   if (conditions.available_from != null) {

@@ -1,31 +1,14 @@
 /**
- * 首页头区：日期标题 / 状态行 / 周条 / 同步条（纯展示）。
- * 天气氛围透出靠 pageBackground（氛围开时透明）；Skia 层在 tabs layout。
+ * 首页顶栏：统一 TabPageHeader（日期 / 天气 / 设置）。
+ * 周条与同步条见 HomeWeekStripPane（正文区）。
  */
-import { AgentHeaderEntry } from '@/components/assistant';
-import { MessagesHeaderEntry } from '@/components/notifications';
-import { AppIconButton } from '@/components/ui/app-icon-button';
-import { PageDateTitle } from '@/components/ui/page-date-title';
+import { TabPageHeader } from '@/components/ui/tab-page-header';
 import { HealthPulseDot } from '@/hooks/health/health-motion';
 import { InboxSourceDot } from '@/components/ui/inbox-source-dot';
-import { Spacing } from '@/constants/design-tokens';
 import type { HealthHomePalette } from '@/constants/health-home-theme';
-import { formatPageDateParts, formatYmd } from '@/lib/datetime';
-import { useReducedMotionState } from '@/hooks/use-reduced-motion';
-import { MaterialIcons } from '@expo/vector-icons';
+import { formatPageDateParts } from '@/lib/datetime';
 import React from 'react';
-import {
-  Animated,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 export type HomeWeekDayItem = {
   key: string;
@@ -44,33 +27,10 @@ export type HomePageHeaderProps = {
   statusPressEnabled: boolean;
   statusAccessibilityLabel?: string;
   showHealthInboxDot: boolean;
-  weekNavLabel: string;
-  canGoNextWeek: boolean;
-  weekPagerWidth: number;
-  weekDaysPrev: HomeWeekDayItem[];
-  weekDaysCurrent: HomeWeekDayItem[];
-  weekDaysNext: HomeWeekDayItem[];
   selectedDate: Date;
-  today: Date;
-  weekRecordYmds: ReadonlySet<string>;
-  syncStatusLabel: string;
-  weekPagerRef: React.RefObject<React.ElementRef<typeof ScrollView> | null>;
   onStatusPress: () => void;
   onOpenSettings: () => void;
-  onPrevWeek: () => void;
-  onNextWeek: () => void;
-  onWeekPagerEnd: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  onSelectDay: (date: Date, pageIndex: number) => void;
-  onSyncPress: () => void;
 };
-
-function normalizeDate(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
-function isFutureDate(d: Date, today: Date) {
-  return normalizeDate(d).getTime() > normalizeDate(today).getTime();
-}
 
 /** 首页头区日期标题格式：`3月26日 周四`（兼容旧拼接） */
 export function formatHomeHeaderDate(d: Date) {
@@ -88,226 +48,52 @@ export function HomePageHeader({
   statusPressEnabled,
   statusAccessibilityLabel,
   showHealthInboxDot,
-  weekNavLabel,
-  canGoNextWeek,
-  weekPagerWidth,
-  weekDaysPrev,
-  weekDaysCurrent,
-  weekDaysNext,
   selectedDate,
-  today,
-  weekRecordYmds,
-  syncStatusLabel,
-  weekPagerRef,
   onStatusPress,
   onOpenSettings,
-  onPrevWeek,
-  onNextWeek,
-  onWeekPagerEnd,
-  onSelectDay,
-  onSyncPress,
 }: HomePageHeaderProps) {
-  const insets = useSafeAreaInsets();
-  const { enabled: motionReduced } = useReducedMotionState();
-  const selectedDayPopAnim = React.useRef(new Animated.Value(1)).current;
-
-  const handleSelectDay = React.useCallback(
-    (normalizedItemDate: Date, pageIndex: number, disabled: boolean) => {
-      if (disabled) return;
-      if (motionReduced) {
-        selectedDayPopAnim.setValue(1);
-      } else {
-        Animated.sequence([
-          Animated.spring(selectedDayPopAnim, {
-            toValue: 0.92,
-            speed: 24,
-            bounciness: 0,
-            useNativeDriver: true,
-          }),
-          Animated.spring(selectedDayPopAnim, {
-            toValue: 1,
-            speed: 20,
-            bounciness: 9,
-            useNativeDriver: true,
-          }),
-        ]).start();
-      }
-      onSelectDay(normalizedItemDate, pageIndex);
-    },
-    [motionReduced, onSelectDay, selectedDayPopAnim],
-  );
-
-  // 显式局部绑定：避免热更新后仍引用已删除的 props.dateLabel
   const { dateLabel, weekdayLabel } = formatPageDateParts(selectedDate);
 
   return (
-    <View
-      style={[
-        styles.header,
-        {
-          backgroundColor: pageBackground,
-          borderBottomColor: hh.line,
-          paddingTop: insets.top,
-        },
-      ]}>
-      <PageDateTitle
-        dateLabel={dateLabel}
-        weekdayLabel={weekdayLabel}
-        ink={hh.ink}
-        muted={hh.muted}
-        serifFontFamily={serifFontFamily}
-        style={styles.dateTitle}
-        sub={
-          <Pressable
-            onPress={onStatusPress}
-            disabled={!statusPressEnabled}
-            style={styles.headerStatusRow}
-            accessibilityRole="button"
-            accessibilityLabel={statusAccessibilityLabel}>
-            <HealthPulseDot
-              color={statusDotColor}
-              active={statusPulseActive}
-              size={6}
-              style={styles.headerStatusDot}
-            />
-            <Text style={[styles.headerStatusText, { color: hh.inkSoft }]} numberOfLines={1}>
-              {statusLine}
-            </Text>
-            <InboxSourceDot
-              visible={showHealthInboxDot}
-              size={7}
-              style={{ position: 'relative', top: 0, right: 0, marginLeft: 4 }}
-            />
-          </Pressable>
-        }
-        trailing={
-          <>
-            <AgentHeaderEntry color={hh.ink} size={22} />
-            <MessagesHeaderEntry color={hh.ink} size={22} />
-            <AppIconButton
-              icon="settings"
-              onPress={onOpenSettings}
-              accessibilityLabel="健康指标积分设置"
-            />
-          </>
-        }
-      />
-
-      <View style={styles.weekNavRow}>
+    <TabPageHeader
+      tab="home"
+      dateLabel={dateLabel}
+      weekdayLabel={weekdayLabel}
+      ink={hh.ink}
+      muted={hh.muted}
+      serifFontFamily={serifFontFamily}
+      pageBackground={pageBackground}
+      borderColor={hh.line}
+      iconColor={hh.ink}
+      onSettingsPress={onOpenSettings}
+      sub={
         <Pressable
-          onPress={onPrevWeek}
-          hitSlop={10}
-          style={({ pressed }) => [styles.weekNavBtn, { opacity: pressed ? 0.55 : 1 }]}
+          onPress={onStatusPress}
+          disabled={!statusPressEnabled}
+          style={styles.headerStatusRow}
           accessibilityRole="button"
-          accessibilityLabel="上一周">
-          <MaterialIcons name="chevron-left" size={18} color={hh.inkSoft} />
-        </Pressable>
-        <Text style={[styles.weekNavLabel, { color: hh.ink }]} numberOfLines={1}>
-          {weekNavLabel}
-        </Text>
-        <Pressable
-          onPress={onNextWeek}
-          disabled={!canGoNextWeek}
-          hitSlop={10}
-          style={({ pressed }) => [
-            styles.weekNavBtn,
-            { opacity: !canGoNextWeek ? 0.28 : pressed ? 0.55 : 1 },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="下一周"
-          accessibilityState={{ disabled: !canGoNextWeek }}>
-          <MaterialIcons name="chevron-right" size={18} color={hh.inkSoft} />
-        </Pressable>
-      </View>
-
-      <ScrollView
-        ref={weekPagerRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={onWeekPagerEnd}>
-        {[weekDaysPrev, weekDaysCurrent, weekDaysNext].map((week, pageIndex) => (
-          <View key={pageIndex} style={[styles.weekPage, { width: weekPagerWidth }]}>
-            <View style={styles.weekStripContent}>
-              {week.map((item) => {
-                const normalizedItemDate = normalizeDate(item.date);
-                const isActive = normalizedItemDate.getTime() === selectedDate.getTime();
-                const disabled = isFutureDate(normalizedItemDate, today);
-                const hasRecord = weekRecordYmds.has(formatYmd(normalizedItemDate));
-
-                return (
-                  <TouchableOpacity
-                    key={item.key}
-                    activeOpacity={0.85}
-                    disabled={disabled}
-                    onPress={() => handleSelectDay(normalizedItemDate, pageIndex, disabled)}
-                    style={[
-                      styles.weekDayItem,
-                      {
-                        backgroundColor: isActive ? hh.pine : 'transparent',
-                        opacity: disabled ? 0.4 : 1,
-                      },
-                    ]}>
-                    <Animated.View
-                      style={[
-                        styles.weekDayContent,
-                        isActive ? { transform: [{ scale: selectedDayPopAnim }] } : undefined,
-                      ]}>
-                      <Text style={[styles.weekDayLabel, { color: isActive ? hh.onPine : hh.muted }]}>
-                        {item.label}
-                      </Text>
-                      <Text style={[styles.weekDayDate, { color: isActive ? hh.onPine : hh.ink }]}>
-                        {item.day}
-                      </Text>
-                      <View
-                        style={[
-                          styles.weekDayDot,
-                          {
-                            backgroundColor: isActive
-                              ? hh.amber
-                              : hasRecord
-                                ? hh.sage
-                                : 'transparent',
-                          },
-                        ]}
-                      />
-                    </Animated.View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        ))}
-      </ScrollView>
-
-      <View style={styles.syncStatusRow}>
-        <Pressable
-          onPress={onSyncPress}
-          hitSlop={8}
-          style={({ pressed }) => [styles.syncStatusLeft, { opacity: pressed ? 0.65 : 1 }]}
-          accessibilityRole="button"
-          accessibilityLabel="同步健康数据">
-          <MaterialIcons name="sync" size={12} color={hh.muted} />
-          <Text style={[styles.syncStatusText, { color: hh.muted }]} numberOfLines={1}>
-            {syncStatusLabel}
+          accessibilityLabel={statusAccessibilityLabel}>
+          <HealthPulseDot
+            color={statusDotColor}
+            active={statusPulseActive}
+            size={6}
+            style={styles.headerStatusDot}
+          />
+          <Text style={[styles.headerStatusText, { color: hh.inkSoft }]} numberOfLines={1}>
+            {statusLine}
           </Text>
+          <InboxSourceDot
+            visible={showHealthInboxDot}
+            size={7}
+            style={{ position: 'relative', top: 0, right: 0, marginLeft: 4 }}
+          />
         </Pressable>
-        <Text style={[styles.syncStatusHint, { color: hh.faint }]}>下拉刷新</Text>
-      </View>
-    </View>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    zIndex: 10,
-  },
-  dateTitle: {
-    marginBottom: Spacing.md,
-  },
   headerStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -324,94 +110,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '500',
     lineHeight: 16,
-  },
-  weekNavRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.sm,
-    paddingHorizontal: 2,
-    gap: 8,
-  },
-  weekNavBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  weekNavLabel: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  syncStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: Spacing.sm,
-    paddingHorizontal: 2,
-    gap: 10,
-  },
-  syncStatusLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  syncStatusText: {
-    fontSize: 11,
-    fontWeight: '500',
-    flexShrink: 1,
-  },
-  syncStatusHint: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  weekPage: {
-    paddingRight: 0,
-    overflow: 'visible',
-  },
-  weekStripContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
-    gap: 4,
-  },
-  weekDayItem: {
-    flex: 1,
-    minWidth: 40,
-    borderRadius: 16,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    zIndex: 3,
-  },
-  weekDayContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 26,
-    gap: 2,
-  },
-  weekDayDate: {
-    fontSize: 15,
-    fontWeight: '700',
-    lineHeight: 18,
-    textAlign: 'center',
-  },
-  weekDayLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    lineHeight: 13,
-    textAlign: 'center',
-  },
-  weekDayDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    marginTop: 2,
   },
 });

@@ -1,3 +1,7 @@
+/**
+ * 菜谱步骤紧凑输入：序号 + 多行文本 + 删除。
+ * 行数裁剪纯函数在 `@/lib/home/recipe-form-helpers`（Hook 用）；本文件自持 UI 侧常量以免 UI→Data。
+ */
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useCallback } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -6,7 +10,7 @@ export const RECIPE_LINE_ITEM_MAX = 200;
 export const RECIPE_LINE_ITEMS_MAX = 80;
 
 type Props = {
-  label: string;
+  label?: string;
   hint?: string;
   lines: string[];
   onChange: (lines: string[]) => void;
@@ -17,6 +21,10 @@ type Props = {
   inputBg: string;
   primary: string;
   stepPrefix?: (index: number) => string;
+  /** 隐藏内置标题（外层 section 已有标题时用） */
+  hideChrome?: boolean;
+  /** 多行步骤（默认紧凑多行） */
+  multiline?: boolean;
 };
 
 function clampLine(value: string): string {
@@ -51,6 +59,8 @@ export function DynamicLineInputs({
   inputBg,
   primary,
   stepPrefix,
+  hideChrome = false,
+  multiline = true,
 }: Props) {
   const safeLines = ensureMinLines(lines);
 
@@ -87,25 +97,31 @@ export function DynamicLineInputs({
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.label, { color: outlineColor }]}>{label}</Text>
-      {hint ? <Text style={[styles.hint, { color: outlineColor }]}>{hint}</Text> : null}
+      {!hideChrome && label ? (
+        <Text style={[styles.label, { color: outlineColor }]}>{label}</Text>
+      ) : null}
+      {!hideChrome && hint ? (
+        <Text style={[styles.hint, { color: outlineColor }]}>{hint}</Text>
+      ) : null}
       <View style={styles.list}>
         {safeLines.map((line, index) => {
-          const prefix = stepPrefix?.(index);
+          const prefix = stepPrefix?.(index) ?? String(index + 1).padStart(2, '0');
           const canRemove = safeLines.length > 1 || line.trim().length > 0;
           return (
             <View key={`line-${index}`} style={styles.row}>
-              {prefix ? (
-                <Text style={[styles.prefix, { color: outlineColor }]}>{prefix}</Text>
-              ) : null}
+              <View style={[styles.stepNum, { backgroundColor: inputBg }]}>
+                <Text style={[styles.stepNumText, { color: outlineColor }]}>{prefix}</Text>
+              </View>
               <TextInput
                 value={line}
                 onChangeText={v => setLine(index, v)}
                 placeholder={placeholder}
                 placeholderTextColor={outlineColor}
-                textAlignVertical="center"
+                multiline={multiline}
+                textAlignVertical={multiline ? 'top' : 'center'}
                 style={[
                   styles.input,
+                  multiline && styles.inputMulti,
                   Platform.OS === 'android' && styles.inputAndroid,
                   { color: textColor, borderColor, backgroundColor: inputBg, flex: 1 },
                 ]}
@@ -114,13 +130,17 @@ export function DynamicLineInputs({
                 <Pressable
                   onPress={() => removeLine(index)}
                   hitSlop={8}
-                  style={({ pressed }) => [styles.removeBtn, { opacity: pressed ? 0.65 : 1 }]}
+                  style={({ pressed }) => [
+                    styles.removeBtn,
+                    multiline && styles.removeBtnMulti,
+                    { opacity: pressed ? 0.65 : 1 },
+                  ]}
                   accessibilityLabel="删除此项"
                 >
-                  <MaterialIcons name="remove-circle-outline" size={22} color={outlineColor} />
+                  <Text style={[styles.removeX, { color: outlineColor }]}>×</Text>
                 </Pressable>
               ) : (
-                <View style={styles.removePlaceholder} />
+                <View style={[styles.removePlaceholder, multiline && styles.removeBtnMulti]} />
               )}
             </View>
           );
@@ -131,11 +151,11 @@ export function DynamicLineInputs({
           onPress={addLine}
           style={({ pressed }) => [
             styles.addBtn,
-            { borderColor, opacity: pressed ? 0.85 : 1 },
+            { borderColor, backgroundColor: inputBg, opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          <MaterialIcons name="add" size={20} color={primary} />
-          <Text style={[styles.addBtnText, { color: primary }]}>添加一项</Text>
+          <MaterialIcons name="add" size={18} color={primary} />
+          <Text style={[styles.addBtnText, { color: primary }]}>添加一个步骤</Text>
         </Pressable>
       ) : null}
     </View>
@@ -146,37 +166,53 @@ const styles = StyleSheet.create({
   wrap: { gap: 6 },
   label: { fontSize: 12, fontWeight: '700' },
   hint: { fontSize: 11, lineHeight: 16 },
-  list: { gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  prefix: { width: 22, fontSize: 13, fontWeight: '700', textAlign: 'right' },
+  list: { gap: 9 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  stepNum: {
+    width: 23,
+    height: 23,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 7,
+  },
+  stepNumText: { fontSize: 9, fontWeight: '700' },
   input: {
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    minHeight: 44,
-    fontSize: 15,
-    lineHeight: 20,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    minHeight: 39,
+    fontSize: 12,
+    lineHeight: 18,
     ...Platform.select({
-      ios: { paddingVertical: 11 },
-      default: { paddingVertical: 0 },
+      ios: { paddingVertical: 10 },
+      default: { paddingVertical: 8 },
     }),
   },
+  inputMulti: {
+    minHeight: 52,
+  },
   inputAndroid: {
-    textAlignVertical: 'center',
     includeFontPadding: false,
   },
-  removeBtn: { width: 28, alignItems: 'center' },
-  removePlaceholder: { width: 28 },
+  removeBtn: { width: 20, alignItems: 'center', marginTop: 5 },
+  removeBtnMulti: { marginTop: 8 },
+  removePlaceholder: { width: 20 },
+  removeX: { fontSize: 18, fontWeight: '400', lineHeight: 20 },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 10,
+    gap: 4,
+    height: 38,
+    borderRadius: 9,
     borderWidth: 1,
     borderStyle: 'dashed',
-    marginTop: 4,
+    marginTop: 2,
   },
-  addBtnText: { fontSize: 14, fontWeight: '700' },
+  addBtnText: { fontSize: 12, fontWeight: '700' },
 });

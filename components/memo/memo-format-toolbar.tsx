@@ -1,4 +1,3 @@
-import { Radius } from '@/constants/design-tokens';
 import type { MemoFormatAction } from '@/lib/memo/memo-format';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
@@ -114,11 +113,11 @@ export function MemoFormatToolbar({
 
 const styles = StyleSheet.create({
   wrap: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radius.md,
-    marginBottom: 8,
+    borderWidth: 0,
+    borderRadius: 0,
+    marginBottom: 0,
     paddingHorizontal: 4,
-    paddingVertical: 4,
+    paddingVertical: 2,
     gap: 2,
   },
   row: {

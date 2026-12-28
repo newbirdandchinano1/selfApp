@@ -3,8 +3,14 @@
  */
 // @ts-nocheck
 import { HealthIntakeDeleteConfirmSheet } from '@/components/health/health-intake-delete-confirm-sheet';
+import { IntakeHistoryTrendChart } from '@/components/health/intake-history-trend-chart';
 import { HealthRiseIn } from '@/hooks/health/health-motion';
-import { FILTERS, LOAD_MORE_STEP, formatLocaleNum } from '@/hooks/health/intake-history-derived';
+import {
+  DATE_RANGES,
+  FILTERS,
+  LOAD_MORE_STEP,
+  formatLocaleNum,
+} from '@/hooks/health/intake-history-derived';
 import type { IntakeHistoryScreenModel } from '@/hooks/health/use-intake-history-screen';
 import { intakeHistoryScreenStyles as styles } from '@/screens/health/intake-history-screen.styles';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -23,6 +29,7 @@ export function IntakeHistoryScreenView(model: IntakeHistoryScreenModel) {
   const {
     confirmDelete,
     date,
+    dateRange,
     dayGroups,
     deleteConfirm,
     deletingId,
@@ -37,14 +44,15 @@ export function IntakeHistoryScreenView(model: IntakeHistoryScreenModel) {
     insets,
     lines,
     listAnimKey,
-    monthStats,
     nutrients,
     performDelete,
     query,
+    rangeStats,
     refreshControl,
     reload,
     router,
     searchOpen,
+    setDateRange,
     setDeleteConfirm,
     setDeletingId,
     setFilter,
@@ -52,7 +60,11 @@ export function IntakeHistoryScreenView(model: IntakeHistoryScreenModel) {
     setListAnimKey,
     setQuery,
     setSearchOpen,
+    setTrendSelectedIndex,
     setVisibleCount,
+    trendPoints,
+    trendScrollable,
+    trendSelectedIndex,
     visibleCount,
     visibleLines,
     wrapLoad,
@@ -74,7 +86,7 @@ export function IntakeHistoryScreenView(model: IntakeHistoryScreenModel) {
             摄入历史
           </Text>
           <Text style={[styles.headerSub, { color: hh.muted }]} maxFontSizeMultiplier={1.2}>
-            HISTORY · 共 {monthStats.totalCount} 条
+            HISTORY · 共 {rangeStats.totalCount} 条
           </Text>
         </View>
         <Pressable
@@ -117,6 +129,43 @@ export function IntakeHistoryScreenView(model: IntakeHistoryScreenModel) {
           </View>
         )}
 
+        <View style={styles.rangeRow}>
+          {DATE_RANGES.map((item) => {
+            const active = dateRange === item.key;
+            return (
+              <Pressable
+                key={item.key}
+                onPress={() => setDateRange(item.key)}
+                style={[
+                  styles.rangeChip,
+                  {
+                    backgroundColor: active ? hh.pine : hh.card,
+                    borderColor: active ? hh.pine : hh.line,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`筛选${item.label}`}>
+                <Text style={[styles.rangeChipText, { color: active ? hh.onPine : hh.inkSoft }]}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <IntakeHistoryTrendChart
+          points={trendPoints}
+          accent={nutrients.calories}
+          ink={hh.ink}
+          muted={hh.muted}
+          card={hh.card}
+          line={hh.line}
+          selectedIndex={trendSelectedIndex}
+          onSelectIndex={setTrendSelectedIndex}
+          scrollable={trendScrollable}
+        />
+
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -146,9 +195,9 @@ export function IntakeHistoryScreenView(model: IntakeHistoryScreenModel) {
 
         <View style={styles.statsRow}>
           {[
-            { value: formatLocaleNum(monthStats.monthCount), label: '本月记录' },
-            { value: formatLocaleNum(monthStats.avgKcal), label: '日均 kcal' },
-            { value: `${monthStats.photoPct}%`, label: '拍照来源' },
+            { value: formatLocaleNum(rangeStats.recordCount), label: '区间记录' },
+            { value: formatLocaleNum(rangeStats.avgKcal), label: '日均 kcal' },
+            { value: `${rangeStats.photoPct}%`, label: '拍照来源' },
           ].map((stat) => (
             <View
               key={stat.label}

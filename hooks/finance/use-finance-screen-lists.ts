@@ -43,6 +43,7 @@ import type {
 } from '@/lib/repositories/finance/finance.types';
 import { parseStoredDatetime } from '@/lib/api-mysql-datetime';
 import { compareDatetimeDesc } from '@/lib/api-read-helpers';
+import { filterTransactionsForDay } from '@/hooks/finance/finance-ledger-reload';
 import { logicalYmdToLocalDate } from '@/lib/tasks/tasks-logical-day';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
@@ -51,6 +52,7 @@ import {
   buildTxnAiInsightLine,
   buildTxnMetaTags,
 } from '@/hooks/finance/finance-screen-helpers';
+import type { FinanceWeekStripMarks } from '@/components/finance/finance-week-strip';
 
 export type UseFinanceScreenListsDeps = {
   financeAccounts: FinanceAccountBalanceRow[];
@@ -59,11 +61,12 @@ export type UseFinanceScreenListsDeps = {
   sortedTransactions: FinanceTransactionRow[];
   pendingAutoLedgers: AutoLedgerPendingRow[];
   todayDayKey: string;
+  /** 周条选中日；默认等于 todayDayKey */
+  weekStripSelectedYmd: string;
   visibleDayKeySet: Set<string>;
   getDayKey: (date: Date) => string;
   calendarYesterdayYmd: string;
   weekdayCn: readonly string[];
-  today: Date;
   serverMonthly: { income: number; expense: number } | null;
   budgetRefreshDay: number;
   monthBudgetSettings: Record<string, MonthBudgetSetting>;
@@ -99,11 +102,11 @@ export function useFinanceScreenLists(deps: UseFinanceScreenListsDeps) {
     sortedTransactions,
     pendingAutoLedgers,
     todayDayKey,
+    weekStripSelectedYmd,
     visibleDayKeySet,
     getDayKey,
     calendarYesterdayYmd,
     weekdayCn,
-    today,
     serverMonthly,
     budgetRefreshDay,
     monthBudgetSettings,
@@ -118,6 +121,13 @@ export function useFinanceScreenLists(deps: UseFinanceScreenListsDeps) {
     tertiary,
     text,
   } = deps;
+
+  const isWeekStripToday = weekStripSelectedYmd === todayDayKey;
+  /** 周条选中日：整页预算/月汇总/流水都按此日派生（非仅流水区） */
+  const focusDate = React.useMemo(
+    () => logicalYmdToLocalDate(weekStripSelectedYmd),
+    [weekStripSelectedYmd],
+  );
 
   const accountNameMap = React.useMemo(() => {
     return new Map(financeAccounts.map((account) => [account.id, account.name]));
@@ -144,35 +154,90 @@ export function useFinanceScreenLists(deps: UseFinanceScreenListsDeps) {
     return txn.amount;
   }, []);
 
-  const todayExpenseTotal = React.useMemo(
+  const focusedDayRows = React.useMemo(
     () =>
-      todayTxns.reduce((sum, txn) => {
-        if (txn.transaction_type !== 'expense') return sum;
-        return sum + Math.abs(txn.amount);
-      }, 0),
-    [todayTxns],
+      isWeekStripToday
+        ? todayTxns
+        : filterTransactionsForDay(financeTransactions, weekStripSelectedYmd, getDayKey),
+    [financeTransactions, getDayKey, isWeekStripToday, todayTxns, weekStripSelectedYmd],
   );
 
   const todayBudgetExpenseTotal = React.useMemo(
     () =>
-      todayTxns.reduce((sum, txn) => {
+      focusedDayRows.reduce((sum, txn) => {
         if (txn.transaction_type !== 'expense') return sum;
         if (isFinanceTransactionExcludedFromBudget(txn.extra_data, txn.transaction_type)) return sum;
         return sum + Math.abs(txn.amount);
       }, 0),
-    [todayTxns],
+    [focusedDayRows],
   );
 
-  const todayIncomeTotal = React.useMemo(
-    () =>
-      todayTxns.reduce((sum, txn) => {
-        if (txn.transaction_type !== 'income') return sum;
-        return sum + Math.abs(txn.amount);
-      }, 0),
-    [todayTxns],
+  const mapTxnToListItem = React.useCallback(
+    (txn: FinanceTransactionRow, dayKey: string): Txn => {
+      const happenedAt = parseStoredDatetime(txn.happened_at);
+      const hour = Number.isNaN(happenedAt.getTime())
+        ? '00'
+        : String(happenedAt.getHours()).padStart(2, '0');
+      const minute = Number.isNaN(happenedAt.getTime())
+        ? '00'
+        : String(happenedAt.getMinutes()).padStart(2, '0');
+      const accountLabel = accountNameMap.get(txn.account_id) ?? '未知账户';
+
+      const displayAmount = getTxnDisplayAmount(txn);
+      const isTransfer = txn.transaction_type === 'transfer';
+      const isIncome = !isTransfer && txn.transaction_type === 'income';
+      const isExpense = !isTransfer && txn.transaction_type === 'expense';
+      const typeLabel = isTransfer ? '转账' : isIncome ? '收入' : '支出';
+      const typeTone: TxnMetaTag['tone'] = isTransfer
+        ? 'transfer'
+        : isIncome
+          ? 'income'
+          : 'expense';
+      const icon: keyof typeof MaterialIcons.glyphMap = isTransfer
+        ? 'sync-alt'
+        : isIncome
+          ? 'savings'
+          : isExpense
+            ? 'shopping-bag'
+            : 'sync-alt';
+      const iconColor = isTransfer ? subtle : isIncome ? secondary : isExpense ? tertiary : subtle;
+      const amountColor = isTransfer ? text : isIncome ? secondary : isExpense ? danger : text;
+      const amountPrefix = displayAmount > 0 ? '+' : displayAmount < 0 ? '-' : '';
+
+      const aiLine = buildTxnAiInsightLine(txn);
+
+      return {
+        id: txn.id,
+        dayKey,
+        icon,
+        iconColor,
+        title: txn.name?.trim() || '交易',
+        tags: buildTxnMetaTags({
+          time: `${hour}:${minute}`,
+          typeLabel,
+          accountLabel,
+          tone: typeTone,
+        }),
+        amount: `${amountPrefix}${formatCurrencyWithDecimals(Math.abs(displayAmount))}`,
+        amountColor,
+        insight: aiLine.text,
+        insightIsAiBody: aiLine.isAiBody,
+        insightPendingAi: aiLine.pendingAi,
+      };
+    },
+    [
+      accountNameMap,
+      danger,
+      formatCurrencyWithDecimals,
+      getTxnDisplayAmount,
+      secondary,
+      subtle,
+      tertiary,
+      text,
+    ],
   );
 
-  const todayDisplayTxns = React.useMemo<Txn[]>(() => {
+  const todayDisplayTxnsBase = React.useMemo<Txn[]>(() => {
     const pendingRows = pendingAutoLedgers.map((row) =>
       buildPendingAutoLedgerTxn(row, todayDayKey, subtle),
     );
@@ -183,74 +248,11 @@ export function useFinanceScreenLists(deps: UseFinanceScreenListsDeps) {
         if (u !== 0) return u;
         return compareDatetimeDesc(a.happened_at, b.happened_at);
       })
-      .map((txn) => {
-        const happenedAt = parseStoredDatetime(txn.happened_at);
-        const hour = Number.isNaN(happenedAt.getTime())
-          ? '00'
-          : String(happenedAt.getHours()).padStart(2, '0');
-        const minute = Number.isNaN(happenedAt.getTime())
-          ? '00'
-          : String(happenedAt.getMinutes()).padStart(2, '0');
-        const accountLabel = accountNameMap.get(txn.account_id) ?? '未知账户';
-
-        const displayAmount = getTxnDisplayAmount(txn);
-        const isTransfer = txn.transaction_type === 'transfer';
-        const isIncome = !isTransfer && txn.transaction_type === 'income';
-        const isExpense = !isTransfer && txn.transaction_type === 'expense';
-        const typeLabel = isTransfer ? '转账' : isIncome ? '收入' : '支出';
-        const typeTone: TxnMetaTag['tone'] = isTransfer
-          ? 'transfer'
-          : isIncome
-            ? 'income'
-            : 'expense';
-        const icon: keyof typeof MaterialIcons.glyphMap = isTransfer
-          ? 'sync-alt'
-          : isIncome
-            ? 'savings'
-            : isExpense
-              ? 'shopping-bag'
-              : 'sync-alt';
-        const iconColor = isTransfer ? subtle : isIncome ? secondary : isExpense ? tertiary : subtle;
-        const amountColor = isTransfer ? text : isIncome ? secondary : isExpense ? danger : text;
-        const amountPrefix = displayAmount > 0 ? '+' : displayAmount < 0 ? '-' : '';
-
-        const aiLine = buildTxnAiInsightLine(txn);
-
-        return {
-          id: txn.id,
-          dayKey: todayDayKey,
-          icon,
-          iconColor,
-          title: txn.name?.trim() || '交易',
-          tags: buildTxnMetaTags({
-            time: `${hour}:${minute}`,
-            typeLabel,
-            accountLabel,
-            tone: typeTone,
-          }),
-          amount: `${amountPrefix}${formatCurrencyWithDecimals(Math.abs(displayAmount))}`,
-          amountColor,
-          insight: aiLine.text,
-          insightIsAiBody: aiLine.isAiBody,
-          insightPendingAi: aiLine.pendingAi,
-        };
-      });
+      .map((txn) => mapTxnToListItem(txn, todayDayKey));
     return [...pendingRows, ...savedRows];
-  }, [
-    accountNameMap,
-    formatCurrencyWithDecimals,
-    getTxnDisplayAmount,
-    pendingAutoLedgers,
-    danger,
-    secondary,
-    subtle,
-    tertiary,
-    text,
-    todayDayKey,
-    todayTxns,
-  ]);
+  }, [mapTxnToListItem, pendingAutoLedgers, subtle, todayDayKey, todayTxns]);
 
-  const historySections = React.useMemo(() => {
+  const historySectionsBase = React.useMemo(() => {
     const yesterdayDayKey = calendarYesterdayYmd;
     const weekdayCnLocal = weekdayCn;
 
@@ -287,70 +289,90 @@ export function useFinanceScreenLists(deps: UseFinanceScreenListsDeps) {
       if (!visibleDayKeySet.has(dayKey)) return;
 
       const section = upsert(dayKey);
-      const displayAmount = getTxnDisplayAmount(txn);
       if (txn.transaction_type === 'income') section.income += Math.abs(txn.amount);
       if (txn.transaction_type === 'expense') section.expense += Math.abs(txn.amount);
 
-      const hour = String(happenedAt.getHours()).padStart(2, '0');
-      const minute = String(happenedAt.getMinutes()).padStart(2, '0');
-      const accountLabel = accountNameMap.get(txn.account_id) ?? '未知账户';
-
-      const isTransfer = txn.transaction_type === 'transfer';
-      const isIncome = !isTransfer && txn.transaction_type === 'income';
-      const isExpense = !isTransfer && txn.transaction_type === 'expense';
-      const typeLabel = isTransfer ? '转账' : isIncome ? '收入' : '支出';
-      const typeTone: TxnMetaTag['tone'] = isTransfer ? 'transfer' : isIncome ? 'income' : 'expense';
-      const icon: keyof typeof MaterialIcons.glyphMap = isTransfer
-        ? 'sync-alt'
-        : isIncome
-          ? 'savings'
-          : isExpense
-            ? 'shopping-bag'
-            : 'sync-alt';
-      const iconColor = isTransfer ? subtle : isIncome ? secondary : isExpense ? tertiary : subtle;
-      const amountColor = isTransfer ? text : isIncome ? secondary : isExpense ? danger : text;
-      const amountPrefix = displayAmount > 0 ? '+' : displayAmount < 0 ? '-' : '';
-
-      const aiLine = buildTxnAiInsightLine(txn);
-
-      section.items.push({
-        id: txn.id,
-        dayKey,
-        icon,
-        iconColor,
-        title: txn.name?.trim() || '交易',
-        tags: buildTxnMetaTags({
-          time: `${hour}:${minute}`,
-          typeLabel,
-          accountLabel,
-          tone: typeTone,
-        }),
-        amount: `${amountPrefix}${formatCurrencyWithDecimals(Math.abs(displayAmount))}`,
-        amountColor,
-        insight: aiLine.text,
-        insightIsAiBody: aiLine.isAiBody,
-        insightPendingAi: aiLine.pendingAi,
-      });
+      section.items.push(mapTxnToListItem(txn, dayKey));
     });
 
     // 保持分组顺序：按日期从近到远（和 sortedTransactions 一致）
     return Array.from(sectionMap.values()).sort((a, b) => b.date.getTime() - a.date.getTime());
   }, [
-    accountNameMap,
-    formatCurrencyWithDecimals,
     getDayKey,
-    getTxnDisplayAmount,
-    danger,
-    secondary,
+    mapTxnToListItem,
     sortedTransactions,
-    subtle,
-    tertiary,
-    text,
     todayDayKey,
     visibleDayKeySet,
     calendarYesterdayYmd,
     weekdayCn,
   ]);
+
+  const todayDisplayTxns = React.useMemo<Txn[]>(() => {
+    if (isWeekStripToday) return todayDisplayTxnsBase;
+    return focusedDayRows
+      .slice()
+      .sort((a, b) => {
+        const u = compareDatetimeDesc(a.updated_at, b.updated_at);
+        if (u !== 0) return u;
+        return compareDatetimeDesc(a.happened_at, b.happened_at);
+      })
+      .map((txn) => mapTxnToListItem(txn, weekStripSelectedYmd));
+  }, [
+    focusedDayRows,
+    isWeekStripToday,
+    mapTxnToListItem,
+    todayDisplayTxnsBase,
+    weekStripSelectedYmd,
+  ]);
+
+  const historySections = React.useMemo(
+    () => (isWeekStripToday ? historySectionsBase : []),
+    [historySectionsBase, isWeekStripToday],
+  );
+
+  const todayExpenseTotal = React.useMemo(
+    () =>
+      focusedDayRows.reduce((sum, txn) => {
+        if (txn.transaction_type !== 'expense') return sum;
+        return sum + Math.abs(txn.amount);
+      }, 0),
+    [focusedDayRows],
+  );
+
+  const todayIncomeTotal = React.useMemo(
+    () =>
+      focusedDayRows.reduce((sum, txn) => {
+        if (txn.transaction_type !== 'income') return sum;
+        return sum + Math.abs(txn.amount);
+      }, 0),
+    [focusedDayRows],
+  );
+
+  const ledgerTodayTitle = React.useMemo(() => {
+    const date = logicalYmdToLocalDate(weekStripSelectedYmd);
+    const md = `${date.getMonth() + 1}月${date.getDate()}日`;
+    if (isWeekStripToday) return `${md} · 今日`;
+    if (weekStripSelectedYmd === calendarYesterdayYmd) return `${md} · 昨天`;
+    return `${md} · ${weekdayCn[date.getDay()] ?? ''}`;
+  }, [calendarYesterdayYmd, isWeekStripToday, weekStripSelectedYmd, weekdayCn]);
+
+  const weekStripMarksByYmd = React.useMemo(() => {
+    const map = new Map<string, FinanceWeekStripMarks>();
+    for (const txn of financeTransactions) {
+      const happenedAt = parseStoredDatetime(txn.happened_at);
+      if (Number.isNaN(happenedAt.getTime())) continue;
+      const dayKey = getDayKey(happenedAt);
+      const prev = map.get(dayKey) ?? {};
+      if (txn.transaction_type === 'expense') prev.expense = true;
+      if (txn.transaction_type === 'income') prev.income = true;
+      if (txn.transaction_type === 'transfer') {
+        // 转账也算有流水，用支出点占位以免空白
+        if (!prev.expense && !prev.income) prev.expense = true;
+      }
+      map.set(dayKey, prev);
+    }
+    return map;
+  }, [financeTransactions, getDayKey]);
 
   const displayTxns = React.useMemo<Txn[]>(() => {
     return sortedTransactions
@@ -427,27 +449,42 @@ export function useFinanceScreenLists(deps: UseFinanceScreenListsDeps) {
     visibleDayKeySet,
   ]);
 
-  const monthStartYmd = formatYmd(new Date(today.getFullYear(), today.getMonth(), 1));
-  const monthEndYmd = formatYmd(new Date(today.getFullYear(), today.getMonth() + 1, 0));
+  const monthStartYmd = formatYmd(new Date(focusDate.getFullYear(), focusDate.getMonth(), 1));
+  /** 月汇总截到选中日（含），切日时顶区数字跟着变 */
+  const monthAggEndYmd = weekStripSelectedYmd;
   const localMonthlyAgg = React.useMemo(
     () =>
       aggregateFinanceTransactions(financeTransactions, {
         start: monthStartYmd,
-        end: monthEndYmd,
+        end: monthAggEndYmd,
       }),
-    [financeTransactions, monthEndYmd, monthStartYmd],
+    [financeTransactions, monthAggEndYmd, monthStartYmd],
   );
-  const monthlyIncome = serverMonthly?.income ?? localMonthlyAgg.income;
-  const monthlyExpense = serverMonthly?.expense ?? localMonthlyAgg.expense;
+  // 服务端月汇总仅对齐「今天」；切到别的日用本地按选中月截至该日聚合
+  const monthlyIncome = isWeekStripToday
+    ? (serverMonthly?.income ?? localMonthlyAgg.income)
+    : localMonthlyAgg.income;
+  const monthlyExpense = isWeekStripToday
+    ? (serverMonthly?.expense ?? localMonthlyAgg.expense)
+    : localMonthlyAgg.expense;
 
-  const budgetPeriodStart = getBudgetPeriodStartForDate(today, budgetRefreshDay);
+  const budgetPeriodStart = getBudgetPeriodStartForDate(focusDate, budgetRefreshDay);
   const budgetPeriodEndExclusive = getNextBudgetPeriodStart(budgetPeriodStart, budgetRefreshDay);
   const budgetPeriodTransactions = React.useMemo(() => {
     return financeTransactions.filter((txn) => {
       const happenedAt = parseStoredDatetime(txn.happened_at);
-      return happenedAt >= budgetPeriodStart && happenedAt < budgetPeriodEndExclusive;
+      if (Number.isNaN(happenedAt.getTime())) return false;
+      if (happenedAt < budgetPeriodStart || happenedAt >= budgetPeriodEndExclusive) return false;
+      // 截至选中日（含），历史日看到的是「当时」周期进度
+      return getDayKey(happenedAt) <= weekStripSelectedYmd;
     });
-  }, [financeTransactions, budgetPeriodStart, budgetPeriodEndExclusive]);
+  }, [
+    financeTransactions,
+    budgetPeriodStart,
+    budgetPeriodEndExclusive,
+    getDayKey,
+    weekStripSelectedYmd,
+  ]);
 
   const monthlyBudgetExpense = React.useMemo(
     () =>
@@ -489,15 +526,16 @@ export function useFinanceScreenLists(deps: UseFinanceScreenListsDeps) {
     () =>
       computeScheduledWithholdingRemaining({
         items: scheduledExpenses,
-        today,
+        today: focusDate,
         budgetPeriodEndExclusive,
         savingsGoalTargetDate,
-        now: new Date(),
+        now: isWeekStripToday ? new Date() : focusDate,
         paidSlots: paidScheduledExpenseSlots,
       }),
     [
       scheduledExpenses,
-      today,
+      focusDate,
+      isWeekStripToday,
       budgetPeriodEndExclusive,
       savingsGoalTargetDate,
       paidScheduledExpenseSlots,
@@ -546,9 +584,9 @@ export function useFinanceScreenLists(deps: UseFinanceScreenListsDeps) {
   const monthlySurplusColor = monthlySurplus > 0 ? secondary : monthlySurplus < 0 ? danger : text;
   const savingRateText = showNetAmounts ? `${savingsRate.toFixed(1)}%` : '--';
 
-  const daysLeftIncludingToday = budgetDaysLeftIncludingToday(today, budgetPeriodEndExclusive);
+  const daysLeftIncludingToday = budgetDaysLeftIncludingToday(focusDate, budgetPeriodEndExclusive);
   const budgetPeriodCountdownLabel = formatBudgetPeriodCountdownLabel(daysLeftIncludingToday);
-  const currentMonthKey = getBudgetMonthKeyForDate(today, budgetRefreshDay);
+  const currentMonthKey = getBudgetMonthKeyForDate(focusDate, budgetRefreshDay);
   const persistedBudgetSetting = monthBudgetSettings[currentMonthKey];
   const effectiveBaseBudget =
     currentMonthKey in monthBudgetSettings ? monthBudgetSettings[currentMonthKey]!.baseAmount : 0;
@@ -647,5 +685,7 @@ export function useFinanceScreenLists(deps: UseFinanceScreenListsDeps) {
     todayDisplayTxns,
     todayExpenseTotal,
     todayIncomeTotal,
+    ledgerTodayTitle,
+    weekStripMarksByYmd,
   };
 }

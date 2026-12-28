@@ -36,7 +36,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 export function WishBoardScreenView(model: WishBoardScreenModel) {
   const {
-    addInitial, addVisible, balance, bellBadge, c, closeAdd, displayName,
+    addInitial, addVisible, balance, bellBadge, c, closeAdd, currentNetWorth, displayName,
     eligibilityById, entranceOn, goDetail, groupLabel, items, latestRedeem,
     listData, loadError, loading, monthEarned, nearestHint, onSuggestNextPick,
     onTabChange, openAdd, readyItems, redeemRecords, refreshControl, reload,
@@ -57,13 +57,14 @@ export function WishBoardScreenView(model: WishBoardScreenModel) {
                 item={item}
                 balance={balance}
                 eligibility={eligibilityById.get(item.id)}
+                currentNetWorth={currentNetWorth}
                 onPress={() => goDetail(item.id)}
               />
             </WishBoardEnter>
           </View>
         );
       },
-      [balance, eligibilityById, entranceOn, goDetail, tab],
+      [balance, currentNetWorth, eligibilityById, entranceOn, goDetail, tab],
     );
 
     const listHeader = (

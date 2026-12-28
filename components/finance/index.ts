@@ -15,3 +15,5 @@ export type { FinanceBudgetTopCardProps } from './finance-budget-top-card';
 export { FinanceCategoryPicker } from './finance-category-picker';
 export type { FinanceCategoryPickerStyles } from './finance-category-picker';
 export { FinanceFoldSwitch } from './finance-fold-switch';
+export { FinanceWeekStrip } from './finance-week-strip';
+export type { FinanceWeekStripMarks } from './finance-week-strip';

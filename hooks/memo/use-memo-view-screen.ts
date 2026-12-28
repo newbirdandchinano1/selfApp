@@ -46,6 +46,7 @@ export function useMemoViewScreen() {
 
   const [row, setRow] = useState<MemoItem | null>(null);
   const [tags, setTags] = useState<TagRow[]>([]);
+  const [tagNoteTag, setTagNoteTag] = useState<TagRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [pinning, setPinning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +129,10 @@ export function useMemoViewScreen() {
 
   const missingId = !id;
 
+  const openTagNote = useCallback((tag: TagRow) => {
+    setTagNoteTag(tag);
+  }, []);
+
   return {
     colors,
     displayTitle,
@@ -138,6 +143,7 @@ export function useMemoViewScreen() {
     loading,
     missingId,
     onTogglePin,
+    openTagNote,
     pageMinHeight,
     pinning,
     refreshControl,
@@ -145,7 +151,9 @@ export function useMemoViewScreen() {
     router,
     row,
     setLoading,
+    setTagNoteTag,
     setViewportHeight,
+    tagNoteTag,
     tags,
     wall,
   };

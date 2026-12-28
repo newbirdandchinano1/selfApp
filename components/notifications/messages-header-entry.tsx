@@ -111,10 +111,11 @@ export function MessagesHeaderEntry({
 
 const styles = StyleSheet.create({
   hit: {
-    minWidth: 32,
-    minHeight: 32,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'transparent',
   },
   pressed: {
     opacity: 0.82,

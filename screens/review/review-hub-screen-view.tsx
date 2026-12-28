@@ -1,11 +1,11 @@
-import { AgentHeaderEntry } from '@/components/assistant';
-import { MessagesHeaderEntry } from '@/components/notifications';
 import { FoldDateTitle } from '@/components/review/fold-daily-overview-parts';
 import { FoldDailyDayStrip } from '@/components/review/fold-daily-journal';
-import { FoldIconButton, FoldPillButton, FoldSegment, FoldTag, foldFonts } from '@/components/review/fold-ui';
+import { FoldSegment, FoldTag, foldFonts } from '@/components/review/fold-ui';
 import { ReviewPeriodInsightsSheet } from '@/components/review/review-ai-p2-sheets';
 import { ReviewJournalScreen } from '@/components/review/review-journal-screen';
 import { PageDateTitle } from '@/components/ui/page-date-title';
+import { TabPageHeaderTools } from '@/components/ui/tab-page-header';
+import { TabPageWeatherChip } from '@/components/ui/tab-page-weather-chip';
 import { useFoldMotionGate } from '@/hooks/fold-motion';
 import type { ReviewHubDailyDateTitle, ReviewHubWeeklyTitle } from '@/hooks/review/review-hub-derived';
 import type { ReviewHubScreenModel } from '@/hooks/review/use-review-hub-screen';
@@ -28,18 +28,27 @@ import { styles } from './review-hub-screen.styles';
 function HubHeaderTools({ onTemplate, onMore }: { onTemplate: () => void; onMore: () => void }) {
   const { fold, pageBackground } = useFoldTheme();
   return (
-    <View style={styles.brandTools}>
-      <AgentHeaderEntry color={fold.ink2} size={17} style={styles.agentEntryBtn} />
-      <MessagesHeaderEntry
-        color={fold.ink2}
-        size={17}
-        badgeColor={fold.clay}
-        badgeBorderColor={pageBackground}
-        style={styles.agentEntryBtn}
-      />
-      <FoldPillButton label="模板" icon="grid-view" onPress={onTemplate} accessibilityLabel="编辑复盘标题与栏目" />
-      <FoldIconButton icon="more-horiz" onPress={onMore} accessibilityLabel="更多：复盘日历与设置" variant="soft" />
-    </View>
+    <TabPageHeaderTools
+      tab="review"
+      iconColor={fold.ink2}
+      messagesBadgeColor={fold.clay}
+      messagesBadgeBorderColor={pageBackground === 'transparent' ? fold.paper : pageBackground}
+      onTemplatePress={onTemplate}
+      onMorePress={onMore}
+      templateAccessibilityLabel="编辑复盘标题与栏目"
+    />
+  );
+}
+
+function HubWeatherChip() {
+  const { fold } = useFoldTheme();
+  return (
+    <TabPageWeatherChip
+      ink={fold.ink}
+      muted={fold.muted}
+      borderColor={fold.line}
+      backgroundColor="transparent"
+    />
   );
 }
 
@@ -66,16 +75,19 @@ function HubBrand({
             FOLD / REVIEW
           </Text>
         </View>
-        <View style={styles.brandDateRow}>
-          <View style={[styles.liveDot, { backgroundColor: palette.amber }]} />
-          <Text style={[styles.brandDate, { color: palette.inkSoft }]} maxFontSizeMultiplier={1.35}>
-            {dateLabel}
-          </Text>
-          {weeklyHint ? (
-            <Text style={[styles.brandDate, { color: palette.faint }]} maxFontSizeMultiplier={1.35}>
-              {weeklyHint}
+        <View style={styles.brandSecondRow}>
+          <View style={styles.brandDateRow}>
+            <View style={[styles.liveDot, { backgroundColor: palette.amber }]} />
+            <Text style={[styles.brandDate, { color: palette.inkSoft }]} maxFontSizeMultiplier={1.35}>
+              {dateLabel}
             </Text>
-          ) : null}
+            {weeklyHint ? (
+              <Text style={[styles.brandDate, { color: palette.faint }]} maxFontSizeMultiplier={1.35}>
+                {weeklyHint}
+              </Text>
+            ) : null}
+          </View>
+          <HubWeatherChip />
         </View>
       </View>
       <HubHeaderTools onTemplate={onTemplate} onMore={onMore} />
@@ -100,6 +112,7 @@ function HubDailyHeader({
       subLabel={title.subLabel}
       saveLabel="本地优先"
       trailing={<HubHeaderTools onTemplate={onTemplate} onMore={onMore} />}
+      subTrailing={<HubWeatherChip />}
     />
   );
 }
@@ -120,6 +133,7 @@ function HubWeeklyHeader({
       dateLabel={title.weekLabel}
       weekdayLabel=""
       subLabel={title.subLabel}
+      subTrailing={<HubWeatherChip />}
       ink={palette.pine}
       muted={palette.muted}
       serifFontFamily={foldFonts.serif}
@@ -255,7 +269,7 @@ export function ReviewHubScreenView({ model }: { model: ReviewHubScreenModel }) 
     <SafeAreaView
       style={[styles.safe, { backgroundColor: pageBackground }]}
       edges={['left', 'right']}>
-      <View style={[styles.header, { paddingTop: insets.top + 4 }]}>
+      <View style={[styles.header, { paddingTop: insets.top }]}>
         <View style={[styles.headerInner, contentMaxWidth != null ? { maxWidth: contentMaxWidth } : null]}>
           {model.scope === 'daily' ? (
             <HubDailyHeader

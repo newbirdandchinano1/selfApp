@@ -42,6 +42,15 @@ export const intakeHistoryScreenStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  rangeRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  rangeChip: {
+    flex: 1,
+    alignItems: 'center',
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingVertical: 9,
+  },
+  rangeChipText: { fontSize: 13, fontWeight: '700' },
   chipScroll: { marginHorizontal: -16, marginBottom: 14 },
   chipRow: { paddingHorizontal: 16, gap: 8 },
   chip: {

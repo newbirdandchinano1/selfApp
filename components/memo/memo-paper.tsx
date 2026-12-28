@@ -90,6 +90,8 @@ export function MemoPaperPage({
   /** 铺满父级剩余高度，正文才能在键盘上方收缩。 */
   stretch = false,
   paddingBottom = 64,
+  /** 编辑页关横线，避免工具栏上下「切开」成两截纸 */
+  showRules = true,
 }: {
   memoId: string;
   pinned: boolean;
@@ -98,13 +100,16 @@ export function MemoPaperPage({
   clip?: boolean;
   stretch?: boolean;
   paddingBottom?: number;
+  showRules?: boolean;
 }) {
   const { isDark } = useAppTheme();
   const paper = memoPagePaper(memoPaperColor(memoId, isDark), isDark);
   const edge = shiftPaper(paper, isDark ? 14 : -14);
   const ruleColor = memoRule(isDark);
   const [height, setHeight] = useState(0);
-  const lineCount = Math.min(640, Math.max(12, Math.ceil(Math.max(0, height - RULE_START) / RULE_GAP)));
+  const lineCount = showRules
+    ? Math.min(640, Math.max(12, Math.ceil(Math.max(0, height - RULE_START) / RULE_GAP)))
+    : 0;
 
   return (
     <View style={[styles.pageWrap, stretch && styles.stretch, { minHeight }]}>
@@ -125,14 +130,16 @@ export function MemoPaperPage({
           pointerEvents="none"
           style={[styles.sheen, isDark ? styles.sheenDark : null]}
         />
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          {Array.from({ length: lineCount }).map((_, index) => (
-            <View
-              key={index}
-              style={[styles.rule, { top: RULE_START + index * RULE_GAP, backgroundColor: ruleColor }]}
-            />
-          ))}
-        </View>
+        {lineCount > 0 ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {Array.from({ length: lineCount }).map((_, index) => (
+              <View
+                key={index}
+                style={[styles.rule, { top: RULE_START + index * RULE_GAP, backgroundColor: ruleColor }]}
+              />
+            ))}
+          </View>
+        ) : null}
         {children}
         <PaperCurl size={72} paper={paper} />
       </View>
@@ -149,6 +156,7 @@ const styles = StyleSheet.create({
   stretch: {
     flex: 1,
     minHeight: 0,
+    overflow: 'hidden',
   },
   castShadow: {
     position: 'absolute',

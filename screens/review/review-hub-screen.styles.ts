@@ -39,11 +39,11 @@ export const styles = StyleSheet.create({
     letterSpacing: 2.6,
   },
   brandDateRow: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 5,
-    flexWrap: 'wrap',
   },
   liveDot: {
     width: 5,
@@ -57,8 +57,7 @@ export const styles = StyleSheet.create({
   brandTools: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingTop: 2,
+    gap: 2,
   },
   weeklyHeadTrailing: {
     flexDirection: 'row',
@@ -66,10 +65,12 @@ export const styles = StyleSheet.create({
     gap: 8,
     flexShrink: 0,
   },
-  agentEntryBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  brandSecondRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    minHeight: 22,
   },
   segment: {
     marginTop: 12,

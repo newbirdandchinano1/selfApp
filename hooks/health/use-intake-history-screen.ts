@@ -6,10 +6,15 @@ import { useHealthHomeTheme } from '@/hooks/use-health-home-theme';
 
 import { usePageApiSync, usePagePullRefresh } from '@/hooks/use-page-api-sync';
 import {
+  ALL_TREND_WINDOW_DAYS,
+  buildHistoryKcalTrendPoints,
   buildHistoryLines,
+  computeRangeStats,
+  filterLinesByDateRange,
   groupLinesByDay,
   INITIAL_VISIBLE,
   PAGE_API_KEY,
+  type DateRangeKey,
   type FilterKey,
   type IntakeHistoryLine,
 } from '@/hooks/health/intake-history-derived';
@@ -36,6 +41,7 @@ export function useIntakeHistoryScreen(): IntakeHistoryScreenModel {
   const { hh, nutrients } = useHealthHomeTheme();
   const { animate: entranceOn } = useHealthMotionGate();
   const { date } = useLocalSearchParams<{ date?: string }>();
+  const todayYmd = React.useMemo(() => formatYmd(new Date()), []);
   const focusYmd = React.useMemo(() => {
     const raw = Array.isArray(date) ? date[0] : date;
     if (!raw) return null;
@@ -43,11 +49,13 @@ export function useIntakeHistoryScreen(): IntakeHistoryScreenModel {
     return d ? formatYmd(d) : null;
   }, [date]);
 
+  const [dateRange, setDateRange] = React.useState<DateRangeKey>('30');
   const [filter, setFilter] = React.useState<FilterKey>('all');
   const [query, setQuery] = React.useState('');
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [lines, setLines] = React.useState<IntakeHistoryLine[]>([]);
   const [visibleCount, setVisibleCount] = React.useState(INITIAL_VISIBLE);
+  const [trendSelectedIndex, setTrendSelectedIndex] = React.useState<number | null>(null);
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = React.useState<{
     recordId: string;
@@ -91,11 +99,20 @@ export function useIntakeHistoryScreen(): IntakeHistoryScreenModel {
       return;
     }
     setListAnimKey((k) => k + 1);
-  }, [filter, query]);
+  }, [dateRange, filter, query]);
+
+  React.useEffect(() => {
+    setTrendSelectedIndex(null);
+  }, [dateRange]);
+
+  const rangedLines = React.useMemo(
+    () => filterLinesByDateRange(lines, dateRange, todayYmd),
+    [dateRange, lines, todayYmd],
+  );
 
   const filteredLines = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    return lines.filter((line) => {
+    return rangedLines.filter((line) => {
       if (filter === 'photo' && !line.isPhoto) return false;
       if (filter !== 'all' && filter !== 'photo' && !line.filterCategories.includes(filter)) return false;
       if (q && !line.searchBlob.includes(q) && !line.title.toLowerCase().includes(q) && !line.meta.toLowerCase().includes(q)) {
@@ -103,34 +120,20 @@ export function useIntakeHistoryScreen(): IntakeHistoryScreenModel {
       }
       return true;
     });
-  }, [filter, lines, query]);
+  }, [filter, query, rangedLines]);
 
-  const monthStats = React.useMemo(() => {
-    const now = new Date();
-    const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const monthLines = lines.filter((l) => l.ymd.startsWith(monthPrefix));
-    const recordIds = new Set(monthLines.map((l) => l.recordId));
-    const photoIds = new Set(monthLines.filter((l) => l.isPhoto).map((l) => l.recordId));
-    const dayKcal = new Map<string, number>();
-    const seen = new Set<string>();
-    for (const l of monthLines) {
-      if (seen.has(l.recordId)) continue;
-      seen.add(l.recordId);
-      dayKcal.set(l.ymd, (dayKcal.get(l.ymd) ?? 0) + l.calories);
-    }
-    const daysWithKcal = [...dayKcal.values()].filter((v) => v > 0);
-    const avgKcal =
-      daysWithKcal.length > 0
-        ? Math.round(daysWithKcal.reduce((a, b) => a + b, 0) / daysWithKcal.length)
-        : 0;
-    const photoPct = recordIds.size > 0 ? Math.round((photoIds.size / recordIds.size) * 100) : 0;
-    return {
-      monthCount: recordIds.size,
-      avgKcal,
-      photoPct,
-      totalCount: new Set(lines.map((l) => l.recordId)).size,
-    };
-  }, [lines]);
+  const rangeStats = React.useMemo(
+    () => computeRangeStats(rangedLines, lines),
+    [lines, rangedLines],
+  );
+
+  const trendPoints = React.useMemo(
+    () => buildHistoryKcalTrendPoints(lines, dateRange, todayYmd),
+    [dateRange, lines, todayYmd],
+  );
+
+  /** 「全部」且超过约 3 个月时，图表可横向平滑滑动 */
+  const trendScrollable = dateRange === 'all' && trendPoints.length > ALL_TREND_WINDOW_DAYS;
 
   const visibleLines = filteredLines.slice(0, visibleCount);
   const dayGroups = React.useMemo(() => groupLinesByDay(visibleLines), [visibleLines]);
@@ -180,6 +183,7 @@ export function useIntakeHistoryScreen(): IntakeHistoryScreenModel {
   return {
     confirmDelete,
     date,
+    dateRange,
     dayGroups,
     deleteConfirm,
     deletingId,
@@ -194,14 +198,15 @@ export function useIntakeHistoryScreen(): IntakeHistoryScreenModel {
     insets,
     lines,
     listAnimKey,
-    monthStats,
     nutrients,
     performDelete,
     query,
+    rangeStats,
     refreshControl,
     reload,
     router,
     searchOpen,
+    setDateRange,
     setDeleteConfirm,
     setDeletingId,
     setFilter,
@@ -209,7 +214,11 @@ export function useIntakeHistoryScreen(): IntakeHistoryScreenModel {
     setListAnimKey,
     setQuery,
     setSearchOpen,
+    setTrendSelectedIndex,
     setVisibleCount,
+    trendPoints,
+    trendScrollable,
+    trendSelectedIndex,
     visibleCount,
     visibleLines,
     wrapLoad,

@@ -4,10 +4,12 @@ import {
   type WishBoxPalette,
   type WishBoxShadowSet,
 } from '@/constants/wish-box-ui';
+import { WishBoardProgressSheet } from '@/components/wish-board/wish-board-progress-sheet';
 import { useWishBoxTheme, useWishStyles } from '@/hooks/use-wish-box-theme';
 import { useReducedMotionState } from '@/hooks/use-reduced-motion';
 import { resolveWishBoardIconOption } from '@/lib/constants/wish-board-icons';
 import {
+  computeWishBoardCompositeProgress,
   isWishBoardItemRedeemDeferred,
   WISH_REDEEM_DEFERRED_LABEL,
   type WishBoardRedeemEligibility,
@@ -24,26 +26,42 @@ type Props = {
   item: WishBoardItemRow;
   balance: number;
   eligibility?: WishBoardRedeemEligibility;
+  /** 当前净资产，用于资产进度明细 */
+  currentNetWorth?: number | null;
   onPress: () => void;
 };
 
-function pointsShortfall(cost: number, balance: number): number {
-  return Math.max(0, cost - balance);
-}
-
-function progressRatio(cost: number, balance: number): number {
+function fallbackPointsRatio(cost: number, balance: number): number {
   if (cost <= 0) return 1;
   return Math.max(0, Math.min(1, balance / cost));
 }
 
-export function WishBoardShelfTile({ variant, item, balance, eligibility, onPress }: Props) {
+export function WishBoardShelfTile({
+  variant,
+  item,
+  balance,
+  eligibility,
+  currentNetWorth,
+  onPress,
+}: Props) {
   const icon = resolveWishBoardIconOption(item.icon_key);
   const isReady = variant === 'ready';
   const typeLabel = item.wish_type === 'repeat' ? '可重复' : '一次性';
   const cost = eligibility?.costPoints ?? item.cost_points;
   const bal = eligibility?.balance ?? balance;
-  const shortfall = pointsShortfall(cost, bal);
-  const ratio = progressRatio(cost, bal);
+  const composite = React.useMemo(() => {
+    if (!eligibility) {
+      const ratio = fallbackPointsRatio(cost, bal);
+      return {
+        ratio,
+        pct: Math.round(ratio * 100),
+        parts: [] as ReturnType<typeof computeWishBoardCompositeProgress>['parts'],
+      };
+    }
+    return computeWishBoardCompositeProgress(eligibility, { currentNetWorth });
+  }, [eligibility, currentNetWorth, cost, bal]);
+  const ratio = composite.ratio;
+  const remainPct = Math.max(0, 100 - composite.pct);
   const locked = !isReady;
   const deferred = isWishBoardItemRedeemDeferred(item.extra_data);
   // 锁因标签：搁置优先；其余条件未达成 / 积分不足
@@ -56,6 +74,9 @@ export function WishBoardShelfTile({ variant, item, balance, eligibility, onPres
   const { isDark, c, shadows } = useWishBoxTheme();
   const styles = useWishStyles(makeStyles);
   const { enabled: reduceMotion, ready: motionReady } = useReducedMotionState();
+  const [progressOpen, setProgressOpen] = React.useState(false);
+  /** 点进度条时挡住卡片进详情（RN 嵌套 Pressable 偶发双触发） */
+  const progressTapRef = React.useRef(false);
   const tileColors = isDark
     ? {
         card: c.card,
@@ -102,7 +123,7 @@ export function WishBoardShelfTile({ variant, item, balance, eligibility, onPres
     return () => {
       anim.stop();
     };
-  }, [locked, motionOn, barGrow]);
+  }, [locked, motionOn, barGrow, ratio]);
 
   const barWidth = barGrow.interpolate({
     inputRange: [0, 1],
@@ -134,83 +155,110 @@ export function WishBoardShelfTile({ variant, item, balance, eligibility, onPres
   const lockRotate = wiggle.interpolate({ inputRange: [-1, 1], outputRange: ['-8deg', '8deg'] });
 
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        shadows.soft,
-        locked && styles.cardLocked,
-        {
-          opacity: pressed ? 0.94 : 1,
-          backgroundColor: locked ? tileColors.lockedCard : tileColors.card,
-          borderColor: tileColors.border,
-        },
-      ]}
-      accessibilityRole="button"
-      accessibilityLabel={item.title}>
-      {locked ? (
-        <Animated.View
-          style={[styles.lockBadge, { backgroundColor: tileColors.lockBg, transform: [{ rotate: lockRotate }] }]}
-          pointerEvents="none">
-          <Text style={styles.lockEmoji}>{deferred ? '⏸' : '🔒'}</Text>
-        </Animated.View>
-      ) : null}
-
-      <View style={[styles.wtile, { backgroundColor: wishBoxTintWash(icon.tint) }, locked && styles.wtileLocked]}>
-        <Text style={styles.emoji}>{icon.emoji}</Text>
+    <>
+      <Pressable
+        onPress={() => {
+          if (progressTapRef.current) {
+            progressTapRef.current = false;
+            return;
+          }
+          onPress();
+        }}
+        style={({ pressed }) => [
+          styles.card,
+          shadows.soft,
+          locked && styles.cardLocked,
+          {
+            opacity: pressed ? 0.94 : 1,
+            backgroundColor: locked ? tileColors.lockedCard : tileColors.card,
+            borderColor: tileColors.border,
+          },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={item.title}>
         {locked ? (
-          <View style={styles.wtileVeil} pointerEvents="none" />
+          <Animated.View
+            style={[styles.lockBadge, { backgroundColor: tileColors.lockBg, transform: [{ rotate: lockRotate }] }]}
+            pointerEvents="none">
+            <Text style={styles.lockEmoji}>{deferred ? '⏸' : '🔒'}</Text>
+          </Animated.View>
         ) : null}
-      </View>
 
-      <Text style={[styles.title, { color: tileColors.ink }]} numberOfLines={1}>
-        {item.title}
-      </Text>
-
-      <View style={styles.meta}>
-        <View style={[styles.tag, item.wish_type === 'repeat' ? styles.tagRep : styles.tagOnce]}>
-          <Text
-            style={[
-              styles.tagText,
-              item.wish_type === 'repeat' ? styles.tagRepText : styles.tagOnceText,
-            ]}>
-            {typeLabel}
-          </Text>
+        <View style={[styles.wtile, { backgroundColor: wishBoxTintWash(icon.tint) }, locked && styles.wtileLocked]}>
+          <Text style={styles.emoji}>{icon.emoji}</Text>
+          {locked ? (
+            <View style={styles.wtileVeil} pointerEvents="none" />
+          ) : null}
         </View>
+
+        <Text style={[styles.title, { color: tileColors.ink }]} numberOfLines={1}>
+          {item.title}
+        </Text>
+
+        <View style={styles.meta}>
+          <View style={[styles.tag, item.wish_type === 'repeat' ? styles.tagRep : styles.tagOnce]}>
+            <Text
+              style={[
+                styles.tagText,
+                item.wish_type === 'repeat' ? styles.tagRepText : styles.tagOnceText,
+              ]}>
+              {typeLabel}
+            </Text>
+          </View>
+          {locked ? (
+            <View style={[styles.tag, deferred ? styles.tagDeferred : styles.tagLock]}>
+              <Text style={deferred ? styles.tagDeferredText : styles.tagLockText}>{lockLabel}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.foot}>
+          <View style={[styles.pts, { backgroundColor: tileColors.coinBg }]}>
+            <Text style={[styles.ptsText, { color: tileColors.coin }]}>
+              ⭐{formatWishBoxPoints(item.cost_points)}
+            </Text>
+          </View>
+          {isReady ? <Text style={styles.readyLink}>可兑换 ›</Text> : null}
+        </View>
+
         {locked ? (
-          <View style={[styles.tag, deferred ? styles.tagDeferred : styles.tagLock]}>
-            <Text style={deferred ? styles.tagDeferredText : styles.tagLockText}>{lockLabel}</Text>
-          </View>
+          <Pressable
+            onPress={() => {
+              if (!eligibility) return;
+              progressTapRef.current = true;
+              setProgressOpen(true);
+            }}
+            style={styles.progBlock}
+            accessibilityRole="button"
+            accessibilityLabel={`进度 ${composite.pct}%，查看明细`}>
+            <View style={styles.progHead}>
+              <Text style={[styles.progLabel, { color: tileColors.muted }]}>进度</Text>
+              <Text style={[styles.progRemain, { color: tileColors.muted }]}>
+                {remainPct > 0 ? `还差 ${remainPct}%` : `${composite.pct}%`}
+              </Text>
+            </View>
+            <View style={[styles.bar, { backgroundColor: tileColors.track }]}>
+              <Animated.View style={[styles.barFill, { width: barWidth }]}>
+                <ProgressFill />
+              </Animated.View>
+            </View>
+          </Pressable>
         ) : null}
-      </View>
+      </Pressable>
 
-      <View style={styles.foot}>
-        <View style={[styles.pts, { backgroundColor: tileColors.coinBg }]}>
-          <Text style={[styles.ptsText, { color: tileColors.coin }]}>
-            ⭐{formatWishBoxPoints(item.cost_points)}
-          </Text>
-        </View>
-        {isReady ? <Text style={styles.readyLink}>可兑换 ›</Text> : null}
-      </View>
-
-      {locked ? (
-        <View style={styles.progBlock}>
-          <View style={styles.progHead}>
-            <Text style={[styles.progLabel, { color: tileColors.muted }]}>积分进度</Text>
-            <Text style={[styles.progRemain, { color: tileColors.muted }]}>还差 {formatWishBoxPoints(shortfall)}</Text>
-          </View>
-          <View style={[styles.bar, { backgroundColor: tileColors.track }]}>
-            <Animated.View style={[styles.barFill, { width: barWidth }]}>
-              <ProgressFill />
-            </Animated.View>
-          </View>
-        </View>
+      {eligibility ? (
+        <WishBoardProgressSheet
+          visible={progressOpen}
+          wishTitle={item.title}
+          progress={composite}
+          onClose={() => setProgressOpen(false)}
+        />
       ) : null}
-    </Pressable>
+    </>
   );
 }
 
-/** 积分进度条渐变填充（对应设计稿 bar 的 90° 渐变） */
+/** 进度条渐变填充（对应设计稿 bar 的 90° 渐变） */
 function ProgressFill() {
   const rawId = React.useId();
   const { gradients } = useWishBoxTheme();

@@ -16,6 +16,17 @@ export { AppText, type AppTextProps } from './app-text';
 export { ScreenHeader, ScreenHeaderIconAction, type ScreenHeaderProps } from './screen-header';
 export { PageDateTitle, type PageDateTitleProps } from './page-date-title';
 export {
+  TAB_HEADER_HIT,
+  TAB_HEADER_ICON_SIZE,
+  TabPageHeader,
+  TabPageHeaderTools,
+  type TabHeaderTool,
+  type TabPageHeaderProps,
+  type TabPageHeaderToolsProps,
+  type TabPageId,
+} from './tab-page-header';
+export { TabPageWeatherChip, type TabPageWeatherChipProps } from './tab-page-weather-chip';
+export {
   CrudDetailScreen,
   CrudEditScreen,
   CrudListScreen,

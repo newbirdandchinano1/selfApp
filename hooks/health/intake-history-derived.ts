@@ -14,12 +14,38 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 export type FilterKey = 'all' | 'hydration' | 'protein' | 'carbohydrate' | 'calories' | 'photo';
 export type NutrientKey = Exclude<FilterKey, 'all' | 'photo'>;
+/** 摄入历史时间窗：近 7 / 30 天或全部 */
+export type DateRangeKey = '7' | '30' | 'all';
 
 export const HEALTH_AI_TEXT_INTAKE_QUICK_ADD_KEY = 'ai_text_intake';
 export const PAGE_API_KEY = 'intake-history';
 export const INITIAL_VISIBLE = 12;
 export const LOAD_MORE_STEP = 12;
 export const WEEKDAY_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
+
+export const DATE_RANGES: { key: DateRangeKey; label: string; days: number | null }[] = [
+  { key: '7', label: '近7天', days: 7 },
+  { key: '30', label: '近30天', days: 30 },
+  { key: 'all', label: '全部', days: null },
+];
+
+export type HistoryTrendPoint = {
+  key: string;
+  ymd: string;
+  label: string;
+  calories: number;
+  hasRecord: boolean;
+};
+
+export type RangeStats = {
+  recordCount: number;
+  avgKcal: number;
+  photoPct: number;
+  totalCount: number;
+};
+
+/** 「全部」折线视口最多约 3 个月，超出可横向平滑滑动 */
+export const ALL_TREND_WINDOW_DAYS = 90;
 
 export type IntakeHistoryLine = {
   key: string;
@@ -293,3 +319,116 @@ export const FILTERS: {
   { key: 'calories', label: '热量', icon: 'local-fire-department' },
   { key: 'photo', label: '拍照', icon: 'photo-camera' },
 ];
+
+/** 今天起往前 N 天（含今天）的起始 YMD；`all` 返回 null */
+export function dateRangeStartYmd(range: DateRangeKey, todayYmd: string): string | null {
+  const days = DATE_RANGES.find((item) => item.key === range)?.days ?? null;
+  if (days == null) return null;
+  const today = parseYmd(todayYmd);
+  if (!today) return null;
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1));
+  return formatYmd(start);
+}
+
+export function filterLinesByDateRange(
+  lines: IntakeHistoryLine[],
+  range: DateRangeKey,
+  todayYmd: string,
+): IntakeHistoryLine[] {
+  const startYmd = dateRangeStartYmd(range, todayYmd);
+  if (!startYmd) return lines;
+  return lines.filter((line) => line.ymd >= startYmd && line.ymd <= todayYmd);
+}
+
+/** 按 recordId 去重后汇总每日热量 */
+export function buildDayCaloriesMap(lines: IntakeHistoryLine[]): Map<string, number> {
+  const dayKcal = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const line of lines) {
+    if (seen.has(line.recordId)) continue;
+    seen.add(line.recordId);
+    dayKcal.set(line.ymd, (dayKcal.get(line.ymd) ?? 0) + line.calories);
+  }
+  return dayKcal;
+}
+
+function trendDayLabel(ymd: string, todayYmd: string): string {
+  if (ymd === todayYmd) return '今天';
+  const d = parseYmd(ymd);
+  if (!d) return ymd.slice(5);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function eachYmdInclusive(startYmd: string, endYmd: string): string[] {
+  const start = parseYmd(startYmd);
+  const end = parseYmd(endYmd);
+  if (!start || !end || startYmd > endYmd) return [];
+  const out: string[] = [];
+  const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const endTime = end.getTime();
+  while (cursor.getTime() <= endTime) {
+    out.push(formatYmd(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return out;
+}
+
+export function formatTrendRangeLabel(startYmd: string, endYmd: string): string {
+  const start = parseYmd(startYmd);
+  const end = parseYmd(endYmd);
+  if (!start || !end) return `${startYmd} - ${endYmd}`;
+  const sameYear = start.getFullYear() === end.getFullYear();
+  const sameMonth = sameYear && start.getMonth() === end.getMonth();
+  if (sameMonth) {
+    return `${end.getMonth() + 1}月${start.getDate()}日 - ${end.getDate()}日`;
+  }
+  if (sameYear) {
+    return `${start.getMonth() + 1}月${start.getDate()}日 - ${end.getMonth() + 1}月${end.getDate()}日`;
+  }
+  return `${start.getFullYear()}/${start.getMonth() + 1}/${start.getDate()} - ${end.getFullYear()}/${end.getMonth() + 1}/${end.getDate()}`;
+}
+
+/**
+ * 折线图数据：7/30 填满日历窗；全部为最早记录日→今天完整序列（图表视口最多约 3 个月，可横滑）。
+ */
+export function buildHistoryKcalTrendPoints(
+  lines: IntakeHistoryLine[],
+  range: DateRangeKey,
+  todayYmd: string,
+): HistoryTrendPoint[] {
+  const dayKcal = buildDayCaloriesMap(lines);
+  let startYmd = dateRangeStartYmd(range, todayYmd);
+  if (!startYmd) {
+    const keys = [...dayKcal.keys()].sort();
+    if (keys.length === 0) return [];
+    startYmd = keys[0]!;
+  }
+  return eachYmdInclusive(startYmd, todayYmd).map((ymd) => {
+    const calories = dayKcal.get(ymd) ?? 0;
+    return {
+      key: ymd,
+      ymd,
+      label: trendDayLabel(ymd, todayYmd),
+      calories: Math.max(0, Math.round(calories)),
+      hasRecord: dayKcal.has(ymd),
+    };
+  });
+}
+
+export function computeRangeStats(lines: IntakeHistoryLine[], allLines: IntakeHistoryLine[]): RangeStats {
+  const recordIds = new Set(lines.map((l) => l.recordId));
+  const photoIds = new Set(lines.filter((l) => l.isPhoto).map((l) => l.recordId));
+  const dayKcal = buildDayCaloriesMap(lines);
+  const daysWithKcal = [...dayKcal.values()].filter((v) => v > 0);
+  const avgKcal =
+    daysWithKcal.length > 0
+      ? Math.round(daysWithKcal.reduce((a, b) => a + b, 0) / daysWithKcal.length)
+      : 0;
+  const photoPct = recordIds.size > 0 ? Math.round((photoIds.size / recordIds.size) * 100) : 0;
+  return {
+    recordCount: recordIds.size,
+    avgKcal,
+    photoPct,
+    totalCount: new Set(allLines.map((l) => l.recordId)).size,
+  };
+}

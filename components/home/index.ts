@@ -5,6 +5,7 @@
  */
 
 export { HomePageHeader } from './home-page-header';
+export { HomeWeekStripPane } from './home-week-strip-pane';
 export { HomePageSkeleton } from './home-page-skeleton';
 export { HomeScrollShell } from './home-scroll-shell';
 export { HomeMetricsPane } from './home-metrics-pane';

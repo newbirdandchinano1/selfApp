@@ -14,14 +14,31 @@ export const memoEditScreenStyles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   saveText: MemoText.save,
+  bodyShell: {
+    flex: 1,
+    minHeight: 0,
+  },
   column: {
     flex: 1,
+    minHeight: 0,
     paddingHorizontal: 16,
     paddingTop: 8,
   },
-  sheet: { flex: 1, minHeight: 0 },
-  metaScroll: { flexGrow: 0, flexShrink: 1 },
-  metaContent: { gap: 10, paddingBottom: 8 },
+  /** 标题/标签可压缩；工具栏固定；正文吃剩余 — 全部锁在纸内 */
+  sheet: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  metaScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+    maxHeight: 200,
+  },
+  metaContent: {
+    gap: 8,
+    paddingBottom: 4,
+  },
   label: {
     ...MemoText.tag,
     marginBottom: 2,
@@ -29,20 +46,17 @@ export const memoEditScreenStyles = StyleSheet.create({
   modeCaption: { ...MemoText.caption },
   titleInput: {
     ...MemoText.editTitle,
-    marginTop: 4,
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  formatHint: { ...MemoText.time, marginBottom: 4 },
-  bodyInputWrap: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 2,
+  toolbarBlock: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  formatHint: { ...MemoText.time, paddingHorizontal: 2, marginBottom: 4 },
+  editorFill: {
+    flex: 1,
+    minHeight: 0,
     overflow: 'hidden',
   },
-  bodyFill: {
-    flex: 1,
-    minHeight: 120,
-  },
 });
-
-

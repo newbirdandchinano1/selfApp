@@ -31,19 +31,10 @@ import { useFocusEffect } from 'expo-router/react-navigation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Dimensions, Keyboard, Platform } from 'react-native';
+import { Keyboard, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const MEMO_EDIT_PAGE_KEY = 'memo-edit';
-const MIN_EDITOR = 168;
-
-type MeasureInWindowHost = {
-  measureInWindow: (cb: (x: number, y: number, width: number, height: number) => void) => void;
-};
-
-function keyboardTopFromEvent(screenY: number, height: number): number {
-  if (screenY > 0) return screenY;
-  return Dimensions.get('screen').height - height;
-}
 
 function normalizeId(raw: string | string[] | undefined): string {
   if (typeof raw === 'string') return raw;
@@ -90,84 +81,55 @@ export function useMemoEditScreen() {
     id: idParam,
     title: titleParam,
     body: bodyParam,
-  } = useLocalSearchParams<{ id: string; title?: string; body?: string }>();
+    tagIds: tagIdsParam,
+  } = useLocalSearchParams<{ id: string; title?: string; body?: string; tagIds?: string }>();
   const id = normalizeId(idParam);
   const isNew = id === 'new';
   const prefillTitle = typeof titleParam === 'string' ? titleParam.trim() : '';
   const prefillBody = typeof bodyParam === 'string' ? bodyParam.trim() : '';
+  const prefillTagIds = useMemo(() => {
+    const raw = typeof tagIdsParam === 'string' ? tagIdsParam : Array.isArray(tagIdsParam) ? tagIdsParam[0] : '';
+    if (!raw?.trim()) return [] as string[];
+    return raw
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+  }, [tagIdsParam]);
   const { colors, isDark } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const { notifyAncestorsDataChanged } = usePageApiSync(MEMO_EDIT_PAGE_KEY);
   const wall = useMemo(() => memoWallTone(isDark), [isDark]);
   const pagePaper = useMemo(
     () => memoPagePaper(memoPaperColor(id || 'new', isDark), isDark),
     [id, isDark],
   );
-  const sheetRef = useRef<MeasureInWindowHost | null>(null);
-  const sheetBoxRef = useRef({ y: 0, height: 0 });
-  const metaHeightRef = useRef(0);
-  const keyboardTopRef = useRef<number | null>(null);
-  const [slots, setSlots] = useState<{ editor: number; metaMax: number } | null>(null);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  const recomputeSlots = useCallback(() => {
-    const { y, height } = sheetBoxRef.current;
-    const metaH = metaHeightRef.current;
-    if (height <= 0 || metaH <= 0) return;
-    const keyboardTop = keyboardTopRef.current;
-    const limit = keyboardTop == null ? y + height : Math.min(y + height, keyboardTop);
-    const room = Math.max(0, limit - y);
-    const metaMax = Math.max(88, Math.round(room - MIN_EDITOR));
-    const usedMeta = Math.min(metaH, metaMax);
-    const editor = Math.max(MIN_EDITOR, Math.round(room - usedMeta));
-    setSlots(prev => (prev && prev.editor === editor && prev.metaMax === metaMax ? prev : { editor, metaMax }));
-  }, []);
-
-  const measureSheet = useCallback(() => {
-    sheetRef.current?.measureInWindow((_x, y, _w, height) => {
-      if (height <= 0) return;
-      sheetBoxRef.current = { y, height };
-      recomputeSlots();
-    });
-  }, [recomputeSlots]);
-
+  /** 键盘高度：整页垫底，纸面整体上移，避免 WebView 溢出纸外 */
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
-    const showEvents = Platform.OS === 'ios'
-      ? (['keyboardWillShow', 'keyboardDidShow'] as const)
-      : (['keyboardDidShow'] as const);
-    const hideEvents = Platform.OS === 'ios'
-      ? (['keyboardWillHide', 'keyboardDidHide'] as const)
-      : (['keyboardDidHide'] as const);
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const align = (screenY: number, height: number) => {
-      keyboardTopRef.current = keyboardTopFromEvent(screenY, height);
-      setKeyboardOpen(true);
-      measureSheet();
-      requestAnimationFrame(measureSheet);
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(measureSheet, 80);
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = (event: { endCoordinates: { height: number } }) => {
+      setKeyboardHeight(Math.max(0, event.endCoordinates.height));
     };
-    const showSubs = showEvents.map(eventName =>
-      Keyboard.addListener(eventName, event => {
-        align(event.endCoordinates.screenY, event.endCoordinates.height);
-      }),
-    );
-    const hideSubs = hideEvents.map(eventName =>
-      Keyboard.addListener(eventName, () => {
-        keyboardTopRef.current = null;
-        setKeyboardOpen(false);
-        measureSheet();
-        requestAnimationFrame(measureSheet);
-      }),
-    );
+    const onHide = () => setKeyboardHeight(0);
+    const subShow = Keyboard.addListener(showEvent, onShow);
+    const subHide = Keyboard.addListener(hideEvent, onHide);
     return () => {
-      if (timer) clearTimeout(timer);
-      showSubs.forEach(sub => sub.remove());
-      hideSubs.forEach(sub => sub.remove());
+      subShow.remove();
+      subHide.remove();
     };
-  }, [measureSheet]);
+  }, []);
+  const keyboardBottomPad =
+    keyboardHeight > 0
+      ? Math.max(8, keyboardHeight - (Platform.OS === 'ios' ? insets.bottom : 0))
+      : 0;
 
   const editorRef = useRef<MemoRichBodyInputHandle>(null);
   const uploadedUrisRef = useRef<string[]>([]);
+  /** 已加载过正文的实体键；再 focus 只刷标签，避免相册回前台把未保存文字冲掉 */
+  const bodyLoadedKeyRef = useRef<string | null>(null);
+  const pickingImageRef = useRef(false);
   const [title, setTitle] = useState('');
   const [bodyDoc, setBodyDoc] = useState<MemoRichDoc>(emptyRichDoc);
   /** 仅 reload/外部重置时递增，防止编辑回写触发编辑器 setContent */
@@ -188,8 +150,12 @@ export function useMemoEditScreen() {
   );
   const overLimit = bodyBytes > MEMO_BODY_MAX_BYTES;
 
-  const reload = useCallback(async () => {
-    setLoading(true);
+  const reload = useCallback(async (opts?: { forceBody?: boolean }) => {
+    const entityKey = isNew ? 'new' : id;
+    const keepLocalBody =
+      !opts?.forceBody && bodyLoadedKeyRef.current === entityKey && Boolean(entityKey);
+
+    if (!keepLocalBody) setLoading(true);
     setTagsLoading(true);
     setError(null);
     try {
@@ -197,16 +163,24 @@ export function useMemoEditScreen() {
       setAllTags(tags);
       setTagsLoading(false);
 
+      if (keepLocalBody) {
+        // 相册 / 标签管理返回：只刷新可选标签列表，保留未保存正文
+        return;
+      }
+
       if (isNew) {
-        setSelectedTagIds([]);
+        const memoTagIdSet = new Set(tags.map(t => t.id));
+        setSelectedTagIds(prefillTagIds.filter(sid => memoTagIdSet.has(sid)));
         setPinned(false);
         if (prefillTitle) setTitle(prefillTitle.slice(0, 80));
+        else setTitle('');
         if (prefillBody) {
           setBodyDoc(plainTextToRichDoc(prefillBody));
         } else {
           setBodyDoc(emptyRichDoc());
         }
-        setDocEpoch((e) => e + 1);
+        setDocEpoch(e => e + 1);
+        bodyLoadedKeyRef.current = entityKey;
         return;
       }
 
@@ -218,21 +192,27 @@ export function useMemoEditScreen() {
       }
       setTitle(row.title);
       setBodyDoc(parseMemoBody(row.body));
-      setDocEpoch((e) => e + 1);
+      setDocEpoch(e => e + 1);
       setPinned(Boolean(row.is_pinned));
       const selected = await getTagIdsByEntity('memo', id);
       const memoTagIdSet = new Set(tags.map(t => t.id));
       setSelectedTagIds(selected.filter(sid => memoTagIdSet.has(sid)));
+      bodyLoadedKeyRef.current = entityKey;
     } catch {
       setError('加载失败，请重试');
     } finally {
       setLoading(false);
       setTagsLoading(false);
     }
-  }, [id, isNew, prefillBody, prefillTitle]);
+  }, [id, isNew, prefillBody, prefillTagIds, prefillTitle]);
+
+  useEffect(() => {
+    bodyLoadedKeyRef.current = null;
+  }, [id, isNew]);
 
   useFocusEffect(
     useCallback(() => {
+      if (pickingImageRef.current) return;
       void reload();
     }, [reload]),
   );
@@ -240,6 +220,7 @@ export function useMemoEditScreen() {
   const onFormatAction = useCallback(async (action: MemoFormatAction) => {
     let extras: { imageUri?: string } | undefined;
     if (action === 'image') {
+      pickingImageRef.current = true;
       try {
         const uri = await pickMemoImageUri(isNew ? null : id);
         if (!uri) return;
@@ -248,6 +229,11 @@ export function useMemoEditScreen() {
       } catch (e) {
         toast.error(toUserMessage(e, '图片上传失败'));
         return;
+      } finally {
+        // 等 focus 回潮过后再清，避免刚回前台又整页 reload
+        setTimeout(() => {
+          pickingImageRef.current = false;
+        }, 600);
       }
     }
     editorRef.current?.applyFormat(action, extras);
@@ -328,10 +314,8 @@ export function useMemoEditScreen() {
     id,
     isDark,
     isNew,
-    keyboardOpen,
+    keyboardBottomPad,
     loading,
-    measureSheet,
-    metaHeightRef,
     missingId,
     onBodyDocChange,
     onFormatAction,
@@ -339,8 +323,7 @@ export function useMemoEditScreen() {
     overLimit,
     pagePaper,
     pinned,
-    recomputeSlots,
-    reload,
+    reload: () => reload({ forceBody: true }),
     router,
     saving,
     selectedTagIds,
@@ -348,8 +331,6 @@ export function useMemoEditScreen() {
     setSelectedTagIds,
     setTitle,
     setTitleFocused,
-    sheetRef,
-    slots,
     tagsLoading,
     title,
     titleFocused,

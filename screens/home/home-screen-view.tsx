@@ -14,6 +14,7 @@ import { HomePageSkeleton } from '@/components/home/home-page-skeleton';
 import { HomeQuickAddPane } from '@/components/home/home-quick-add-pane';
 import { HomeScrollShell } from '@/components/home/home-scroll-shell';
 import { HomeFloatingChrome } from '@/components/home/home-floating-chrome';
+import { HomeWeekStripPane } from '@/components/home/home-week-strip-pane';
 import { HomeWeeklyTrendPane } from '@/components/home/home-weekly-trend-pane';
 import type { HomeScreenModel } from '@/hooks/home/use-home-screen';
 import { toast } from '@/lib/app-feedback';
@@ -166,6 +167,13 @@ export function HomeScreenView({
             : undefined
         }
         showHealthInboxDot={sourceBadges.hasAnchor('health')}
+        selectedDate={selectedDate}
+        onStatusPress={onHeaderStatusPress}
+        onOpenSettings={openPointsSettingsModal}
+      />
+
+      <HomeWeekStripPane
+        hh={hh}
         weekNavLabel={weekNavLabel}
         canGoNextWeek={canGoNextWeek}
         weekPagerWidth={weekPagerWidth}
@@ -177,8 +185,6 @@ export function HomeScreenView({
         weekRecordYmds={weekRecordYmds}
         syncStatusLabel={syncStatusLabel}
         weekPagerRef={weekPagerRef}
-        onStatusPress={onHeaderStatusPress}
-        onOpenSettings={openPointsSettingsModal}
         onPrevWeek={goPrevWeek}
         onNextWeek={goNextWeek}
         onWeekPagerEnd={onWeekPagerEnd}

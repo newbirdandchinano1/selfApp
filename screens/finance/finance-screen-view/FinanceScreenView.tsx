@@ -1,10 +1,11 @@
 /** 财务 Tab 纯展示组装（7.C.1）。数据与回调来自 useFinanceScreen。 */
 import { FinancePageOverlays } from '@/components/finance/finance-page-overlays';
+import { FinanceWeekStrip } from '@/components/finance/finance-week-strip';
 import type { FinanceScreenModel } from '@/hooks/finance/use-finance-screen';
 import { styles } from '@/screens/finance/finance-screen.styles';
 import { router } from 'expo-router';
 import React from 'react';
-import { Animated, View } from 'react-native';
+import { Animated, Text, View } from 'react-native';
 import { ScrollView, type GestureType } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,41 +20,88 @@ export type FinanceScreenViewProps = FinanceScreenModel;
 
 export function FinanceScreenView(m: FinanceScreenViewProps) {
   const rise = m.foldAnimate && !m.initialFinanceLoadPending;
+  const mainScrollRef = React.useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  const skipDayScrollOnceRef = React.useRef(true);
+
+  // 切日：整页数据换班，滚回顶区（预算/汇总/流水一并换）
+  React.useEffect(() => {
+    if (skipDayScrollOnceRef.current) {
+      skipDayScrollOnceRef.current = false;
+      return;
+    }
+    requestAnimationFrame(() => {
+      mainScrollRef.current?.scrollTo({ y: 0, animated: true });
+    });
+  }, [m.weekStripSelectedYmd]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: m.bg }]} edges={['left', 'right']}>
+      <FinanceScreenHeader
+        headerScrim={m.headerScrim}
+        outlineVariant={m.outlineVariant}
+        insetsTop={m.insets.top}
+        text={m.text}
+        subtle={m.subtle}
+        surface={m.surface}
+        serifFont={m.ffFonts.serif}
+        ink2={m.ff.ink2}
+        headerDateLabel={m.headerDateLabel}
+        headerWeekdayLabel={m.headerWeekdayLabel}
+        headerSubLabel={m.headerSubLabel}
+        financeReminderLine={m.financeReminderLine}
+        hasFinanceHomeUnread={m.sourceBadges.hasFinanceHomeUnread}
+        markPageDirty={m.markPageDirty}
+        reloadPage={m.reloadPage}
+      />
+
+      <FinanceWeekStrip
+        logicalTodayYmd={m.calendarTodayYmd}
+        selectedYmd={m.weekStripSelectedYmd}
+        onSelectDay={m.onWeekStripSelectDay}
+        marksByYmd={m.weekStripMarksByYmd}
+      />
+
+      <View
+        style={{
+          paddingHorizontal: 16,
+          paddingBottom: 8,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+        }}>
+        <Text
+          style={{ color: m.ff.ink2, fontSize: 13, fontWeight: '700', flexShrink: 1 }}
+          numberOfLines={1}>
+          {m.ledgerTodayTitle}
+        </Text>
+        <Text
+          style={{
+            color: m.subtle,
+            fontSize: 12,
+            fontWeight: '600',
+            fontFamily: m.ffFonts.mono,
+          }}
+          numberOfLines={1}>
+          支 {m.formatCurrencyWithDecimals(m.todayExpenseTotal)} · 收{' '}
+          {m.formatCurrencyWithDecimals(m.todayIncomeTotal)}
+        </Text>
+      </View>
+
       <ScrollView
+        ref={mainScrollRef}
         refreshControl={m.refreshControl}
-        stickyHeaderIndices={[0]}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: m.scrollContentBottom }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         scrollEnabled={!m.netTrendScrubbing}
         scrollEventThrottle={16}
         onScroll={m.handleMainScroll}>
-        <FinanceScreenHeader
-          headerScrim={m.headerScrim}
-          outlineVariant={m.outlineVariant}
-          insetsTop={m.insets.top}
-          text={m.text}
-          subtle={m.subtle}
-          surface={m.surface}
-          serifFont={m.ffFonts.serif}
-          ink2={m.ff.ink2}
-          headerDateLabel={m.headerDateLabel}
-          headerWeekdayLabel={m.headerWeekdayLabel}
-          headerSubLabel={m.headerSubLabel}
-          financeReminderLine={m.financeReminderLine}
-          hasFinanceHomeUnread={m.sourceBadges.hasFinanceHomeUnread}
-          markPageDirty={m.markPageDirty}
-          reloadPage={m.reloadPage}
-        />
-
         <View style={styles.content}>
           <View style={styles.financeBodyStack}>
             {!m.initialFinanceLoadPending ? (
               <Animated.View style={{ opacity: m.financeContentOpacity }}>
-                <View style={styles.sectionStack}>
+                <View key={`finance-day-${m.weekStripSelectedYmd}`} style={styles.sectionStack}>
                   <FinanceScreenTopBody
                     foldAnimate={m.foldAnimate}
                     initialFinanceLoadPending={m.initialFinanceLoadPending}
@@ -179,15 +227,15 @@ export function FinanceScreenView(m: FinanceScreenViewProps) {
                     sage={m.ff.sage}
                     sage2={m.ff.sage2}
                     clay2={m.ff.clay2}
-                    todayTitle={`${m.today.getMonth() + 1}月${m.today.getDate()}日 · 今日`}
+                    todayTitle={m.ledgerTodayTitle}
                     todayExpenseText={m.formatCurrencyWithDecimals(m.todayExpenseTotal)}
                     todayTxns={m.todayDisplayTxns}
                     historySections={m.historySections}
                     yesterdayDayKey={m.calendarYesterdayYmd}
                     weekdayLabels={m.weekdayCn}
                     formatCurrency={m.formatCurrencyWithDecimals}
-                    hasDisplayTxns={m.displayTxns.length > 0}
-                    isLoadingMoreDays={m.isLoadingMoreDays}
+                    hasDisplayTxns={m.isWeekStripToday && m.displayTxns.length > 0}
+                    isLoadingMoreDays={m.isWeekStripToday && m.isLoadingMoreDays}
                     hasMoreHistoryDays={m.hasMoreHistoryDays}
                     onPressTxn={(id) => router.push(`/edit-finance-transaction/${id}`)}
                     onDeleteTxn={m.handleDeleteFinanceTxn}

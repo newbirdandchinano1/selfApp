@@ -1,5 +1,7 @@
 /**
  * MemoEditScreenView 纯展示（2.I.8）。只吃 model props + 回调。
+ * 一张纸：标题 → 标签 → 工具栏 → 正文。
+ * 键盘用 paddingBottom 整页上移；纸面 overflow 裁切，正文不得漏到纸外。
  */
 import { CrudEditScreen } from '@/components/crud';
 import { MemoFormatToolbar } from '@/components/memo/memo-format-toolbar';
@@ -19,6 +21,7 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -38,18 +41,14 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
     id,
     isDark,
     isNew,
-    keyboardOpen,
+    keyboardBottomPad,
     loading,
-    measureSheet,
-    metaHeightRef,
     missingId,
     onBodyDocChange,
     onFormatAction,
     onSave,
     overLimit,
-    pagePaper,
     pinned,
-    recomputeSlots,
     reload,
     router,
     saving,
@@ -58,8 +57,6 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
     setSelectedTagIds,
     setTitle,
     setTitleFocused,
-    sheetRef,
-    slots,
     tagsLoading,
     title,
     titleFocused,
@@ -69,10 +66,8 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
   const paperInk = memoInk(isDark);
   const paperInkSoft = memoInkSoft(isDark);
   const paperWash = memoWash(isDark);
-  const paperSurface = isDark ? pagePaper : '#FFFEF8';
-  const paperBorder = isDark ? 'rgba(230,221,206,0.16)' : 'rgba(30,57,50,0.16)';
+  const paperSurface = isDark ? wall.drawerPaper : '#FFFEF8';
   const paperBorderSoft = isDark ? 'rgba(230,221,206,0.22)' : 'rgba(30,57,50,0.2)';
-  const toolbarBg = isDark ? 'rgba(242,238,228,0.08)' : 'rgba(255,254,248,0.45)';
   const toolbarPressed = isDark ? 'rgba(169,199,185,0.16)' : 'rgba(30,57,50,0.1)';
   const placeholderDim = isDark ? 'rgba(198,208,201,0.45)' : 'rgba(30,57,50,0.28)';
 
@@ -120,46 +115,24 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
       loadingHint="加载备忘…"
       error={error}
       onRetryError={() => void reload()}
-      style={{ backgroundColor: wall.base }}>
-      <View style={styles.column}>
+      style={{ backgroundColor: wall.base }}
+      bodyStyle={styles.bodyShell}>
+      <View style={[styles.column, { paddingBottom: keyboardBottomPad }]}>
         <MemoPaperPage
           memoId={id}
           pinned={pinned}
           minHeight={0}
-          clip={false}
+          clip
           stretch
-          paddingBottom={keyboardOpen ? 8 : 64}>
-          <View ref={sheetRef as never} style={styles.sheet} collapsable={false} onLayout={measureSheet}>
+          showRules={false}
+          paddingBottom={16}>
+          <View style={styles.sheet}>
             <ScrollView
-              style={slots ? { maxHeight: slots.metaMax, flexGrow: 0 } : styles.metaScroll}
-              keyboardShouldPersistTaps="always"
-              scrollsChildToFocus={false}
-              nestedScrollEnabled
+              style={styles.metaScroll}
               contentContainerStyle={styles.metaContent}
-              onLayout={event => {
-                const next = Math.ceil(event.nativeEvent.layout.height);
-                if (metaHeightRef.current === next) return;
-                metaHeightRef.current = next;
-                recomputeSlots();
-              }}
+              keyboardShouldPersistTaps="always"
+              bounces={false}
               showsVerticalScrollIndicator={false}>
-              <Text style={[styles.label, { color: paperInkSoft }]}>标签（可选，可多选）</Text>
-              <ProjectTagPickerField
-                selectedIds={selectedTagIds}
-                allTags={allTags}
-                loading={tagsLoading}
-                disabled={saving}
-                tagDomain="memo"
-                onChange={setSelectedTagIds}
-                textColor={paperInk}
-                outline={paperInkSoft}
-                placeholderColor={placeholderDim}
-                primary={paperInk}
-                surfaceLow={paperWash}
-                surfaceLowest={paperSurface}
-                isDark={isDark}
-              />
-
               <Text style={[styles.modeCaption, { color: paperInkSoft }]}>
                 {isNew ? '新笔记' : '编辑笔记'}
               </Text>
@@ -179,11 +152,30 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
                 ]}
               />
 
+              <Text style={[styles.label, { color: paperInkSoft }]}>标签（可选，可多选）</Text>
+              <ProjectTagPickerField
+                selectedIds={selectedTagIds}
+                allTags={allTags}
+                loading={tagsLoading}
+                disabled={saving}
+                tagDomain="memo"
+                onChange={setSelectedTagIds}
+                textColor={paperInk}
+                outline={paperInkSoft}
+                placeholderColor={placeholderDim}
+                primary={paperInk}
+                surfaceLow={paperWash}
+                surfaceLowest={paperSurface}
+                isDark={isDark}
+              />
+            </ScrollView>
+
+            <View style={styles.toolbarBlock}>
               <MemoFormatToolbar
                 onAction={a => void onFormatAction(a)}
                 primary={paperInk}
-                borderColor={paperBorder}
-                backgroundColor={toolbarBg}
+                borderColor="transparent"
+                backgroundColor="transparent"
                 pressedBackgroundColor={toolbarPressed}
               />
               <Text
@@ -196,8 +188,15 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
                   ? `内容过大（${Math.ceil(bodyBytes / 1024)}KB / ${MEMO_BODY_MAX_BYTES / 1024}KB），请删减`
                   : `点工具栏设格式（行内请先选中文字）；约 ${Math.ceil(bodyBytes / 1024)}KB / ${MEMO_BODY_MAX_BYTES / 1024}KB`}
               </Text>
-            </ScrollView>
-            <View style={slots ? { height: slots.editor, flexGrow: 0, overflow: 'hidden' } : styles.bodyFill}>
+            </View>
+
+            <View
+              style={[
+                styles.editorFill,
+                overLimit
+                  ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.danger }
+                  : null,
+              ]}>
               <MemoRichBodyInput
                 ref={editorRef}
                 fill
@@ -208,12 +207,8 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
                 textColor={paperInk}
                 placeholderColor={paperInkSoft}
                 caretColor={paperInk}
-                backgroundColor={pagePaper}
-                containerStyle={[
-                  styles.bodyInputWrap,
-                  styles.bodyFill,
-                  { borderColor: overLimit ? colors.danger : 'transparent' },
-                ]}
+                backgroundColor="transparent"
+                containerStyle={styles.editorFill}
               />
             </View>
           </View>

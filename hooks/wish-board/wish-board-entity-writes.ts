@@ -115,6 +115,15 @@ export {
   parseWishBoardLinkUrl,
 } from '@/lib/wish-board/wish-link';
 
+export {
+  computeWishBoardCompositeProgress,
+} from '@/lib/wish-board/wish-board-composite-progress';
+export type {
+  WishBoardCompositeProgress,
+  WishBoardProgressPart,
+  WishBoardProgressPartKey,
+} from '@/lib/wish-board/wish-board-composite-progress';
+
 export async function loadProfileWishBoard(
   ...args: Parameters<typeof fetchProfileWishBoard>
 ) {

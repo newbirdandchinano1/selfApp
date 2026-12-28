@@ -4,6 +4,7 @@
  */
 
 export { MemoCenterSheet, useMemoCenterSheetClose } from './memo-center-sheet';
+export { MemoTagNoteSheet } from './memo-tag-note-sheet';
 export { MemoFilterDrawer } from './memo-filter-drawer';
 export { MemoListRow } from './memo-list-row';
 export { MemoListSkeleton } from './memo-list-skeleton';

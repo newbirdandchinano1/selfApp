@@ -93,7 +93,7 @@ export function useFinanceScreenChrome(deps: UseFinanceScreenChromeDeps) {
       ? 'rgba(230,221,206,0.14)'
       : 'rgba(30,64,52,0.12)'
     : ff.ringTrack;
-  /** 顶栏渐变遮罩：与页底同色，避免与内容缝隙 */
+  /** 顶栏与页底同色（氛围开时为透明，透出 Skia；字对比由 TabPageHeader 处理） */
   const headerScrim = pageBackground;
   const calendarYesterdayYmd = React.useMemo(
     () => addDaysToLogicalYmd(calendarTodayYmd, -1),

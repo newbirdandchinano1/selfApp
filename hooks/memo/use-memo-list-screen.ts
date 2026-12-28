@@ -123,6 +123,7 @@ export function useMemoListScreen(): MemoListScreenModel {
   const [convertingMemoId, setConvertingMemoId] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [actionRow, setActionRow] = useState<MemoItem | null>(null);
+  const [tagNoteTag, setTagNoteTag] = useState<TagRow | null>(null);
 
   const listRef = useRef<FlatList<ListRow>>(null);
   const convertingLockRef = useRef<string | null>(null);
@@ -359,8 +360,17 @@ export function useMemoListScreen(): MemoListScreenModel {
   }, [withLayout]);
 
   const openNewMemo = useCallback(() => {
-    router.push({ pathname: '/memo-edit/[id]', params: { id: 'new' } });
-  }, [router]);
+    const params: { id: string; tagIds?: string } = { id: 'new' };
+    // 当前筛在具体标签上时，新建自带该标签
+    if (tagFilter !== TAG_FILTER_ALL && tagFilter !== TAG_FILTER_NONE) {
+      params.tagIds = tagFilter;
+    }
+    router.push({ pathname: '/memo-edit/[id]', params });
+  }, [router, tagFilter]);
+
+  const openTagNote = useCallback((tag: TagRow) => {
+    setTagNoteTag(tag);
+  }, []);
 
   const openRowActions = useCallback((row: MemoItem) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -429,9 +439,12 @@ export function useMemoListScreen(): MemoListScreenModel {
     sortMenuVisible,
     sortMode,
     tagFilter,
+    tagNoteTag,
     tagsByMemoId,
     timeInside,
     togglePin,
+    openTagNote,
+    setTagNoteTag,
     usedTags,
     wall,
   };

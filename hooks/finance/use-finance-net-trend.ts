@@ -33,6 +33,8 @@ export type UseFinanceNetTrendDeps = {
   financeTransactions: FinanceTransactionRow[];
   today: Date;
   getDayKey: (date: Date) => string;
+  /** 周条选中日：有则趋势点对齐该日（在近 N 日内时） */
+  focusYmd?: string;
 };
 
 const HIDDEN_AMOUNT_TEXT = '****';
@@ -142,7 +144,7 @@ export function resolveFinanceAccountIcon(
 }
 
 export function useFinanceNetTrend(deps: UseFinanceNetTrendDeps) {
-  const { financeAccounts, financeTransactions, today, getDayKey } = deps;
+  const { financeAccounts, financeTransactions, today, getDayKey, focusYmd } = deps;
 
   const [budgetCardNetExpanded, setBudgetCardNetExpanded] = React.useState(false);
   const [selectedNetTrendIndex, setSelectedNetTrendIndex] = React.useState(0);
@@ -180,10 +182,17 @@ export function useFinanceNetTrend(deps: UseFinanceNetTrendDeps) {
   const netTrendLastIndex = netTrendPoints.length - 1;
 
   React.useEffect(() => {
-    if (netTrendPoints.length > 0) {
-      setSelectedNetTrendIndex(netTrendPoints.length - 1);
+    if (netTrendPoints.length === 0) return;
+    const focus = focusYmd && /^\d{4}-\d{2}-\d{2}$/.test(focusYmd) ? focusYmd : null;
+    if (focus) {
+      const idx = netTrendPoints.findIndex((p) => p.dayKey === focus);
+      if (idx >= 0) {
+        setSelectedNetTrendIndex(idx);
+        return;
+      }
     }
-  }, [netTrendPoints.length, netWorthTrendDayKey]);
+    setSelectedNetTrendIndex(netTrendPoints.length - 1);
+  }, [focusYmd, netTrendPoints, netWorthTrendDayKey]);
 
   const selectedNetTrend =
     netTrendPoints[selectedNetTrendIndex] ??

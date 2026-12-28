@@ -1,5 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 
 import { MotionPressable } from '@/components/ui';
 import { Motion, Spacing } from '@/constants/design-tokens';
@@ -39,6 +48,8 @@ type Props = {
   wide?: boolean;
   onPress: (item: MemoItem) => void;
   onLongPress: (item: MemoItem) => void;
+  /** 点便利贴上的标签：查看标签备注，不打开备忘 */
+  onTagPress?: (tag: TagRow) => void;
 };
 
 function stickyPreview(item: MemoItem, wide: boolean): string {
@@ -63,6 +74,7 @@ export function MemoListRow({
   wide = false,
   onPress,
   onLongPress,
+  onTagPress,
 }: Props) {
   const { isDark } = useAppTheme();
   const pinned = Boolean(item.is_pinned);
@@ -170,13 +182,7 @@ export function MemoListRow({
       <View style={styles.unrollBody} onLayout={onBodyLayout}>
       <View style={{ transform: [{ rotate: `${tilt}deg` }] }}>
         <View pointerEvents="none" style={styles.castShadow} />
-        <MotionPressable
-          disabled={converting}
-          onPress={() => onPress(item)}
-          onLongPress={() => onLongPress(item)}
-          delayLongPress={360}
-          pressScale={Motion.pressScaleCard}
-          pressOpacity={1}
+        <View
           style={[
             styles.note,
             wide ? styles.noteWide : null,
@@ -200,48 +206,76 @@ export function MemoListRow({
               { opacity: highlight },
             ]}
           />
-          <Text style={[styles.title, wide ? styles.titleWide : null, { color: ink }]} numberOfLines={wide ? 4 : 3}>
-            {memoListPreviewTitle(item)}
-          </Text>
-          <Text style={[styles.body, wide ? styles.bodyWide : null, { color: ink }]} numberOfLines={lineCount}>
-            {stickyPreview(item, wide)}
-          </Text>
+          <MotionPressable
+            disabled={converting}
+            onPress={() => onPress(item)}
+            onLongPress={() => onLongPress(item)}
+            delayLongPress={360}
+            pressScale={Motion.pressScaleCard}
+            pressOpacity={1}>
+            <Text style={[styles.title, wide ? styles.titleWide : null, { color: ink }]} numberOfLines={wide ? 4 : 3}>
+              {memoListPreviewTitle(item)}
+            </Text>
+            <Text style={[styles.body, wide ? styles.bodyWide : null, { color: ink }]} numberOfLines={lineCount}>
+              {stickyPreview(item, wide)}
+            </Text>
+          </MotionPressable>
           {tags.length > 0 ? (
             <View style={styles.tagRow}>
               {tags.slice(0, wide ? 4 : 3).map(t => {
                 const tagStyle = memoTagStyle(t.color, isDark);
+                const chipStyle = [
+                  styles.miniTag,
+                  {
+                    backgroundColor: tagStyle.backgroundColor,
+                    borderColor: tagStyle.borderColor,
+                    borderLeftWidth: Math.max(tagStyle.borderLeftWidth, StyleSheet.hairlineWidth),
+                    borderLeftColor:
+                      tagStyle.borderLeftWidth > 0 ? tagStyle.borderLeftColor : tagStyle.borderColor,
+                  },
+                ];
+                if (!onTagPress) {
+                  return (
+                    <View key={t.id} style={chipStyle}>
+                      <Text style={[styles.miniTagText, { color: tagStyle.color }]} numberOfLines={1}>
+                        {t.name}
+                      </Text>
+                    </View>
+                  );
+                }
                 return (
-                  <View
+                  <Pressable
                     key={t.id}
-                    style={[
-                      styles.miniTag,
-                      {
-                        backgroundColor: tagStyle.backgroundColor,
-                        borderColor: tagStyle.borderColor,
-                        borderLeftWidth: Math.max(tagStyle.borderLeftWidth, StyleSheet.hairlineWidth),
-                        borderLeftColor:
-                          tagStyle.borderLeftWidth > 0 ? tagStyle.borderLeftColor : tagStyle.borderColor,
-                      },
-                    ]}>
+                    onPress={() => onTagPress(t)}
+                    hitSlop={4}
+                    accessibilityRole="button"
+                    accessibilityLabel={`查看标签 ${t.name} 的备注`}
+                    style={chipStyle}>
                     <Text style={[styles.miniTagText, { color: tagStyle.color }]} numberOfLines={1}>
                       {t.name}
                     </Text>
-                  </View>
+                  </Pressable>
                 );
               })}
             </View>
           ) : null}
-          {converting ? (
-            <View style={styles.convertPending}>
-              <ActivityIndicator color={ink} size="small" style={styles.convertSpinner} />
-              <Text style={[styles.convertText, { color: inkSoft }]}>转换中…</Text>
-            </View>
-          ) : (
-            <Text style={[styles.time, wide ? styles.timeWide : null, { color: inkSoft }]} numberOfLines={1}>
-              {timeLabel}
-            </Text>
-          )}
-        </MotionPressable>
+          <Pressable
+            disabled={converting}
+            onPress={() => onPress(item)}
+            onLongPress={() => onLongPress(item)}
+            delayLongPress={360}>
+            {converting ? (
+              <View style={styles.convertPending}>
+                <ActivityIndicator color={ink} size="small" style={styles.convertSpinner} />
+                <Text style={[styles.convertText, { color: inkSoft }]}>转换中…</Text>
+              </View>
+            ) : (
+              <Text style={[styles.time, wide ? styles.timeWide : null, { color: inkSoft }]} numberOfLines={1}>
+                {timeLabel}
+              </Text>
+            )}
+          </Pressable>
+        </View>
         {pinned ? <Thumbtack large={wide} /> : null}
       </View>
       </View>

@@ -48,8 +48,8 @@ export const headerStyles = StyleSheet.create({
     width: 31,
     height: 31,
     borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'transparent',
   },
 });

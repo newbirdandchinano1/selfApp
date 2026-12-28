@@ -60,7 +60,6 @@ export function ProjectTagPickerField({
 }: ProjectTagPickerFieldProps) {
   const router = useRouter();
   const [modalVisible, setModalVisible] = useState(false);
-  const [draftIds, setDraftIds] = useState<string[]>([]);
 
   const domain = normalizeTagDomain(tagDomain);
 
@@ -74,6 +73,12 @@ export function ProjectTagPickerField({
   const selectableIdSet = useMemo(
     () => new Set(selectableTags.map((t) => t.id)),
     [selectableTags],
+  );
+
+  /** 本域已选 id（点选即写回，不再走草稿 + 确定） */
+  const domainSelectedIds = useMemo(
+    () => selectedIds.filter((id) => selectableIdSet.has(id)),
+    [selectedIds, selectableIdSet],
   );
 
   const selectedTags = useMemo(
@@ -99,21 +104,23 @@ export function ProjectTagPickerField({
 
   const openModal = useCallback(() => {
     if (disabled || locked) return;
-    // 打开时丢掉跨域 id，避免确认时把备忘录标签写回任务侧
-    setDraftIds(selectedIds.filter((id) => selectableIdSet.has(id)));
     setModalVisible(true);
-  }, [disabled, locked, selectableIdSet, selectedIds]);
+  }, [disabled, locked]);
 
   const handleSheetClose = useCallback(() => {
     setModalVisible(false);
-    setDraftIds([]);
   }, []);
 
-  const toggleDraft = useCallback((tagId: string) => {
-    setDraftIds((prev) =>
-      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId],
-    );
-  }, []);
+  const toggleTag = useCallback(
+    (tagId: string) => {
+      if (disabled || locked || !selectableIdSet.has(tagId)) return;
+      const next = domainSelectedIds.includes(tagId)
+        ? domainSelectedIds.filter((id) => id !== tagId)
+        : [...domainSelectedIds, tagId];
+      onChange(next);
+    },
+    [disabled, domainSelectedIds, locked, onChange, selectableIdSet],
+  );
 
   const removeSelected = useCallback(
     (tagId: string) => {
@@ -233,10 +240,8 @@ export function ProjectTagPickerField({
           manageBg={manageBg}
           isDark={isDark}
           selectableTags={selectableTags}
-          draftIds={draftIds}
-          toggleDraft={toggleDraft}
-          onChange={onChange}
-          selectableIdSet={selectableIdSet}
+          pickedIds={domainSelectedIds}
+          toggleTag={toggleTag}
           routerPushManage={() => {
             router.push({ pathname: '/project-tags', params: { domain } });
           }}
@@ -254,10 +259,8 @@ function TagPickerSheetBody({
   manageBg,
   isDark,
   selectableTags,
-  draftIds,
-  toggleDraft,
-  onChange,
-  selectableIdSet,
+  pickedIds,
+  toggleTag,
   routerPushManage,
 }: {
   domain: TagDomain;
@@ -267,18 +270,11 @@ function TagPickerSheetBody({
   manageBg: string;
   isDark: boolean;
   selectableTags: ProjectTagRow[];
-  draftIds: string[];
-  toggleDraft: (id: string) => void;
-  onChange: (ids: string[]) => void;
-  selectableIdSet: Set<string>;
+  pickedIds: string[];
+  toggleTag: (id: string) => void;
   routerPushManage: () => void;
 }) {
   const requestClose = useFoldBottomSheetRequestClose();
-
-  const confirm = useCallback(() => {
-    onChange(draftIds.filter((id) => selectableIdSet.has(id)));
-    requestClose();
-  }, [draftIds, onChange, requestClose, selectableIdSet]);
 
   const openManage = useCallback(() => {
     requestClose();
@@ -296,8 +292,9 @@ function TagPickerSheetBody({
       </View>
       <Text style={[styles.modalDesc, { color: outline }]}>
         {domain === 'memo'
-          ? '仅备忘录标签；与项目/待办标签相互独立。可贴多个，权重高的优先展示。'
-          : '仅项目/习惯/待办标签；与备忘录标签相互独立。可贴多个，权重高的优先展示。'}
+          ? '点选即生效，可贴多个；与项目/待办标签相互独立。'
+          : '点选即生效，可贴多个；与备忘录标签相互独立。'}
+        {pickedIds.length > 0 ? ` 已选 ${pickedIds.length} 个。` : ''}
       </Text>
 
       <Pressable
@@ -315,48 +312,39 @@ function TagPickerSheetBody({
       {selectableTags.length === 0 ? (
         <Text style={[styles.modalEmpty, { color: outline }]}>暂无标签，请先去管理页新建</Text>
       ) : (
-        <>
-          <ScrollView style={styles.modalList} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            {selectableTags.map((tag) => {
-              const picked = draftIds.includes(tag.id);
-              return (
-                <Pressable
-                  key={tag.id}
-                  onPress={() => toggleDraft(tag.id)}
-                  style={({ pressed }) => [
-                    styles.modalRow,
-                    {
-                      borderBottomColor: isDark ? 'rgba(148,163,184,0.18)' : 'rgba(194,198,214,0.35)',
-                      opacity: pressed ? 0.88 : 1,
-                    },
-                  ]}>
-                  <View style={[styles.colorDot, { backgroundColor: tag.color }]} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[styles.modalRowTitle, { color: textColor }]} numberOfLines={1}>
-                      {tag.name}
-                    </Text>
-                    <Text style={[styles.modalRowSub, { color: outline }]} numberOfLines={1}>
-                      权重 {tag.weight}
-                      {tag.description?.trim() ? ` · ${tag.description.trim()}` : ''}
-                    </Text>
-                  </View>
-                  {picked ? (
-                    <MaterialIcons name="check-circle" size={22} color={primary} />
-                  ) : (
-                    <MaterialIcons name="radio-button-unchecked" size={22} color={outline} />
-                  )}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-          <Pressable
-            onPress={confirm}
-            style={({ pressed }) => [styles.confirmBtn, { backgroundColor: primary, opacity: pressed ? 0.9 : 1 }]}>
-            <Text style={styles.confirmBtnText}>
-              确定{draftIds.length > 0 ? `（已选 ${draftIds.length} 个）` : ''}
-            </Text>
-          </Pressable>
-        </>
+        <ScrollView style={styles.modalList} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {selectableTags.map((tag) => {
+            const picked = pickedIds.includes(tag.id);
+            return (
+              <Pressable
+                key={tag.id}
+                onPress={() => toggleTag(tag.id)}
+                style={({ pressed }) => [
+                  styles.modalRow,
+                  {
+                    borderBottomColor: isDark ? 'rgba(148,163,184,0.18)' : 'rgba(194,198,214,0.35)',
+                    opacity: pressed ? 0.88 : 1,
+                  },
+                ]}>
+                <View style={[styles.colorDot, { backgroundColor: tag.color }]} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.modalRowTitle, { color: textColor }]} numberOfLines={1}>
+                    {tag.name}
+                  </Text>
+                  <Text style={[styles.modalRowSub, { color: outline }]} numberOfLines={1}>
+                    权重 {tag.weight}
+                    {tag.description?.trim() ? ` · ${tag.description.trim()}` : ''}
+                  </Text>
+                </View>
+                {picked ? (
+                  <MaterialIcons name="check-circle" size={22} color={primary} />
+                ) : (
+                  <MaterialIcons name="radio-button-unchecked" size={22} color={outline} />
+                )}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       )}
     </View>
   );
@@ -429,6 +417,4 @@ const styles = StyleSheet.create({
   colorDot: { width: 14, height: 14, borderRadius: 7 },
   modalRowTitle: { fontSize: 14, fontWeight: '700' },
   modalRowSub: { fontSize: 11, fontWeight: '600' },
-  confirmBtn: { marginTop: 8, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  confirmBtnText: { color: '#fff', fontSize: 15, fontWeight: '800' },
 });

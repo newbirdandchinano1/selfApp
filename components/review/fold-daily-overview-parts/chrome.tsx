@@ -56,6 +56,7 @@ export function FoldDateTitle({
   subLabel,
   saveLabel,
   trailing,
+  subTrailing,
 }: {
   dateLabel: string;
   weekdayLabel: string;
@@ -63,6 +64,8 @@ export function FoldDateTitle({
   saveLabel: string;
   /** 替换右侧保存态（Hub 顶栏放模板/更多） */
   trailing?: React.ReactNode;
+  /** 第二行右侧（天气等） */
+  subTrailing?: React.ReactNode;
 }) {
   const { palette } = useFoldTheme();
   return (
@@ -70,6 +73,7 @@ export function FoldDateTitle({
       dateLabel={dateLabel}
       weekdayLabel={weekdayLabel}
       subLabel={subLabel}
+      subTrailing={subTrailing}
       ink={palette.ink}
       muted={palette.muted}
       serifFontFamily={foldFonts.serif}

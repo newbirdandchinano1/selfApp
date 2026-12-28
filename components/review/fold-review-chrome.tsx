@@ -1,4 +1,5 @@
 import { foldFonts, useFoldTheme } from '@/components/review/fold-ui';
+import { isLightInk, PAGE_HEADER_TITLE_BLACK } from '@/components/ui/page-date-title';
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -22,6 +23,7 @@ export function FoldReviewHeader({
 }) {
   const { fold } = useFoldTheme();
   const insets = useSafeAreaInsets();
+  const titleColor = isLightInk(fold.ink) ? fold.ink : PAGE_HEADER_TITLE_BLACK;
 
   return (
     <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
@@ -39,7 +41,7 @@ export function FoldReviewHeader({
 
         <View style={styles.headerText}>
           <Text
-            style={[styles.headerTitle, { color: fold.ink }]}
+            style={[styles.headerTitle, { color: titleColor }]}
             numberOfLines={1}
             maxFontSizeMultiplier={1.3}>
             {title}
@@ -144,7 +146,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontFamily: foldFonts.serif,
     fontSize: 24,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.6,
   },
   headerSub: {
