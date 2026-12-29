@@ -225,7 +225,7 @@ export async function commitProject(
     });
   }
 
-  const suffix = milestones.length ? `（含 ${milestones.length} 个里程碑待办）` : '';
+  const suffix = milestones.length ? `（含 ${milestones.length} 个子任务）` : '';
   return ok(projectId, `已创建项目「${name.slice(0, 40)}」${suffix}`);
 }
 

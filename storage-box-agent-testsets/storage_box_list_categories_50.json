@@ -1,0 +1,396 @@
+{
+  "name": "storage_box.list_categories",
+  "description": "列出收纳箱物品分类；评测路由是否命中本工具",
+  "tool": "storage_box.list_categories",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "no_wrong_domain": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "收纳箱有哪些分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 2,
+      "q": "我的收纳分类列表",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 3,
+      "q": "看看器物分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 4,
+      "q": "台账里有哪些类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 5,
+      "q": "收纳箱分类都叫什么",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 6,
+      "q": "列一下收纳分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 7,
+      "q": "有没有数码相关的分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "数码"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 8,
+      "q": "搜一下带「证件」的分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "证件"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 9,
+      "q": "医药相关分类有哪些",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "医药"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 10,
+      "q": "工具类分类叫什么",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "工具"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 11,
+      "q": "服饰分类在不在",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "服饰"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 12,
+      "q": "日用百货这个分类还在吗",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "日用"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 13,
+      "q": "帮我看看分类管理里有什么",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 14,
+      "q": "收纳箱第一屏分类栏有哪些",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 15,
+      "q": "全部之外还有哪些分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 16,
+      "q": "分类名里带「配件」的有哪些",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "配件"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 17,
+      "q": "我想知道现有分类数量",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 18,
+      "q": "先列出分类再录入",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 19,
+      "q": "改分类前先查一下现有的",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 20,
+      "q": "有没有户外分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "户外"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 21,
+      "q": "把收纳分类列给我",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 22,
+      "q": "收纳箱类别一览",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 23,
+      "q": "分类清单",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 24,
+      "q": "目前建了哪些收纳类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 25,
+      "q": "器物分了哪些类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 26,
+      "q": "台账分类名",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 27,
+      "q": "我建过哪些分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 28,
+      "q": "分类还有哪些没删",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 29,
+      "q": "显示全部收纳分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 30,
+      "q": "分类管理页有什么",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 31,
+      "q": "有没有叫百货的类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "百货"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 32,
+      "q": "查一下五金分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "五金"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 33,
+      "q": "健康相关分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "健康"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 34,
+      "q": "鞋包分类在吗",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "鞋包"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 35,
+      "q": "文件类分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "文件"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 36,
+      "q": "数码配件还在吗",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "数码配件"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 37,
+      "q": "列分类（最多20个）",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "limit": 20
+      },
+      "category": "limit"
+    },
+    {
+      "id": 38,
+      "q": "简要列出分类名",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 39,
+      "q": "分类 id 和名称",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 40,
+      "q": "只要分类名不要器物",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 41,
+      "q": "收纳箱模块有哪些类目",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 42,
+      "q": "个人页收纳箱分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 43,
+      "q": "ATELIER 收纳分类",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 44,
+      "q": "架上分类有哪些",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 45,
+      "q": "分类图标都是什么",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 46,
+      "q": "有没有重复分类名",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 47,
+      "q": "按名字搜分类：箱",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "箱"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 48,
+      "q": "搜分类关键字「箱」",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {
+        "query": "箱"
+      },
+      "category": "filter"
+    },
+    {
+      "id": 49,
+      "q": "还有自定义分类吗",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    },
+    {
+      "id": 50,
+      "q": "默认分类还在不在",
+      "expect_tool": "storage_box.list_categories",
+      "expect_args": {},
+      "category": "list"
+    }
+  ]
+}

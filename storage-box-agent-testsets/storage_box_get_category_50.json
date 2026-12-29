@@ -1,0 +1,462 @@
+{
+  "name": "storage_box.get_category",
+  "description": "查看某分类信息与器物样例",
+  "tool": "storage_box.get_category",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "no_wrong_domain": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "数码配件分类里有什么",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 2,
+      "q": "证件文件这个分类详情",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 3,
+      "q": "医药健康分类下有几件",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 4,
+      "q": "工具五金分类信息",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 5,
+      "q": "服饰鞋包里放了啥",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "服饰鞋包"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 6,
+      "q": "日用百货分类概况",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 7,
+      "q": "看看分类「数码配件」",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 8,
+      "q": "打开收纳分类证件文件",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 9,
+      "q": "这个分类叫医药健康，介绍一下",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 10,
+      "q": "分类 id 就是数码配件，查一下",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_id": "数码配件"
+      },
+      "category": "by_id"
+    },
+    {
+      "id": 11,
+      "q": "「工具五金」类目详情",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 12,
+      "q": "服饰鞋包分类有多少器物",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "服饰鞋包"
+      },
+      "category": "count"
+    },
+    {
+      "id": 13,
+      "q": "日用百货下面样例有哪些",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "sample"
+    },
+    {
+      "id": 14,
+      "q": "查一下数码类",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "数码"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 15,
+      "q": "证件类详情",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "证件"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 16,
+      "q": "医药分类里头有什么",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "医药"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 17,
+      "q": "五金分类情况",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "五金"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 18,
+      "q": "鞋包分类内容",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "鞋包"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 19,
+      "q": "百货分类信息",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "百货"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 20,
+      "q": "帮我看下收纳里的数码配件类",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 21,
+      "q": "ATELIER 里证件文件类",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 22,
+      "q": "台账分类：医药健康",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 23,
+      "q": "器物分类工具五金详情",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 24,
+      "q": "告诉我服饰鞋包分类的图标和数量",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "服饰鞋包"
+      },
+      "category": "meta"
+    },
+    {
+      "id": 25,
+      "q": "日用百货类有哪些代表器物",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "sample"
+    },
+    {
+      "id": 26,
+      "q": "数码配件还是空的吗",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "empty_check"
+    },
+    {
+      "id": 27,
+      "q": "证件文件类是不是只有护照",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "sample"
+    },
+    {
+      "id": 28,
+      "q": "医药健康分类介绍",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 29,
+      "q": "工具五金都收了啥",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "sample"
+    },
+    {
+      "id": 30,
+      "q": "服饰鞋包分类页信息",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "服饰鞋包"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 31,
+      "q": "查分类 name=数码配件",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 32,
+      "q": "category_name 证件文件",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 33,
+      "q": "分类详情：户外装备",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "户外装备"
+      },
+      "category": "missing_ok"
+    },
+    {
+      "id": 34,
+      "q": "有没有厨房分类的详情",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "厨房"
+      },
+      "category": "missing_ok"
+    },
+    {
+      "id": 35,
+      "q": "儿童用品分类信息",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "儿童用品"
+      },
+      "category": "missing_ok"
+    },
+    {
+      "id": 36,
+      "q": "查看数码配件分类（不要虚拟全部）",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "no_virtual_all"
+    },
+    {
+      "id": 37,
+      "q": "我的收纳：数码配件类",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 38,
+      "q": "司库，介绍证件文件类",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 39,
+      "q": "架上医药健康类概况",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 40,
+      "q": "把工具五金类信息读给我",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 41,
+      "q": "日用百货详情卡",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 42,
+      "q": "数码配件 item_count",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "count"
+    },
+    {
+      "id": 43,
+      "q": "证件文件 sample_items",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "sample"
+    },
+    {
+      "id": 44,
+      "q": "医药健康 icon 是什么",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "meta"
+    },
+    {
+      "id": 45,
+      "q": "工具五金 id 是什么",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "meta"
+    },
+    {
+      "id": 46,
+      "q": "服饰鞋包概况",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "服饰鞋包"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 47,
+      "q": "百货类下有几件",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "count"
+    },
+    {
+      "id": 48,
+      "q": "数码类样例",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "sample"
+    },
+    {
+      "id": 49,
+      "q": "证件类器物数",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "count"
+    },
+    {
+      "id": 50,
+      "q": "医药类样例列表",
+      "expect_tool": "storage_box.get_category",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "sample"
+    }
+  ]
+}

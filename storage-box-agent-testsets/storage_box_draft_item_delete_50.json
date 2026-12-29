@@ -1,0 +1,462 @@
+{
+  "name": "storage_box.draft_item_delete",
+  "description": "删除器物确认卡",
+  "tool": "storage_box.draft_item_delete",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "needs_confirm_card": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "删除充电头那条",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 2,
+      "q": "删掉护照记录",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 3,
+      "q": "删除布洛芬器物",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "布洛芬"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 4,
+      "q": "去掉螺丝刀套装台账",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "螺丝刀"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 5,
+      "q": "删除围巾那条",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "围巾"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 6,
+      "q": "删除 Anker 充电头",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "Anker"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 7,
+      "q": "删港澳通行证相关条目",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "通行证"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 8,
+      "q": "删除氮化镓那条",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "氮化镓"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 9,
+      "q": "请出删除确认卡：充电头",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 10,
+      "q": "不要静默删，生成删除卡 护照",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 11,
+      "q": "确认后才删布洛芬",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "布洛芬"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 12,
+      "q": "draft delete item 螺丝刀",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "螺丝刀"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 13,
+      "q": "司库删除围巾记录",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "围巾"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 14,
+      "q": "台账删除 Anker",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "Anker"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 15,
+      "q": "移除器物 护照",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 16,
+      "q": "清除收纳条目 充电头",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 17,
+      "q": "删除测试件A",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "测试件A"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 18,
+      "q": "删掉雨伞那条（若有）",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "雨伞"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 19,
+      "q": "删除充电宝记录",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "充电宝"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 20,
+      "q": "删除 HDMI 线",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "HDMI"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 21,
+      "q": "删除创可贴条目",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "创可贴"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 22,
+      "q": "删除卷尺",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "卷尺"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 23,
+      "q": "删除冬季手套",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "手套"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 24,
+      "q": "删除户口本记录",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "户口本"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 25,
+      "q": "删除转接头",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "转接头"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 26,
+      "q": "删除体温计台账",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "体温计"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 27,
+      "q": "删除钥匙备用",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "钥匙"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 28,
+      "q": "删除耳机条目",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "耳机"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 29,
+      "q": "删除墨镜",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "墨镜"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 30,
+      "q": "删除护照复印件",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "护照复印件"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 31,
+      "q": "生成 DELETE 器物确认卡 充电头",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 32,
+      "q": "delete item 布洛芬",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "布洛芬"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 33,
+      "q": "去掉台账里的围巾",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "围巾"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 34,
+      "q": "删除精密螺丝刀套装",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "精密螺丝刀"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 35,
+      "q": "删除羊绒围巾",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "羊绒围巾"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 36,
+      "q": "删除 24合1 那条",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "24合1"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 37,
+      "q": "删除器物 id 对应充电头名",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 38,
+      "q": "确认卡删除：护照条",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 39,
+      "q": "收纳箱删物：Anker 100W",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "Anker 100W"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 40,
+      "q": "请删除器物「充电头」并出确认卡",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 41,
+      "q": "删除扩展坞",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "扩展坞"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 42,
+      "q": "删除退烧贴",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "退烧贴"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 43,
+      "q": "删除测电笔",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "测电笔"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 44,
+      "q": "删除帆布袋",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "帆布袋"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 45,
+      "q": "删除身份证复印件",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "身份证复印件"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 46,
+      "q": "删除蓝牙音箱",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "蓝牙音箱"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 47,
+      "q": "删除维生素C",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "维生素C"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 48,
+      "q": "删除水平尺",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "水平尺"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 49,
+      "q": "删除遮阳帽",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "遮阳帽"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 50,
+      "q": "删除订书机钉",
+      "expect_tool": "storage_box.draft_item_delete",
+      "expect_args": {
+        "item_name": "订书机钉"
+      },
+      "category": "delete"
+    }
+  ]
+}

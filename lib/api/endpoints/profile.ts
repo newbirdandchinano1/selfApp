@@ -1,5 +1,6 @@
 /**
  * 我的 / 画像子页专用接口。
+ * 收纳箱域 REST 见 `./storage-box`（api-client 已单独 re-export）。
  */
 import { apiRequest } from '@/lib/api/http';
 

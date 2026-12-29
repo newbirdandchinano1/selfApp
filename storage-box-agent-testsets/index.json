@@ -1,0 +1,63 @@
+{
+  "name": "storage_box_agent_tool_testsets",
+  "description": "收纳箱 Agent 工具路由/参数评测集：每工具 50 条。放在 selfApp/storage-box-agent-testsets 便于 App/联调侧引用。",
+  "domain": "storage_box",
+  "tools": [
+    {
+      "tool": "storage_box.list_categories",
+      "file": "storage_box_list_categories_50.json",
+      "count": 50
+    },
+    {
+      "tool": "storage_box.get_category",
+      "file": "storage_box_get_category_50.json",
+      "count": 50
+    },
+    {
+      "tool": "storage_box.list_items",
+      "file": "storage_box_list_items_50.json",
+      "count": 50
+    },
+    {
+      "tool": "storage_box.get_item",
+      "file": "storage_box_get_item_50.json",
+      "count": 50
+    },
+    {
+      "tool": "storage_box.find_items",
+      "file": "storage_box_find_items_50.json",
+      "count": 50
+    },
+    {
+      "tool": "storage_box.draft_category_create",
+      "file": "storage_box_draft_category_create_50.json",
+      "count": 50
+    },
+    {
+      "tool": "storage_box.draft_category_update",
+      "file": "storage_box_draft_category_update_50.json",
+      "count": 50
+    },
+    {
+      "tool": "storage_box.draft_category_delete",
+      "file": "storage_box_draft_category_delete_50.json",
+      "count": 50
+    },
+    {
+      "tool": "storage_box.draft_item_create",
+      "file": "storage_box_draft_item_create_50.json",
+      "count": 50
+    },
+    {
+      "tool": "storage_box.draft_item_update",
+      "file": "storage_box_draft_item_update_50.json",
+      "count": 50
+    },
+    {
+      "tool": "storage_box.draft_item_delete",
+      "file": "storage_box_draft_item_delete_50.json",
+      "count": 50
+    }
+  ],
+  "total_cases": 550
+}

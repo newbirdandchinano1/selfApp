@@ -1,0 +1,462 @@
+{
+  "name": "storage_box.get_item",
+  "description": "单件器物详情",
+  "tool": "storage_box.get_item",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "no_wrong_domain": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "充电头那条详情",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 2,
+      "q": "看看 Anker 充电头信息",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "Anker"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 3,
+      "q": "护照那条器物详情",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 4,
+      "q": "港澳通行证详情",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "港澳通行证"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 5,
+      "q": "布洛芬缓释胶囊信息",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "布洛芬"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 6,
+      "q": "精密螺丝刀套装详情",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "螺丝刀"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 7,
+      "q": "羊绒围巾那条",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "围巾"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 8,
+      "q": "氮化镓充电头完整信息",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "氮化镓"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 9,
+      "q": "打开器物：护照",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 10,
+      "q": "item 详情 Anker 100W",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "Anker 100W"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 11,
+      "q": "告诉我充电头的分类和手记",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 12,
+      "q": "护照存放和备注是什么",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 13,
+      "q": "布洛芬有效期写在备注吗",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "布洛芬"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 14,
+      "q": "螺丝刀套装有没有图",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "螺丝刀"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 15,
+      "q": "围巾是哪个分类",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "围巾"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 16,
+      "q": "读一下充电头台账卡",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 17,
+      "q": "器物详情：通行证",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "通行证"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 18,
+      "q": "Anker 那件的 location 字段",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "Anker"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 19,
+      "q": "护照文件袋备注全文",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 20,
+      "q": "医药箱布洛芬详情页",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "布洛芬"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 21,
+      "q": "24合1 螺丝刀信息",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "24合1"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 22,
+      "q": "冬季加厚羊绒围巾详情",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "羊绒围巾"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 23,
+      "q": "充电头 image_uri 有没有",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 24,
+      "q": "单件信息：氮化镓",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "氮化镓"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 25,
+      "q": "把护照那条所有字段读出来",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 26,
+      "q": "器物卡：布洛芬",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "布洛芬"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 27,
+      "q": "详情不要找位置长文，只要单件卡",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 28,
+      "q": "查看收纳器物 Anker",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "Anker"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 29,
+      "q": "台账条目护照",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 30,
+      "q": "司库，打开围巾详情",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "围巾"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 31,
+      "q": "螺丝刀那条 notes",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "螺丝刀"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 32,
+      "q": "充电头 category 是什么",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 33,
+      "q": "护照 id 是什么（若有）",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 34,
+      "q": "布洛芬存放位置字段",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "布洛芬"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 35,
+      "q": "围巾分类字段",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "围巾"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 36,
+      "q": "Anker 充电头全字段",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "Anker"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 37,
+      "q": "精密螺丝刀套装全字段",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "精密螺丝刀"
+      },
+      "category": "fields"
+    },
+    {
+      "id": 38,
+      "q": "不存在的「望远镜」详情应报找不到",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "望远镜"
+      },
+      "category": "missing"
+    },
+    {
+      "id": 39,
+      "q": "查一下「雨伞」器物详情",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "雨伞"
+      },
+      "category": "missing"
+    },
+    {
+      "id": 40,
+      "q": "钥匙器物详情（可能不存在）",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "钥匙"
+      },
+      "category": "missing"
+    },
+    {
+      "id": 41,
+      "q": "打开 item 充电头",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "充电头"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 42,
+      "q": "get_item 护照",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 43,
+      "q": "详情卡 布洛芬缓释",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "布洛芬缓释"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 44,
+      "q": "器物信息 围巾",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "围巾"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 45,
+      "q": "单品详情（收纳）Anker",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "Anker"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 46,
+      "q": "读台账：氮化镓充电头",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "氮化镓充电头"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 47,
+      "q": "查看「护照 & 港澳通行证」",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "护照"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 48,
+      "q": "查看「精密螺丝刀套装 (24合1)」",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "精密螺丝刀套装"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 49,
+      "q": "查看「冬季加厚羊绒围巾」",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "冬季加厚羊绒围巾"
+      },
+      "category": "by_name"
+    },
+    {
+      "id": 50,
+      "q": "查看「Anker 100W 氮化镓充电头」",
+      "expect_tool": "storage_box.get_item",
+      "expect_args": {
+        "item_name": "Anker 100W 氮化镓充电头"
+      },
+      "category": "by_name"
+    }
+  ]
+}

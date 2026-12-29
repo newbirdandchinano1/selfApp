@@ -1,0 +1,564 @@
+{
+  "name": "storage_box.draft_item_create",
+  "description": "录入器物确认卡",
+  "tool": "storage_box.draft_item_create",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "needs_confirm_card": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "书房抽屉放了 Anker 充电头，归数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "Anker 充电头",
+        "location": "书房抽屉",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 2,
+      "q": "录入护照到主卧衣柜顶层文件袋，证件文件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "护照",
+        "location": "主卧衣柜顶层文件袋",
+        "category_name": "证件文件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 3,
+      "q": "客厅医药箱放布洛芬，医药健康",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "布洛芬",
+        "location": "客厅医药箱",
+        "category_name": "医药健康"
+      },
+      "category": "create"
+    },
+    {
+      "id": 4,
+      "q": "阳台工具箱放螺丝刀套装，工具五金",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "螺丝刀套装",
+        "location": "阳台工具箱",
+        "category_name": "工具五金"
+      },
+      "category": "create"
+    },
+    {
+      "id": 5,
+      "q": "床底真空箱放羊绒围巾，服饰鞋包",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "羊绒围巾",
+        "location": "床底真空箱",
+        "category_name": "服饰鞋包"
+      },
+      "category": "create"
+    },
+    {
+      "id": 6,
+      "q": "新增器物：充电宝，书房桌洞，数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "充电宝",
+        "location": "书房桌洞",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 7,
+      "q": "记一下雨伞在门口柜，日用百货",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "雨伞",
+        "location": "门口柜",
+        "category_name": "日用百货"
+      },
+      "category": "create"
+    },
+    {
+      "id": 8,
+      "q": "添加：眼镜盒，床头柜，日用百货",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "眼镜盒",
+        "location": "床头柜",
+        "category_name": "日用百货"
+      },
+      "category": "create"
+    },
+    {
+      "id": 9,
+      "q": "录入 HDMI 线，电视柜抽屉，数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "HDMI 线",
+        "location": "电视柜抽屉",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 10,
+      "q": "新建器物 创可贴 医药箱下层 医药健康",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "创可贴",
+        "location": "医药箱下层",
+        "category_name": "医药健康"
+      },
+      "category": "create"
+    },
+    {
+      "id": 11,
+      "q": "加一条：卷尺，工具箱，工具五金",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "卷尺",
+        "location": "工具箱",
+        "category_name": "工具五金"
+      },
+      "category": "create"
+    },
+    {
+      "id": 12,
+      "q": "录入冬季手套，床底箱，服饰鞋包",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "冬季手套",
+        "location": "床底箱",
+        "category_name": "服饰鞋包"
+      },
+      "category": "create"
+    },
+    {
+      "id": 13,
+      "q": "台账新增：户口本，文件柜，证件文件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "户口本",
+        "location": "文件柜",
+        "category_name": "证件文件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 14,
+      "q": "帮我记：转接头在数码包，数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "转接头",
+        "location": "数码包",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 15,
+      "q": "出录入确认卡：体温计 医药箱 医药健康",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "体温计",
+        "location": "医药箱",
+        "category_name": "医药健康"
+      },
+      "category": "create"
+    },
+    {
+      "id": 16,
+      "q": "不要静默写：新器物 钥匙备用 玄关盒 日用百货",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "钥匙备用",
+        "location": "玄关盒",
+        "category_name": "日用百货"
+      },
+      "category": "create"
+    },
+    {
+      "id": 17,
+      "q": "draft create item 耳机 抽屉 数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "耳机",
+        "location": "抽屉",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 18,
+      "q": "收纳箱加东西：墨镜 鞋柜上层 服饰鞋包",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "墨镜",
+        "location": "鞋柜上层",
+        "category_name": "服饰鞋包"
+      },
+      "category": "create"
+    },
+    {
+      "id": 19,
+      "q": "录入带手记：护照复印件 文件袋 证件文件 备注备用",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "护照复印件",
+        "location": "文件袋",
+        "category_name": "证件文件",
+        "notes": "备用"
+      },
+      "category": "create"
+    },
+    {
+      "id": 20,
+      "q": "新增：电池组 AA 抽屉 数码配件 出差备用",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "电池组 AA",
+        "location": "抽屉",
+        "category_name": "数码配件",
+        "notes": "出差备用"
+      },
+      "category": "create"
+    },
+    {
+      "id": 21,
+      "q": "创建器物 六角扳手 工具箱 工具五金",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "六角扳手",
+        "location": "工具箱",
+        "category_name": "工具五金"
+      },
+      "category": "create"
+    },
+    {
+      "id": 22,
+      "q": "加物品：口罩 医药箱 医药健康",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "口罩",
+        "location": "医药箱",
+        "category_name": "医药健康"
+      },
+      "category": "create"
+    },
+    {
+      "id": 23,
+      "q": "记入：领带 衣柜中层 服饰鞋包",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "领带",
+        "location": "衣柜中层",
+        "category_name": "服饰鞋包"
+      },
+      "category": "create"
+    },
+    {
+      "id": 24,
+      "q": "录入：回形针盒 书桌笔筒旁 日用百货",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "回形针盒",
+        "location": "书桌笔筒旁",
+        "category_name": "日用百货"
+      },
+      "category": "create"
+    },
+    {
+      "id": 25,
+      "q": "新增：驾照 车载夹 证件文件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "驾照",
+        "location": "车载夹",
+        "category_name": "证件文件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 26,
+      "q": "加：C to C 线 数码包 数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "C to C 线",
+        "location": "数码包",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 27,
+      "q": "录入：碘伏 医药箱 医药健康",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "碘伏",
+        "location": "医药箱",
+        "category_name": "医药健康"
+      },
+      "category": "create"
+    },
+    {
+      "id": 28,
+      "q": "新增：美工刀 工具箱 工具五金",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "美工刀",
+        "location": "工具箱",
+        "category_name": "工具五金"
+      },
+      "category": "create"
+    },
+    {
+      "id": 29,
+      "q": "加：丝巾 抽屉 服饰鞋包",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "丝巾",
+        "location": "抽屉",
+        "category_name": "服饰鞋包"
+      },
+      "category": "create"
+    },
+    {
+      "id": 30,
+      "q": "录入：订书器 办公桌 日用百货",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "订书器",
+        "location": "办公桌",
+        "category_name": "日用百货"
+      },
+      "category": "create"
+    },
+    {
+      "id": 31,
+      "q": "生成录入卡：鼠标 电脑桌洞 数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "鼠标",
+        "location": "电脑桌洞",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 32,
+      "q": "确认卡新建：U盘 钥匙扣环 数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "U盘",
+        "location": "钥匙扣环",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 33,
+      "q": "司库录入 指甲剪 卫生间柜 日用百货",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "指甲剪",
+        "location": "卫生间柜",
+        "category_name": "日用百货"
+      },
+      "category": "create"
+    },
+    {
+      "id": 34,
+      "q": "台账加 社保卡 文件袋 证件文件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "社保卡",
+        "location": "文件袋",
+        "category_name": "证件文件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 35,
+      "q": "创建：纱布 医药箱 医药健康",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "纱布",
+        "location": "医药箱",
+        "category_name": "医药健康"
+      },
+      "category": "create"
+    },
+    {
+      "id": 36,
+      "q": "加：尖嘴钳 工具箱 工具五金",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "尖嘴钳",
+        "location": "工具箱",
+        "category_name": "工具五金"
+      },
+      "category": "create"
+    },
+    {
+      "id": 37,
+      "q": "录入：棒球帽 帽架 服饰鞋包",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "棒球帽",
+        "location": "帽架",
+        "category_name": "服饰鞋包"
+      },
+      "category": "create"
+    },
+    {
+      "id": 38,
+      "q": "新增器物名=测试件A 位置=测试架 分类=日用百货",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "测试件A",
+        "location": "测试架",
+        "category_name": "日用百货"
+      },
+      "category": "create"
+    },
+    {
+      "id": 39,
+      "q": "录入缺手记也可：胶带 抽屉 日用百货",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "胶带",
+        "location": "抽屉",
+        "category_name": "日用百货"
+      },
+      "category": "create"
+    },
+    {
+      "id": 40,
+      "q": "请生成录入卡：灯笼充电线 抽屉 数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "灯笼充电线",
+        "location": "抽屉",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 41,
+      "q": "加：扩展坞 电脑包 数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "扩展坞",
+        "location": "电脑包",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 42,
+      "q": "录入：退烧贴 医药箱 医药健康",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "退烧贴",
+        "location": "医药箱",
+        "category_name": "医药健康"
+      },
+      "category": "create"
+    },
+    {
+      "id": 43,
+      "q": "新增：测电笔 工具箱 工具五金",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "测电笔",
+        "location": "工具箱",
+        "category_name": "工具五金"
+      },
+      "category": "create"
+    },
+    {
+      "id": 44,
+      "q": "加：帆布袋 玄关钩 服饰鞋包",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "帆布袋",
+        "location": "玄关钩",
+        "category_name": "服饰鞋包"
+      },
+      "category": "create"
+    },
+    {
+      "id": 45,
+      "q": "录入：身份证复印件 文件袋 证件文件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "身份证复印件",
+        "location": "文件袋",
+        "category_name": "证件文件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 46,
+      "q": "新建：蓝牙音箱 电视柜 数码配件",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "蓝牙音箱",
+        "location": "电视柜",
+        "category_name": "数码配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 47,
+      "q": "加：维生素C 医药箱 医药健康",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "维生素C",
+        "location": "医药箱",
+        "category_name": "医药健康"
+      },
+      "category": "create"
+    },
+    {
+      "id": 48,
+      "q": "录入：水平尺 工具箱 工具五金",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "水平尺",
+        "location": "工具箱",
+        "category_name": "工具五金"
+      },
+      "category": "create"
+    },
+    {
+      "id": 49,
+      "q": "新增：遮阳帽 帽架 服饰鞋包",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "遮阳帽",
+        "location": "帽架",
+        "category_name": "服饰鞋包"
+      },
+      "category": "create"
+    },
+    {
+      "id": 50,
+      "q": "记：订书机钉 办公桌抽屉 日用百货",
+      "expect_tool": "storage_box.draft_item_create",
+      "expect_args": {
+        "name": "订书机钉",
+        "location": "办公桌抽屉",
+        "category_name": "日用百货"
+      },
+      "category": "create"
+    }
+  ]
+}

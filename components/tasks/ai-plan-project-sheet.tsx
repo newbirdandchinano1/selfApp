@@ -1,5 +1,5 @@
 /**
- * 项目「AI 规划」薄壳（2.I.9）：编排在 useAiPlanProjectSheet。
+ * 项目「AI 拆项目」薄壳（2.I.9）：编排在 useAiPlanProjectSheet。
  */
 import type { TaskPlanProjectMilestoneJson } from '@/lib/ai-api-client';
 import {
@@ -66,12 +66,12 @@ export function AiPlanProjectSheet(props: AiPlanProjectSheetProps) {
         <View style={[styles.sheet, { paddingBottom: sheetPaddingBottom }]}>
           <View style={styles.handle} />
           <View style={styles.head}>
-            <Text style={[styles.title, { fontFamily: fonts.serif }]}>AI 规划</Text>
+            <Text style={[styles.title, { fontFamily: fonts.serif }]}>AI 拆项目</Text>
             <Pressable onPress={onClose} hitSlop={10}>
               <Text style={styles.close}>关闭</Text>
             </Pressable>
           </View>
-          <Text style={styles.sub}>勾选里程碑后批量建任务树 · 不改项目状态</Text>
+          <Text style={styles.sub}>勾选子任务后批量创建 · 不改项目状态</Text>
 
           <ScrollView
             style={styles.body}
@@ -80,7 +80,7 @@ export function AiPlanProjectSheet(props: AiPlanProjectSheetProps) {
             {loading ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator color={accent} />
-                <Text style={styles.loadingText}>正在规划…</Text>
+                <Text style={styles.loadingText}>正在拆项目…</Text>
               </View>
             ) : null}
             {!loading && data?.milestones.map(renderMilestone)}

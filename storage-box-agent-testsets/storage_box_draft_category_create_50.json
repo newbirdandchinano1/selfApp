@@ -1,0 +1,464 @@
+{
+  "name": "storage_box.draft_category_create",
+  "description": "新建分类确认卡",
+  "tool": "storage_box.draft_category_create",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "needs_confirm_card": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "加一个户外装备分类",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "户外装备"
+      },
+      "category": "create"
+    },
+    {
+      "id": 2,
+      "q": "新建收纳分类：厨房用品",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "厨房用品"
+      },
+      "category": "create"
+    },
+    {
+      "id": 3,
+      "q": "创建分类叫儿童用品",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "儿童用品"
+      },
+      "category": "create"
+    },
+    {
+      "id": 4,
+      "q": "帮我建「运动健身」分类",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "运动健身"
+      },
+      "category": "create"
+    },
+    {
+      "id": 5,
+      "q": "新增分类：文具办公",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "文具办公"
+      },
+      "category": "create"
+    },
+    {
+      "id": 6,
+      "q": "加分类 宠物用品",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "宠物用品"
+      },
+      "category": "create"
+    },
+    {
+      "id": 7,
+      "q": "建一个季节收纳分类",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "季节收纳"
+      },
+      "category": "create"
+    },
+    {
+      "id": 8,
+      "q": "新建类目「旅行收纳」",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "旅行收纳"
+      },
+      "category": "create"
+    },
+    {
+      "id": 9,
+      "q": "添加分类：线缆收纳",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "线缆收纳"
+      },
+      "category": "create"
+    },
+    {
+      "id": 10,
+      "q": "创建「摄影器材」分类，图标用 camera",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "摄影器材",
+        "icon": "camera"
+      },
+      "category": "create"
+    },
+    {
+      "id": 11,
+      "q": "加分类 车载物品 icon=directions-car",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "车载物品",
+        "icon": "directions-car"
+      },
+      "category": "create"
+    },
+    {
+      "id": 12,
+      "q": "新建分类 花园工具",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "花园工具"
+      },
+      "category": "create"
+    },
+    {
+      "id": 13,
+      "q": "加一个叫「书籍杂志」的类",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "书籍杂志"
+      },
+      "category": "create"
+    },
+    {
+      "id": 14,
+      "q": "创建收纳分类：美妆护肤",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "美妆护肤"
+      },
+      "category": "create"
+    },
+    {
+      "id": 15,
+      "q": "新建「节日装饰」分类",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "节日装饰"
+      },
+      "category": "create"
+    },
+    {
+      "id": 16,
+      "q": "加分类：备用电池",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "备用电池"
+      },
+      "category": "create"
+    },
+    {
+      "id": 17,
+      "q": "建分类 手工材料",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "手工材料"
+      },
+      "category": "create"
+    },
+    {
+      "id": 18,
+      "q": "新增「清洁耗材」",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "清洁耗材"
+      },
+      "category": "create"
+    },
+    {
+      "id": 19,
+      "q": "创建分类名=露营装备",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "露营装备"
+      },
+      "category": "create"
+    },
+    {
+      "id": 20,
+      "q": "请出确认卡：新分类「乐器配件」",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "乐器配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 21,
+      "q": "我想加分类但不直接写库：户外",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "户外"
+      },
+      "category": "create"
+    },
+    {
+      "id": 22,
+      "q": "草稿：分类 厨房",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "厨房"
+      },
+      "category": "create"
+    },
+    {
+      "id": 23,
+      "q": "确认前新建分类 书房文具",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "书房文具"
+      },
+      "category": "create"
+    },
+    {
+      "id": 24,
+      "q": "收纳箱加类：数码周边",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "数码周边"
+      },
+      "category": "create"
+    },
+    {
+      "id": 25,
+      "q": "台账新分类 药箱分区",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "药箱分区"
+      },
+      "category": "create"
+    },
+    {
+      "id": 26,
+      "q": "新建分类「未命名测试A」",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "未命名测试A"
+      },
+      "category": "create"
+    },
+    {
+      "id": 27,
+      "q": "加分类 TestCat01",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "TestCat01"
+      },
+      "category": "create"
+    },
+    {
+      "id": 28,
+      "q": "创建分类 冬季衣物箱",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "冬季衣物箱"
+      },
+      "category": "create"
+    },
+    {
+      "id": 29,
+      "q": "新建 夏日沙滩用品",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "夏日沙滩用品"
+      },
+      "category": "create"
+    },
+    {
+      "id": 30,
+      "q": "加一个「礼品包装」分类",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "礼品包装"
+      },
+      "category": "create"
+    },
+    {
+      "id": 31,
+      "q": "建类：电缆与转接头",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "电缆与转接头"
+      },
+      "category": "create"
+    },
+    {
+      "id": 32,
+      "q": "新增分类「箱内隔层」",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "箱内隔层"
+      },
+      "category": "create"
+    },
+    {
+      "id": 33,
+      "q": "创建「应急物资」分类",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "应急物资"
+      },
+      "category": "create"
+    },
+    {
+      "id": 34,
+      "q": "加分类：证件备份",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "证件备份"
+      },
+      "category": "create"
+    },
+    {
+      "id": 35,
+      "q": "新建分类 眼镜护理",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "眼镜护理"
+      },
+      "category": "create"
+    },
+    {
+      "id": 36,
+      "q": "出卡：分类名户外装备",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "户外装备"
+      },
+      "category": "create"
+    },
+    {
+      "id": 37,
+      "q": "不要静默写，生成新建分类卡：厨房用品",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "厨房用品"
+      },
+      "category": "create"
+    },
+    {
+      "id": 38,
+      "q": "draft category create 儿童用品",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "儿童用品"
+      },
+      "category": "create"
+    },
+    {
+      "id": 39,
+      "q": "收纳分类新增 运动健身",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "运动健身"
+      },
+      "category": "create"
+    },
+    {
+      "id": 40,
+      "q": "请生成新建分类确认卡 文具办公",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "文具办公"
+      },
+      "category": "create"
+    },
+    {
+      "id": 41,
+      "q": "新建分类 宠物零食",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "宠物零食"
+      },
+      "category": "create"
+    },
+    {
+      "id": 42,
+      "q": "加分类 雨具",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "雨具"
+      },
+      "category": "create"
+    },
+    {
+      "id": 43,
+      "q": "创建分类 电池与线材",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "电池与线材"
+      },
+      "category": "create"
+    },
+    {
+      "id": 44,
+      "q": "新建「桌游」分类",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "桌游"
+      },
+      "category": "create"
+    },
+    {
+      "id": 45,
+      "q": "加一个「香氛蜡烛」分类",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "香氛蜡烛"
+      },
+      "category": "create"
+    },
+    {
+      "id": 46,
+      "q": "建分类 自行车配件",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "自行车配件"
+      },
+      "category": "create"
+    },
+    {
+      "id": 47,
+      "q": "新增分类 摄影脚架",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "摄影脚架"
+      },
+      "category": "create"
+    },
+    {
+      "id": 48,
+      "q": "创建分类 潜水装备",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "潜水装备"
+      },
+      "category": "create"
+    },
+    {
+      "id": 49,
+      "q": "加分类 滑雪护具",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "滑雪护具"
+      },
+      "category": "create"
+    },
+    {
+      "id": 50,
+      "q": "新建分类 茶具",
+      "expect_tool": "storage_box.draft_category_create",
+      "expect_args": {
+        "name": "茶具"
+      },
+      "category": "create"
+    }
+  ]
+}

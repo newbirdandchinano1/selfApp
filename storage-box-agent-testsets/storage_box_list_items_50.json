@@ -1,0 +1,433 @@
+{
+  "name": "storage_box.list_items",
+  "description": "浏览器物列表（非主找物）",
+  "tool": "storage_box.list_items",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "no_wrong_domain": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "列出收纳箱里的东西",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 2,
+      "q": "收纳箱器物列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 3,
+      "q": "台账里有哪些器物",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 4,
+      "q": "我录入了哪些东西",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 5,
+      "q": "收纳箱首页列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 6,
+      "q": "数码配件有哪些器物",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 7,
+      "q": "证件文件类下列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 8,
+      "q": "医药健康里有什么东西（列表）",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 9,
+      "q": "工具五金器物一览",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 10,
+      "q": "服饰鞋包列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "服饰鞋包"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 11,
+      "q": "日用百货有哪些",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 12,
+      "q": "搜一下名称带充电的",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "充电"
+      },
+      "category": "query"
+    },
+    {
+      "id": 13,
+      "q": "列表里找护照相关",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "护照"
+      },
+      "category": "query"
+    },
+    {
+      "id": 14,
+      "q": "含布洛芬的器物列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "布洛芬"
+      },
+      "category": "query"
+    },
+    {
+      "id": 15,
+      "q": "名称有围巾的",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "围巾"
+      },
+      "category": "query"
+    },
+    {
+      "id": 16,
+      "q": "螺丝刀相关列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "螺丝"
+      },
+      "category": "query"
+    },
+    {
+      "id": 17,
+      "q": "按分类看数码配件前10件",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "数码配件",
+        "limit": 10
+      },
+      "category": "limit"
+    },
+    {
+      "id": 18,
+      "q": "收纳箱全部器物（最多20）",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "limit": 20
+      },
+      "category": "limit"
+    },
+    {
+      "id": 19,
+      "q": "浏览台账",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 20,
+      "q": "器物清单",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 21,
+      "q": "有哪些已录入物品",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 22,
+      "q": "收纳箱 item 列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 23,
+      "q": "分类=证件文件 的 items",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 24,
+      "q": "医药分类器物表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 25,
+      "q": "五金类列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 26,
+      "q": "鞋包类器物",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "服饰鞋包"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 27,
+      "q": "百货类列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "by_cat"
+    },
+    {
+      "id": 28,
+      "q": "关键词：氮化镓",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "氮化镓"
+      },
+      "category": "query"
+    },
+    {
+      "id": 29,
+      "q": "关键词：通行证",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "通行证"
+      },
+      "category": "query"
+    },
+    {
+      "id": 30,
+      "q": "关键词：体温计",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "体温计"
+      },
+      "category": "query"
+    },
+    {
+      "id": 31,
+      "q": "关键词：真空",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "真空"
+      },
+      "category": "query"
+    },
+    {
+      "id": 32,
+      "q": "关键词：编织",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "编织"
+      },
+      "category": "query"
+    },
+    {
+      "id": 33,
+      "q": "只看列表不要找位置长文",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 34,
+      "q": "收纳箱浏览模式",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 35,
+      "q": "台账列表视图",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 36,
+      "q": "有多少件器物（用列表返回）",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 37,
+      "q": "最近录入的收纳物品",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 38,
+      "q": "显示收纳箱内容",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 39,
+      "q": "把器物名列出来",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 40,
+      "q": "数码+充电 列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "数码配件",
+        "query": "充电"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 41,
+      "q": "证件+护照 列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "证件文件",
+        "query": "护照"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 42,
+      "q": "医药+布洛芬 列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "医药健康",
+        "query": "布洛芬"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 43,
+      "q": "工具+螺丝 列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "工具五金",
+        "query": "螺丝"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 44,
+      "q": "服饰+围巾 列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "服饰鞋包",
+        "query": "围巾"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 45,
+      "q": "limit=5 全部列表",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "limit": 5
+      },
+      "category": "limit"
+    },
+    {
+      "id": 46,
+      "q": "limit=15 数码配件",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "category_name": "数码配件",
+        "limit": 15
+      },
+      "category": "limit"
+    },
+    {
+      "id": 47,
+      "q": "q=Anker",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "Anker"
+      },
+      "category": "query"
+    },
+    {
+      "id": 48,
+      "q": "q=100W",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {
+        "query": "100W"
+      },
+      "category": "query"
+    },
+    {
+      "id": 49,
+      "q": "浏览全部器物摘要",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    },
+    {
+      "id": 50,
+      "q": "列表模式看台账",
+      "expect_tool": "storage_box.list_items",
+      "expect_args": {},
+      "category": "all"
+    }
+  ]
+}

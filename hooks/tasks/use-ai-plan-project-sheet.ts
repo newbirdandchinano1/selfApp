@@ -1,5 +1,5 @@
 /**
- * 项目 AI 规划：planTaskProject + 批量 createTask。AiPlanProjectSheet 壳只渲染。
+ * 项目 AI 拆项目：planTaskProject + 批量 createTask。AiPlanProjectSheet 壳只渲染。
  */
 import type { TaskPlanProjectJson } from '@/lib/ai-api-client';
 import { toast, toUserMessage } from '@/lib/app-feedback';
@@ -67,14 +67,14 @@ export function useAiPlanProjectSheet({
         todayYmd: getLogicalLocalYmd(new Date(), getDayBoundarySync()),
       });
       if (!r.ok) {
-        toast.error(r.error || '规划失败');
+        toast.error(r.error || '拆项目失败');
         return;
       }
       setData(r.data);
       setSelected(new Set(r.data.milestones.map((_, i) => i)));
       setFetched(true);
     } catch (e) {
-      toast.error(toUserMessage(e, '规划失败'));
+      toast.error(toUserMessage(e, '拆项目失败'));
     } finally {
       setLoading(false);
     }
@@ -104,7 +104,7 @@ export function useAiPlanProjectSheet({
     if (!data || !projectId.trim()) return;
     const chosen = data.milestones.filter((_, i) => selected.has(i));
     if (!chosen.length) {
-      toast.info('请至少勾选一个里程碑');
+      toast.info('请至少勾选一个子任务');
       return;
     }
     setSaving(true);
@@ -132,7 +132,7 @@ export function useAiPlanProjectSheet({
           });
         }
       }
-      toast.success(`已创建 ${chosen.length} 个里程碑`);
+      toast.success(`已创建 ${chosen.length} 个子任务`);
       onCreated?.();
       onClose();
     } catch (e) {

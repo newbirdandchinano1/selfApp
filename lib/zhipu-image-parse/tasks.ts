@@ -504,7 +504,7 @@ export type PlanTaskProjectResult =
 function normalizeTaskPlanProjectPayload(raw: unknown): aiApi.TaskPlanProjectJson | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const o = raw as Record<string, unknown>;
-  const list = o.milestones ?? o.phases;
+  const list = o.milestones ?? o.tasks ?? o.subtasks ?? o.phases;
   if (!Array.isArray(list)) return null;
   const milestones: aiApi.TaskPlanProjectMilestoneJson[] = [];
   for (const row of list) {
@@ -551,7 +551,7 @@ export async function planTaskProject(
       today_ymd: options.todayYmd?.trim() || undefined,
     });
     const data = normalizeTaskPlanProjectPayload(raw);
-    if (!data) return { ok: false, error: '未能生成有效里程碑', attempts: 1, details: raw };
+    if (!data) return { ok: false, error: '未能生成有效子任务', attempts: 1, details: raw };
     return { ok: true, data, rawContent: JSON.stringify(raw), attempts: 1 };
   } catch (e) {
     const err = mapApiError(e);

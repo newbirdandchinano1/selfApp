@@ -1,0 +1,514 @@
+{
+  "name": "storage_box.draft_item_update",
+  "description": "更新器物确认卡",
+  "tool": "storage_box.draft_item_update",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "needs_confirm_card": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "充电头挪到客厅抽屉了",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "location": "客厅抽屉"
+      },
+      "category": "move"
+    },
+    {
+      "id": 2,
+      "q": "护照改放到保险柜",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "护照",
+        "location": "保险柜"
+      },
+      "category": "move"
+    },
+    {
+      "id": 3,
+      "q": "布洛芬换到医药箱下层",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "布洛芬",
+        "location": "医药箱下层"
+      },
+      "category": "move"
+    },
+    {
+      "id": 4,
+      "q": "螺丝刀放到工作台右侧",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "螺丝刀",
+        "location": "工作台右侧"
+      },
+      "category": "move"
+    },
+    {
+      "id": 5,
+      "q": "围巾改放到衣柜第二层",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "围巾",
+        "location": "衣柜第二层"
+      },
+      "category": "move"
+    },
+    {
+      "id": 6,
+      "q": "把 Anker 充电头改名为 Anker 100W 头",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "Anker",
+        "new_name": "Anker 100W 头"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 7,
+      "q": "护照那条备注补上有效期 2031",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "护照",
+        "notes": "有效期至 2031"
+      },
+      "category": "notes"
+    },
+    {
+      "id": 8,
+      "q": "布洛芬备注写有效期 2027-08",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "布洛芬",
+        "notes": "有效期至 2027-08"
+      },
+      "category": "notes"
+    },
+    {
+      "id": 9,
+      "q": "充电头位置改书房第2层",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "location": "书房第2层",
+        "category_name": "数码配件"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 10,
+      "q": "围巾更新位置床底3号箱",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "围巾",
+        "location": "床底3号箱",
+        "category_name": "服饰鞋包"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 11,
+      "q": "更新器物：螺丝刀 notes=含批头",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "螺丝刀",
+        "notes": "含批头"
+      },
+      "category": "notes"
+    },
+    {
+      "id": 12,
+      "q": "改充电头存放：灰黑数码包外侧袋",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "location": "灰黑数码包外侧袋"
+      },
+      "category": "move"
+    },
+    {
+      "id": 13,
+      "q": "护照位置改为红色防水文件袋夹层",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "护照",
+        "location": "红色防水文件袋夹层"
+      },
+      "category": "move"
+    },
+    {
+      "id": 14,
+      "q": "出更新确认卡：布洛芬位置",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "布洛芬",
+        "location": "医药箱上层"
+      },
+      "category": "move"
+    },
+    {
+      "id": 15,
+      "q": "不要静默写：更新围巾位置",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "围巾",
+        "location": "衣柜顶"
+      },
+      "category": "move"
+    },
+    {
+      "id": 16,
+      "q": "draft update item 充电头 location=客厅",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "location": "客厅"
+      },
+      "category": "move"
+    },
+    {
+      "id": 17,
+      "q": "司库：护照挪到抽屉保险箱",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "护照",
+        "location": "抽屉保险箱"
+      },
+      "category": "move"
+    },
+    {
+      "id": 18,
+      "q": "台账改：Anker 放到出差行李袋",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "Anker",
+        "location": "出差行李袋"
+      },
+      "category": "move"
+    },
+    {
+      "id": 19,
+      "q": "更新名称：精密螺丝刀套装 → 24合1精密批",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "螺丝刀",
+        "new_name": "24合1精密批"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 20,
+      "q": "围巾改名 深灰羊绒围巾",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "围巾",
+        "new_name": "深灰羊绒围巾"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 21,
+      "q": "充电头手记改为含两根2米线",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "notes": "含两根2米线"
+      },
+      "category": "notes"
+    },
+    {
+      "id": 22,
+      "q": "护照手记加证件照4张",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "护照",
+        "notes": "附两寸白底证件照4张"
+      },
+      "category": "notes"
+    },
+    {
+      "id": 23,
+      "q": "布洛芬改位置 客厅餐边柜医药箱",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "布洛芬",
+        "location": "客厅餐边柜医药箱"
+      },
+      "category": "move"
+    },
+    {
+      "id": 24,
+      "q": "螺丝刀改位置 阳台储物柜工具箱左侧",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "螺丝刀",
+        "location": "阳台储物柜工具箱左侧"
+      },
+      "category": "move"
+    },
+    {
+      "id": 25,
+      "q": "更新卡：充电头",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "location": "书房抽屉第1层"
+      },
+      "category": "move"
+    },
+    {
+      "id": 26,
+      "q": "修改器物 护照",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "护照",
+        "location": "主卧衣柜顶层"
+      },
+      "category": "move"
+    },
+    {
+      "id": 27,
+      "q": "改存放 围巾",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "围巾",
+        "location": "2号透明真空收纳箱"
+      },
+      "category": "move"
+    },
+    {
+      "id": 28,
+      "q": "把充电头换到数码配件分类",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "category_name": "数码配件"
+      },
+      "category": "category"
+    },
+    {
+      "id": 29,
+      "q": "护照确保在证件文件类",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "护照",
+        "category_name": "证件文件"
+      },
+      "category": "category"
+    },
+    {
+      "id": 30,
+      "q": "布洛芬归医药健康",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "布洛芬",
+        "category_name": "医药健康"
+      },
+      "category": "category"
+    },
+    {
+      "id": 31,
+      "q": "生成 PATCH 器物确认卡 充电头",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "location": "抽屉"
+      },
+      "category": "move"
+    },
+    {
+      "id": 32,
+      "q": "Anker 改位置 电脑包前袋",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "Anker",
+        "location": "电脑包前袋"
+      },
+      "category": "move"
+    },
+    {
+      "id": 33,
+      "q": "通行证相关条目更新位置（护照条）",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "护照",
+        "location": "文件柜上层"
+      },
+      "category": "move"
+    },
+    {
+      "id": 34,
+      "q": "氮化镓充电头换层",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "氮化镓",
+        "location": "书房抽屉第2层"
+      },
+      "category": "move"
+    },
+    {
+      "id": 35,
+      "q": "羊绒围巾换箱",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "羊绒围巾",
+        "location": "3号真空箱"
+      },
+      "category": "move"
+    },
+    {
+      "id": 36,
+      "q": "更新确认：未写库",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "location": "客厅"
+      },
+      "category": "move"
+    },
+    {
+      "id": 37,
+      "q": "改器物信息 布洛芬",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "布洛芬",
+        "notes": "止痛退烧"
+      },
+      "category": "notes"
+    },
+    {
+      "id": 38,
+      "q": "移动 精密螺丝刀 到工作台",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "精密螺丝刀",
+        "location": "工作台"
+      },
+      "category": "move"
+    },
+    {
+      "id": 39,
+      "q": "充电头新位置=客厅餐边柜",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "location": "客厅餐边柜"
+      },
+      "category": "move"
+    },
+    {
+      "id": 40,
+      "q": "围巾 notes=已干洗",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "围巾",
+        "notes": "已干洗"
+      },
+      "category": "notes"
+    },
+    {
+      "id": 41,
+      "q": "螺丝刀归工具五金",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "螺丝刀",
+        "category_name": "工具五金"
+      },
+      "category": "category"
+    },
+    {
+      "id": 42,
+      "q": "围巾归服饰鞋包",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "围巾",
+        "category_name": "服饰鞋包"
+      },
+      "category": "category"
+    },
+    {
+      "id": 43,
+      "q": "充电头改名 氮化镓100W头",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "new_name": "氮化镓100W头"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 44,
+      "q": "布洛芬改名 布洛芬缓释胶囊",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "布洛芬",
+        "new_name": "布洛芬缓释胶囊"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 45,
+      "q": "护照挪到床头柜暗格",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "护照",
+        "location": "床头柜暗格"
+      },
+      "category": "move"
+    },
+    {
+      "id": 46,
+      "q": "Anker 挪到行李箱前袋",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "Anker",
+        "location": "行李箱前袋"
+      },
+      "category": "move"
+    },
+    {
+      "id": 47,
+      "q": "更新手记 充电头 出差专用",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "充电头",
+        "notes": "出差专用"
+      },
+      "category": "notes"
+    },
+    {
+      "id": 48,
+      "q": "更新手记 护照 含通行证",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "护照",
+        "notes": "含通行证"
+      },
+      "category": "notes"
+    },
+    {
+      "id": 49,
+      "q": "更新位置 围巾 主卧床底",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "围巾",
+        "location": "主卧床底"
+      },
+      "category": "move"
+    },
+    {
+      "id": 50,
+      "q": "更新位置 螺丝刀 阳台柜",
+      "expect_tool": "storage_box.draft_item_update",
+      "expect_args": {
+        "item_name": "螺丝刀",
+        "location": "阳台柜"
+      },
+      "category": "move"
+    }
+  ]
+}

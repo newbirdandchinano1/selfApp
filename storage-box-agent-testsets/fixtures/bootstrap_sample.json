@@ -1,0 +1,61 @@
+{
+  "description": "收纳箱评测 Fixture：预置分类+器物，供 get_item / get_category / draft_*_update 字段级 E2E。用法：python scripts/eval_storage_box_testset.py --fixture fixtures/bootstrap_sample.json",
+  "categories": [
+    { "id": "scat_daily", "name": "日用百货", "icon": "shopping_basket" },
+    { "id": "scat_digital", "name": "数码配件", "icon": "memory" },
+    { "id": "scat_docs", "name": "证件文件", "icon": "badge" },
+    { "id": "scat_med", "name": "医药健康", "icon": "medication" },
+    { "id": "scat_tools", "name": "工具五金", "icon": "build" },
+    { "id": "scat_clothes", "name": "服饰鞋包", "icon": "checkroom" }
+  ],
+  "items": [
+    {
+      "id": "sitm_charger",
+      "name": "Anker 充电头",
+      "category": "scat_digital",
+      "location": "书房抽屉第1层",
+      "notes": "氮化镓 100W",
+      "image_uri": "file://charger.jpg"
+    },
+    {
+      "id": "sitm_passport",
+      "name": "护照",
+      "category": "scat_docs",
+      "location": "主卧衣柜顶层文件袋",
+      "notes": "2028 到期",
+      "image_uri": ""
+    },
+    {
+      "id": "sitm_hk",
+      "name": "港澳通行证",
+      "category": "scat_docs",
+      "location": "主卧衣柜顶层文件袋",
+      "notes": "",
+      "image_uri": ""
+    },
+    {
+      "id": "sitm_ibuprofen",
+      "name": "布洛芬缓释胶囊",
+      "category": "scat_med",
+      "location": "客厅医药箱上层",
+      "notes": "止痛退烧",
+      "image_uri": ""
+    },
+    {
+      "id": "sitm_screwdriver",
+      "name": "24合1 螺丝刀套装",
+      "category": "scat_tools",
+      "location": "阳台工具箱",
+      "notes": "拆手机工具",
+      "image_uri": ""
+    },
+    {
+      "id": "sitm_scarf",
+      "name": "冬季加厚羊绒围巾",
+      "category": "scat_clothes",
+      "location": "2号透明真空收纳箱",
+      "notes": "浅灰",
+      "image_uri": ""
+    }
+  ]
+}

@@ -1,0 +1,513 @@
+{
+  "name": "storage_box.draft_category_update",
+  "description": "更新分类确认卡",
+  "tool": "storage_box.draft_category_update",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "needs_confirm_card": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "把日用百货改名叫日用品",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "new_name": "日用品"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 2,
+      "q": "数码配件改名为数码设备",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "数码配件",
+        "new_name": "数码设备"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 3,
+      "q": "证件文件改名证件包",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "证件文件",
+        "new_name": "证件包"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 4,
+      "q": "医药健康改成医药箱",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "医药健康",
+        "new_name": "医药箱"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 5,
+      "q": "工具五金改名五金工具",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "工具五金",
+        "new_name": "五金工具"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 6,
+      "q": "服饰鞋包改名衣帽鞋包",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "服饰鞋包",
+        "new_name": "衣帽鞋包"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 7,
+      "q": "给数码配件换图标 memory",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "数码配件",
+        "icon": "memory"
+      },
+      "category": "icon"
+    },
+    {
+      "id": 8,
+      "q": "日用百货图标改成 shopping-bag",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "icon": "shopping-bag"
+      },
+      "category": "icon"
+    },
+    {
+      "id": 9,
+      "q": "证件文件图标改 badge",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "证件文件",
+        "icon": "badge"
+      },
+      "category": "icon"
+    },
+    {
+      "id": 10,
+      "q": "改分类名：百货→日用杂物",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "new_name": "日用杂物"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 11,
+      "q": "更新分类 医药健康 名称=常备药",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "医药健康",
+        "new_name": "常备药"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 12,
+      "q": "工具五金重命名为维修工具",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "工具五金",
+        "new_name": "维修工具"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 13,
+      "q": "服饰鞋包改成换季衣物",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "服饰鞋包",
+        "new_name": "换季衣物"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 14,
+      "q": "请出改分类确认卡：日用百货→日用品",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "new_name": "日用品"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 15,
+      "q": "不要直接写库，改名数码配件为数码",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "数码配件",
+        "new_name": "数码"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 16,
+      "q": "分类改名草稿：证件文件→证照",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "证件文件",
+        "new_name": "证照"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 17,
+      "q": "把「日用百货」改成「杂物」",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "new_name": "杂物"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 18,
+      "q": "改图标：工具五金 → build",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "工具五金",
+        "icon": "build"
+      },
+      "category": "icon"
+    },
+    {
+      "id": 19,
+      "q": "服饰鞋包 icon=checkroom",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "服饰鞋包",
+        "icon": "checkroom"
+      },
+      "category": "icon"
+    },
+    {
+      "id": 20,
+      "q": "医药健康 icon=medication",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "医药健康",
+        "icon": "medication"
+      },
+      "category": "icon"
+    },
+    {
+      "id": 21,
+      "q": "同时改名和图标：日用百货→日用品 shopping-bag",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "new_name": "日用品",
+        "icon": "shopping-bag"
+      },
+      "category": "both"
+    },
+    {
+      "id": 22,
+      "q": "数码配件→数码配件柜",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "数码配件",
+        "new_name": "数码配件柜"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 23,
+      "q": "证件文件→出国证件",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "证件文件",
+        "new_name": "出国证件"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 24,
+      "q": "rename category 日用百货 to 日用品",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "new_name": "日用品"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 25,
+      "q": "草稿更新分类 工具五金",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "工具五金",
+        "new_name": "工具"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 26,
+      "q": "确认卡：改分类服饰鞋包为鞋服",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "服饰鞋包",
+        "new_name": "鞋服"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 27,
+      "q": "司库帮我改分类名百货",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "new_name": "百货柜"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 28,
+      "q": "台账分类改名医药",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "医药健康",
+        "new_name": "医药"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 29,
+      "q": "收纳分类更新：数码",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "数码配件",
+        "new_name": "数码柜"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 30,
+      "q": "把证件类改名叫护照夹分类",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "证件文件",
+        "new_name": "护照夹分类"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 31,
+      "q": "五金类改名钳工工具",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "工具五金",
+        "new_name": "钳工工具"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 32,
+      "q": "鞋包类改名箱包",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "服饰鞋包",
+        "new_name": "箱包"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 33,
+      "q": "日用类改名家居杂物",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "new_name": "家居杂物"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 34,
+      "q": "修改分类图标 only：证件文件 local-offer",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "证件文件",
+        "icon": "local-offer"
+      },
+      "category": "icon"
+    },
+    {
+      "id": 35,
+      "q": "更新分类但不声称已保存",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "new_name": "日用品"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 36,
+      "q": "生成 PATCH 分类确认卡",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "数码配件",
+        "new_name": "数码"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 37,
+      "q": "category update 医药健康→药箱",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "医药健康",
+        "new_name": "药箱"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 38,
+      "q": "改名「工具五金」为「DIY工具」",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "工具五金",
+        "new_name": "DIY工具"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 39,
+      "q": "服饰鞋包改成「换季收纳」",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "服饰鞋包",
+        "new_name": "换季收纳"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 40,
+      "q": "数码配件改图标 devices",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "数码配件",
+        "icon": "devices"
+      },
+      "category": "icon"
+    },
+    {
+      "id": 41,
+      "q": "日用百货改图标 category",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "icon": "category"
+      },
+      "category": "icon"
+    },
+    {
+      "id": 42,
+      "q": "证件文件改名 证照夹",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "证件文件",
+        "new_name": "证照夹"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 43,
+      "q": "医药健康改名 家庭药箱",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "医药健康",
+        "new_name": "家庭药箱"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 44,
+      "q": "工具五金改名 维修箱",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "工具五金",
+        "new_name": "维修箱"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 45,
+      "q": "服饰鞋包改名 换季箱",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "服饰鞋包",
+        "new_name": "换季箱"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 46,
+      "q": "日用百货→居家日用",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "日用百货",
+        "new_name": "居家日用"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 47,
+      "q": "数码配件→电子配件",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "数码配件",
+        "new_name": "电子配件"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 48,
+      "q": "证件文件→重要证件",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "证件文件",
+        "new_name": "重要证件"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 49,
+      "q": "医药健康→常备药品",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "医药健康",
+        "new_name": "常备药品"
+      },
+      "category": "rename"
+    },
+    {
+      "id": 50,
+      "q": "工具五金→五金收纳",
+      "expect_tool": "storage_box.draft_category_update",
+      "expect_args": {
+        "category_name": "工具五金",
+        "new_name": "五金收纳"
+      },
+      "category": "rename"
+    }
+  ]
+}

@@ -134,7 +134,7 @@ export function EditProjectTasksPane({
                 },
               ]}>
               <MaterialIcons name="auto-awesome" size={12} color={frog} />
-              <Text style={{ fontSize: 12, fontWeight: '700', color: frog }}>AI 规划</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: frog }}>AI 拆项目</Text>
             </Pressable>
             <Text style={{ fontSize: 10, color: faint }}>
               {projectFrogAssigned

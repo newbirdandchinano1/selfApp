@@ -1,0 +1,462 @@
+{
+  "name": "storage_box.draft_category_delete",
+  "description": "删除分类确认卡",
+  "tool": "storage_box.draft_category_delete",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "needs_confirm_card": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "删除日用百货分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 2,
+      "q": "删掉数码配件这个分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 3,
+      "q": "去掉证件文件分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 4,
+      "q": "删除医药健康分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 5,
+      "q": "删除工具五金类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 6,
+      "q": "删除服饰鞋包分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "服饰鞋包"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 7,
+      "q": "把户外装备分类删了（若存在）",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "户外装备"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 8,
+      "q": "删除分类：厨房用品",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "厨房用品"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 9,
+      "q": "移除儿童用品分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "儿童用品"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 10,
+      "q": "请出删除分类确认卡：日用百货",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 11,
+      "q": "不要静默删，生成删除卡 数码配件",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 12,
+      "q": "确认后才删：证件文件分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 13,
+      "q": "删分类草稿 医药健康",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 14,
+      "q": "删除收纳分类 工具五金",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 15,
+      "q": "台账删除分类 服饰鞋包",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "服饰鞋包"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 16,
+      "q": "司库删掉百货类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 17,
+      "q": "分类管理删除数码配件",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 18,
+      "q": "我要删分类证件文件，先出卡",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "证件文件"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 19,
+      "q": "delete category 医药健康",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "医药健康"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 20,
+      "q": "移除类目 工具五金",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "工具五金"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 21,
+      "q": "清除分类 服饰鞋包（确认卡）",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "服饰鞋包"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 22,
+      "q": "删除空分类 户外装备",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "户外装备"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 23,
+      "q": "删掉测试分类 TestCat01",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "TestCat01"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 24,
+      "q": "删除「未命名测试A」分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "未命名测试A"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 25,
+      "q": "去掉季节收纳分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "季节收纳"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 26,
+      "q": "删除旅行收纳类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "旅行收纳"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 27,
+      "q": "删除线缆收纳分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "线缆收纳"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 28,
+      "q": "删摄影器材分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "摄影器材"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 29,
+      "q": "删除车载物品分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "车载物品"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 30,
+      "q": "删除花园工具分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "花园工具"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 31,
+      "q": "删除书籍杂志分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "书籍杂志"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 32,
+      "q": "删除美妆护肤分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "美妆护肤"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 33,
+      "q": "删除节日装饰分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "节日装饰"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 34,
+      "q": "删除备用电池分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "备用电池"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 35,
+      "q": "删除手工材料分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "手工材料"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 36,
+      "q": "删除清洁耗材分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "清洁耗材"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 37,
+      "q": "删除露营装备分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "露营装备"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 38,
+      "q": "删除乐器配件分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "乐器配件"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 39,
+      "q": "生成 DELETE 分类确认卡：日用百货",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "日用百货"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 40,
+      "q": "分类删除确认：数码配件",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "数码配件"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 41,
+      "q": "删除运动健身分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "运动健身"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 42,
+      "q": "删除文具办公分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "文具办公"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 43,
+      "q": "删除宠物用品分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "宠物用品"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 44,
+      "q": "删除应急物资分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "应急物资"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 45,
+      "q": "删除证件备份分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "证件备份"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 46,
+      "q": "删除眼镜护理分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "眼镜护理"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 47,
+      "q": "删除礼品包装分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "礼品包装"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 48,
+      "q": "删除茶具分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "茶具"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 49,
+      "q": "删除桌游分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "桌游"
+      },
+      "category": "delete"
+    },
+    {
+      "id": 50,
+      "q": "删除雨具分类",
+      "expect_tool": "storage_box.draft_category_delete",
+      "expect_args": {
+        "category_name": "雨具"
+      },
+      "category": "delete"
+    }
+  ]
+}

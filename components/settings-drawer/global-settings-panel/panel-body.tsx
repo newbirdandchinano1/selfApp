@@ -142,6 +142,14 @@ export function GlobalSettingsPanelBody(p: GlobalSettingsPanelBodyProps) {
                 showDivider
               />
               <NavRow
+                icon="inventory-2"
+                tone="pine"
+                title="收纳箱"
+                onPress={() => go('/storage-box')}
+                palette={palette}
+                showDivider
+              />
+              <NavRow
                 icon="description"
                 tone="amber"
                 title="备忘录"

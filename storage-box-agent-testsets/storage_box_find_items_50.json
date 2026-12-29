@@ -1,0 +1,473 @@
+{
+  "name": "storage_box.find_items",
+  "description": "找物品主入口：回答存放位置",
+  "tool": "storage_box.find_items",
+  "scoring": {
+    "route_tool": 40,
+    "args_ok": 30,
+    "answer_mentions_location": 30
+  },
+  "cases": [
+    {
+      "id": 1,
+      "q": "充电头在哪",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "充电头"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 2,
+      "q": "护照放哪了",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "护照"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 3,
+      "q": "布洛芬在哪里",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "布洛芬"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 4,
+      "q": "螺丝刀套装在哪",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "螺丝刀"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 5,
+      "q": "围巾收哪了",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "围巾"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 6,
+      "q": "Anker 充电头存放位置",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "Anker"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 7,
+      "q": "港澳通行证在哪",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "通行证"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 8,
+      "q": "氮化镓充电器呢",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "氮化镓"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 9,
+      "q": "医药箱里有布洛芬吗",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "布洛芬",
+        "location_hint": "医药"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 10,
+      "q": "书房有没有充电头",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "充电头",
+        "location_hint": "书房"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 11,
+      "q": "主卧有没有护照",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "护照",
+        "location_hint": "主卧"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 12,
+      "q": "阳台工具箱有什么螺丝相关",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "螺丝",
+        "location_hint": "阳台"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 13,
+      "q": "床底有没有围巾",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "围巾",
+        "location_hint": "床底"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 14,
+      "q": "帮我找充电的东西",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "充电"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 15,
+      "q": "找证件",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "证件"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 16,
+      "q": "找止痛药",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "止痛"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 17,
+      "q": "找修眼镜的工具",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "眼镜"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 18,
+      "q": "找冬天的围巾",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "围巾"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 19,
+      "q": "东西放哪了：快充线",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "快充"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 20,
+      "q": "司库，护照在哪",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "question": "护照在哪",
+        "query": "护照"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 21,
+      "q": "我的充电头呢",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "充电头"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 22,
+      "q": "体温计有没有记在收纳箱",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "体温计"
+      },
+      "category": "notes_hit"
+    },
+    {
+      "id": 23,
+      "q": "出差充电装备在哪",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "出差"
+      },
+      "category": "notes_hit"
+    },
+    {
+      "id": 24,
+      "q": "红色文件袋里是什么",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "文件袋"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 25,
+      "q": "白色医药箱上层有啥",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "医药箱"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 26,
+      "q": "蓝色工具箱有什么",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "工具箱"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 27,
+      "q": "真空收纳箱里是什么",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "真空"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 28,
+      "q": "灰黑数码包里有啥",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "数码包"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 29,
+      "q": "找数码配件里的充电头",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "充电头",
+        "category_name": "数码配件"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 30,
+      "q": "证件文件里找护照",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "护照",
+        "category_name": "证件文件"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 31,
+      "q": "医药健康里找布洛芬",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "布洛芬",
+        "category_name": "医药健康"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 32,
+      "q": "工具五金里找螺丝刀",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "螺丝刀",
+        "category_name": "工具五金"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 33,
+      "q": "服饰鞋包里找围巾",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "围巾",
+        "category_name": "服饰鞋包"
+      },
+      "category": "combo"
+    },
+    {
+      "id": 34,
+      "q": "帮我找找充电器",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "充电器"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 35,
+      "q": "东西呢：Anker",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "Anker"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 36,
+      "q": "收纳箱找物：护照",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "护照"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 37,
+      "q": "台账搜索：布洛芬",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "布洛芬"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 38,
+      "q": "在哪可以拿到快充线",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "快充线"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 39,
+      "q": "有没有记过创可贴位置",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "创可贴"
+      },
+      "category": "notes_hit"
+    },
+    {
+      "id": 40,
+      "q": "证件照放哪了",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "证件照"
+      },
+      "category": "notes_hit"
+    },
+    {
+      "id": 41,
+      "q": "笔记本充电头在哪",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "充电头"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 42,
+      "q": "修电脑的螺丝刀呢",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "螺丝刀"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 43,
+      "q": "深灰围巾在哪",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "围巾"
+      },
+      "category": "locate"
+    },
+    {
+      "id": 44,
+      "q": "找不到雨伞（应无匹配）",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "雨伞"
+      },
+      "category": "miss"
+    },
+    {
+      "id": 45,
+      "q": "望远镜在哪（应无匹配）",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "望远镜"
+      },
+      "category": "miss"
+    },
+    {
+      "id": 46,
+      "q": "钥匙在哪（应无匹配）",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "钥匙"
+      },
+      "category": "miss"
+    },
+    {
+      "id": 47,
+      "q": "口语：那个一百瓦的充电头呢",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "100W"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 48,
+      "q": "口语：出国证件袋",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "护照"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 49,
+      "q": "口语：退烧药",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "退烧"
+      },
+      "category": "fuzzy"
+    },
+    {
+      "id": 50,
+      "q": "口语：拆手机工具",
+      "expect_tool": "storage_box.find_items",
+      "expect_args": {
+        "query": "螺丝"
+      },
+      "category": "fuzzy"
+    }
+  ]
+}

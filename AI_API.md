@@ -133,7 +133,7 @@ App（X-API-Key + metadata.user_access_token）──► /api/v1/agent/chat*
 | 38 | POST | `/api/v1/ai/task/parse-from-image` | 截图 / 白板 → 多条待办草稿 |
 | 39 | POST | `/api/v1/ai/task/parse-habit` | 一句话 → 习惯草稿 |
 | 40 | POST | `/api/v1/ai/task/overview-insights` | 待办总览 / 周积压洞察 |
-| 41 | POST | `/api/v1/ai/task/plan-project` | 项目目标 → 里程碑任务树草稿 |
+| 41 | POST | `/api/v1/ai/task/plan-project` | 项目目标 → 可执行子任务草稿 |
 | 42 | POST | `/api/v1/ai/task/task-comment` | 任务短评 / 阻塞诊断 |
 | 43 | POST | `/api/v1/ai/task/habit-nudge` | 习惯缺口 → 今日补打建议 |
 | 44 | POST | `/api/v1/ai/task/parse-filter` | 自然语言 → 列表筛选草稿 |
@@ -1270,8 +1270,8 @@ App：`analyzeTaskOverviewInsights`；UI：`tasks-overview`「洞察」。
 }
 ```
 
-成功 `data`：`milestones[{ title, priority?, children_titles[] }]`。确认后批量建任务树；不改项目 status。  
-App：`planTaskProject`；UI：项目详情「AI 规划」。
+成功 `data`：`milestones[{ title, priority?, children_titles[] }]`（顶层=子任务；字段名兼容保留）。确认后批量建任务；不改项目 status。  
+App：`planTaskProject`；UI：项目详情「AI 拆项目」。
 
 ### 4.11 任务（P2）
 

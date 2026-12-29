@@ -67,7 +67,12 @@ const HERO: Record<
   },
 };
 
-const FACT_ORDER: ReviewBuiltinModuleKey[] = ['health', 'tasks', 'finance', 'life_road'];
+/** 周/月汇总含道路；日复盘与首页一致，不展示「我的道路」 */
+const FACT_ORDER_BY_SCOPE: Record<ReviewFactsScope, ReviewBuiltinModuleKey[]> = {
+  daily: ['health', 'tasks', 'finance'],
+  weekly: ['health', 'tasks', 'finance', 'life_road'],
+  monthly: ['health', 'tasks', 'finance', 'life_road'],
+};
 const FACT_LABEL: Record<ReviewBuiltinModuleKey, string> = {
   health: '健康',
   tasks: '任务',
@@ -203,11 +208,15 @@ export function ReviewMyReviewDetailPane({
   const prompts = PROMPTS[scope];
   const periodName = scope === 'daily' ? '今日' : scope === 'weekly' ? '本周' : '本月';
 
+  const factOrder = FACT_ORDER_BY_SCOPE[scope];
+  const factTotal = factOrder.length;
+
   const sourceNotes = useMemo(() => {
     const byKey = new Map<ReviewBuiltinModuleKey, string>();
     for (const dim of template) {
       const key = resolveReviewBuiltinModuleKey(scope, dim.id, dim.title);
       if (!key || !isReviewFactModuleKey(key)) continue;
+      if (!factOrder.includes(key)) continue;
       const text = dim.columns
         .map(c => reviewContentToPlainDisplay(fields[c.id] ?? '').trim())
         .filter(Boolean)
@@ -215,12 +224,12 @@ export function ReviewMyReviewDetailPane({
       if (text) byKey.set(key, text);
       else if (!byKey.has(key)) byKey.set(key, '');
     }
-    return FACT_ORDER.map(key => ({
+    return factOrder.map(key => ({
       key,
       name: FACT_LABEL[key],
       html: byKey.get(key) ?? '',
     }));
-  }, [template, fields, scope]);
+  }, [template, fields, scope, factOrder]);
 
   const filledNotes = sourceNotes.filter(n => n.html.trim()).length;
   const activeDims = activeDimensionCount(facts);
@@ -238,10 +247,14 @@ export function ReviewMyReviewDetailPane({
 
   const summaryInsight =
     filledNotes === 0
-      ? '目前还没有收到各维度的复盘内容。可先在健康、财务、任务或我的道路详情中留下判断；这里会自动汇总。'
-      : filledNotes < 4
+      ? scope === 'daily'
+        ? '目前还没有收到各维度的复盘内容。可先在健康、财务或任务详情中留下判断；这里会自动汇总。'
+        : '目前还没有收到各维度的复盘内容。可先在健康、财务、任务或我的道路详情中留下判断；这里会自动汇总。'
+      : filledNotes < factTotal
         ? `目前已有 ${filledNotes} 个维度填写复盘。当前总结只基于已填写内容，未填写的维度不会被推断或补全。`
-        : '四个内置维度均已填写复盘，可以从生活状态、资源分配、执行情况和长期方向几个角度进行综合回看。';
+        : scope === 'daily'
+          ? '三个内置维度均已填写复盘，可以从生活状态、资源分配和执行情况几个角度进行综合回看。'
+          : '四个内置维度均已填写复盘，可以从生活状态、资源分配、执行情况和长期方向几个角度进行综合回看。';
 
   return (
     <View style={styles.root}>
@@ -250,7 +263,7 @@ export function ReviewMyReviewDetailPane({
           {heroEyebrow}
         </Text>
         <Text style={[styles.heroTitle, { fontFamily: foldFonts.serif }]} maxFontSizeMultiplier={1.3}>
-          {periodName}的复盘，不只是四份记录的拼接。
+          {periodName}的复盘，不只是{scope === 'daily' ? '三' : '四'}份记录的拼接。
         </Text>
         <Text style={styles.heroBody} maxFontSizeMultiplier={1.25}>
           {summaryInsight}
@@ -272,7 +285,7 @@ export function ReviewMyReviewDetailPane({
               value={daysRecordedLabel(facts, scope)}
               label={scope === 'weekly' ? '有记录天数' : '留下记录'}
             />
-            <MiniStat value={`${activeDims} / 4`} label={scope === 'weekly' ? '有活动维度' : '关注维度'} />
+            <MiniStat value={`${activeDims} / ${factTotal}`} label={scope === 'weekly' ? '有活动维度' : '关注维度'} />
             <MiniStat
               value={keyProgressLabel(facts, scope)}
               label={scope === 'weekly' ? '本周关键进展' : '关键成果'}
@@ -287,12 +300,12 @@ export function ReviewMyReviewDetailPane({
             {periodName}各维度复盘汇总
           </Text>
           <Text style={[styles.panelRight, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-            {filledNotes} / 4 已填写
+            {filledNotes} / {factTotal} 已填写
           </Text>
         </View>
         <View style={styles.miniRow}>
-          <MiniStat value={`${filledNotes} / 4`} label="已完成复盘" />
-          <MiniStat value={`${4 - filledNotes}`} label="待补充维度" />
+          <MiniStat value={`${filledNotes} / ${factTotal}`} label="已完成复盘" />
+          <MiniStat value={`${factTotal - filledNotes}`} label="待补充维度" />
           <MiniStat
             value={scope === 'daily' ? '日' : scope === 'weekly' ? '周' : '月'}
             label="当前周期"
