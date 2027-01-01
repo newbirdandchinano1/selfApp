@@ -192,6 +192,16 @@ export function FoldDimensionGrid({
                   </View>
                 </>
               )}
+              {preview.note ? (
+                <View style={[styles.dimNoteBox, { backgroundColor: palette.paperAlt }]}>
+                  <Text
+                    style={[styles.dimNote, { color: palette.inkSoft }]}
+                    numberOfLines={2}
+                    maxFontSizeMultiplier={1.3}>
+                    {preview.note}
+                  </Text>
+                </View>
+              ) : null}
             </FoldCard>
           </Pressable>
         );

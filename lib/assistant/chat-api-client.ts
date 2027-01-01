@@ -151,11 +151,20 @@ async function buildBody(opts: {
   imageDataUri?: string | null;
   /** S9.6：未确认草稿，供 Agent 复用 operation_id */
   pendingOperations?: Array<Record<string, unknown>>;
+  metadataExtras?: Record<string, unknown> | null;
 }) {
   const metadata: Record<string, unknown> = {
     source: 'selfapp.assistant.chat',
     phase: 5,
   };
+  if (opts.metadataExtras && typeof opts.metadataExtras === 'object') {
+    for (const [k, v] of Object.entries(opts.metadataExtras)) {
+      if (k === 'user_access_token' || k === 'execution_results' || k === 'pending_operations') {
+        continue;
+      }
+      metadata[k] = v;
+    }
+  }
   // S0：接口形状落地；S2+ 只读 Tool 才会真正转发到 self_app_back
   try {
     const token = await getApiAuthToken();
@@ -218,6 +227,8 @@ export async function runAgentChat(opts: {
   imageDataUri?: string | null;
   /** S9.6：未确认草稿 operation 摘要 */
   pendingOperations?: Array<Record<string, unknown>>;
+  /** 合并进 metadata（如 enabled_domains / source）；不可覆盖 user_access_token */
+  metadataExtras?: Record<string, unknown> | null;
   signal?: AbortSignal;
 }): Promise<AgentChatResult> {
   const message = opts.message.trim();
@@ -250,6 +261,7 @@ export async function runAgentChat(opts: {
           locale: opts.locale,
           imageDataUri: opts.imageDataUri,
           pendingOperations: opts.pendingOperations,
+          metadataExtras: opts.metadataExtras,
         }),
       ),
     },
@@ -313,6 +325,8 @@ export async function runAgentChatStream(opts: {
   imageDataUri?: string | null;
   /** S9.6：未确认草稿 operation 摘要 */
   pendingOperations?: Array<Record<string, unknown>>;
+  /** 合并进 metadata（如 enabled_domains / source）；不可覆盖 user_access_token */
+  metadataExtras?: Record<string, unknown> | null;
   signal?: AbortSignal;
   handlers?: AgentChatStreamHandlers;
 }): Promise<AgentChatResult> {
@@ -336,6 +350,7 @@ export async function runAgentChatStream(opts: {
     locale: opts.locale,
     imageDataUri: opts.imageDataUri,
     pendingOperations: opts.pendingOperations,
+    metadataExtras: opts.metadataExtras,
   });
 
   const combined = new AbortController();

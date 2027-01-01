@@ -11,6 +11,7 @@ import {
   flattenAcceptanceForPicker,
   groupAcceptanceByPriority,
   parentLinkSectionTitle,
+  resolvePriorityFromParentChain,
   type LifeRoadAcceptanceItem,
   type LifeRoadAcceptanceParentLinkMode,
   type LifeRoadAcceptancePriority,
@@ -58,6 +59,11 @@ export type AcceptanceAssignFromParentSheetProps = {
    * 例：周目标选月达标时传 `[季清单, 年清单]`。
    */
   lineageLayers?: LifeRoadAcceptanceItem[][];
+  /**
+   * 仅展示「生效优先级」等于该值的上层条目（跟随年）。
+   * 象限编辑器用：P1 象限只能指派最终为 P1 的上层项。
+   */
+  requiredPriority?: LifeRoadAcceptancePriority | null;
   ink: string;
   ink3: string;
   muted: string;
@@ -87,6 +93,7 @@ export function AcceptanceAssignFromParentSheet({
   initialParentId = null,
   initialName = null,
   lineageLayers = [],
+  requiredPriority = null,
   ink,
   ink3,
   muted,
@@ -153,9 +160,32 @@ export function AcceptanceAssignFromParentSheet({
     };
   }, [visible]);
 
-  /** 按 P0→P3（及旧 P4）分层；层内保留子树缩进 */
+  /** 按 P0→P3（及旧 P4）分层；层内保留子树缩进。requiredPriority 时只留最终年优先级匹配的根项 */
   const prioritySections = useMemo(() => {
-    const grouped = groupAcceptanceByPriority(parentItems);
+    const grandparentItems = lineageLayers[0] ?? [];
+    const roots = requiredPriority
+      ? parentItems.filter(
+          (item) =>
+            resolvePriorityFromParentChain(
+              item.id,
+              parentItems,
+              grandparentItems,
+              item.priority,
+            ) === requiredPriority,
+        )
+      : parentItems;
+
+    if (requiredPriority) {
+      if (roots.length === 0) return [];
+      return [
+        {
+          priority: requiredPriority,
+          rows: flattenAcceptanceForPicker(roots),
+        },
+      ];
+    }
+
+    const grouped = groupAcceptanceByPriority(roots);
     const order: LifeRoadAcceptancePriority[] = [
       ...LIFE_ROAD_ACCEPTANCE_LIST_PRIORITIES,
       'p4',
@@ -173,7 +203,7 @@ export function AcceptanceAssignFromParentSheet({
       });
     }
     return sections;
-  }, [parentItems]);
+  }, [lineageLayers, parentItems, requiredPriority]);
   const hasAnyParent = prioritySections.length > 0;
   const picked = pickedId ? findAcceptanceById(parentItems, pickedId) : null;
   const section = parentLinkSectionTitle(parentLinkMode) ?? '指派自上层';
@@ -245,7 +275,9 @@ export function AcceptanceAssignFromParentSheet({
             </Text>
             {!hasAnyParent ? (
               <Text style={{ fontSize: 12, color: faint, fontStyle: 'italic' }}>
-                上层暂无达标清单，先去编辑上层节点
+                {requiredPriority && parentItems.length > 0
+                  ? `上层没有 ${LIFE_ROAD_ACCEPTANCE_PRIORITY_LABELS[requiredPriority]} 条目可指派`
+                  : '上层暂无达标清单，先去编辑上层节点'}
               </Text>
             ) : (
               <View style={styles.priorityStack}>

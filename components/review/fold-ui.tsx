@@ -514,39 +514,53 @@ export function FoldDimensionGrid({
             </View>
           </View>
         );
-        const dimBody = showHealthPeriod ? (
-          <ReviewHealthPeriodHomeCard health={health} scope={scope} onOpenDetail={openDim} />
-        ) : showTasksPeriod ? (
-          <ReviewTasksPeriodHomeCard facts={facts} scope={scope} />
-        ) : showFinancePeriod ? (
-          <ReviewFinancePeriodHomeCard facts={facts} scope={scope} />
-        ) : showLifeRoadPeriod ? (
-          <ReviewLifeRoadPeriodHomeCard facts={facts} scope={scope} />
-        ) : showMyReviewPeriod ? (
-          <ReviewMyReviewOverview
-            preview={preview.primary}
-            hasContent={preview.hasContent}
-            scope={scope}
-            showFoot
-          />
-        ) : (
+        const dimBody = (
           <>
-            <Text
-              style={[
-                styles.dimPreview,
-                { color: preview.hasContent ? fold.ink2 : fold.muted, fontWeight: '600' },
-              ]}
-              numberOfLines={preview.secondary ? 1 : 2}
-              maxFontSizeMultiplier={1.3}>
-              {preview.primary}
-            </Text>
-            {preview.secondary ? (
-              <Text
-                style={[styles.dimPreview, { color: fold.muted }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.25}>
-                {preview.secondary}
-              </Text>
+            {showHealthPeriod ? (
+              <ReviewHealthPeriodHomeCard health={health} scope={scope} onOpenDetail={openDim} />
+            ) : showTasksPeriod ? (
+              <ReviewTasksPeriodHomeCard facts={facts} scope={scope} />
+            ) : showFinancePeriod ? (
+              <ReviewFinancePeriodHomeCard facts={facts} scope={scope} />
+            ) : showLifeRoadPeriod ? (
+              <ReviewLifeRoadPeriodHomeCard facts={facts} scope={scope} />
+            ) : showMyReviewPeriod ? (
+              <ReviewMyReviewOverview
+                preview={preview.primary}
+                hasContent={preview.hasContent}
+                scope={scope}
+                showFoot
+              />
+            ) : (
+              <>
+                <Text
+                  style={[
+                    styles.dimPreview,
+                    { color: preview.hasContent ? fold.ink2 : fold.muted, fontWeight: '600' },
+                  ]}
+                  numberOfLines={preview.secondary ? 1 : 2}
+                  maxFontSizeMultiplier={1.3}>
+                  {preview.primary}
+                </Text>
+                {preview.secondary ? (
+                  <Text
+                    style={[styles.dimPreview, { color: fold.muted }]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.25}>
+                    {preview.secondary}
+                  </Text>
+                ) : null}
+              </>
+            )}
+            {preview.note ? (
+              <View style={[styles.dimNoteBox, { backgroundColor: fold.paper2 }]}>
+                <Text
+                  style={[styles.dimNote, { color: fold.ink2 }]}
+                  numberOfLines={2}
+                  maxFontSizeMultiplier={1.25}>
+                  {preview.note}
+                </Text>
+              </View>
             ) : null}
           </>
         );
@@ -792,5 +806,16 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     fontWeight: '500',
     height: 28,
+  },
+  dimNoteBox: {
+    borderRadius: 11,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    marginTop: 8,
+  },
+  dimNote: {
+    fontSize: 11,
+    lineHeight: 17,
+    fontWeight: '500',
   },
 });

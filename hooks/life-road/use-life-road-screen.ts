@@ -20,6 +20,7 @@ import { writeLifeRoadNodeUpdate } from '@/hooks/life-road/life-road-entity-writ
 import { useLifeRoadScreenLoad } from '@/hooks/life-road/use-life-road-screen-load';
 import { useWeekGoalImport } from '@/hooks/life-road/use-week-goal-import';
 import { toast, toUserMessage } from '@/lib/app-feedback';
+import { LIFE_ROAD_PROJECT_CATEGORY_ID } from '@/lib/repositories/projects/constants';
 import {
   parseAcceptanceCriteria,
   type LifeRoadAcceptanceItem,
@@ -412,6 +413,7 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
           router.push({
             pathname: '/add-project',
             params: {
+              categoryId: LIFE_ROAD_PROJECT_CATEGORY_ID,
               life_month_goal_id: monthNode.id,
               life_week_key: weekKey,
               life_week_goal_id: gid,
@@ -448,6 +450,7 @@ export function useLifeRoadScreen(): LifeRoadScreenModel {
       router.push({
         pathname: '/add-project',
         params: {
+          categoryId: LIFE_ROAD_PROJECT_CATEGORY_ID,
           life_month_goal_id: monthId,
           life_week_key: weekKey,
           life_week_goal_id: weekGoalId,

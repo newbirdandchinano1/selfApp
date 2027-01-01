@@ -8,11 +8,8 @@ import {
   acceptanceCountOf,
   acceptanceFingerprint,
   acceptanceTextsOf,
-  applyAiNodeUpdateFields,
   buildEditNodeSlotLabel,
   canSaveEditNode,
-  clampEditNodeNote,
-  clampEditNodeTitle,
   editNodeItemNoun,
   buildEditNodeBaseline,
   emptyEditNodeBaseline,
@@ -209,11 +206,11 @@ export function useEditLifeRoadNodeForm(
     [acceptance],
   );
 
-  const onChangeTitle = useCallback((t: string) => {
-    setTitle(clampEditNodeTitle(t));
+  const onChangeTitle = useCallback((_t: string) => {
+    /* 标题字段已下线：保存时用槽位标签占位 */
   }, []);
-  const onChangeNote = useCallback((t: string) => {
-    setNote(clampEditNodeNote(t));
+  const onChangeNote = useCallback((_t: string) => {
+    /* 梗概字段已下线 */
   }, []);
 
   const onChangeRewardPointsText = useCallback((text: string) => {
@@ -221,16 +218,6 @@ export function useEditLifeRoadNodeForm(
   }, []);
 
   const onApplyNodeUpdate = useCallback((patch: AiLifeRoadNodeUpdateApply) => {
-    if (patch.title) {
-      setTitle((prev) =>
-        applyAiNodeUpdateFields({ title: prev, note: '' }, patch).title,
-      );
-    }
-    if ('note' in patch) {
-      setNote((prev) =>
-        applyAiNodeUpdateFields({ title: '', note: prev }, patch).note,
-      );
-    }
     if (patch.status) {
       setStatus(patch.status);
     }
@@ -245,8 +232,8 @@ export function useEditLifeRoadNodeForm(
 
   const canSave = useCallback(
     (saving: boolean, loading: boolean) =>
-      canSaveEditNode({ title, saving, loading, isNew, dirty }),
-    [dirty, isNew, title],
+      canSaveEditNode({ saving, loading, isNew, dirty }),
+    [dirty, isNew],
   );
 
   return {

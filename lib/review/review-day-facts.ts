@@ -95,6 +95,10 @@ export type ReviewTasksDayPoint = {
   total: number;
   /** 完成率 0–100；当日无安排为 0 */
   pct: number;
+  /** 点选某日：三类任务明细（旧载荷可缺省） */
+  frogs?: ReviewDayFactItem[];
+  todos?: ReviewDayFactItem[];
+  habits?: ReviewDayFactItem[];
 };
 
 /** 周/月财务净额柱：按日收入 / 支出 / 净额 */
@@ -291,7 +295,36 @@ export function coerceReviewDayFacts(raw: unknown): ReviewDayFacts {
         ];
 
   if (Array.isArray(o.tasksDailySeries)) {
-    out.tasksDailySeries = o.tasksDailySeries as ReviewTasksDayPoint[];
+    out.tasksDailySeries = o.tasksDailySeries
+      .filter((row): row is Record<string, unknown> => !!row && typeof row === 'object')
+      .map(row => {
+        const ymd = String(row.ymd ?? '').trim();
+        const done = Number(row.done ?? 0) || 0;
+        const total = Number(row.total ?? 0) || 0;
+        const pctRaw = Number(row.pct);
+        const hasFrogKey = Array.isArray(row.frogs);
+        const hasTodoKey = Array.isArray(row.todos);
+        const hasHabitKey = Array.isArray(row.habits);
+        const frogs = hasFrogKey ? asFactItems(row.frogs) : undefined;
+        const todos = hasTodoKey ? asFactItems(row.todos) : undefined;
+        const habits = hasHabitKey ? asFactItems(row.habits) : undefined;
+        const point: ReviewTasksDayPoint = {
+          ymd,
+          done,
+          total,
+          pct:
+            Number.isFinite(pctRaw) && pctRaw >= 0
+              ? Math.min(100, Math.round(pctRaw))
+              : total > 0
+                ? Math.min(100, Math.round((done / total) * 100))
+                : 0,
+        };
+        if (frogs) point.frogs = frogs;
+        if (todos) point.todos = todos;
+        if (habits) point.habits = habits;
+        return point;
+      })
+      .filter(p => /^\d{4}-\d{2}-\d{2}$/.test(p.ymd));
   }
   if (Array.isArray(o.financeDailySeries)) {
     out.financeDailySeries = o.financeDailySeries as ReviewFinanceDayPoint[];
@@ -457,16 +490,22 @@ function healthDayPointFromPart(part: ReviewDayFacts, ymd: string): ReviewHealth
 }
 
 function tasksDayPointFromPart(part: ReviewDayFacts, ymd: string): ReviewTasksDayPoint {
+  const frogs = part.frogs.map(i => ({ ...i }));
+  const todos = part.todos.map(i => ({ ...i }));
+  const habits = part.habits.map(i => ({ ...i }));
   const done =
-    part.frogs.filter(i => i.done).length +
-    part.todos.filter(i => i.done).length +
-    part.habits.filter(i => i.done).length;
-  const total = part.frogs.length + part.todos.length + part.habits.length;
+    frogs.filter(i => i.done).length +
+    todos.filter(i => i.done).length +
+    habits.filter(i => i.done).length;
+  const total = frogs.length + todos.length + habits.length;
   return {
     ymd,
     done,
     total,
     pct: total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0,
+    frogs,
+    todos,
+    habits,
   };
 }
 

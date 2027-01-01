@@ -151,7 +151,7 @@ export function MonthlyReviewGridView({
             <FoldCard style={styles.noticeCard}>
               <MaterialIcons name="lock-clock" size={18} color={fold.amber} />
               <Text style={[styles.noticeText, { color: fold.muted }]} maxFontSizeMultiplier={1.3}>
-                未来月份仅可查看，暂不可填写与生成分析。
+                月复盘仅在每月最后三天及次月前三天可填写，其他日期仅可查看。
               </Text>
             </FoldCard>
           </FoldRiseIn>

@@ -4,6 +4,7 @@
  */
 // @ts-nocheck
 import { FoldRiseIn } from '@/hooks/fold-motion';
+import { ReviewCreateRefHost } from '@/components/review';
 import { AppButton, AppCard } from '@/components/ui';
 import { AiParseHabitSheet } from '@/components/tasks/ai-parse-habit-sheet';
 import { AddHabitIdentityPane } from '@/components/tasks/add-habit-identity-pane';
@@ -1322,6 +1323,7 @@ export function AddHabitScreenView(m: AddHabitScreenViewProps) {
         </View>
       </Modal>
 
+      <ReviewCreateRefHost />
       <AiParseHabitSheet
         visible={aiHabitOpen}
         onClose={() => setAiHabitOpen(false)}

@@ -20,6 +20,7 @@ import {
   useFoldMotionGate,
 } from '@/hooks/fold-motion';
 import { ProgressCountersField } from '@/components/progress/ProgressCountersField';
+import { ReviewCreateRefHost } from '@/components/review';
 import { AcceptanceChecklistEditor } from '@/components/tasks/AcceptanceChecklistEditor';
 import { NoteImageAttach } from '@/components/tasks/note-image-attach';
 import { RewardPointsStepper } from '@/components/tasks/RewardPointsStepper';
@@ -624,6 +625,7 @@ export function AddTaskScreenView(m: AddTaskScreenViewProps) {
           }}
           onSubmit={() => void handleAiFillStandalone()}
         />
+        <ReviewCreateRefHost />
       </SafeAreaView>
     );
   }
@@ -987,6 +989,7 @@ return (
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      <ReviewCreateRefHost />
     </SafeAreaView>
   );
 }

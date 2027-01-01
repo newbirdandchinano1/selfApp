@@ -81,9 +81,18 @@ export function shiftMonthStartYmd(monthStartYmd: string, deltaMonths: number): 
   return toYmdLocal(d);
 }
 
-/** 月复盘：过去与当前自然月可填；未来月不可填 */
+/**
+ * 月复盘开放窗口：该月最后 3 天 + 次月前 3 天可写；其余日期只读。
+ * `monthStartYmd`：该月复盘对应月初 `YYYY-MM-01`。
+ */
 export function isMonthlyReviewEditable(monthStartYmd: string, todayYmd: string): boolean {
-  return monthStartYmdFromYmd(monthStartYmd) <= monthStartYmdFromYmd(todayYmd);
+  const monthStart = monthStartYmdFromYmd(monthStartYmd);
+  const today = todayYmd.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(monthStart) || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return false;
+  const monthEnd = monthEndYmdFromMonthStart(monthStart);
+  const windowStart = shiftYmd(monthEnd, -2);
+  const windowEnd = shiftYmd(shiftMonthStartYmd(monthStart, 1), 2);
+  return today >= windowStart && today <= windowEnd;
 }
 
 export function formatRangeLabel(start: Date, end: Date): string {

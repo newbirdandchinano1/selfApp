@@ -67,6 +67,7 @@ import {
 import type { ReviewDayFacts } from '@/lib/review/review-day-facts';
 import { stripAutoSeededReviewFields } from '@/lib/review/review-day-facts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useNavigation, usePreventRemove } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export type ReviewDimensionDetailModel = {
@@ -407,7 +408,7 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
   const openDimension = useCallback(
     (nextId: string) => {
       if (nextId === dimensionId || !periodYmd) return;
-      flushPendingSave();
+      void flushPendingSave();
       setDimensionId(nextId);
       if (scope === 'weekly') {
         setCanEdit(
@@ -433,6 +434,20 @@ export function useReviewDimensionDetail(scope: ReviewJournalScope): ReviewDimen
         0,
       )
     : 0;
+
+  const navigation = useNavigation();
+  const [leaveGuard, setLeaveGuard] = useState(true);
+  // 返回 Tab 前冲刷防抖保存，避免详情写了复盘、维度卡仍空白
+  usePreventRemove(canEdit && leaveGuard, ({ data }) => {
+    void (async () => {
+      try {
+        await flushPendingSave();
+      } finally {
+        setLeaveGuard(false);
+        setTimeout(() => navigation.dispatch(data.action), 0);
+      }
+    })();
+  });
 
   const goBack = useCallback(() => router.back(), [router]);
 

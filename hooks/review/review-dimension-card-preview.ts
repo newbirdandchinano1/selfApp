@@ -24,6 +24,11 @@ export type ReviewDimensionCardPreview = {
   primary: string;
   /** 辅信息（可空） */
   secondary?: string;
+  /**
+   * 详情页手写复盘摘录。
+   * 事实卡（健康/任务/财务）主区仍吃结构化 facts，手写叠在卡面下方。
+   */
+  note?: string;
   /** 是否视为「有内容」（进度统计用） */
   hasContent: boolean;
 };
@@ -575,6 +580,23 @@ function buildReflectionPreview(
   };
 }
 
+/** 事实卡叠详情页手写栏；无事实时用「已记」标记，避免卡面仍显示「暂无」。 */
+function attachFactHandwrittenNote(
+  preview: ReviewDimensionCardPreview,
+  fields: ReviewFieldValues,
+  columnIds: string[],
+): ReviewDimensionCardPreview {
+  const note = plainFieldPreview(fields, columnIds);
+  if (!note) return preview;
+  return {
+    ...preview,
+    note,
+    hasContent: true,
+    tag: preview.hasContent ? preview.tag : '已记',
+    tagTone: preview.hasContent ? preview.tagTone : 'green',
+  };
+}
+
 export function buildReviewDimensionCardPreview(opts: {
   scope: ReviewFactsScope;
   moduleKey: ReviewBuiltinModuleKey | null;
@@ -585,9 +607,15 @@ export function buildReviewDimensionCardPreview(opts: {
   placeholder?: string;
 }): ReviewDimensionCardPreview {
   const { scope, moduleKey, fields, columnIds, facts, highlight, placeholder } = opts;
-  if (moduleKey === 'health') return buildHealthPreview(scope, facts);
-  if (moduleKey === 'tasks') return buildTasksPreview(scope, facts);
-  if (moduleKey === 'finance') return buildFinancePreview(scope, facts);
+  if (moduleKey === 'health') {
+    return attachFactHandwrittenNote(buildHealthPreview(scope, facts), fields, columnIds);
+  }
+  if (moduleKey === 'tasks') {
+    return attachFactHandwrittenNote(buildTasksPreview(scope, facts), fields, columnIds);
+  }
+  if (moduleKey === 'finance') {
+    return attachFactHandwrittenNote(buildFinancePreview(scope, facts), fields, columnIds);
+  }
   if (moduleKey === 'life_road') return buildLifeRoadPreview(scope, fields, columnIds, facts);
   return buildReflectionPreview(moduleKey ?? 'custom', fields, columnIds, {
     highlight,

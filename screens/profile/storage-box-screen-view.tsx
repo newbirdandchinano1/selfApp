@@ -251,11 +251,16 @@ export function StorageBoxScreenView(p: StorageBoxScreenModel) {
         palette={palette}
         fonts={fonts}
         insets={insets}
+        isDark={p.isDark}
         detailItem={p.detailItem}
         detailMeta={p.detailMeta}
         closeOverlay={p.closeOverlay}
         openFormFromDetail={p.openFormFromDetail}
         confirmDeleteItem={p.confirmDeleteItem}
+        deleteConfirmOpen={p.deleteConfirmOpen}
+        deleteBusy={p.deleteBusy}
+        cancelDeleteItem={p.cancelDeleteItem}
+        executeDeleteItem={p.executeDeleteItem}
       />
 
       <StorageBoxFormPane

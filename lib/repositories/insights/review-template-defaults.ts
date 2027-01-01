@@ -29,21 +29,22 @@ const MODULE_COLUMN_TITLES: Record<ReviewTemplateScope, Record<ReviewBuiltinModu
     tasks: '今日任务',
     finance: '今日财务',
     life_road: '今日道路',
-    my_review: '今日复盘',
+    /** 引导题之后的自由栏；旧刊仍落在此 ID */
+    my_review: '其他想写的',
   },
   weekly: {
     health: '本周健康',
     tasks: '本周任务',
     finance: '本周财务',
     life_road: '本周道路',
-    my_review: '本周复盘',
+    my_review: '其他想写的',
   },
   monthly: {
     health: '本月健康',
     tasks: '本月任务',
     finance: '本月财务',
     life_road: '本月道路',
-    my_review: '本月复盘',
+    my_review: '其他想写的',
   },
 };
 
@@ -53,23 +54,120 @@ const MODULE_PLACEHOLDERS: Record<ReviewTemplateScope, Record<ReviewBuiltinModul
     tasks: '可一键写入：任务（青蛙）/ 待办 / 小习惯的完成与未完成，也可自己补充。',
     finance: '可一键写入今日汇总与流水，也可自己补充。',
     life_road: '今天道路上推进了什么？可对照「我的道路」本周目标自行填写。',
-    my_review: '今天值得写下的收获、卡点或下一步？写完可用下方快捷入口落到备忘 / 项目 / 习惯 / 待办。',
+    my_review: '上面引导题之外，还想留下的一句话、情绪或待办线索…',
   },
   weekly: {
     health: '写下本周健康方面的观察与调整…',
     tasks: '写下本周任务节奏、完成与取舍…',
     finance: '写下本周财务方面的观察…',
     life_road: '写下本周道路上的推进与卡点…',
-    my_review: '写下本周整体结论与下周重点…',
+    my_review: '上面引导题之外，还想补充的整体感受或下周碎片念头…',
   },
   monthly: {
     health: '写下本月健康方面的观察与调整…',
     tasks: '写下本月任务节奏、完成与取舍…',
     finance: '写下本月财务方面的观察…',
     life_road: '写下本月道路上的推进与卡点…',
-    my_review: '写下本月总结与下月主线…',
+    my_review: '上面引导题之外，还想补充的月度感受或下月碎片念头…',
   },
 };
+
+/** 「我的复盘」引导题：作为整体结论的默认可编辑内置栏（排在自由栏之前） */
+export type MyReviewPromptColumnDef = {
+  suffix: string;
+  title: string;
+  placeholder: string;
+  sort_order: number;
+};
+
+export const MY_REVIEW_PROMPT_COLUMNS: Record<ReviewTemplateScope, readonly MyReviewPromptColumnDef[]> = {
+  daily: [
+    {
+      suffix: 'q1',
+      title: '今天最重要的一件事',
+      placeholder: '今天真正推动了什么？写具体事实。',
+      sort_order: 10,
+    },
+    {
+      suffix: 'q2',
+      title: '今天的状态与阻碍',
+      placeholder: '什么让事情变容易？什么打断了节奏？',
+      sort_order: 20,
+    },
+    {
+      suffix: 'q3',
+      title: '一个值得保留 / 调整的地方',
+      placeholder: '明天继续什么？只改哪一个点？',
+      sort_order: 30,
+    },
+  ],
+  weekly: [
+    {
+      suffix: 'q1',
+      title: '① 本周最有价值的进展',
+      placeholder: '哪个维度出现了真实变化？它对整体生活有什么影响？',
+      sort_order: 10,
+    },
+    {
+      suffix: 'q2',
+      title: '② 时间与精力流向',
+      placeholder: '时间是否花在真正重要的事情上？有没有明显失衡？',
+      sort_order: 20,
+    },
+    {
+      suffix: 'q3',
+      title: '③ 重复出现的问题',
+      placeholder: '多个维度是否出现同一个底层问题，例如计划过满、睡眠不足或频繁中断？',
+      sort_order: 30,
+    },
+    {
+      suffix: 'q4',
+      title: '④ 下周的取舍',
+      placeholder: '保留一个重点，降低一个负担，明确一个行动。',
+      sort_order: 40,
+    },
+  ],
+  monthly: [
+    {
+      suffix: 'q1',
+      title: '① 本月的主线是什么？',
+      placeholder: '如果只用一句话概括，这个月主要在经历或建设什么？',
+      sort_order: 10,
+    },
+    {
+      suffix: 'q2',
+      title: '② 目标与现实的差距',
+      placeholder: '哪些目标推进了？哪些没有？差距来自判断错误还是执行条件变化？',
+      sort_order: 20,
+    },
+    {
+      suffix: 'q3',
+      title: '③ 我的模式发生了什么变化？',
+      placeholder: '哪些习惯、选择或反应方式正在重复？哪些已经改变？',
+      sort_order: 30,
+    },
+    {
+      suffix: 'q4',
+      title: '④ 下个月如何重新分配资源？',
+      placeholder: '时间、精力、金钱分别要向哪里倾斜？什么事情应该停止？',
+      sort_order: 40,
+    },
+  ],
+};
+
+export function builtinMyReviewPromptColumnId(scope: ReviewTemplateScope, suffix: string): string {
+  return `rc_${scope}_my_review_${suffix}`;
+}
+
+/** 解析引导题栏 ID；非引导题返回 null */
+export function parseMyReviewPromptColumnId(
+  id: string | null | undefined,
+): { scope: ReviewTemplateScope; suffix: string } | null {
+  if (!id) return null;
+  const m = /^rc_(daily|weekly|monthly)_my_review_(q\d+)$/.exec(id);
+  if (!m) return null;
+  return { scope: m[1] as ReviewTemplateScope, suffix: m[2] };
+}
 
 export function builtinReviewDimensionId(
   scope: ReviewTemplateScope,
@@ -125,11 +223,14 @@ const ALL_BUILTIN_DIMENSION_IDS = new Set<string>(
     REVIEW_BUILTIN_MODULE_KEYS.map(key => builtinReviewDimensionId(scope, key)),
   ),
 );
-const ALL_BUILTIN_COLUMN_IDS = new Set<string>(
-  (['daily', 'weekly', 'monthly'] as const).flatMap(scope =>
+const ALL_BUILTIN_COLUMN_IDS = new Set<string>([
+  ...(['daily', 'weekly', 'monthly'] as const).flatMap(scope =>
     REVIEW_BUILTIN_MODULE_KEYS.map(key => builtinReviewColumnId(scope, key)),
   ),
-);
+  ...(['daily', 'weekly', 'monthly'] as const).flatMap(scope =>
+    MY_REVIEW_PROMPT_COLUMNS[scope].map(p => builtinMyReviewPromptColumnId(scope, p.suffix)),
+  ),
+]);
 
 export function isBuiltinReviewDimensionId(id: string | null | undefined): boolean {
   return !!id && ALL_BUILTIN_DIMENSION_IDS.has(id);
@@ -196,19 +297,41 @@ type DefaultDim = {
   columns: readonly { id: string; title: string; placeholder: string; sort_order: number }[];
 };
 
+function buildMyReviewColumns(scope: ReviewTemplateScope): DefaultDim['columns'] {
+  const prompts = MY_REVIEW_PROMPT_COLUMNS[scope].map(p => ({
+    id: builtinMyReviewPromptColumnId(scope, p.suffix),
+    title: p.title,
+    placeholder: p.placeholder,
+    sort_order: p.sort_order,
+  }));
+  return [
+    ...prompts,
+    {
+      id: builtinReviewColumnId(scope, 'my_review'),
+      title: MODULE_COLUMN_TITLES[scope].my_review,
+      placeholder: MODULE_PLACEHOLDERS[scope].my_review,
+      /** 排在引导题之后，承接用户自由补充；保留旧 ID 兼容已有刊体 */
+      sort_order: 100,
+    },
+  ];
+}
+
 function buildScopeDefaults(scope: ReviewTemplateScope): DefaultDim[] {
   return REVIEW_BUILTIN_MODULE_KEYS.map((key, index) => ({
     id: builtinReviewDimensionId(scope, key),
     title: MODULE_TITLES[key],
     sort_order: (index + 1) * 10,
-    columns: [
-      {
-        id: builtinReviewColumnId(scope, key),
-        title: MODULE_COLUMN_TITLES[scope][key],
-        placeholder: MODULE_PLACEHOLDERS[scope][key],
-        sort_order: 10,
-      },
-    ],
+    columns:
+      key === 'my_review'
+        ? buildMyReviewColumns(scope)
+        : [
+            {
+              id: builtinReviewColumnId(scope, key),
+              title: MODULE_COLUMN_TITLES[scope][key],
+              placeholder: MODULE_PLACEHOLDERS[scope][key],
+              sort_order: 10,
+            },
+          ],
   }));
 }
 

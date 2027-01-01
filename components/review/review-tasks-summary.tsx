@@ -1,5 +1,6 @@
 /**
  * 复盘任务详情汇总（日 / 周 / 月）——对齐移动端设计稿。
+ * 周/月：完成 KPI + 执行率图 + 三类进度；首页维度卡共用本主体。
  */
 import { useFoldTheme } from '@/components/review/fold-ui';
 import { ReviewTasksCompletionChartPanel } from '@/components/review/review-tasks-completion-chart';
@@ -288,11 +289,12 @@ function DailyTasksSummary({ facts }: { facts: ReviewDayFacts }) {
   );
 }
 
-function PeriodTasksSummary({
+/** 周/月任务汇总主体：首页维度卡与详情页共用。 */
+export function ReviewTasksPeriodSummary({
   facts,
   scope,
 }: {
-  facts: ReviewDayFacts;
+  facts: Pick<ReviewDayFacts, 'frogs' | 'todos' | 'habits' | 'tasksDailySeries'>;
   scope: 'weekly' | 'monthly';
 }) {
   const frogs = countFactItemProgress(facts.frogs, scope);
@@ -334,7 +336,7 @@ export function ReviewTasksSummary({
   scope: ReviewFactsScope;
 }) {
   if (scope === 'daily') return <DailyTasksSummary facts={facts} />;
-  return <PeriodTasksSummary facts={facts} scope={scope} />;
+  return <ReviewTasksPeriodSummary facts={facts} scope={scope} />;
 }
 
 const styles = StyleSheet.create({

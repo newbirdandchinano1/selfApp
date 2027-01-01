@@ -6,7 +6,11 @@ import { ReviewVoiceDraftSheet } from '@/components/review/review-ai-p2-sheets';
 import { ReviewBuiltinReflectionAddon } from '@/components/review/review-builtin-reflection-addon';
 import { ReviewFactSummaryPane } from '@/components/review/review-fact-summary-pane';
 import { ReviewFieldEditor } from '@/components/review/review-field-editor';
-import { ReviewMyReviewDetailPane } from '@/components/review/review-my-review-detail-pane';
+import {
+  countMyReviewFilledFactNotes,
+  ReviewMyReviewCrossAiPanel,
+  ReviewMyReviewDetailPane,
+} from '@/components/review/review-my-review-detail-pane';
 import { FoldIconButton, FoldPillButton, foldDimensionGlyph, foldFonts, useFoldTheme } from '@/components/review/fold-ui';
 import { ReviewDimensionSkeleton } from '@/components/skeletons/review';
 import { Spacing } from '@/constants/design-tokens';
@@ -54,6 +58,8 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
   const editorAnchorRef = useRef<View>(null);
   const scrollOffsetYRef = useRef(0);
   const keyboardInsetRef = useRef(0);
+  /** 仅在「刚收起键盘」时恢复编辑区位置，避免首屏挂载误滚 */
+  const hadKeyboardOpenRef = useRef(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
   keyboardInsetRef.current = keyboardInset;
 
@@ -170,6 +176,30 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
     setTimeout(run, 280);
   }, []);
 
+  /**
+   * 键盘收起后：被 `!keyboardOpen` 藏起的汇总 / AI 面板回挂，内容变高且 scrollY 常仍为 0，
+   * 用户会感觉「写完退出跳到页顶」。把编辑锚点拉回可视区偏上。
+   */
+  const restoreEditorAfterKeyboardHide = useCallback(() => {
+    const run = () => {
+      const anchor = editorAnchorRef.current;
+      const scroll = scrollRef.current;
+      if (!anchor || !scroll) return;
+      anchor.measureInWindow((_x, y) => {
+        const windowH = Dimensions.get('window').height;
+        const desiredTop = Math.min(Math.max(insets.top + 120, 96), windowH * 0.28);
+        const delta = y - desiredTop;
+        if (Math.abs(delta) < 24) return;
+        const nextY = Math.max(0, scrollOffsetYRef.current + delta);
+        scroll.scrollTo({ y: nextY, animated: false });
+        scrollOffsetYRef.current = nextY;
+      });
+    };
+    requestAnimationFrame(run);
+    setTimeout(run, 64);
+    setTimeout(run, 220);
+  }, [insets.top]);
+
   const fields = useMemo(() => fieldModelsToValues(fieldModels), [fieldModels]);
 
   const moduleKey = useMemo(
@@ -239,15 +269,21 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
     [appendPlainIntoColumn, applyToolbarAction, canEdit, factComposeColumnId, setActiveColumnId],
   );
 
-  // 键盘弹起：事实卡已收起上方汇总，先置顶再按锚点微调
+  // 键盘弹起：事实卡已收起上方汇总，先置顶再按锚点微调；收起后恢复编辑区可视位置
   useEffect(() => {
-    if (!keyboardOpen) return;
-    if (isFactCard || isMyReview) {
-      scrollRef.current?.scrollTo({ y: 0, animated: false });
-      scrollOffsetYRef.current = 0;
+    if (keyboardOpen) {
+      hadKeyboardOpenRef.current = true;
+      if (isFactCard || isMyReview) {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+        scrollOffsetYRef.current = 0;
+      }
+      scrollEditorIntoView();
+      return;
     }
-    scrollEditorIntoView();
-  }, [keyboardOpen, isFactCard, isMyReview, scrollEditorIntoView]);
+    if (!hadKeyboardOpenRef.current) return;
+    hadKeyboardOpenRef.current = false;
+    restoreEditorAfterKeyboardHide();
+  }, [keyboardOpen, isFactCard, isMyReview, scrollEditorIntoView, restoreEditorAfterKeyboardHide]);
 
   if (invalidParams) {
     return (
@@ -406,21 +442,33 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                   facts={periodFacts}
                   fields={fields}
                   template={template}
+                  hideHero={scope === 'weekly'}
+                  hideCrossAi
                 />
               ) : null}
 
               {!isFactCard && dimension ? (
                 <View ref={editorAnchorRef} collapsable={false} style={styles.fieldList}>
+                  {isMyReview ? (
+                    <View style={styles.myReviewSectionHead}>
+                      <Text
+                        style={[styles.myReviewSectionTitle, { color: fold.ink, fontFamily: foldFonts.serif }]}
+                        maxFontSizeMultiplier={1.3}>
+                        {scope === 'weekly'
+                          ? '本周整体结论'
+                          : scope === 'monthly'
+                            ? '月度总结与下月计划'
+                            : '我的今日复盘'}
+                      </Text>
+                      <Text style={[styles.myReviewSectionHint, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
+                        先答引导题，再写其他想留下的内容
+                      </Text>
+                    </View>
+                  ) : null}
                   {dimension.columns.map((col, index) => {
                     const colModel = fieldModels[col.id] ?? emptyReviewFieldModel();
                     const active = activeColumnId === col.id;
                     const editorState = editorStateByColumn[col.id] ?? DEFAULT_EDITOR_STATE;
-                    const myReviewFieldTitle =
-                      scope === 'weekly'
-                        ? '本周整体结论'
-                        : scope === 'monthly'
-                          ? '月度总结与下月计划'
-                          : '我的今日复盘';
                     return (
                       <View
                         key={col.id}
@@ -435,7 +483,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                             </Text>
                           </View>
                           <Text style={[styles.fieldTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
-                            {isMyReview ? myReviewFieldTitle : col.title}
+                            {col.title}
                           </Text>
                           <View style={styles.fieldTools}>
                             {canEdit && factsTextByColumn[col.id] ? (
@@ -493,15 +541,7 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                           onEditorStateChange={state => onEditorStateChange(col.id, state)}
                           controlledSelection={controlledSelectionByColumn[col.id]}
                           onClearControlledSelection={() => onClearControlledSelection(col.id)}
-                          placeholder={
-                            isMyReview
-                              ? scope === 'weekly'
-                                ? '写下本周整体结论与下周重点…'
-                                : scope === 'monthly'
-                                  ? '写下本月总结与下月主线…'
-                                  : '写下今天的收获、卡点与下一步…'
-                              : col.placeholder || '写收获、卡点、下一步…'
-                          }
+                          placeholder={col.placeholder || '写收获、卡点、下一步…'}
                           editable={canEdit}
                           textColor={fold.ink2}
                           placeholderColor={fold.faint}
@@ -605,14 +645,28 @@ export function ReviewDimensionDetailView(model: ReviewDimensionDetailModel) {
                 </View>
               ) : null}
 
-              {!isFactCard && scope === 'monthly' && !keyboardOpen ? (
+              {isMyReview && !keyboardOpen ? (
+                <View style={styles.aiPanelWrap}>
+                  <ReviewMyReviewCrossAiPanel
+                    filledNotes={countMyReviewFilledFactNotes({ scope, fields, template })}
+                  />
+                </View>
+              ) : null}
+
+              {!isFactCard && !isMyReview && !keyboardOpen ? (
                 <View style={styles.aiPanelWrap}>
                   <ReviewAiAnalysisPanel
                     text={meta.ai_analysis}
                     busy={aiBusy}
                     canRun={canEdit}
                     onAnalyze={() => void runAi()}
-                    disabledReason={!canEdit ? '未来月份不可生成分析' : undefined}
+                    disabledReason={
+                      !canEdit
+                        ? scope === 'monthly'
+                          ? '仅每月最后三天及次月前三天可生成分析'
+                          : '当前周期不可生成分析'
+                        : undefined
+                    }
                   />
                 </View>
               ) : null}

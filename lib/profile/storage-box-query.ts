@@ -35,7 +35,7 @@ export function getStorageBoxCategoryMeta(
   );
 }
 
-/** 本地关键词翻阅台账，后续可换成 Agent 场景。 */
+/** 本地关键词翻阅台账（Agent 不可用时的离线兜底）。 */
 export function answerStorageBoxQuestion(question: string, items: StorageBoxItem[]): string {
   const q = question.trim().toLowerCase();
   if (!q) return '请先描述你想找的器物或分类。';

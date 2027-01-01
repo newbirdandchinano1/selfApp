@@ -27,12 +27,8 @@ export type LifeRoadEditNodePaneProps = {
   lr: LifeRoadPalette;
   motionOn: boolean;
   paddingBottom: number;
-  title: string;
-  note: string;
   status: LifeRoadNodeStatus;
   rewardPointsText: string;
-  titleLen: number;
-  noteLen: number;
   showQuarterNav: boolean;
   showMonthSection: boolean;
   calendarYear: number | null;
@@ -44,8 +40,6 @@ export type LifeRoadEditNodePaneProps = {
   acceptance: LifeRoadAcceptanceItem[];
   monthAcceptanceLineageLayers?: LifeRoadAcceptanceItem[][];
   itemNoun: '目标' | '任务';
-  onChangeTitle: (text: string) => void;
-  onChangeNote: (text: string) => void;
   onChangeStatus: (status: LifeRoadNodeStatus) => void;
   onChangeRewardPointsText: (text: string) => void;
   onPressAiUpdate: () => void;
@@ -60,12 +54,8 @@ export function LifeRoadEditNodePane({
   lr,
   motionOn,
   paddingBottom,
-  title,
-  note,
   status,
   rewardPointsText,
-  titleLen,
-  noteLen,
   showQuarterNav,
   showMonthSection,
   calendarYear,
@@ -77,8 +67,6 @@ export function LifeRoadEditNodePane({
   acceptance,
   monthAcceptanceLineageLayers = [],
   itemNoun,
-  onChangeTitle,
-  onChangeNote,
   onChangeStatus,
   onChangeRewardPointsText,
   onPressAiUpdate,
@@ -97,14 +85,8 @@ export function LifeRoadEditNodePane({
       <LifeRoadEditNodeFormBasics
         lr={lr}
         motionOn={motionOn}
-        title={title}
-        note={note}
         status={status}
         rewardPointsText={rewardPointsText}
-        titleLen={titleLen}
-        noteLen={noteLen}
-        onChangeTitle={onChangeTitle}
-        onChangeNote={onChangeNote}
         onChangeStatus={onChangeStatus}
         onChangeRewardPointsText={onChangeRewardPointsText}
       />
@@ -115,7 +97,7 @@ export function LifeRoadEditNodePane({
         kind={kind}
         acceptance={acceptance}
         itemNoun={itemNoun}
-        titleReady={Boolean(title.trim())}
+        titleReady
         onPressAi={onPressAcceptAi}
         onPressPriority={onPressEditAcceptance}
       />
@@ -123,7 +105,7 @@ export function LifeRoadEditNodePane({
       <LifeRoadEditNodeAiHero
         lr={lr}
         motionOn={motionOn}
-        enabled={Boolean(title.trim())}
+        enabled
         onPress={onPressAiUpdate}
       />
 

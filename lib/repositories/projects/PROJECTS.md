@@ -14,7 +14,7 @@ import { getProjects, evaluateProjectProgressHabits, … } from '@/lib/repositor
 
 | 文件 | 职责 |
 |---|---|
-| `constants.ts` | 收集箱 id / 归属 tab |
+| `constants.ts` | 收集箱 / 我的道路内置 id · 归属 tab |
 | `project.ts` / `project.types.ts` | projects + categories CRUD |
 | `project-extra-data.ts` | extra_data JSON 解析 |
 | `project-schedule-status.ts` / `project-schedule-save.ts` | 日程边界 / 保存 meta |

@@ -11,6 +11,7 @@ import {
 import {
   BUILTIN_REVIEW_CUSTOM_SORT_START,
   builtinReviewColumnId,
+  parseMyReviewPromptColumnId,
   builtinReviewDimensionId,
   isBuiltinReviewColumnId,
   isBuiltinReviewDimensionId,
@@ -104,6 +105,8 @@ function colMirrorIdOf(
   builtinKey: ReviewBuiltinModuleKey | null,
 ): string {
   if (col.builtin) {
+    const prompt = parseMyReviewPromptColumnId(col.id);
+    if (prompt) return `builtin-col:my_review:${prompt.suffix}`;
     if (builtinKey && col.id === builtinReviewColumnId(scope, builtinKey)) {
       return `builtin-col:${builtinKey}`;
     }

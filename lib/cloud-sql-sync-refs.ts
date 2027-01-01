@@ -5,6 +5,8 @@ import { getDatabase } from '@/lib/database';
 import {
   INBOX_PROJECT_CATEGORY_ID,
   INBOX_PROJECT_CATEGORY_NAME,
+  LIFE_ROAD_PROJECT_CATEGORY_ID,
+  LIFE_ROAD_PROJECT_CATEGORY_NAME,
 } from '@/lib/repositories/projects/constants';
 import { quoteIdent } from '@/lib/cloud-sql-sync-util';
 
@@ -19,6 +21,27 @@ function makeInboxProjectCategoryRow(
         ? source.name
         : INBOX_PROJECT_CATEGORY_NAME,
     sort_order: 0,
+    created_at: typeof source?.created_at === 'string' ? source.created_at : now,
+    updated_at: typeof source?.updated_at === 'string' ? source.updated_at : now,
+    sync_status: typeof source?.sync_status === 'string' ? source.sync_status : 'synced',
+    extra_data: source?.extra_data ?? null,
+  };
+}
+
+function makeLifeRoadProjectCategoryRow(
+  source?: Record<string, unknown>,
+): Record<string, unknown> {
+  const now = new Date().toISOString();
+  return {
+    id: LIFE_ROAD_PROJECT_CATEGORY_ID,
+    name:
+      typeof source?.name === 'string' && source.name.trim()
+        ? source.name
+        : LIFE_ROAD_PROJECT_CATEGORY_NAME,
+    sort_order:
+      typeof source?.sort_order === 'number' && source.sort_order > 0
+        ? source.sort_order
+        : 1,
     created_at: typeof source?.created_at === 'string' ? source.created_at : now,
     updated_at: typeof source?.updated_at === 'string' ? source.updated_at : now,
     sync_status: typeof source?.sync_status === 'string' ? source.sync_status : 'synced',
@@ -57,7 +80,7 @@ async function fetchLocalTableRowById(
 
 /**
  * REST 上传前补齐 project_categories：
- * - 内置收集箱 project_category_inbox（服务端空库无种子数据时必须带客户端 id 写入）
+ * - 内置收集箱 / 我的道路（服务端空库无种子数据时必须带客户端 id 写入）
  * - projects 引用的全部分类 id
  * - 优先从本地 SQLite 读取真实分类名，避免占位「未命名分类」覆盖服务端
  */
@@ -89,6 +112,9 @@ export async function ensureProjectCategoryRefsForApiUpload(
   ) {
     neededIds.add(INBOX_PROJECT_CATEGORY_ID);
   }
+  if (neededIds.has(LIFE_ROAD_PROJECT_CATEGORY_ID)) {
+    neededIds.add(LIFE_ROAD_PROJECT_CATEGORY_ID);
+  }
 
   const merged = [...existing];
   for (const id of neededIds) {
@@ -96,6 +122,13 @@ export async function ensureProjectCategoryRefsForApiUpload(
     if (id === INBOX_PROJECT_CATEGORY_ID) {
       const localInbox = await fetchLocalTableRowById('project_categories', id);
       const row = makeInboxProjectCategoryRow(localInbox ?? byId.get(id));
+      merged.push(row);
+      byId.set(id, row);
+      continue;
+    }
+    if (id === LIFE_ROAD_PROJECT_CATEGORY_ID) {
+      const localLifeRoad = await fetchLocalTableRowById('project_categories', id);
+      const row = makeLifeRoadProjectCategoryRow(localLifeRoad ?? byId.get(id));
       merged.push(row);
       byId.set(id, row);
       continue;

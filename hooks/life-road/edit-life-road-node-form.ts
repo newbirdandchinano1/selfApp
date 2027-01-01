@@ -183,8 +183,8 @@ export function parseEditNodeRouteParams(
 
 export function isEditNodeDirty(
   baseline: EditNodeFormBaseline | null,
-  title: string,
-  note: string,
+  _title: string,
+  _note: string,
   status: LifeRoadNodeStatus,
   acceptanceKey: string,
   weekGoalsKey: string,
@@ -192,8 +192,6 @@ export function isEditNodeDirty(
 ): boolean {
   if (!baseline) return false;
   return (
-    title.trim() !== baseline.title.trim() ||
-    note.trim() !== baseline.note.trim() ||
     status !== baseline.status ||
     normalizeRewardPoints(rewardPoints) !== normalizeRewardPoints(baseline.rewardPoints) ||
     acceptanceKey !== baseline.acceptanceKey ||
@@ -202,7 +200,7 @@ export function isEditNodeDirty(
 }
 
 export function canSaveEditNode(input: {
-  title: string;
+  title?: string;
   saving: boolean;
   loading: boolean;
   /** @deprecated 保留入参兼容；是否可存只看 dirty */
@@ -210,12 +208,7 @@ export function canSaveEditNode(input: {
   dirty: boolean;
 }): boolean {
   // 必须 dirty：新建首次保存后 markClean，避免 isNew 一直为 true 导致自动保存死循环
-  return (
-    Boolean(input.title.trim()) &&
-    !input.saving &&
-    !input.loading &&
-    input.dirty
-  );
+  return !input.saving && !input.loading && input.dirty;
 }
 
 /** @deprecated 旧槽位连接；新指派见 parentLinkModeForKind */
@@ -312,19 +305,12 @@ export function buildUpdateNodePatch(input: {
   };
 }
 
-/** AI 更新：合并标题/梗概补丁到当前值 */
+/** AI 更新：标题/梗概已下线，仅保留签名兼容（原样返回） */
 export function applyAiNodeUpdateFields(
   current: { title: string; note: string },
-  patch: AiLifeRoadNodeUpdateApply,
+  _patch: AiLifeRoadNodeUpdateApply,
 ): { title: string; note: string } {
-  let title = current.title;
-  let note = current.note;
-  if (patch.title) title = clampEditNodeTitle(patch.title);
-  if ('note' in patch) {
-    const n = patch.note?.trim() ?? '';
-    note = clampEditNodeNote(n);
-  }
-  return { title, note };
+  return { title: current.title, note: current.note };
 }
 
 /** AI / 验收建议：去重追加，受 LIFE_ROAD_ACCEPTANCE_MAX_ITEMS 限制 */

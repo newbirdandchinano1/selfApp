@@ -12,7 +12,13 @@ import {
 import { getDayBoundarySync, getLogicalLocalYmd } from '@/lib/tasks/tasks-logical-day';
 import { formatTaskAuditDatetimeLocal } from '@/lib/api-mysql-datetime';
 import { getDatabase } from '../../database.native';
-import { INBOX_PROJECT_CATEGORY_ID, isProjectInInboxCategory } from './constants';
+import {
+  INBOX_PROJECT_CATEGORY_ID,
+  isBuiltinProjectCategoryId,
+  isProjectInInboxCategory,
+  LIFE_ROAD_PROJECT_CATEGORY_ID,
+  LIFE_ROAD_PROJECT_CATEGORY_NAME,
+} from './constants';
 import type {
   CreateProjectCategoryInput,
   CreateProjectInput,
@@ -170,6 +176,28 @@ export async function createProject(input: CreateProjectInput, opts?: ProjectWri
 
   try {
     await ensureApiLoggedIn();
+    // 道路页默认分类：服务端未跑启动 seed 时先兜底写入内置行
+    if (categoryId === LIFE_ROAD_PROJECT_CATEGORY_ID) {
+      try {
+        const catPayload = attachPushOccFields({
+          id: LIFE_ROAD_PROJECT_CATEGORY_ID,
+          name: LIFE_ROAD_PROJECT_CATEGORY_NAME,
+          sort_order: 1,
+          created_at: nowLocal,
+          updated_at: nowLocal,
+          extra_data: null,
+        });
+        delete catPayload.sync_status;
+        const catRow = await apiCreateRecord<Record<string, unknown>>(
+          'project_categories',
+          catPayload,
+        );
+        assertCrudRowPersisted(catRow, '项目分类');
+        await hydrateLocalFromServerRow('project_categories', catRow);
+      } catch (catErr) {
+        if (!isDuplicateRecordApiError(catErr)) throw catErr;
+      }
+    }
     let serverRow: Record<string, unknown>;
     try {
       serverRow = await apiCreateRecord<Record<string, unknown>>('projects', payload);
@@ -690,7 +718,7 @@ export async function reorderProjectCategories(orderedIds: string[]) {
 }
 
 export async function updateProjectCategory(id: string, input: UpdateProjectCategoryInput) {
-  if (id === INBOX_PROJECT_CATEGORY_ID) return;
+  if (isBuiltinProjectCategoryId(id)) return;
   const db = await getDatabase();
   const current = await requireLocalRowForWrite<ProjectCategoryRow>('project_categories', id);
   const nextName = input.name ?? current.name;
@@ -765,7 +793,7 @@ export async function updateProjectCategory(id: string, input: UpdateProjectCate
 }
 
 export async function deleteProjectCategory(id: string) {
-  if (id === INBOX_PROJECT_CATEGORY_ID) return;
+  if (isBuiltinProjectCategoryId(id)) return;
   const current = await requireLocalRowForWrite<ProjectCategoryRow>('project_categories', id);
   const db = await getDatabase();
 

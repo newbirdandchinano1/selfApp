@@ -1,5 +1,5 @@
 /**
- * 道路节点「AI 拆解」：基于标题与梗概生成目标/任务草稿 → 勾选合并进编辑态（不自动标 done）。
+ * 道路节点「AI 拆解」：基于当前节点生成目标/任务草稿 → 勾选合并进编辑态（不自动标 done）。
  */
 
 import type { LifeRoadPlanAcceptanceItemJson } from '@/lib/ai-api-client';
@@ -75,14 +75,10 @@ export function AiLifeRoadAcceptanceSheet({
   }, [visible]);
 
   const run = useCallback(async () => {
-    if (!title.trim()) {
-      toast.info('请先填写节点标题');
-      return;
-    }
     setLoading(true);
     try {
       const r = await draftLifeRoadAcceptance({
-        title,
+        title: title.trim() || '道路节点',
         note,
         kind,
         existingAcceptance,
@@ -102,10 +98,10 @@ export function AiLifeRoadAcceptanceSheet({
   }, [existingAcceptance, kind, note, noun, title]);
 
   useEffect(() => {
-    if (visible && !fetched && !loading && title.trim()) {
+    if (visible && !fetched && !loading) {
       void run();
     }
-  }, [visible, fetched, loading, title, run]);
+  }, [visible, fetched, loading, run]);
 
   const toggle = (i: number) => {
     setSelected(prev => {
@@ -144,7 +140,7 @@ export function AiLifeRoadAcceptanceSheet({
               <Text style={styles.close}>关闭</Text>
             </Pressable>
           </View>
-          <Text style={styles.sub}>基于标题与梗概拆{noun} · 增量草稿 · 勾选合并</Text>
+          <Text style={styles.sub}>基于当前节点拆{noun} · 增量草稿 · 勾选合并</Text>
 
           <ScrollView
             style={styles.body}

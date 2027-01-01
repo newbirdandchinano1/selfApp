@@ -133,8 +133,6 @@ export function AiLifeRoadNodeUpdateSheet({
   };
 
   const lines: string[] = [];
-  if (data?.title) lines.push(`标题 → ${data.title}`);
-  if (data && 'note' in data) lines.push(`说明 → ${data.note?.trim() || '（清空）'}`);
   if (data?.status) {
     const st = data.status as LifeRoadNodeStatus;
     lines.push(`状态 → ${LIFE_ROAD_NODE_STATUS_LABELS[st] ?? data.status}`);

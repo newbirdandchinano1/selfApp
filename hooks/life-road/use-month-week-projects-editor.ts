@@ -28,6 +28,7 @@ import {
   getProjects,
   updateProject,
 } from '@/hooks/bridges/repositories/projects/project';
+import { LIFE_ROAD_PROJECT_CATEGORY_ID } from '@/lib/repositories/projects/constants';
 import {
   getProjectTaskTreeMap,
   getTasks,
@@ -253,6 +254,7 @@ export function useMonthWeekProjectsEditor({
       router.push({
         pathname: '/add-project',
         params: {
+          categoryId: LIFE_ROAD_PROJECT_CATEGORY_ID,
           life_month_goal_id: monthNodeId!,
           life_week_key: week.weekKey,
           life_week_goal_id: gid,

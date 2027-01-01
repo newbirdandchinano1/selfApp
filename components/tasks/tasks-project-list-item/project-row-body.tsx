@@ -296,24 +296,30 @@ export function ProjectRowBody(props: ProjectRowBodyProps) {
                       ) : null}
                       <View style={rowStyles.projectHeadMainColumn}>
                         <View style={rowStyles.projectTitleRow}>
-                          <Text
-                            style={[
-                              rowStyles.projectTitle,
-                              {
-                                color: isScheduleExpired
-                                  ? error
-                                  : isLocked || isCompleted || hasFrogAssignment
-                                    ? doneMuted
-                                    : colors.text,
-                                fontWeight: isScheduleExpired ? '800' : '700',
-                                flex: 1,
-                              },
-                              isCompleted && rowStyles.projectTitleDone,
-                              isCompleted && Platform.OS === 'android' ? rowStyles.projectTitleDoneAndroid : null,
-                            ]}
-                            numberOfLines={1}>
-                            {project.name}
-                          </Text>
+                          <View style={rowStyles.projectTitleWrap}>
+                            <Text
+                              style={[
+                                rowStyles.projectTitle,
+                                {
+                                  color: isScheduleExpired
+                                    ? error
+                                    : isCancelledProject
+                                      ? error
+                                      : isLocked || isCompleted || hasFrogAssignment
+                                        ? doneMuted
+                                        : colors.text,
+                                  fontWeight: isScheduleExpired || isCancelledProject ? '800' : '700',
+                                },
+                                // 放弃≠完成：不要划掉标题，避免在窄行里被徽章挤没
+                                isCompleted && !isCancelledProject && rowStyles.projectTitleDone,
+                                isCompleted && !isCancelledProject && Platform.OS === 'android'
+                                  ? rowStyles.projectTitleDoneAndroid
+                                  : null,
+                              ]}
+                              numberOfLines={1}>
+                              {project.name}
+                            </Text>
+                          </View>
                           {filterMatchLabel ? (
                             <View
                               style={[
@@ -816,7 +822,7 @@ export function ProjectRowBody(props: ProjectRowBodyProps) {
                             ratio={overallProgressRatio}
                             size={28}
                             color={
-                              isScheduleExpired
+                              isScheduleExpired || isCancelledProject
                                 ? tf.rose
                                 : isCompleted
                                   ? tf.sage
@@ -825,7 +831,7 @@ export function ProjectRowBody(props: ProjectRowBodyProps) {
                           />
                         </Pressable>
                       ) : null}
-                      {projectRewardPoints !== 0 ? (
+                      {!isCancelledProject && projectRewardPoints !== 0 ? (
                         <View
                           style={[rowStyles.projectRewardBadge, { backgroundColor: projectRewardBadgeBg }]}
                           accessibilityLabel={
@@ -839,22 +845,24 @@ export function ProjectRowBody(props: ProjectRowBodyProps) {
                           </Text>
                         </View>
                       ) : null}
-                      <Pressable
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          onOpenQuickAddTask(project);
-                        }}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel={`为「${project.name}」快捷添加任务`}
-                        style={({ pressed }) => [
-                          rowStyles.projectQuickAddBtn,
-                          rowStyles.projectQuickAddBtnBottom,
-                          isCompleted && { opacity: 0.55 },
-                          pressed && { opacity: 0.75 },
-                        ]}>
-                        <MaterialIcons name="add-task" size={20} color={isCompleted ? doneMuted : primary} />
-                      </Pressable>
+                      {!isCancelledProject ? (
+                        <Pressable
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            onOpenQuickAddTask(project);
+                          }}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`为「${project.name}」快捷添加任务`}
+                          style={({ pressed }) => [
+                            rowStyles.projectQuickAddBtn,
+                            rowStyles.projectQuickAddBtnBottom,
+                            isCompleted && { opacity: 0.55 },
+                            pressed && { opacity: 0.75 },
+                          ]}>
+                          <MaterialIcons name="add-task" size={20} color={isCompleted ? doneMuted : primary} />
+                        </Pressable>
+                      ) : null}
                     </View>
                   </View>
                   </ScalePressable>

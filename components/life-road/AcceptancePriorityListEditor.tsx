@@ -13,6 +13,7 @@ import {
   findAcceptanceById,
   flattenAcceptanceItems,
   parentLinkSectionTitle,
+  resolvePriorityFromParentChain,
   removeAcceptanceById,
   updateAcceptanceById,
   type LifeRoadAcceptanceItem,
@@ -279,9 +280,19 @@ export function AcceptancePriorityListEditor({
 
   const addRootFromParent = (input: { linkItemId: string; text: string }) => {
     if (!canAdd) return;
+    const nextPriority = resolvePriorityFromParentChain(
+      input.linkItemId,
+      parentItems,
+      lineageLayers[0] ?? [],
+      priority,
+    );
+    // 本象限只接收同优先级（最终年）上层；不一致则丢弃（应由筛选拦住）
+    if (nextPriority !== priority) return;
     onChange([
       ...items,
-      createAcceptanceItem(input.text, priority, { link_item_id: input.linkItemId }),
+      createAcceptanceItem(input.text, nextPriority, {
+        link_item_id: input.linkItemId,
+      }),
     ]);
   };
 
@@ -296,7 +307,9 @@ export function AcceptancePriorityListEditor({
             {LIFE_ROAD_ACCEPTANCE_PRIORITY_QUADRANT[priority]}
           </Text>
           <Text style={{ fontSize: 11, color: muted2, marginTop: 2 }}>
-            本象限 · {itemNoun}任务树 · {total} 条
+            {assignFromParent
+              ? `本象限 · 优先级跟随年 · ${total} 条`
+              : `本象限 · ${itemNoun}任务树 · ${total} 条`}
           </Text>
         </View>
       </View>
@@ -305,7 +318,7 @@ export function AcceptancePriorityListEditor({
         {items.length === 0 ? (
           <Text style={[styles.empty, { color: faint }]}>
             {assignFromParent
-              ? `暂无。先从上层指派，再为本层起名。`
+              ? `暂无。先从同优先级上层指派，再为本层起名。`
               : `暂无。在下方添加本象限的${itemNoun}。`}
           </Text>
         ) : (
@@ -349,7 +362,7 @@ export function AcceptancePriorityListEditor({
               + {assignTitle}
             </Text>
             <Text style={{ fontSize: 11, color: muted2, marginTop: 2 }}>
-              先选上层条目，再起本层名字
+              仅可选同优先级上层（最终与年一致）
             </Text>
           </Pressable>
         ) : null}
@@ -403,6 +416,7 @@ export function AcceptancePriorityListEditor({
           parentLinkMode={parentLinkMode}
           parentItems={parentItems}
           lineageLayers={lineageLayers}
+          requiredPriority={priority}
           itemNoun={itemNoun}
           ink={ink}
           ink3={ink3}

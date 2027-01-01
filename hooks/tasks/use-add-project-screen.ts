@@ -33,7 +33,12 @@ import { makeTimestampEntityId } from '@/lib/entity-id';
 import { mergeLongTermProjectIntoExtraData } from '@/lib/tasks/long-term-task';
 import { mergeNoteImageUrisIntoExtraData } from '@/lib/memo/note-image-extra';
 import type { HabitRow } from '@/lib/repositories/habits/habit.types';
-import { INBOX_PROJECT_CATEGORY_ID, INBOX_PROJECT_CATEGORY_NAME } from '@/lib/repositories/projects/constants';
+import {
+  INBOX_PROJECT_CATEGORY_ID,
+  INBOX_PROJECT_CATEGORY_NAME,
+  LIFE_ROAD_PROJECT_CATEGORY_ID,
+  LIFE_ROAD_PROJECT_CATEGORY_NAME,
+} from '@/lib/repositories/projects/constants';
 import { filterHabitsForProjectProgressPicker, mergeProgressHabitBindingsIntoExtraData, stampProgressHabitBindingsSinceYmd, validateProgressHabitBindingsForSave, type ProjectProgressHabitBinding } from '@/lib/repositories/projects/project-progress-habits';
 import { mergeProgressCountersIntoExtraData, stampProgressCountersSinceYmd, validateProgressCountersForSave, type ProgressCounter } from '@/lib/repositories/progress/progress-counters';
 import { mergePrerequisiteIdsIntoExtraData, validatePrerequisiteSelection } from '@/lib/repositories/projects/project-prerequisites';
@@ -55,24 +60,38 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 function buildProjectId() {
   return makeTimestampEntityId('p_', 8);
 }
-function ensureInboxCategory(rows: ProjectCategoryRow[]): ProjectCategoryRow[] {
+function ensureBuiltinCategories(rows: ProjectCategoryRow[]): ProjectCategoryRow[] {
   const now = new Date().toISOString();
-  const inbox: ProjectCategoryRow = {
-    id: INBOX_PROJECT_CATEGORY_ID,
-    name: INBOX_PROJECT_CATEGORY_NAME,
-    sort_order: 0,
-    created_at: now,
-    updated_at: now,
-    sync_status: 'synced',
-    extra_data: null
-  };
-  const withoutInbox = rows.filter(row => row.id !== INBOX_PROJECT_CATEGORY_ID);
-  const existing = rows.find(row => row.id === INBOX_PROJECT_CATEGORY_ID);
-  if (!existing) return [inbox, ...withoutInbox];
-  return [{
-    ...existing,
-    name: INBOX_PROJECT_CATEGORY_NAME
-  }, ...withoutInbox];
+  const builtins: ProjectCategoryRow[] = [
+    {
+      id: INBOX_PROJECT_CATEGORY_ID,
+      name: INBOX_PROJECT_CATEGORY_NAME,
+      sort_order: 0,
+      created_at: now,
+      updated_at: now,
+      sync_status: 'synced',
+      extra_data: null,
+    },
+    {
+      id: LIFE_ROAD_PROJECT_CATEGORY_ID,
+      name: LIFE_ROAD_PROJECT_CATEGORY_NAME,
+      sort_order: 1,
+      created_at: now,
+      updated_at: now,
+      sync_status: 'synced',
+      extra_data: null,
+    },
+  ];
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const ensured = builtins.map((seed) => {
+    const existing = byId.get(seed.id);
+    if (!existing) return seed;
+    return { ...existing, name: seed.name };
+  });
+  const rest = rows.filter(
+    (row) => row.id !== INBOX_PROJECT_CATEGORY_ID && row.id !== LIFE_ROAD_PROJECT_CATEGORY_ID,
+  );
+  return [...ensured, ...rest];
 }
 const PAGE_API_KEY = 'add-project';
 
@@ -196,10 +215,10 @@ const reload = React.useCallback(async (forceRefresh = false) => {
   await wrapLoad(async () => {
     try {
       const rows = await loadProjectCategories();
-      setCategories(ensureInboxCategory(rows));
+      setCategories(ensureBuiltinCategories(rows));
     } catch (error) {
       console.warn('加载项目分类失败', error);
-      setCategories(ensureInboxCategory([]));
+      setCategories(ensureBuiltinCategories([]));
     }
     setProjectsLoading(true);
     try {
@@ -249,7 +268,7 @@ const {
 React.useEffect(() => {
   void reload();
 }, [reload]);
-/** 新建分类跟随入口 Tab（route categoryId），不可选手选 */
+/** 新建分类跟随入口 Tab（route categoryId）；道路页入口默认「我的道路」 */
 React.useEffect(() => {
   if (categories.length === 0 || appliedRouteCategoryRef.current) return;
   appliedRouteCategoryRef.current = true;
@@ -257,9 +276,16 @@ React.useEffect(() => {
     setSelectedCategoryId(routeCategoryId);
     return;
   }
+  if (
+    routeMonthGoalId &&
+    categories.some((c) => c.id === LIFE_ROAD_PROJECT_CATEGORY_ID)
+  ) {
+    setSelectedCategoryId(LIFE_ROAD_PROJECT_CATEGORY_ID);
+    return;
+  }
   const firstNonInbox = categories.find(c => c.id !== INBOX_PROJECT_CATEGORY_ID);
   setSelectedCategoryId(firstNonInbox?.id ?? null);
-}, [categories, routeCategoryId]);
+}, [categories, routeCategoryId, routeMonthGoalId]);
 const selectedCategoryLabel = React.useMemo(() => {
   if (!selectedCategoryId) return '未分类';
   return categories.find(c => c.id === selectedCategoryId)?.name?.trim() || '未分类';

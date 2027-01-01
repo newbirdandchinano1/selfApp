@@ -1,5 +1,10 @@
 import { enableCloudSqliteMutationTrackingOnDatabase } from '@/lib/cloud-sql-dirty-track';
-import { INBOX_PROJECT_CATEGORY_ID, INBOX_PROJECT_CATEGORY_NAME } from '@/lib/repositories/projects/constants';
+import {
+  INBOX_PROJECT_CATEGORY_ID,
+  INBOX_PROJECT_CATEGORY_NAME,
+  LIFE_ROAD_PROJECT_CATEGORY_ID,
+  LIFE_ROAD_PROJECT_CATEGORY_NAME,
+} from '@/lib/repositories/projects/constants';
 import { getDatabase } from './connection';
 import { DB_VERSION } from './constants';
 import { ensureColumn } from './migrate-util';
@@ -60,38 +65,32 @@ export async function initDatabase() {
   await migrateAppSettingsFromAsyncStorageIfNeeded();
 
   await db.runAsync('INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)', ['schema_version', String(DB_VERSION)]);
-  try {
+  const seedBuiltinProjectCategory = async (id: string, name: string) => {
     await db.runAsync(
       `INSERT OR IGNORE INTO project_categories (
         id, name, created_at, updated_at, sync_status, extra_data
       ) VALUES (?, ?, datetime('now'), datetime('now'), 'synced', NULL)`,
-      [INBOX_PROJECT_CATEGORY_ID, INBOX_PROJECT_CATEGORY_NAME]
+      [id, name],
     );
     await db.runAsync(
       `UPDATE project_categories
        SET name = ?, updated_at = datetime('now')
        WHERE id = ?`,
-      [INBOX_PROJECT_CATEGORY_NAME, INBOX_PROJECT_CATEGORY_ID]
+      [name, id],
     );
+  };
+  try {
+    await seedBuiltinProjectCategory(INBOX_PROJECT_CATEGORY_ID, INBOX_PROJECT_CATEGORY_NAME);
+    await seedBuiltinProjectCategory(LIFE_ROAD_PROJECT_CATEGORY_ID, LIFE_ROAD_PROJECT_CATEGORY_NAME);
   } catch (e) {
     // 仍可能撞上尚未换掉的旧触发器：先卸触发器再种子，后面镜像步骤会重建安全触发器
-    console.warn('inbox project_categories 种子失败，卸触发器后重试', e);
+    console.warn('内置 project_categories 种子失败，卸触发器后重试', e);
     await db.execAsync(`
       DROP TRIGGER IF EXISTS trg_project_categories_ai_to_task;
       DROP TRIGGER IF EXISTS trg_project_categories_au_to_task;
     `);
-    await db.runAsync(
-      `INSERT OR IGNORE INTO project_categories (
-        id, name, created_at, updated_at, sync_status, extra_data
-      ) VALUES (?, ?, datetime('now'), datetime('now'), 'synced', NULL)`,
-      [INBOX_PROJECT_CATEGORY_ID, INBOX_PROJECT_CATEGORY_NAME]
-    );
-    await db.runAsync(
-      `UPDATE project_categories
-       SET name = ?, updated_at = datetime('now')
-       WHERE id = ?`,
-      [INBOX_PROJECT_CATEGORY_NAME, INBOX_PROJECT_CATEGORY_ID]
-    );
+    await seedBuiltinProjectCategory(INBOX_PROJECT_CATEGORY_ID, INBOX_PROJECT_CATEGORY_NAME);
+    await seedBuiltinProjectCategory(LIFE_ROAD_PROJECT_CATEGORY_ID, LIFE_ROAD_PROJECT_CATEGORY_NAME);
   }
   await db.execAsync(`
     INSERT OR IGNORE INTO finance_flow_categories (
@@ -247,6 +246,7 @@ export async function initDatabase() {
     UPDATE project_categories
     SET sort_order = CASE
       WHEN id = '${INBOX_PROJECT_CATEGORY_ID}' THEN 0
+      WHEN id = '${LIFE_ROAD_PROJECT_CATEGORY_ID}' THEN COALESCE(NULLIF(sort_order, 0), 1)
       ELSE COALESCE(sort_order, 1000)
     END;
     `

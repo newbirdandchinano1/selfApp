@@ -85,91 +85,91 @@ export function ReviewBuiltinReflectionAddon({
   const chipLabel =
     observationSource === 'ai' ? 'AI · 基于本页数据' : observationBusy ? '生成中…' : '基于本页数据';
 
-  return (
-    <View style={styles.root}>
-      {!compact ? (
-      <View style={[styles.aiPanel, { backgroundColor: fold.sage2, borderColor: fold.heat1 }]}>
-        <View style={styles.aiTop}>
-          <View style={styles.aiLabelRow}>
-            <View style={[styles.aiSpark, { backgroundColor: fold.heat1 }]}>
-              {observationBusy ? (
-                <ActivityIndicator size="small" color={fold.pine} />
-              ) : (
-                <MaterialIcons name="auto-awesome" size={14} color={fold.pine} />
-              )}
-            </View>
-            <Text style={[styles.aiTitle, { color: fold.pine }]} maxFontSizeMultiplier={1.25}>
-              AI 观察与复盘建议
-            </Text>
-          </View>
-          <View style={styles.aiTopRight}>
-            {onRefreshObservation ? (
-              <Pressable
-                onPress={onRefreshObservation}
-                disabled={observationBusy}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="重新生成观察"
-                style={({ pressed }) => [{ opacity: observationBusy ? 0.4 : pressed ? 0.7 : 1 }]}>
-                <MaterialIcons name="refresh" size={16} color={fold.muted} />
-              </Pressable>
-            ) : null}
-            <View style={[styles.aiChip, { backgroundColor: fold.heat1 }]}>
-              <Text style={[styles.aiChipText, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-                {chipLabel}
-              </Text>
-            </View>
-          </View>
-        </View>
-        <Text style={[styles.aiSubhead, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
-          我从这段数据中看到
-        </Text>
-        <Text style={[styles.aiBody, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
-          {observation}
-        </Text>
-        {tips.length > 0 ? (
-          <View style={styles.tipsBlock}>
-            <Text style={[styles.tipsTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.2}>
-              复盘建议
-            </Text>
-            {tips.map((tip, idx) => (
-              <Text
-                key={`${idx}-${tip.slice(0, 12)}`}
-                style={[styles.tipLine, { color: fold.ink2 }]}
-                maxFontSizeMultiplier={1.25}>
-                · {tip}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-        <View style={[styles.aiActions, { borderTopColor: fold.heat1 }]}>
-          <Text style={[styles.aiDisclaimer, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-            AI 建议仅供参考，以你的实际情况为准
-          </Text>
-          <Pressable
-            onPress={() => onUseAsDraft(observation)}
-            disabled={!canEdit || draftBusy || !observation.trim()}
-            accessibilityRole="button"
-            accessibilityLabel="作为复盘草稿"
-            style={({ pressed }) => [
-              styles.draftBtn,
-              {
-                backgroundColor: fold.pineButton,
-                opacity: !canEdit || draftBusy || !observation.trim() ? 0.45 : pressed ? 0.88 : 1,
-              },
-            ]}>
-            {draftBusy ? (
-              <ActivityIndicator size="small" color={fold.onPineButton} />
+  const aiPanel = !compact ? (
+    <View style={[styles.aiPanel, { backgroundColor: fold.sage2, borderColor: fold.heat1 }]}>
+      <View style={styles.aiTop}>
+        <View style={styles.aiLabelRow}>
+          <View style={[styles.aiSpark, { backgroundColor: fold.heat1 }]}>
+            {observationBusy ? (
+              <ActivityIndicator size="small" color={fold.pine} />
             ) : (
-              <Text style={[styles.draftBtnText, { color: fold.onPineButton }]} maxFontSizeMultiplier={1.2}>
-                作为复盘草稿
-              </Text>
+              <MaterialIcons name="auto-awesome" size={14} color={fold.pine} />
             )}
-          </Pressable>
+          </View>
+          <Text style={[styles.aiTitle, { color: fold.pine }]} maxFontSizeMultiplier={1.25}>
+            AI 观察与复盘建议
+          </Text>
+        </View>
+        <View style={styles.aiTopRight}>
+          {onRefreshObservation ? (
+            <Pressable
+              onPress={onRefreshObservation}
+              disabled={observationBusy}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="重新生成观察"
+              style={({ pressed }) => [{ opacity: observationBusy ? 0.4 : pressed ? 0.7 : 1 }]}>
+              <MaterialIcons name="refresh" size={16} color={fold.muted} />
+            </Pressable>
+          ) : null}
+          <View style={[styles.aiChip, { backgroundColor: fold.heat1 }]}>
+            <Text style={[styles.aiChipText, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+              {chipLabel}
+            </Text>
+          </View>
         </View>
       </View>
+      <Text style={[styles.aiSubhead, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
+        我从这段数据中看到
+      </Text>
+      <Text style={[styles.aiBody, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
+        {observation}
+      </Text>
+      {tips.length > 0 ? (
+        <View style={styles.tipsBlock}>
+          <Text style={[styles.tipsTitle, { color: fold.ink2 }]} maxFontSizeMultiplier={1.2}>
+            复盘建议
+          </Text>
+          {tips.map((tip, idx) => (
+            <Text
+              key={`${idx}-${tip.slice(0, 12)}`}
+              style={[styles.tipLine, { color: fold.ink2 }]}
+              maxFontSizeMultiplier={1.25}>
+              · {tip}
+            </Text>
+          ))}
+        </View>
       ) : null}
+      <View style={[styles.aiActions, { borderTopColor: fold.heat1 }]}>
+        <Text style={[styles.aiDisclaimer, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+          AI 建议仅供参考，以你的实际情况为准
+        </Text>
+        <Pressable
+          onPress={() => onUseAsDraft(observation)}
+          disabled={!canEdit || draftBusy || !observation.trim()}
+          accessibilityRole="button"
+          accessibilityLabel="作为复盘草稿"
+          style={({ pressed }) => [
+            styles.draftBtn,
+            {
+              backgroundColor: fold.pineButton,
+              opacity: !canEdit || draftBusy || !observation.trim() ? 0.45 : pressed ? 0.88 : 1,
+            },
+          ]}>
+          {draftBusy ? (
+            <ActivityIndicator size="small" color={fold.onPineButton} />
+          ) : (
+            <Text style={[styles.draftBtnText, { color: fold.onPineButton }]} maxFontSizeMultiplier={1.2}>
+              作为复盘草稿
+            </Text>
+          )}
+        </Pressable>
+      </View>
+    </View>
+  ) : null;
 
+  return (
+    <View style={styles.root}>
       <View style={[styles.compose, { backgroundColor: fold.card, borderColor: fold.line }]}>
         <View style={styles.composeHead}>
           <Text style={[styles.composeTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
@@ -180,9 +180,9 @@ export function ReviewBuiltinReflectionAddon({
           </Text>
         </View>
         {!compact ? (
-        <Text style={[styles.composeHint, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
-          结合上方数据和 AI 提示，写下你自己的判断。
-        </Text>
+          <Text style={[styles.composeHint, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
+            结合本页数据与底部 AI 建议，写下你自己的判断。
+          </Text>
         ) : null}
 
         <View style={[styles.editorShell, { borderColor: fold.line, backgroundColor: fold.card }]}>
@@ -229,6 +229,8 @@ export function ReviewBuiltinReflectionAddon({
           )}
         </View>
       </View>
+
+      {aiPanel}
     </View>
   );
 }

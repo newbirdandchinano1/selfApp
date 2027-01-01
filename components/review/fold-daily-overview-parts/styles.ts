@@ -214,6 +214,17 @@ export const styles = StyleSheet.create({
   },
   dimPreview: { fontSize: 11, lineHeight: 16, paddingRight: 8 },
   dimPrimary: { fontWeight: '600' },
+  dimNoteBox: {
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 2,
+  },
+  dimNote: {
+    fontSize: 11,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
   dimCorner: { position: 'absolute', right: 8, bottom: 8 },
   aiCard: { marginTop: 16, marginBottom: 4, gap: 12, paddingVertical: 14 },
   aiHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },

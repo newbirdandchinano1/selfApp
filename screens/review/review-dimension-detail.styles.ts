@@ -114,6 +114,20 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   fieldList: { gap: Spacing.md },
+  myReviewSectionHead: {
+    gap: 4,
+    paddingHorizontal: 2,
+    paddingBottom: 2,
+  },
+  myReviewSectionTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+  },
+  myReviewSectionHint: {
+    fontSize: 11,
+    lineHeight: 16,
+  },
   fieldCard: {
     gap: Spacing.sm,
     borderRadius: 16,

@@ -125,7 +125,14 @@ export const rowStyles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  projectHeadLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, paddingRight: 8 },
+  projectHeadLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 8,
+  },
   projectHeadMainColumn: { flex: 1, minWidth: 0 },
   projectHeadRight: {
     alignSelf: 'stretch',
@@ -133,6 +140,7 @@ export const rowStyles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 8,
     minWidth: 28,
+    flexShrink: 0,
   },
   projectRewardBadge: {
     minWidth: 28,
@@ -151,7 +159,14 @@ export const rowStyles = StyleSheet.create({
   projectQuickAddBtnBottom: {
     marginTop: 'auto',
   },
-  projectTitleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 2 },
+  projectTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginBottom: 2,
+    minWidth: 0,
+  },
+  projectTitleWrap: { flex: 1, minWidth: 0 },
   projectFilterHitChip: {
     borderRadius: 4,
     paddingHorizontal: 5,

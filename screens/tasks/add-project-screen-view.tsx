@@ -4,6 +4,7 @@
  * 名称校验抖动 · 依赖不合法 toast · FoldRiseIn 入场 · 创建成功
  */
 import { ComposerTopBar } from '@/components/composer';
+import { ReviewCreateRefHost } from '@/components/review';
 import { AddProjectHeroPane } from '@/components/tasks/add-project-hero-pane';
 import { AddProjectConfigPane } from '@/components/tasks/add-project-config-pane';
 import { AddProjectRewardNotesPane } from '@/components/tasks/add-project-reward-notes-pane';
@@ -174,6 +175,7 @@ export function AddProjectScreenView(model: AddProjectScreenModel) {
           faint={tf.faint}
         />
       </KeyboardAvoidingView>
+      <ReviewCreateRefHost />
     </SafeAreaView>
   );
 }

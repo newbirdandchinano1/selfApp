@@ -1,6 +1,7 @@
 /**
- * 收纳箱页状态（无 JSX）：列表 / 详情 / 表单 / 分类管理 / 本地司库。
+ * 收纳箱页状态（无 JSX）：列表 / 详情 / 表单 / 分类管理 / Agent 司库。
  */
+import { askStorageBoxAgent } from '@/hooks/profile/storage-box-ai-entity-writes';
 import {
   addStorageBoxCategory,
   deleteStorageBoxCategory,
@@ -13,7 +14,6 @@ import { useFoldTheme } from '@/hooks/use-fold-theme';
 import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
 import { STORAGE_BOX_ALL_ID } from '@/lib/profile/storage-box-defaults';
 import {
-  answerStorageBoxQuestion,
   filterStorageBoxItems,
   getStorageBoxCategoryMeta,
 } from '@/lib/profile/storage-box-query';
@@ -25,7 +25,7 @@ import type {
 } from '@/lib/profile/storage-box-types';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type StorageBoxAiMessage = { id: string; role: 'user' | 'ai'; text: string };
@@ -64,12 +64,16 @@ export function useStorageBoxScreen() {
     {
       id: 'welcome',
       role: 'ai',
-      text: '你好！我是收纳司库。已同步当前器物台账，可以直接问我某件东西放在哪、或某类还有哪些。',
+      text: '你好！我是收纳司库。可以直接问我某件东西放在哪、某类还有哪些，或让我帮你整理台账。',
     },
   ]);
   const [aiInput, setAiInput] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
+  const aiSessionIdRef = useRef<string | null>(null);
   const [formSaving, setFormSaving] = useState(false);
+  /** 详情 Modal 内确认：禁止再叠 AppDialogHost（也是 Modal），否则要点返回才看见提示框 */
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -115,6 +119,8 @@ export function useStorageBoxScreen() {
 
   const closeOverlay = useCallback(() => {
     setOverlay('none');
+    setDeleteConfirmOpen(false);
+    setDeleteBusy(false);
     setEditingCatId(null);
     setEditCatName('');
   }, []);
@@ -144,6 +150,7 @@ export function useStorageBoxScreen() {
 
   const openFormFromDetail = useCallback(() => {
     if (!detailItem) return;
+    setDeleteConfirmOpen(false);
     openForm(detailItem);
   }, [detailItem, openForm]);
 
@@ -192,28 +199,32 @@ export function useStorageBoxScreen() {
   }, [closeOverlay, formDraft, formSaving, items]);
 
   const confirmDeleteItem = useCallback(() => {
-    if (!detailItem) return;
+    if (!detailItem || deleteBusy) return;
+    setDeleteConfirmOpen(true);
+  }, [deleteBusy, detailItem]);
+
+  const cancelDeleteItem = useCallback(() => {
+    if (deleteBusy) return;
+    setDeleteConfirmOpen(false);
+  }, [deleteBusy]);
+
+  const executeDeleteItem = useCallback(() => {
+    if (!detailItem || deleteBusy) return;
     const deletingId = detailItem.id;
-    Alert.alert('移除记录', '确定从收纳箱移除这件器物？', [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '移除',
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            try {
-              const next = await deleteStorageBoxItem(items, deletingId);
-              setItems(next);
-              toast.success('已删除该物品');
-              closeOverlay();
-            } catch (e) {
-              toast.error(toUserMessage(e, '删除失败'));
-            }
-          })();
-        },
-      },
-    ]);
-  }, [closeOverlay, detailItem, items]);
+    setDeleteBusy(true);
+    void (async () => {
+      try {
+        const next = await deleteStorageBoxItem(items, deletingId);
+        setItems(next);
+        toast.success('已删除该物品');
+        closeOverlay();
+      } catch (e) {
+        toast.error(toUserMessage(e, '删除失败'));
+        setDeleteBusy(false);
+        setDeleteConfirmOpen(false);
+      }
+    })();
+  }, [closeOverlay, deleteBusy, detailItem, items]);
 
   const openCatMgr = useCallback(() => {
     setNewCatName('');
@@ -307,23 +318,41 @@ export function useStorageBoxScreen() {
       if (!question || aiBusy) return;
       setAiBusy(true);
       setAiInput('');
-      setAiMessages(prev => [
-        ...prev,
-        { id: `u-${Date.now()}`, role: 'user', text: question },
-      ]);
+      const userMsg: StorageBoxAiMessage = {
+        id: `u-${Date.now()}`,
+        role: 'user',
+        text: question,
+      };
+      // history 不含本轮 user（由 message 字段单独传）
+      const priorForApi = aiMessages;
+      setAiMessages(prev => [...prev, userMsg]);
       try {
-        // 本地翻阅；正式场景 AI 后续接 Agent Catalog
-        await new Promise(r => setTimeout(r, 280));
-        const reply = answerStorageBoxQuestion(question, items);
+        const result = await askStorageBoxAgent({
+          question,
+          categories,
+          items,
+          priorMessages: priorForApi,
+          sessionId: aiSessionIdRef.current,
+        });
+        if (result.sessionId) aiSessionIdRef.current = result.sessionId;
         setAiMessages(prev => [
           ...prev,
-          { id: `a-${Date.now()}`, role: 'ai', text: reply },
+          { id: `a-${Date.now()}`, role: 'ai', text: result.reply },
+        ]);
+      } catch (e) {
+        setAiMessages(prev => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'ai',
+            text: toUserMessage(e, '司库暂时没答上来，请稍后再试。'),
+          },
         ]);
       } finally {
         setAiBusy(false);
       }
     },
-    [aiBusy, aiInput, items],
+    [aiBusy, aiInput, aiMessages, categories, items],
   );
 
   const categoryCount = useCallback(
@@ -374,6 +403,10 @@ export function useStorageBoxScreen() {
     openFormFromDetail,
     saveForm,
     confirmDeleteItem,
+    deleteConfirmOpen,
+    deleteBusy,
+    cancelDeleteItem,
+    executeDeleteItem,
     openCatMgr,
     submitNewCategory,
     startEditCategory,

@@ -13,6 +13,7 @@ import {
 } from '@/components/memo/memo-paper';
 import { MemoRichBodyInput } from '@/components/memo/memo-rich-body-input';
 import { ProjectTagPickerField } from '@/components/projects/ProjectTagPickerField';
+import { ReviewCreateRefHost } from '@/components/review';
 import { AppIconButton } from '@/components/ui';
 import type { MemoEditScreenModel } from '@/hooks/memo/use-memo-edit-screen';
 import { memoEditScreenStyles as styles } from '@/screens/profile/memo-edit-screen.styles';
@@ -214,6 +215,7 @@ export function MemoEditScreenView(model: MemoEditScreenModel) {
           </View>
         </MemoPaperPage>
       </View>
+      <ReviewCreateRefHost />
     </CrudEditScreen>
   );
 }

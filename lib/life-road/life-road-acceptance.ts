@@ -332,6 +332,51 @@ export function findAcceptanceById(
   return null;
 }
 
+/**
+ * 下层优先级跟随上层；有上上层时沿 link 追到最顶（年）。
+ * 季←年：取年条目 priority；月←季←年：优先取年，缺链时回落季。
+ */
+export function resolvePriorityFromParentChain(
+  linkItemId: string | null | undefined,
+  parentItems: LifeRoadAcceptanceItem[],
+  grandparentItems: LifeRoadAcceptanceItem[] = [],
+  fallback: LifeRoadAcceptancePriority = 'p1',
+): LifeRoadAcceptancePriority {
+  const id = linkItemId?.trim();
+  if (!id) return parsePriority(fallback);
+  const parent = findAcceptanceById(parentItems, id);
+  if (!parent) return parsePriority(fallback);
+  const parentLink = parent.link_item_id?.trim();
+  if (parentLink && grandparentItems.length > 0) {
+    const grand = findAcceptanceById(grandparentItems, parentLink);
+    if (grand) return parsePriority(grand.priority);
+  }
+  return parsePriority(parent.priority);
+}
+
+/** 已绑定上层的根项：把 priority 校正为上层（最终年）一致；无变更时返回原引用 */
+export function syncLinkedAcceptancePriorities(
+  items: LifeRoadAcceptanceItem[],
+  parentItems: LifeRoadAcceptanceItem[],
+  grandparentItems: LifeRoadAcceptanceItem[] = [],
+): LifeRoadAcceptanceItem[] {
+  let changed = false;
+  const next = items.map((item) => {
+    const linkId = item.link_item_id?.trim();
+    if (!linkId) return item;
+    const priority = resolvePriorityFromParentChain(
+      linkId,
+      parentItems,
+      grandparentItems,
+      item.priority,
+    );
+    if (parsePriority(item.priority) === priority) return item;
+    changed = true;
+    return { ...item, priority };
+  });
+  return changed ? next : items;
+}
+
 /** 可挂项目的任务叶子（无子项） */
 export function listAcceptanceLeaves(
   items: LifeRoadAcceptanceItem[],

@@ -1,5 +1,5 @@
 /**
- * 收纳箱 · 本地司库对话（半屏 Modal；后续可接 Agent）。
+ * 收纳箱 · Agent 司库对话（半屏 Modal）。
  */
 import { MotionPressable } from '@/components/ui/motion-pressable';
 import type { StorageBoxScreenModel } from '@/hooks/profile/use-storage-box-screen';
@@ -37,9 +37,16 @@ export function StorageBoxAiSheet(p: Props) {
   const { fold, palette, fonts, insets, visible } = p;
   const scrollRef = useRef<ScrollView>(null);
 
+  const scrollToBottom = (animated = true) => {
+    // 布局完成后再滚，避免长气泡高度未算完
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollToEnd({ animated });
+    });
+  };
+
   useEffect(() => {
     if (!visible) return;
-    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+    const t = setTimeout(() => scrollToBottom(true), 80);
     return () => clearTimeout(t);
   }, [p.aiMessages, p.aiBusy, visible]);
 
@@ -83,7 +90,7 @@ export function StorageBoxAiSheet(p: Props) {
                   收纳 AI 司库
                 </Text>
                 <Text style={{ fontSize: 11, color: palette.muted, marginTop: 2 }}>
-                  已同步当前全部器物台账
+                  经 Agent 查询收纳台账
                 </Text>
               </View>
             </View>
@@ -100,9 +107,11 @@ export function StorageBoxAiSheet(p: Props) {
 
           <ScrollView
             ref={scrollRef}
+            style={s.aiScroll}
             contentContainerStyle={s.aiMessages}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled">
+            showsVerticalScrollIndicator
+            keyboardShouldPersistTaps="handled"
+            onContentSizeChange={() => scrollToBottom(true)}>
             {p.aiMessages.map(msg =>
               msg.role === 'user' ? (
                 <View key={msg.id} style={[s.aiBubbleRow, s.aiBubbleRowUser]}>

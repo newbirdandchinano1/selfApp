@@ -9,7 +9,13 @@ import {
 } from '@/hooks/tasks/tasks-entity-writes';
 import { toast, toUserMessage, Alert } from '@/lib/app-feedback';
 import { makeTimestampEntityId } from '@/lib/entity-id';
-import { INBOX_PROJECT_CATEGORY_ID } from '@/lib/repositories/projects/constants';
+import {
+  INBOX_PROJECT_CATEGORY_ID,
+  INBOX_PROJECT_CATEGORY_NAME,
+  isBuiltinProjectCategoryId,
+  LIFE_ROAD_PROJECT_CATEGORY_ID,
+  LIFE_ROAD_PROJECT_CATEGORY_NAME,
+} from '@/lib/repositories/projects/constants';
 import type {
   ProjectCategoryRow,
   ProjectRow,
@@ -122,7 +128,11 @@ export function useTasksOverlays(params: UseTasksOverlaysParams) {
       if (activeCategoryId && category.id === activeCategoryId) return false;
       return category.name.trim().toLocaleLowerCase() === normalizedName;
     });
-    if (isDuplicateName) {
+    if (
+      isDuplicateName ||
+      normalizedName === INBOX_PROJECT_CATEGORY_NAME.toLocaleLowerCase() ||
+      normalizedName === LIFE_ROAD_PROJECT_CATEGORY_NAME.toLocaleLowerCase()
+    ) {
       Alert.alert('无法保存分类', '分类名称不能重复，请更换后重试。');
       return;
     }
@@ -138,6 +148,10 @@ export function useTasksOverlays(params: UseTasksOverlaysParams) {
           } else {
             if (!activeCategoryId) {
               Alert.alert('无法修改分类', '未找到要修改的分类。');
+              return;
+            }
+            if (isBuiltinProjectCategoryId(activeCategoryId)) {
+              Alert.alert('无法修改分类', '内置分类不能改名。');
               return;
             }
             await writeProjectCategoryUpdate(activeCategoryId, { name });
@@ -173,6 +187,10 @@ export function useTasksOverlays(params: UseTasksOverlaysParams) {
     }
     if (activeCategoryId === INBOX_PROJECT_CATEGORY_ID) {
       Alert.alert('提示', '“收集箱”是内置分类，不能删除。');
+      return;
+    }
+    if (activeCategoryId === LIFE_ROAD_PROJECT_CATEGORY_ID) {
+      Alert.alert('提示', '“我的道路”是内置分类，不能删除。');
       return;
     }
     const hasProjectsInCategory = projects.some(

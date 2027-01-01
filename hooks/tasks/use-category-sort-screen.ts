@@ -10,7 +10,11 @@ import { TaskFoldMotion } from '@/constants/task-fold-theme';
 import { toast } from '@/lib/app-feedback';
 import { makeTimestampEntityId } from '@/lib/entity-id';
 import { formatWriteError } from '@/lib/format-write-error';
-import { INBOX_PROJECT_CATEGORY_ID, INBOX_PROJECT_CATEGORY_NAME } from '@/lib/repositories/projects/constants';
+import {
+  INBOX_PROJECT_CATEGORY_ID,
+  INBOX_PROJECT_CATEGORY_NAME,
+  LIFE_ROAD_PROJECT_CATEGORY_NAME,
+} from '@/lib/repositories/projects/constants';
 import { createProjectCategory, getProjectCategories, getProjects, reorderProjectCategories } from '@/lib/repositories/projects/project';
 import type { ProjectCategoryRow } from '@/lib/repositories/projects/project.types';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -131,7 +135,11 @@ const createCategory = async () => {
     toast.warn('请输入分类名称');
     return;
   }
-  if (projectCategories.some(c => c.name.trim() === trimmed) || trimmed === INBOX_PROJECT_CATEGORY_NAME) {
+  if (
+    projectCategories.some(c => c.name.trim() === trimmed) ||
+    trimmed === INBOX_PROJECT_CATEGORY_NAME ||
+    trimmed === LIFE_ROAD_PROJECT_CATEGORY_NAME
+  ) {
     toast.warn('分类名称不能重复');
     return;
   }

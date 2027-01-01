@@ -1,11 +1,10 @@
 /**
  * 「我的复盘」详情导读区：对齐设计稿
- * · 深色 hero
+ * · 深色 hero（周复盘详情可关，由外层决定）
  * · 周/月全景 mini-stats
  * · 各维度复盘源笔记（只读汇总）
- * · AI 综合分析（跨维度）
- * · 周期引导题
- * 手写编辑区仍由外层 fieldList 负责。
+ * · AI 综合分析（跨维度；详情页由外层沉底渲染）
+ * 引导题已并入「整体结论」默认可编辑内置栏，由外层 fieldList 渲染。
  */
 import { foldFonts, useFoldTheme } from '@/components/review/fold-ui';
 import { buildMyReviewCrossObservation } from '@/hooks/review/review-builtin-observation';
@@ -23,28 +22,6 @@ import type { ReviewBuiltinModuleKey } from '@/lib/repositories/insights/review-
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-
-type PromptItem = { title: string; hint: string };
-
-const PROMPTS: Record<ReviewFactsScope, PromptItem[]> = {
-  daily: [
-    { title: '今天最重要的一件事', hint: '今天真正推动了什么？写具体事实。' },
-    { title: '今天的状态与阻碍', hint: '什么让事情变容易？什么打断了节奏？' },
-    { title: '一个值得保留 / 调整的地方', hint: '明天继续什么？只改哪一个点？' },
-  ],
-  weekly: [
-    { title: '① 本周最有价值的进展', hint: '哪个维度出现了真实变化？它对整体生活有什么影响？' },
-    { title: '② 时间与精力流向', hint: '时间是否花在真正重要的事情上？有没有明显失衡？' },
-    { title: '③ 重复出现的问题', hint: '多个维度是否出现同一个底层问题，例如计划过满、睡眠不足或频繁中断？' },
-    { title: '④ 下周的取舍', hint: '保留一个重点，降低一个负担，明确一个行动。' },
-  ],
-  monthly: [
-    { title: '① 本月的主线是什么？', hint: '如果只用一句话概括，这个月主要在经历或建设什么？' },
-    { title: '② 目标与现实的差距', hint: '哪些目标推进了？哪些没有？差距来自判断错误还是执行条件变化？' },
-    { title: '③ 我的模式发生了什么变化？', hint: '哪些习惯、选择或反应方式正在重复？哪些已经改变？' },
-    { title: '④ 下个月如何重新分配资源？', hint: '时间、精力、金钱分别要向哪里倾斜？什么事情应该停止？' },
-  ],
-};
 
 const HERO: Record<
   ReviewFactsScope,
@@ -192,20 +169,114 @@ function SourceNote({
   );
 }
 
+/** 统计已填写的事实维度复盘条数（与导读区同源）。 */
+export function countMyReviewFilledFactNotes(opts: {
+  scope: ReviewFactsScope;
+  fields: ReviewFieldValues;
+  template: ReviewDimensionTemplate[];
+}): number {
+  const factOrder = FACT_ORDER_BY_SCOPE[opts.scope];
+  let filled = 0;
+  for (const key of factOrder) {
+    const dim = opts.template.find(d => resolveReviewBuiltinModuleKey(opts.scope, d.id, d.title) === key);
+    if (!dim) continue;
+    const text = dim.columns
+      .map(c => reviewContentToPlainDisplay(opts.fields[c.id] ?? '').trim())
+      .filter(Boolean)
+      .join('\n\n');
+    if (text) filled += 1;
+  }
+  return filled;
+}
+
+/** 「我的复盘」跨维度 AI 综合分析卡（可挂在导读区或详情页底部）。 */
+export function ReviewMyReviewCrossAiPanel({ filledNotes }: { filledNotes: number }) {
+  const { fold } = useFoldTheme();
+  const [crossTick, setCrossTick] = useState(0);
+  const cross = useMemo(
+    () => buildMyReviewCrossObservation(filledNotes),
+    // crossTick：点「更新综合分析」时重算同一规则文案，提示已按当前源笔记刷新
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional refresh bump
+    [filledNotes, crossTick],
+  );
+  const crossOverview =
+    crossTick > 0 && filledNotes > 0
+      ? `${cross.overview} 已根据当前保存的维度复盘重新整理分析范围。请结合上方各维度原文判断，不要把相关性直接当作因果关系。`
+      : cross.overview;
+
+  return (
+    <View style={[styles.aiPanel, { backgroundColor: fold.sage2, borderColor: fold.heat1 }]}>
+      <View style={styles.aiTop}>
+        <View style={styles.aiLabelRow}>
+          <View style={[styles.aiSpark, { backgroundColor: fold.heat1 }]}>
+            <MaterialIcons name="auto-awesome" size={14} color={fold.pine} />
+          </View>
+          <Text style={[styles.aiTitle, { color: fold.pine }]} maxFontSizeMultiplier={1.25}>
+            AI 综合分析
+          </Text>
+        </View>
+        <View style={[styles.aiChip, { backgroundColor: fold.heat1 }]}>
+          <Text style={[styles.aiChipText, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+            跨维度观察
+          </Text>
+        </View>
+      </View>
+      <Text style={[styles.aiSubhead, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
+        整体观察
+      </Text>
+      <Text style={[styles.aiBody, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
+        {crossOverview}
+      </Text>
+      <Text style={[styles.aiSubhead, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
+        建议重点思考
+      </Text>
+      <View style={styles.aiPromptList}>
+        {cross.prompts.map(line => (
+          <Text key={line} style={[styles.aiPromptItem, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
+            · {line}
+          </Text>
+        ))}
+      </View>
+      <View style={[styles.aiActions, { borderTopColor: fold.heat1 }]}>
+        <Text style={[styles.aiDisclaimer, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
+          仅基于已填写的维度复盘生成参考
+        </Text>
+        <Pressable
+          onPress={() => setCrossTick(t => t + 1)}
+          accessibilityRole="button"
+          accessibilityLabel="更新综合分析"
+          style={({ pressed }) => [
+            styles.refreshBtn,
+            { backgroundColor: fold.pineButton, opacity: pressed ? 0.88 : 1 },
+          ]}>
+          <Text style={[styles.refreshBtnText, { color: fold.onPineButton }]} maxFontSizeMultiplier={1.2}>
+            更新综合分析
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export function ReviewMyReviewDetailPane({
   scope,
   facts = null,
   fields,
   template,
+  hideHero = false,
+  hideCrossAi = false,
 }: {
   scope: ReviewFactsScope;
   facts?: ReviewDayFacts | null;
   fields: ReviewFieldValues;
   template: ReviewDimensionTemplate[];
+  /** 周复盘详情去掉顶部深色导读卡 */
+  hideHero?: boolean;
+  /** 详情页把 AI 综合分析挪到页面底部时关闭内联卡 */
+  hideCrossAi?: boolean;
 }) {
   const { fold } = useFoldTheme();
   const heroEyebrow = HERO[scope].eyebrow;
-  const prompts = PROMPTS[scope];
   const periodName = scope === 'daily' ? '今日' : scope === 'weekly' ? '本周' : '本月';
 
   const factOrder = FACT_ORDER_BY_SCOPE[scope];
@@ -233,17 +304,6 @@ export function ReviewMyReviewDetailPane({
 
   const filledNotes = sourceNotes.filter(n => n.html.trim()).length;
   const activeDims = activeDimensionCount(facts);
-  const [crossTick, setCrossTick] = useState(0);
-  const cross = useMemo(
-    () => buildMyReviewCrossObservation(filledNotes),
-    // crossTick：点「更新综合分析」时重算同一规则文案，提示已按当前源笔记刷新
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional refresh bump
-    [filledNotes, crossTick],
-  );
-  const crossOverview =
-    crossTick > 0 && filledNotes > 0
-      ? `${cross.overview} 已根据当前保存的维度复盘重新整理分析范围。请结合上方各维度原文判断，不要把相关性直接当作因果关系。`
-      : cross.overview;
 
   const summaryInsight =
     filledNotes === 0
@@ -258,17 +318,19 @@ export function ReviewMyReviewDetailPane({
 
   return (
     <View style={styles.root}>
-      <View style={[styles.hero, { backgroundColor: fold.ink }]}>
-        <Text style={styles.heroEyebrow} maxFontSizeMultiplier={1.15}>
-          {heroEyebrow}
-        </Text>
-        <Text style={[styles.heroTitle, { fontFamily: foldFonts.serif }]} maxFontSizeMultiplier={1.3}>
-          {periodName}的复盘，不只是{scope === 'daily' ? '三' : '四'}份记录的拼接。
-        </Text>
-        <Text style={styles.heroBody} maxFontSizeMultiplier={1.25}>
-          {summaryInsight}
-        </Text>
-      </View>
+      {!hideHero ? (
+        <View style={[styles.hero, { backgroundColor: fold.ink }]}>
+          <Text style={styles.heroEyebrow} maxFontSizeMultiplier={1.15}>
+            {heroEyebrow}
+          </Text>
+          <Text style={[styles.heroTitle, { fontFamily: foldFonts.serif }]} maxFontSizeMultiplier={1.3}>
+            {periodName}的复盘，不只是{scope === 'daily' ? '三' : '四'}份记录的拼接。
+          </Text>
+          <Text style={styles.heroBody} maxFontSizeMultiplier={1.25}>
+            {summaryInsight}
+          </Text>
+        </View>
+      ) : null}
 
       {scope !== 'daily' ? (
         <View style={[styles.panel, { backgroundColor: fold.card, borderColor: fold.line }]}>
@@ -318,79 +380,7 @@ export function ReviewMyReviewDetailPane({
         </View>
       </View>
 
-      <View style={[styles.aiPanel, { backgroundColor: fold.sage2, borderColor: fold.heat1 }]}>
-        <View style={styles.aiTop}>
-          <View style={styles.aiLabelRow}>
-            <View style={[styles.aiSpark, { backgroundColor: fold.heat1 }]}>
-              <MaterialIcons name="auto-awesome" size={14} color={fold.pine} />
-            </View>
-            <Text style={[styles.aiTitle, { color: fold.pine }]} maxFontSizeMultiplier={1.25}>
-              AI 综合分析
-            </Text>
-          </View>
-          <View style={[styles.aiChip, { backgroundColor: fold.heat1 }]}>
-            <Text style={[styles.aiChipText, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-              跨维度观察
-            </Text>
-          </View>
-        </View>
-        <Text style={[styles.aiSubhead, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
-          整体观察
-        </Text>
-        <Text style={[styles.aiBody, { color: fold.ink2 }]} maxFontSizeMultiplier={1.3}>
-          {crossOverview}
-        </Text>
-        <Text style={[styles.aiSubhead, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
-          建议重点思考
-        </Text>
-        <View style={styles.aiPromptList}>
-          {cross.prompts.map(line => (
-            <Text key={line} style={[styles.aiPromptItem, { color: fold.ink2 }]} maxFontSizeMultiplier={1.25}>
-              · {line}
-            </Text>
-          ))}
-        </View>
-        <View style={[styles.aiActions, { borderTopColor: fold.heat1 }]}>
-          <Text style={[styles.aiDisclaimer, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-            仅基于已填写的维度复盘生成参考
-          </Text>
-          <Pressable
-            onPress={() => setCrossTick(t => t + 1)}
-            accessibilityRole="button"
-            accessibilityLabel="更新综合分析"
-            style={({ pressed }) => [
-              styles.refreshBtn,
-              { backgroundColor: fold.pineButton, opacity: pressed ? 0.88 : 1 },
-            ]}>
-            <Text style={[styles.refreshBtnText, { color: fold.onPineButton }]} maxFontSizeMultiplier={1.2}>
-              更新综合分析
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
-      <View style={[styles.panel, { backgroundColor: fold.card, borderColor: fold.line }]}>
-        <View style={styles.panelHead}>
-          <Text style={[styles.panelTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
-            {scope === 'daily' ? '今日复盘卡' : scope === 'weekly' ? '跨维度回看' : '本月复盘地图'}
-          </Text>
-          <Text style={[styles.panelRight, { color: fold.muted }]} maxFontSizeMultiplier={1.15}>
-            {scope === 'daily' ? '建议 3—5 分钟' : scope === 'weekly' ? '从局部到整体' : '由用户填写'}
-          </Text>
-        </View>
-        <View style={styles.promptList}>
-          {prompts.map(p => (
-            <View key={p.title} style={[styles.prompt, { backgroundColor: fold.paper2 }]}>
-              <Text style={[styles.promptTitle, { color: fold.pine }]} maxFontSizeMultiplier={1.2}>
-                {p.title}
-              </Text>
-              <Text style={[styles.promptHint, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
-                {p.hint}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
+      {!hideCrossAi ? <ReviewMyReviewCrossAiPanel filledNotes={filledNotes} /> : null}
     </View>
   );
 }
@@ -464,14 +454,6 @@ const styles = StyleSheet.create({
   sourceStatus: { fontSize: 8 },
   sourceBody: { fontSize: 10, lineHeight: 17 },
   sourceEmpty: { fontSize: 9, fontStyle: 'italic' },
-  promptList: { gap: 8 },
-  prompt: {
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-  },
-  promptTitle: { fontSize: 10, fontWeight: '700', marginBottom: 5 },
-  promptHint: { fontSize: 10, lineHeight: 16 },
   aiPanel: {
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,

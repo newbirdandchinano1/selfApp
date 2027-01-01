@@ -4,6 +4,8 @@
  */
 import { useFoldTheme } from '@/components/review/fold-ui';
 import { parseYmd } from '@/lib/date';
+import { ReviewTasksDayBreakdownPanel } from '@/components/review/review-tasks-day-breakdown';
+import { useReviewTasksChartDayDetail } from '@/hooks/review/use-review-tasks-chart-day-detail';
 import type { ReviewFactsScope, ReviewTasksDayPoint } from '@/lib/review/review-day-facts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -223,10 +225,15 @@ function VolumeBars({
   labels: string[];
   selectedIndex: number | null;
 }) {
-  const iw = CHART_W - 25 - 8;
+  // 与 LineRateChart 共用 PAD / xAt，避免上下图 X 轴错位
+  const iw = CHART_W - PAD.L - PAD.R;
   const ih = BARS_H - 10 - 22;
   const max = Math.max(10, ...series.map(p => p.total));
   const n = Math.max(series.length, 1);
+  const xAt = (i: number) => PAD.L + (n <= 1 ? iw / 2 : (iw * i) / (n - 1));
+  // 柱宽按相邻点间距估算，周视图 n=7 时与折线点对齐
+  const step = n <= 1 ? iw : iw / (n - 1);
+  const bw = Math.min(step * 0.42, (iw / n) * 0.7);
 
   return (
     <Svg width="100%" height={BARS_H} viewBox={`0 0 ${CHART_W} ${BARS_H}`}>
@@ -235,9 +242,9 @@ function VolumeBars({
         return (
           <Line
             key={f}
-            x1={25}
+            x1={PAD.L}
             y1={yy}
-            x2={CHART_W - 8}
+            x2={CHART_W - PAD.R}
             y2={yy}
             stroke="#ECEBE2"
             strokeDasharray="3 4"
@@ -245,8 +252,8 @@ function VolumeBars({
         );
       })}
       {series.map((p, i) => {
-        const bw = (iw / n) * 0.42;
-        const x = 25 + (iw * (i + 0.5)) / n - bw / 2;
+        const cx = xAt(i);
+        const x = cx - bw / 2;
         const h = (p.total / max) * ih;
         const y = 10 + ih - h;
         const selected = selectedIndex === i;
@@ -265,7 +272,7 @@ function VolumeBars({
             />
             {labels[i] ? (
               <SvgText
-                x={25 + (iw * (i + 0.5)) / n}
+                x={cx}
                 y={BARS_H - 6}
                 textAnchor="middle"
                 fill={selected ? '#5F8A6E' : '#9AA196'}
@@ -277,71 +284,6 @@ function VolumeBars({
         );
       })}
     </Svg>
-  );
-}
-
-function DayDetailPanel({
-  point,
-  scope,
-  onClear,
-}: {
-  point: ReviewTasksDayPoint;
-  scope: 'weekly' | 'monthly';
-  onClear: () => void;
-}) {
-  const { fold } = useFoldTheme();
-  const title = formatDayTitle(point.ymd, scope);
-  const hasWork = point.total > 0;
-
-  return (
-    <View style={[styles.dayDetail, { backgroundColor: fold.paper2 }]}>
-      <View style={styles.dayDetailHead}>
-        <Text style={[styles.dayDetailTitle, { color: fold.ink }]} maxFontSizeMultiplier={1.25}>
-          {title}
-        </Text>
-        <Pressable
-          onPress={onClear}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="关闭当日详情">
-          <Text style={[styles.dayDetailClose, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
-            收起
-          </Text>
-        </Pressable>
-      </View>
-      {!hasWork ? (
-        <Text style={[styles.dayDetailEmpty, { color: fold.muted }]} maxFontSizeMultiplier={1.25}>
-          当天暂无安排任务
-        </Text>
-      ) : (
-        <View style={styles.dayDetailRows}>
-          <View style={styles.dayDetailRow}>
-            <View style={[styles.dayDetailDot, { backgroundColor: RATE_COLOR }]} />
-            <Text style={[styles.dayDetailLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
-              完成率
-            </Text>
-            <Text style={[styles.dayDetailValue, { color: fold.ink2 }]} maxFontSizeMultiplier={1.2}>
-              {point.done} / {point.total} 项
-            </Text>
-            <Text style={[styles.dayDetailPct, { color: fold.ink }]} maxFontSizeMultiplier={1.2}>
-              {point.pct}%
-            </Text>
-          </View>
-          <View style={styles.dayDetailRow}>
-            <View style={[styles.dayDetailDot, { backgroundColor: VOLUME_COLOR }]} />
-            <Text style={[styles.dayDetailLabel, { color: fold.muted }]} maxFontSizeMultiplier={1.2}>
-              安排量
-            </Text>
-            <Text style={[styles.dayDetailValue, { color: fold.ink2 }]} maxFontSizeMultiplier={1.2}>
-              {point.total} 项
-            </Text>
-            <Text style={[styles.dayDetailPct, { color: fold.ink }]} maxFontSizeMultiplier={1.2}>
-              {point.done} 完成
-            </Text>
-          </View>
-        </View>
-      )}
-    </View>
   );
 }
 
@@ -365,6 +307,7 @@ export function ReviewTasksCompletionChartPanel({
     selectedIndex != null && selectedIndex >= 0 && selectedIndex < series.length
       ? series[selectedIndex]!
       : null;
+  const dayDetail = useReviewTasksChartDayDetail(selectedPoint);
 
   useEffect(() => {
     setSelectedIndex(null);
@@ -374,8 +317,8 @@ export function ReviewTasksCompletionChartPanel({
   const headRight = scope === 'weekly' ? '周一—周日' : '本月';
   const hint =
     scope === 'weekly'
-      ? '折线展示每日完成率；点击某天可查看当日详情。下方浅色柱辅助判断当天任务量。'
-      : '按天观察执行率；点击某天可看详情。平滑线帮助判断阶段变化。';
+      ? '折线展示每日完成率；点击某天可看青蛙 / 待办 / 习惯完成情况与列表。下方浅色柱辅助判断当天任务量。'
+      : '按天观察执行率；点击某天可看三类任务与列表。平滑线帮助判断阶段变化。';
 
   return (
     <View style={[styles.panel, { backgroundColor: fold.card, borderColor: fold.line }]}>
@@ -411,7 +354,13 @@ export function ReviewTasksCompletionChartPanel({
           }}
           accessibilityRole="button"
           accessibilityLabel="任务完成率图表，点击某天查看当日详情">
-          <LineRateChart series={series} labels={labels} ma={ma} selectedIndex={selectedIndex} />
+          <LineRateChart
+            series={series}
+            // 周视图下方柱图已带 X 轴标签，折线层不再重复，避免两层标签错位观感
+            labels={scope === 'weekly' ? [] : labels}
+            ma={ma}
+            selectedIndex={selectedIndex}
+          />
           {scope === 'weekly' ? (
             <VolumeBars series={series} labels={labels} selectedIndex={selectedIndex} />
           ) : null}
@@ -442,10 +391,17 @@ export function ReviewTasksCompletionChartPanel({
         )}
       </View>
 
-      {selectedPoint ? (
-        <DayDetailPanel
-          point={selectedPoint}
-          scope={scope}
+      {selectedPoint && dayDetail ? (
+        <ReviewTasksDayBreakdownPanel
+          title={formatDayTitle(selectedPoint.ymd, scope)}
+          done={selectedPoint.done}
+          total={selectedPoint.total}
+          pct={selectedPoint.pct}
+          frogs={dayDetail.frogs}
+          todos={dayDetail.todos}
+          habits={dayDetail.habits}
+          loading={dayDetail.loading}
+          hasBreakdown={dayDetail.hasBreakdown}
           onClear={() => setSelectedIndex(null)}
         />
       ) : (
@@ -501,40 +457,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   noDataText: { fontSize: 10 },
-  dayDetail: {
-    marginTop: 11,
-    paddingVertical: 10,
-    paddingHorizontal: 11,
-    borderRadius: 10,
-    gap: 8,
-  },
-  dayDetailHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  dayDetailTitle: { fontSize: 11, fontWeight: '700' },
-  dayDetailClose: { fontSize: 10, fontWeight: '600' },
-  dayDetailEmpty: { fontSize: 10, lineHeight: 15 },
-  dayDetailRows: { gap: 7 },
-  dayDetailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  dayDetailDot: { width: 6, height: 6, borderRadius: 3 },
-  dayDetailLabel: { width: 56, fontSize: 10 },
-  dayDetailValue: {
-    flex: 1,
-    fontSize: 10,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  dayDetailPct: {
-    minWidth: 48,
-    fontSize: 10,
-    fontWeight: '700',
-    textAlign: 'right',
-    fontVariant: ['tabular-nums'],
-  },
 });

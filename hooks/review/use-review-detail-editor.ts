@@ -75,7 +75,7 @@ export type ReviewDetailEditorModel = {
   onEditorStateChange: (columnId: string, state: ReviewFieldEditorState) => void;
   onClearControlledSelection: (columnId: string) => void;
   persist: (opts?: { force?: boolean }) => Promise<void>;
-  flushPendingSave: () => void;
+  flushPendingSave: () => Promise<void>;
   flashSaved: () => void;
   focusDimension: (dimId: string, tpl: ReviewDimensionTemplate[]) => void;
   applyLoadedState: (opts: {
@@ -312,12 +312,12 @@ export function useReviewDetailEditor(opts: {
     };
   }, [canEdit, fields, meta, persist]);
 
-  const flushPendingSave = useCallback(() => {
+  const flushPendingSave = useCallback(async () => {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    void persist();
+    await persist();
   }, [persist]);
 
   const applyToolbarAction = useCallback(
